@@ -40,7 +40,7 @@ internal struct __char_32
 
 	internal readonly bool Equals(string value)
 	{
-		return Equals((ReadOnlySpan<char>)value);
+		return Equals(value.AsSpan());
 	}
 
 	internal readonly string ToString(int length)
@@ -57,7 +57,7 @@ internal struct __char_32
 
 	public static implicit operator __char_32(string value)
 	{
-		return (ReadOnlySpan<char>)value;
+		return value.AsSpan();
 	}
 
 	public static implicit operator __char_32(ReadOnlySpan<char> value)

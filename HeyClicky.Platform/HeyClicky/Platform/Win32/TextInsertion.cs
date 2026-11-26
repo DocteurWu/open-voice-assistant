@@ -193,14 +193,12 @@ public static class TextInsertion
 		return LeadingCommaPattern().Replace(input, "");
 	}
 
-	[GeneratedRegex("[ \\t]*—[ \\t]*")]
 	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.2218")]
 	private static Regex EmDashPattern()
 	{
 		return _003CRegexGenerator_g_003EFE730AE73930FFA34707BFF2F1257B20E3072ECF7BD3F9333B6F0A9CD465C1B44__EmDashPattern_0.Instance;
 	}
 
-	[GeneratedRegex("(?m)^, ")]
 	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.2218")]
 	private static Regex LeadingCommaPattern()
 	{

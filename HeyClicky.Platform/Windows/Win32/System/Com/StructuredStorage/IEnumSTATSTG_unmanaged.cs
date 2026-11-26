@@ -39,7 +39,7 @@ internal struct IEnumSTATSTG_unmanaged : IComIID
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		get
 		{
-			return ref Unsafe.As<byte, Guid>(ref MemoryMarshal.GetReference(new byte[16]
+			return ref Unsafe.As<byte, Guid>(ref MemoryMarshal.GetReference((ReadOnlySpan<byte>)new byte[16]
 			{
 				13, 0, 0, 0, 0, 0, 0, 0, 192, 0,
 				0, 0, 0, 0, 0, 70

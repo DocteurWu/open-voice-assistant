@@ -14,7 +14,7 @@ internal static class IReadOnlyList_System_Collections_Generic_IEnumerable_objec
 
 	private unsafe static bool Init()
 	{
-		return IReadOnlyListMethods<IEnumerable<object>, nint>.InitCcw((delegate* unmanaged[Stdcall]<nint, uint, nint*, int>)(&Do_Abi_GetAt_0), (delegate* unmanaged[Stdcall]<nint, uint*, int>)(&Do_Abi_get_Size_1), (delegate* unmanaged[Stdcall]<nint, nint, uint*, byte*, int>)(&Do_Abi_IndexOf_2), (delegate* unmanaged[Stdcall]<nint, uint, int, nint, uint*, int>)(&Do_Abi_GetMany_3));
+		return IReadOnlyListMethods<IEnumerable<object>, nint>.InitCcw((delegate* unmanaged[Stdcall]<nint, uint, nint*, int>)(delegate*<nint, uint, nint*, int>)(&Do_Abi_GetAt_0), (delegate* unmanaged[Stdcall]<nint, uint*, int>)(delegate*<nint, uint*, int>)(&Do_Abi_get_Size_1), (delegate* unmanaged[Stdcall]<nint, nint, uint*, byte*, int>)(delegate*<nint, nint, uint*, byte*, int>)(&Do_Abi_IndexOf_2), (delegate* unmanaged[Stdcall]<nint, uint, int, nint, uint*, int>)(delegate*<nint, uint, int, nint, uint*, int>)(&Do_Abi_GetMany_3));
 	}
 
 	[UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvStdcall) })]

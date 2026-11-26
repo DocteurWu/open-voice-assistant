@@ -10,7 +10,7 @@ internal readonly struct HWND : IEquatable<HWND>
 {
 	internal unsafe readonly void* Value;
 
-	internal static HWND Null => default;
+	internal static HWND Null => default(HWND);
 
 	internal unsafe bool IsNull => Value == null;
 
@@ -65,7 +65,7 @@ internal readonly struct HWND : IEquatable<HWND>
 
 	public unsafe override string ToString()
 	{
-		return $"0x{(nuint)Value:x}";
+		return $"0x{Value:x}";
 	}
 
 	public unsafe static implicit operator nint(HWND value)

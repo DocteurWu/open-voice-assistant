@@ -14,7 +14,7 @@ internal static class IEnumerator_System_Collections_Generic_KeyValuePair_int__s
 
 	private unsafe static bool Init()
 	{
-		return IEnumeratorMethods<System.Collections.Generic.KeyValuePair<int, string>, nint>.InitCcw((delegate* unmanaged[Stdcall]<nint, nint*, int>)(&Do_Abi_get_Current_0), (delegate* unmanaged[Stdcall]<nint, byte*, int>)(&Do_Abi_get_HasCurrent_1), (delegate* unmanaged[Stdcall]<nint, byte*, int>)(&Do_Abi_MoveNext_2), (delegate* unmanaged[Stdcall]<nint, int, nint, uint*, int>)(&Do_Abi_GetMany_3));
+		return IEnumeratorMethods<System.Collections.Generic.KeyValuePair<int, string>, nint>.InitCcw((delegate* unmanaged[Stdcall]<nint, nint*, int>)(delegate*<nint, nint*, int>)(&Do_Abi_get_Current_0), (delegate* unmanaged[Stdcall]<nint, byte*, int>)(delegate*<nint, byte*, int>)(&Do_Abi_get_HasCurrent_1), (delegate* unmanaged[Stdcall]<nint, byte*, int>)(delegate*<nint, byte*, int>)(&Do_Abi_MoveNext_2), (delegate* unmanaged[Stdcall]<nint, int, nint, uint*, int>)(delegate*<nint, int, nint, uint*, int>)(&Do_Abi_GetMany_3));
 	}
 
 	[UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvStdcall) })]
@@ -58,7 +58,7 @@ internal static class IEnumerator_System_Collections_Generic_KeyValuePair_int__s
 	[UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvStdcall) })]
 	private unsafe static int Do_Abi_get_Current_0(nint thisPtr, nint* __return_value__)
 	{
-		System.Collections.Generic.KeyValuePair<int, string> keyValuePair = default;
+		System.Collections.Generic.KeyValuePair<int, string> keyValuePair = default(System.Collections.Generic.KeyValuePair<int, string>);
 		*__return_value__ = 0;
 		try
 		{

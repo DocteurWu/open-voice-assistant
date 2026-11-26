@@ -12,13 +12,13 @@ internal static class UI_Accessibility_IUIAutomation2_Extensions
 	[OverloadResolutionPriority(1)]
 	internal static IUIAutomationCondition CreateAndConditionFromNativeArray(this IUIAutomation2 @this, IUIAutomationCondition[] conditions)
 	{
-		return @this.CreateAndConditionFromNativeArray(conditions, conditions?.Length ?? 0);
+		return @this.CreateAndConditionFromNativeArray(conditions, (conditions != null) ? conditions.Length : 0);
 	}
 
 	[OverloadResolutionPriority(1)]
 	internal static IUIAutomationCondition CreateOrConditionFromNativeArray(this IUIAutomation2 @this, IUIAutomationCondition[] conditions)
 	{
-		return @this.CreateOrConditionFromNativeArray(conditions, conditions?.Length ?? 0);
+		return @this.CreateOrConditionFromNativeArray(conditions, (conditions != null) ? conditions.Length : 0);
 	}
 
 	[OverloadResolutionPriority(1)]
@@ -33,7 +33,7 @@ internal static class UI_Accessibility_IUIAutomation2_Extensions
 	[OverloadResolutionPriority(1)]
 	internal unsafe static SAFEARRAY* IntNativeArrayToSafeArray(this IUIAutomation2 @this, int[] array)
 	{
-		return @this.IntNativeArrayToSafeArray(array, array?.Length ?? 0);
+		return @this.IntNativeArrayToSafeArray(array, (array != null) ? array.Length : 0);
 	}
 
 	internal unsafe static void PollForPotentialSupportedPatterns(this IUIAutomation2 @this, IUIAutomationElement pElement, out SAFEARRAY* patternIds, out SAFEARRAY* patternNames)

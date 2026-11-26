@@ -309,11 +309,11 @@ public static class DocumentGallery
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Espresso pick\n\n## In short\n> Bambino Plus; budget $120 more for a grinder {big=\"$399\" note=\"best milk under $500\"}\n- Auto milk frothing that actually works\n- Heats up in 3 seconds\n::sticky[It needs a grinder: no beans pre-ground]{color=pink}\n::photo[Breville Bambino Plus]{query=\"Breville Bambino Plus espresso machine\"}\n\n## Compare\n| Machine | Price | Milk |\n|---|---|---|\n| **Bambino Plus** | $399 | auto |\n| Gaggia Classic Pro | $449 | manual |\n- De'Longhi Dedica {out}\n  steam wand too weak in 3 reviews\n:::chart[Reviewer scores]{unit=/10}\nBambino Plus: 9.1 {pick}\nGaggia Classic Pro: 8.4\n:::\n\n## Next\n::ask[Find a grinder to match]{say=\"Find the best grinder under $150 to pair with the Bambino Plus\"}\n::question[Mostly milk drinks?]{yes=\"Mostly lattes, keep the Bambino\" no=\"Mostly espresso, reconsider the Gaggia\"}\n::link[Wirecutter: espresso machines]{url=https://www.nytimes.com/wirecutter/reviews/best-espresso-machine/}");
 			ClickyInkLiveNote clickyInkLiveNote2 = ClickyInkSamples.LiveNote("# Short clip editor\n## In short\n> Start with CapCut. {big=\"CapCut\"}\n- Auto captions speed up short edits.\n::question[What is the clip for?]{yes=\"Vertical social\" no=\"A polished Mac edit\" yes_label=\"Social\" no_label=\"Polished\"}");
 			double clock = clickyInkLiveNote.FinishedClock * 0.45;
-			obj.Children.Add(EdgeLabelled("writing (job running)", new ClickyEdgeStackInkCard(EdgeThing("job-a", SubjectKind.Job, SubjectPhase.Working), ClickyInkSamples.HomeInkNote(clickyInkLiveNote, clock), ClickyEdgeStackInkPresentation.AtRest, "reading rtings.com")));
-			obj.Children.Add(EdgeLabelled("needs you (a question)", new ClickyEdgeStackInkCard(EdgeThing("job-b", SubjectKind.Job, SubjectPhase.Done), ClickyInkSamples.HomeInkNote(clickyInkLiveNote2, clickyInkLiveNote2.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.AtRest)));
+			obj.Children.Add(EdgeLabelled("writing (job running)", new ClickyEdgeStackInkCard(EdgeThing("job-a", ClickyInkCardSubject.SubjectKind.Job, ClickyInkCardSubject.SubjectPhase.Working), ClickyInkSamples.HomeInkNote(clickyInkLiveNote, clock), ClickyEdgeStackInkPresentation.AtRest, "reading rtings.com")));
+			obj.Children.Add(EdgeLabelled("needs you (a question)", new ClickyEdgeStackInkCard(EdgeThing("job-b", ClickyInkCardSubject.SubjectKind.Job, ClickyInkCardSubject.SubjectPhase.Done), ClickyInkSamples.HomeInkNote(clickyInkLiveNote2, clickyInkLiveNote2.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.AtRest)));
 			ClickyInkLiveNote clickyInkLiveNote3 = ClickyInkSamples.LiveNote(ClickyInkSamples.DeskPickVersions);
-			obj.Children.Add(EdgeLabelled("ready (kept, sky)", new ClickyEdgeStackInkCard(EdgeThing("kept-c", SubjectKind.Kept, SubjectPhase.Done, ClickyThingStatus.Ready, ClickyPaperStock.Sky), ClickyInkSamples.HomeInkNote(clickyInkLiveNote3, clickyInkLiveNote3.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.AtRest)));
-			obj.Children.Add(EdgeLabelled("done (kept, mint): no tape", new ClickyEdgeStackInkCard(EdgeThing("kept-d", SubjectKind.Kept, SubjectPhase.Done, ClickyThingStatus.Done, ClickyPaperStock.Mint), ClickyInkSamples.HomeInkNote(clickyInkLiveNote3, clickyInkLiveNote3.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.AtRest)));
+			obj.Children.Add(EdgeLabelled("ready (kept, sky)", new ClickyEdgeStackInkCard(EdgeThing("kept-c", ClickyInkCardSubject.SubjectKind.Kept, ClickyInkCardSubject.SubjectPhase.Done, ClickyThingStatus.Ready, ClickyPaperStock.Sky), ClickyInkSamples.HomeInkNote(clickyInkLiveNote3, clickyInkLiveNote3.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.AtRest)));
+			obj.Children.Add(EdgeLabelled("done (kept, mint): no tape", new ClickyEdgeStackInkCard(EdgeThing("kept-d", ClickyInkCardSubject.SubjectKind.Kept, ClickyInkCardSubject.SubjectPhase.Done, ClickyThingStatus.Done, ClickyPaperStock.Mint), ClickyInkSamples.HomeInkNote(clickyInkLiveNote3, clickyInkLiveNote3.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.AtRest)));
 			return obj;
 		});
 		AddInkScene(list, "ink-edge-fanned", 1150.0, 330.0, delegate
@@ -327,9 +327,9 @@ public static class DocumentGallery
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Espresso pick\n\n## In short\n> Bambino Plus; budget $120 more for a grinder {big=\"$399\" note=\"best milk under $500\"}\n- Auto milk frothing that actually works\n- Heats up in 3 seconds\n::sticky[It needs a grinder: no beans pre-ground]{color=pink}\n::photo[Breville Bambino Plus]{query=\"Breville Bambino Plus espresso machine\"}\n\n## Compare\n| Machine | Price | Milk |\n|---|---|---|\n| **Bambino Plus** | $399 | auto |\n| Gaggia Classic Pro | $449 | manual |\n- De'Longhi Dedica {out}\n  steam wand too weak in 3 reviews\n:::chart[Reviewer scores]{unit=/10}\nBambino Plus: 9.1 {pick}\nGaggia Classic Pro: 8.4\n:::\n\n## Next\n::ask[Find a grinder to match]{say=\"Find the best grinder under $150 to pair with the Bambino Plus\"}\n::question[Mostly milk drinks?]{yes=\"Mostly lattes, keep the Bambino\" no=\"Mostly espresso, reconsider the Gaggia\"}\n::link[Wirecutter: espresso machines]{url=https://www.nytimes.com/wirecutter/reviews/best-espresso-machine/}");
 			ClickyInkLiveNote clickyInkLiveNote2 = ClickyInkSamples.LiveNote(ClickyInkSamples.DeskPickVersions);
 			ClickyHomeInkNote clickyHomeInkNote = ClickyInkSamples.HomeInkNote(clickyInkLiveNote2, clickyInkLiveNote2.FinishedClock + 5.0);
-			obj.Children.Add(EdgeLabelled("front, writing", new ClickyEdgeStackInkCard(EdgeThing("job-a", SubjectKind.Job, SubjectPhase.Working), ClickyInkSamples.HomeInkNote(clickyInkLiveNote, clickyInkLiveNote.FinishedClock * 0.3), ClickyEdgeStackInkPresentation.InFan(isFront: true), "comparing milk frothers")));
-			obj.Children.Add(EdgeLabelled("behind: changed since you looked (looked at clock 20)", new ClickyEdgeStackInkCard(EdgeThing("job-e", SubjectKind.Job, SubjectPhase.Done, ClickyThingStatus.Ready), clickyHomeInkNote, ClickyEdgeStackInkPresentation.InFan(isFront: false), null, clickyHomeInkNote.StartedAt.AddSeconds(20.0))));
-			obj.Children.Add(EdgeLabelled("behind: kept, periwinkle", new ClickyEdgeStackInkCard(EdgeThing("kept-f", SubjectKind.Kept, SubjectPhase.Done, ClickyThingStatus.Done, ClickyPaperStock.Periwinkle), ClickyInkSamples.HomeInkNote(clickyInkLiveNote2, clickyInkLiveNote2.FinishedClock + 60.0), ClickyEdgeStackInkPresentation.InFan(isFront: false))));
+			obj.Children.Add(EdgeLabelled("front, writing", new ClickyEdgeStackInkCard(EdgeThing("job-a", ClickyInkCardSubject.SubjectKind.Job, ClickyInkCardSubject.SubjectPhase.Working), ClickyInkSamples.HomeInkNote(clickyInkLiveNote, clickyInkLiveNote.FinishedClock * 0.3), ClickyEdgeStackInkPresentation.InFan(isFront: true), "comparing milk frothers")));
+			obj.Children.Add(EdgeLabelled("behind: changed since you looked (looked at clock 20)", new ClickyEdgeStackInkCard(EdgeThing("job-e", ClickyInkCardSubject.SubjectKind.Job, ClickyInkCardSubject.SubjectPhase.Done, ClickyThingStatus.Ready), clickyHomeInkNote, ClickyEdgeStackInkPresentation.InFan(isFront: false), null, clickyHomeInkNote.StartedAt.AddSeconds(20.0))));
+			obj.Children.Add(EdgeLabelled("behind: kept, periwinkle", new ClickyEdgeStackInkCard(EdgeThing("kept-f", ClickyInkCardSubject.SubjectKind.Kept, ClickyInkCardSubject.SubjectPhase.Done, ClickyThingStatus.Done, ClickyPaperStock.Periwinkle), ClickyInkSamples.HomeInkNote(clickyInkLiveNote2, clickyInkLiveNote2.FinishedClock + 60.0), ClickyEdgeStackInkPresentation.InFan(isFront: false))));
 			return obj;
 		});
 		AddInkScene(list, "ink-edge-pulled", 1060.0, 800.0, delegate
@@ -342,8 +342,8 @@ public static class DocumentGallery
 			};
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Short clip editor\n## In short\n> Start with CapCut. {big=\"CapCut\"}\n- Auto captions speed up short edits.\n::question[What is the clip for?]{yes=\"Vertical social\" no=\"A polished Mac edit\" yes_label=\"Social\" no_label=\"Polished\"}");
 			ClickyInkLiveNote clickyInkLiveNote2 = ClickyInkSamples.LiveNote("# Clean up Downloads\n## In short\n> Nine old installers take 3.1 GB. {big=\"3.1 GB\"}\n:::review[Move these to the Trash?]{go=\"Move these to the Trash\" skip=\"Keep them\"}\n- [x] Figma-124.dmg — an old installer\n- [ ] Zoom.pkg — installed in 2023\n- [x] Xcode_15.xip — replaced by Xcode 16\n:::\n## Kept\n- Your photo exports");
-			obj.Children.Add(EdgeLabelled("pulled: a question", new ClickyEdgeStackInkCard(EdgeThing("job-b", SubjectKind.Job, SubjectPhase.Done), ClickyInkSamples.HomeInkNote(clickyInkLiveNote, clickyInkLiveNote.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.PulledOut)));
-			obj.Children.Add(EdgeLabelled("pulled: a review (kept, butter)", new ClickyEdgeStackInkCard(EdgeThing("kept-g", SubjectKind.Kept, SubjectPhase.Done, ClickyThingStatus.Done, ClickyPaperStock.Butter), ClickyInkSamples.HomeInkNote(clickyInkLiveNote2, clickyInkLiveNote2.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.PulledOut)));
+			obj.Children.Add(EdgeLabelled("pulled: a question", new ClickyEdgeStackInkCard(EdgeThing("job-b", ClickyInkCardSubject.SubjectKind.Job, ClickyInkCardSubject.SubjectPhase.Done), ClickyInkSamples.HomeInkNote(clickyInkLiveNote, clickyInkLiveNote.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.PulledOut)));
+			obj.Children.Add(EdgeLabelled("pulled: a review (kept, butter)", new ClickyEdgeStackInkCard(EdgeThing("kept-g", ClickyInkCardSubject.SubjectKind.Kept, ClickyInkCardSubject.SubjectPhase.Done, ClickyThingStatus.Done, ClickyPaperStock.Butter), ClickyInkSamples.HomeInkNote(clickyInkLiveNote2, clickyInkLiveNote2.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.PulledOut)));
 			return obj;
 		});
 		AddInkScene(list, "ink-edge-screen", 560.0, 380.0, delegate
@@ -357,7 +357,7 @@ public static class DocumentGallery
 				Children = 
 				{
 					(UIElement)new ClickyEdgeStackInkScreenPaper(ClickyHomeSpreadPaper.Of(ClickyPaperStock.Sky)),
-					(UIElement)new ClickyEdgeStackInkCard(EdgeThing("kept-c", SubjectKind.Kept, SubjectPhase.Done, ClickyThingStatus.Ready, ClickyPaperStock.Sky), ClickyInkSamples.HomeInkNote(clickyInkLiveNote, clickyInkLiveNote.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.InFan(isFront: true), null, null, null, null, null, null, 640.0, fillsScreen: true)
+					(UIElement)new ClickyEdgeStackInkCard(EdgeThing("kept-c", ClickyInkCardSubject.SubjectKind.Kept, ClickyInkCardSubject.SubjectPhase.Done, ClickyThingStatus.Ready, ClickyPaperStock.Sky), ClickyInkSamples.HomeInkNote(clickyInkLiveNote, clickyInkLiveNote.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.InFan(isFront: true), null, null, null, null, null, null, 640.0, fillsScreen: true)
 				}
 			};
 		});
@@ -391,9 +391,9 @@ public static class DocumentGallery
 		});
 	}
 
-	private static ClickyInkCardSubject EdgeThing(string id, SubjectKind kind, SubjectPhase phase, ClickyThingStatus status = ClickyThingStatus.Done, ClickyPaperStock stock = ClickyPaperStock.Cream)
+	private static ClickyInkCardSubject EdgeThing(string id, ClickyInkCardSubject.SubjectKind kind, ClickyInkCardSubject.SubjectPhase phase, ClickyThingStatus status = ClickyThingStatus.Done, ClickyPaperStock stock = ClickyPaperStock.Cream)
 	{
-		return new ClickyInkCardSubject(id, kind, phase == SubjectPhase.Working, phase, status, stock);
+		return new ClickyInkCardSubject(id, kind, phase == ClickyInkCardSubject.SubjectPhase.Working, phase, status, stock);
 	}
 
 	private static FrameworkElement EdgeLabelled(string label, FrameworkElement content)

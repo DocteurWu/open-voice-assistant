@@ -10,7 +10,7 @@ internal readonly struct HWINEVENTHOOK : IEquatable<HWINEVENTHOOK>
 {
 	internal unsafe readonly void* Value;
 
-	internal static HWINEVENTHOOK Null => default;
+	internal static HWINEVENTHOOK Null => default(HWINEVENTHOOK);
 
 	internal unsafe bool IsNull => Value == null;
 
@@ -65,7 +65,7 @@ internal readonly struct HWINEVENTHOOK : IEquatable<HWINEVENTHOOK>
 
 	public unsafe override string ToString()
 	{
-		return $"0x{(nuint)Value:x}";
+		return $"0x{Value:x}";
 	}
 
 	public unsafe static implicit operator nint(HWINEVENTHOOK value)

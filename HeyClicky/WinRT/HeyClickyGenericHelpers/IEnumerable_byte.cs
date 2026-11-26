@@ -14,7 +14,7 @@ internal static class IEnumerable_byte
 
 	private unsafe static bool Init()
 	{
-		return IEnumerableMethods<byte, byte>.InitCcw((delegate* unmanaged[Stdcall]<nint, nint*, int>)(&Do_Abi_First_0));
+		return IEnumerableMethods<byte, byte>.InitCcw((delegate* unmanaged[Stdcall]<nint, nint*, int>)(delegate*<nint, nint*, int>)(&Do_Abi_First_0));
 	}
 
 	[UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvStdcall) })]

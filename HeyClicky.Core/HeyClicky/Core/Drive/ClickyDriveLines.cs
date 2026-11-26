@@ -1,0 +1,116 @@
+using System;
+using System.Collections.Generic;
+using HeyClicky.Contracts;
+using HeyClicky.Core.Tools;
+
+namespace HeyClicky.Core.Drive;
+
+public static class ClickyDriveLines
+{
+	public const string Declined = "[App] The user chose to do it themselves (they declined the take-over). Keep guiding them.";
+
+	public const string StartingStatus = "Getting started";
+
+	public const int ShortRequestCharacters = 110;
+
+	public static string FixedOfferLine => Loc.Spoken(() => Strings.Drive.WantMeToJust);
+
+	public static string HandedBack => Loc.Spoken(() => Strings.Drive.OkayItsAllYours);
+
+	public static string CouldNotSee => Strings.Drive.ICantSeeThe;
+
+	public static string LostConnection => Strings.Drive.ILostTheConnection;
+
+	public static string OutOfAgentMessages(int stepsDone, bool usageIsCredits)
+	{
+		if (stepsDone <= 0)
+		{
+			if (usageIsCredits)
+			{
+				return Strings.Drive.ImOutOfCredits;
+			}
+			return Strings.Drive.ImOutOfAgent;
+		}
+		if (usageIsCredits)
+		{
+			return Strings.Drive.ImOutOfCreditsSoIStoppedDone(stepsDone);
+		}
+		return Strings.Drive.ImOutOfAgentMessagesSoIStopped(stepsDone);
+	}
+
+	public static string DriveFact(string goal, string? clickyName)
+	{
+		string value = ((clickyName == null) ? "" : (" \"" + clickyName + "\", a job working in the background, asked for this one step on their PC; do only this step, then end the take-over so it can carry on. In end_screen_takeover's summary say what you made and where it is (the full path of any file you saved), so the job can pick it up."));
+		return $"[Take-over] They said yes: you are driving their screen now, toward: {goal}.{value} Use the computer tool, one short spoken sentence before each group of actions; the first one also asks them to keep their hands off the mouse while you work (pressing the escape key stops you; say it as \"the escape key\", never \"esc\"). When it is done, say so in one line and stop acting.";
+	}
+
+	public static string SafetyStop(string message)
+	{
+		return Strings.Drive.IStoppedThereIts((message.Length > 140) ? message.Substring(0, 140) : message);
+	}
+
+	public static string ThenFact(string? summary, string then)
+	{
+		string text = (summary ?? "").Trim();
+		string value = ((text.Length == 0) ? "" : (" What you said at the end: \"" + text + "\"."));
+		return $"[App] The screen step is done.{value} The rest of what they asked: {then}. Start it now as background work (sessions_spawn) with what the drive produced (the file's name and where it was saved, the names, the link), in one short line, without asking again.";
+	}
+
+	public static string ActionsNote(IReadOnlyList<string> actions)
+	{
+		return "[App] While driving their screen you did: " + string.Join("; ", actions) + ".";
+	}
+
+	public static string SummaryFirstSentence(string summary)
+	{
+		string text = summary.TrimStart('.');
+		string text2 = ((text.Length == 0) ? summary : (text.Split('.', 2)[0] + "."));
+		if (text2.Length <= 160)
+		{
+			return text2;
+		}
+		return text2.Substring(0, 160);
+	}
+
+	public static string Brief(string goal)
+	{
+		return Sentence(ClickyNotes.SpeakableSentence(goal, 110));
+	}
+
+	public static string AsksToUsePc(string? clickyName, string request)
+	{
+		string text = ClickyNotes.SpeakableSentence(request, 110);
+		string text3;
+		if (text.Length != 0)
+		{
+			ReadOnlySpan<char> readOnlySpan = new ReadOnlySpan<char>(char.ToLowerInvariant(text[0]));
+			string text2 = text;
+			text3 = string.Concat(readOnlySpan, text2.Substring(1, text2.Length - 1));
+		}
+		else
+		{
+			text3 = text;
+		}
+		string lowered = text3;
+		return Strings.Common.NeedsOneStepOn(string.IsNullOrWhiteSpace(clickyName) ? Strings.Common.YourJob : clickyName.Trim(), lowered);
+	}
+
+	public static string Sentence(string goal)
+	{
+		string text = goal.Trim();
+		if (text.Length == 0)
+		{
+			return text;
+		}
+		char reference = char.ToUpperInvariant(text[0]);
+		ReadOnlySpan<char> readOnlySpan = new ReadOnlySpan<char>(in reference);
+		string text2 = text;
+		string text3 = string.Concat(readOnlySpan, text2.Substring(1, text2.Length - 1));
+		reference = text3[text3.Length - 1];
+		if ((reference != '!' && reference != '.' && reference != '?') || 1 == 0)
+		{
+			return text3 + ".";
+		}
+		return text3;
+	}
+}

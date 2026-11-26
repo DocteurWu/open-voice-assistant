@@ -345,7 +345,7 @@ public sealed class ClickyJobStore
 	{
 		foreach (KeyValuePair<string, Guid> item in WaitingJobRelinks(Jobs, cards))
 		{
-			var (jobId, cardId) = (KeyValuePair<string, Guid>)(ref item);
+			var (jobId, cardId) = item;
 			Update(jobId, (ClickyJob job) => job with
 			{
 				SuggestionCardId = cardId

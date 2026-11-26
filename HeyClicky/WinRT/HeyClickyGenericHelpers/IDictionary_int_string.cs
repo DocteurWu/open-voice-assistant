@@ -14,7 +14,7 @@ internal static class IDictionary_int_string
 
 	private unsafe static bool Init()
 	{
-		return IDictionaryMethods<int, int, string, nint>.InitCcw((delegate* unmanaged[Stdcall]<nint, int, nint*, int>)(&Do_Abi_Lookup_0), (delegate* unmanaged[Stdcall]<nint, uint*, int>)(&Do_Abi_get_Size_1), (delegate* unmanaged[Stdcall]<nint, int, byte*, int>)(&Do_Abi_HasKey_2), (delegate* unmanaged[Stdcall]<nint, nint*, int>)(&Do_Abi_GetView_3), (delegate* unmanaged[Stdcall]<nint, int, nint, byte*, int>)(&Do_Abi_Insert_4), (delegate* unmanaged[Stdcall]<nint, int, int>)(&Do_Abi_Remove_5), (delegate* unmanaged[Stdcall]<nint, int>)(&Do_Abi_Clear_6));
+		return IDictionaryMethods<int, int, string, nint>.InitCcw((delegate* unmanaged[Stdcall]<nint, int, nint*, int>)(delegate*<nint, int, nint*, int>)(&Do_Abi_Lookup_0), (delegate* unmanaged[Stdcall]<nint, uint*, int>)(delegate*<nint, uint*, int>)(&Do_Abi_get_Size_1), (delegate* unmanaged[Stdcall]<nint, int, byte*, int>)(delegate*<nint, int, byte*, int>)(&Do_Abi_HasKey_2), (delegate* unmanaged[Stdcall]<nint, nint*, int>)(delegate*<nint, nint*, int>)(&Do_Abi_GetView_3), (delegate* unmanaged[Stdcall]<nint, int, nint, byte*, int>)(delegate*<nint, int, nint, byte*, int>)(&Do_Abi_Insert_4), (delegate* unmanaged[Stdcall]<nint, int, int>)(delegate*<nint, int, int>)(&Do_Abi_Remove_5), (delegate* unmanaged[Stdcall]<nint, int>)(delegate*<nint, int>)(&Do_Abi_Clear_6));
 	}
 
 	[UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvStdcall) })]

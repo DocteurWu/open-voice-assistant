@@ -14,14 +14,14 @@ internal static class IReadOnlyList_Windows_Foundation_Point
 
 	private unsafe static bool Init()
 	{
-		return IReadOnlyListMethods<Point, Point>.InitCcw((delegate* unmanaged[Stdcall]<nint, uint, Point*, int>)(&Do_Abi_GetAt_0), (delegate* unmanaged[Stdcall]<nint, uint*, int>)(&Do_Abi_get_Size_1), (delegate* unmanaged[Stdcall]<nint, Point, uint*, byte*, int>)(&Do_Abi_IndexOf_2), (delegate* unmanaged[Stdcall]<nint, uint, int, nint, uint*, int>)(&Do_Abi_GetMany_3));
+		return IReadOnlyListMethods<Point, Point>.InitCcw((delegate* unmanaged[Stdcall]<nint, uint, Point*, int>)(delegate*<nint, uint, Point*, int>)(&Do_Abi_GetAt_0), (delegate* unmanaged[Stdcall]<nint, uint*, int>)(delegate*<nint, uint*, int>)(&Do_Abi_get_Size_1), (delegate* unmanaged[Stdcall]<nint, Point, uint*, byte*, int>)(delegate*<nint, Point, uint*, byte*, int>)(&Do_Abi_IndexOf_2), (delegate* unmanaged[Stdcall]<nint, uint, int, nint, uint*, int>)(delegate*<nint, uint, int, nint, uint*, int>)(&Do_Abi_GetMany_3));
 	}
 
 	[UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvStdcall) })]
 	private unsafe static int Do_Abi_GetAt_0(nint thisPtr, uint index, Point* __return_value__)
 	{
-		Point point = default;
-		*__return_value__ = default;
+		Point point = default(Point);
+		*__return_value__ = default(Point);
 		try
 		{
 			point = IReadOnlyListMethods<Point>.Abi_GetAt_0(thisPtr, index);

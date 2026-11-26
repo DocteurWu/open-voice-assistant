@@ -1,12 +1,12 @@
 namespace HeyClicky.App.Ink;
 
-public sealed record ClickyNoteFace(string Title, ClickyPaperGlyph Glyph, ClickyNoteFace.NoteBody Body)
+public sealed record ClickyNoteFace(string Title, ClickyPaperGlyph Glyph, NoteBody Body)
 {
 	public abstract record NoteBody
 	{
-		public sealed record Lines(NoteLine[] Items) : NoteBody;
+		public sealed record Lines(NoteLine[] Items) : NoteBody();
 
-		public sealed record Chart(double[] Series, bool ShowsTrend) : NoteBody;
+		public sealed record Chart(double[] Series, bool ShowsTrend) : NoteBody();
 	}
 
 	public sealed record NoteLine(string Text)
@@ -34,7 +34,7 @@ public sealed record ClickyNoteFace(string Title, ClickyPaperGlyph Glyph, Clicky
 
 		public sealed record Todo : LineMark;
 
-		public sealed record Number(int Value) : LineMark;
+		public sealed record Number(int Value) : LineMark();
 	}
 
 	public enum LineTone
@@ -50,13 +50,13 @@ public sealed record ClickyNoteFace(string Title, ClickyPaperGlyph Glyph, Clicky
 	{
 		public sealed record None : NoteFooter;
 
-		public sealed record Actions(NoteAction[] Items) : NoteFooter;
+		public sealed record Actions(NoteAction[] Items) : NoteFooter();
 
-		public sealed record Files(string[] Names) : NoteFooter;
+		public sealed record Files(string[] Names) : NoteFooter();
 
-		public sealed record Progress(int Step, int Total, double Fraction) : NoteFooter;
+		public sealed record Progress(int Step, int Total, double Fraction) : NoteFooter();
 
-		public sealed record Text(string Words) : NoteFooter;
+		public sealed record Text(string Words) : NoteFooter();
 	}
 
 	public sealed record NoteAction(string Id, string Title, ClickyPaperGel Gel = ClickyPaperGel.Blue);
