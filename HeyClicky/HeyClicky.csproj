@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AssemblyName>HeyClicky</AssemblyName>
+    <OutputType>WinExe</OutputType>
     <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
     <TargetFramework>net9.0-windows10.0.22621.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
@@ -18,127 +19,117 @@
   <ItemGroup />
   <ItemGroup>
     <Reference Include="System.Runtime.InteropServices">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Runtime.InteropServices.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Runtime.InteropServices.dll</HintPath>
     </Reference>
     <Reference Include="Microsoft.InteractiveExperiences.Projection">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\Microsoft.InteractiveExperiences.Projection.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Microsoft.InteractiveExperiences.Projection.dll</HintPath>
     </Reference>
     <Reference Include="Microsoft.WinUI">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\Microsoft.WinUI.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Microsoft.WinUI.dll</HintPath>
     </Reference>
     <Reference Include="WinRT.Runtime">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\WinRT.Runtime.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\WinRT.Runtime.dll</HintPath>
     </Reference>
     <Reference Include="System.Text.RegularExpressions">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Text.RegularExpressions.dll</HintPath>
-    </Reference>
-    <Reference Include="HeyClicky.Core">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\HeyClicky.Core.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Text.RegularExpressions.dll</HintPath>
     </Reference>
     <Reference Include="System.Collections">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Collections.dll</HintPath>
-    </Reference>
-    <Reference Include="HeyClicky.Contracts">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\HeyClicky.Contracts.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Collections.dll</HintPath>
     </Reference>
     <Reference Include="Microsoft.Windows.SDK.NET">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\Microsoft.Windows.SDK.NET.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Microsoft.Windows.SDK.NET.dll</HintPath>
     </Reference>
     <Reference Include="System.Collections.Concurrent">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Collections.Concurrent.dll</HintPath>
-    </Reference>
-    <Reference Include="HeyClicky.Agents">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\HeyClicky.Agents.dll</HintPath>
-    </Reference>
-    <Reference Include="HeyClicky.Drawing">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\HeyClicky.Drawing.dll</HintPath>
-    </Reference>
-    <Reference Include="HeyClicky.Platform">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\HeyClicky.Platform.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Collections.Concurrent.dll</HintPath>
     </Reference>
     <Reference Include="System.Text.Json">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Text.Json.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Text.Json.dll</HintPath>
     </Reference>
     <Reference Include="System.ObjectModel">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.ObjectModel.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.ObjectModel.dll</HintPath>
     </Reference>
     <Reference Include="System.Diagnostics.Process">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Diagnostics.Process.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Diagnostics.Process.dll</HintPath>
     </Reference>
     <Reference Include="System.Threading">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Threading.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Threading.dll</HintPath>
     </Reference>
     <Reference Include="System.Threading.Thread">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Threading.Thread.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Threading.Thread.dll</HintPath>
     </Reference>
     <Reference Include="Microsoft.Win32.Registry">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\Microsoft.Win32.Registry.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Microsoft.Win32.Registry.dll</HintPath>
     </Reference>
     <Reference Include="System.Net.Http">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Net.Http.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Net.Http.dll</HintPath>
     </Reference>
     <Reference Include="System.Numerics.Vectors">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Numerics.Vectors.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Numerics.Vectors.dll</HintPath>
     </Reference>
     <Reference Include="Microsoft.Graphics.Canvas.Interop">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\Microsoft.Graphics.Canvas.Interop.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Microsoft.Graphics.Canvas.Interop.dll</HintPath>
     </Reference>
     <Reference Include="System.Diagnostics.StackTrace">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Diagnostics.StackTrace.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Diagnostics.StackTrace.dll</HintPath>
     </Reference>
     <Reference Include="System.IO.Compression">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.IO.Compression.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.IO.Compression.dll</HintPath>
     </Reference>
     <Reference Include="Sentry">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\Sentry.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Sentry.dll</HintPath>
     </Reference>
     <Reference Include="Velopack">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\Velopack.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Velopack.dll</HintPath>
     </Reference>
     <Reference Include="System.IO.FileSystem.Watcher">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.IO.FileSystem.Watcher.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.IO.FileSystem.Watcher.dll</HintPath>
     </Reference>
     <Reference Include="Microsoft.Web.WebView2.Core.Projection">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\Microsoft.Web.WebView2.Core.Projection.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Microsoft.Web.WebView2.Core.Projection.dll</HintPath>
     </Reference>
     <Reference Include="System.Drawing.Primitives">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Drawing.Primitives.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Drawing.Primitives.dll</HintPath>
     </Reference>
     <Reference Include="System.Linq">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Linq.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Linq.dll</HintPath>
     </Reference>
     <Reference Include="CommunityToolkit.Mvvm">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\CommunityToolkit.Mvvm.dll</HintPath>
-    </Reference>
-    <Reference Include="HeyClicky.Drawing3D">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\HeyClicky.Drawing3D.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\CommunityToolkit.Mvvm.dll</HintPath>
     </Reference>
     <Reference Include="System.Memory">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Memory.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Memory.dll</HintPath>
     </Reference>
     <Reference Include="System.IO.Compression.ZipFile">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.IO.Compression.ZipFile.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.IO.Compression.ZipFile.dll</HintPath>
     </Reference>
     <Reference Include="System.Security.Cryptography.ProtectedData">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Security.Cryptography.ProtectedData.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Security.Cryptography.ProtectedData.dll</HintPath>
     </Reference>
     <Reference Include="System.Security.Cryptography">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Security.Cryptography.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Security.Cryptography.dll</HintPath>
     </Reference>
     <Reference Include="System.ComponentModel.Primitives">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.ComponentModel.Primitives.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.ComponentModel.Primitives.dll</HintPath>
     </Reference>
     <Reference Include="System.Text.Encoding.Extensions">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Text.Encoding.Extensions.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Text.Encoding.Extensions.dll</HintPath>
     </Reference>
     <Reference Include="Microsoft.VisualBasic.Core">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\Microsoft.VisualBasic.Core.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Microsoft.VisualBasic.Core.dll</HintPath>
     </Reference>
     <Reference Include="System.Net.Primitives">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Net.Primitives.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Net.Primitives.dll</HintPath>
     </Reference>
     <Reference Include="System.Text.Encodings.Web">
-      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Text.Encodings.Web.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Text.Encodings.Web.dll</HintPath>
     </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\HeyClicky.Core\HeyClicky.Core.csproj" />
+    <ProjectReference Include="..\HeyClicky.Contracts\HeyClicky.Contracts.csproj" />
+    <ProjectReference Include="..\HeyClicky.Agents\HeyClicky.Agents.csproj" />
+    <ProjectReference Include="..\HeyClicky.Drawing\HeyClicky.Drawing.csproj" />
+    <ProjectReference Include="..\HeyClicky.Platform\HeyClicky.Platform.csproj" />
+    <ProjectReference Include="..\HeyClicky.Drawing3D\HeyClicky.Drawing3D.csproj" />
   </ItemGroup>
 </Project>

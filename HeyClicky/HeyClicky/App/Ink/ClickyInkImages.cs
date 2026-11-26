@@ -57,7 +57,7 @@ public static class ClickyInkImages
 
 	public static Func<string, CancellationToken, Task<byte[]?>>? PhotoSearch { get; set; }
 
-	public static string WorkerBaseUrl { get; set; } = "https://api.heyclicky.com";
+	public static string WorkerBaseUrl { get; set; } = "http://127.0.0.1:8788";
 
 	private static HttpClient CreateHttp()
 	{

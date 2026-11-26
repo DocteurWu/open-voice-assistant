@@ -61,21 +61,18 @@ public sealed class BrainSseParser : IDisposable
 
 	private void DispatchLine(ReadOnlySpan<byte> line, IBrainStreamSink sink)
 	{
-		scoped ref ReadOnlySpan<byte> reference;
 		if (!line.IsEmpty)
 		{
 			if (line[line.Length - 1] == 13)
 			{
-				reference = ref line;
-				line = reference.Slice(0, reference.Length - 1);
+				line = line.Slice(0, line.Length - 1);
 			}
 		}
 		if (!line.StartsWith("data:"u8))
 		{
 			return;
 		}
-		reference = ref line;
-		ReadOnlySpan<byte> json = reference.Slice(5, reference.Length - 5).TrimStart((byte)32);
+		ReadOnlySpan<byte> json = line.Slice(5, line.Length - 5).TrimStart((byte)32);
 		if (json.IsEmpty || TryDispatchText(json, sink))
 		{
 			return;

@@ -6,19 +6,19 @@ namespace HeyClicky.Core.Ink;
 
 public sealed record ClickyInkStyle
 {
-	public Color Ink { get; init; }
+	public Color Ink { get; set; }
 
-	public Color Quiet { get; init; }
+	public Color Quiet { get; set; }
 
-	public Color Fresh { get; init; } = ClickyBlue;
+	public Color Fresh { get; set; } = ClickyBlue;
 
-	public Color Highlighter { get; init; } = Color.FromArgb((byte)Math.Round(140.25), byte.MaxValue, 226, 122);
+	public Color Highlighter { get; set; } = Color.FromArgb((byte)Math.Round(140.25), byte.MaxValue, 226, 122);
 
-	public int? LatestEdit { get; init; }
+	public int? LatestEdit { get; set; }
 
-	public ClickyInkPenSchedule? PenSchedule { get; init; }
+	public ClickyInkPenSchedule? PenSchedule { get; set; }
 
-	public bool? IsWorking { get; init; }
+	public bool? IsWorking { get; set; }
 
 	public static readonly Color ClickyBlue = Color.FromArgb(byte.MaxValue, 45, 91, 227);
 

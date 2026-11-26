@@ -32,6 +32,18 @@ public static class LaunchAtLogin
 		}
 	}
 
+	// HeyClicky: earlier builds took over the original app's "HeyClicky" entry. Give that name back,
+	// keeping the choice to start at login. An entry that points at another program is left alone.
+	public static void ReleaseOriginalEntry()
+	{
+		using RegistryKey registryKey = Registry.CurrentUser.CreateSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
+		if (registryKey.GetValue("HeyClicky") is string text && text.Contains("HeyClicky.exe", StringComparison.OrdinalIgnoreCase))
+		{
+			registryKey.DeleteValue("HeyClicky", throwOnMissingValue: false);
+			SetEnabled(enabled: true);
+		}
+	}
+
 	public static string? GetCommand(string valueName = "HeyClicky")
 	{
 		using RegistryKey registryKey = Registry.CurrentUser.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Run");

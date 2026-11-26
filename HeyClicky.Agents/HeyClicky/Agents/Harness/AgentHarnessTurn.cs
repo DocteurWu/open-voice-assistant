@@ -5,23 +5,23 @@ namespace HeyClicky.Agents.Harness;
 
 public sealed record AgentHarnessTurn
 {
-	public required string HarnessThreadId { get; init; }
+	public string HarnessThreadId { get; set; }
 
-	public required string AppThreadId { get; init; }
+	public string AppThreadId { get; set; }
 
-	public bool IsFirstTurn { get; init; }
+	public bool IsFirstTurn { get; set; }
 
-	public required string Text { get; init; }
+	public string Text { get; set; }
 
-	public IReadOnlyList<string> ImagePaths { get; init; } = Array.Empty<string>();
+	public IReadOnlyList<string> ImagePaths { get; set; } = Array.Empty<string>();
 
-	public required string Workspace { get; init; }
+	public string Workspace { get; set; }
 
-	public AgentHarnessModel Model { get; init; }
+	public AgentHarnessModel Model { get; set; }
 
-	public required AgentHarnessTurnContext Context { get; init; }
+	public AgentHarnessTurnContext Context { get; set; }
 
-	public IReadOnlyDictionary<string, string>? LeaseMetadata { get; init; }
+	public IReadOnlyDictionary<string, string>? LeaseMetadata { get; set; }
 
-	public string? TurnId { get; init; }
+	public string? TurnId { get; set; }
 }

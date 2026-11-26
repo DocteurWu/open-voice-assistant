@@ -7,47 +7,47 @@ namespace HeyClicky.Core.Notch;
 
 public sealed record ChatHandOff
 {
-	public required string Id { get; init; }
+	public string Id { get; set; }
 
-	public required ChatHandOffKind Kind { get; init; }
+	public ChatHandOffKind Kind { get; set; }
 
-	public string? JobId { get; init; }
+	public string? JobId { get; set; }
 
-	public string? ClickySlug { get; init; }
+	public string? ClickySlug { get; set; }
 
-	public required string Title { get; init; }
+	public string Title { get; set; }
 
-	public required DateTimeOffset CreatedAt { get; init; }
+	public DateTimeOffset CreatedAt { get; set; }
 
-	public bool IsFollowUp { get; init; }
+	public bool IsFollowUp { get; set; }
 
-	public ChatHandOffOutcome? Outcome { get; init; }
+	public ChatHandOffOutcome? Outcome { get; set; }
 
-	public string? ReplyText { get; init; }
+	public string? ReplyText { get; set; }
 
-	public string? LessonId { get; init; }
+	public string? LessonId { get; set; }
 
-	public string? DeliveredText { get; init; }
+	public string? DeliveredText { get; set; }
 
-	public string? DeliveredToApp { get; init; }
+	public string? DeliveredToApp { get; set; }
 
-	public bool? WasCopied { get; init; }
+	public bool? WasCopied { get; set; }
 
-	public string? FullReply { get; init; }
+	public string? FullReply { get; set; }
 
-	public IReadOnlyList<string>? ArtifactEntries { get; init; }
+	public IReadOnlyList<string>? ArtifactEntries { get; set; }
 
-	public JsonObject? Answer { get; init; }
+	public JsonObject? Answer { get; set; }
 
-	public string? ThreadId { get; init; }
+	public string? ThreadId { get; set; }
 
-	public JsonObject? Card { get; init; }
+	public JsonObject? Card { get; set; }
 
-	public bool? IsRoutineRun { get; init; }
+	public bool? IsRoutineRun { get; set; }
 
-	public string? TaskTitle { get; init; }
+	public string? TaskTitle { get; set; }
 
-	public IReadOnlyList<string>? FollowUps { get; init; }
+	public IReadOnlyList<string>? FollowUps { get; set; }
 
 	[JsonIgnore]
 	public string TargetKey => Kind switch

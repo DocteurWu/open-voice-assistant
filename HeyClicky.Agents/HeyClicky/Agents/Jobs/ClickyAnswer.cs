@@ -14,61 +14,61 @@ public sealed record ClickyAnswer
 	public sealed record Number
 	{
 		[JsonPropertyName("value")]
-		public required string Value { get; init; }
+		public string Value { get; set; }
 
 		[JsonPropertyName("label")]
-		public string? Label { get; init; }
+		public string? Label { get; set; }
 
 		[JsonPropertyName("was")]
-		public string? Was { get; init; }
+		public string? Was { get; set; }
 
 		[JsonPropertyName("of")]
-		public string? Of { get; init; }
+		public string? Of { get; set; }
 
 		[JsonPropertyName("better")]
-		public string? Better { get; init; }
+		public string? Better { get; set; }
 	}
 
 	public sealed record Row
 	{
 		[JsonPropertyName("text")]
-		public required string Text { get; init; }
+		public string Text { get; set; }
 
 		[JsonPropertyName("detail")]
-		public string? Detail { get; init; }
+		public string? Detail { get; set; }
 	}
 
 	public sealed record DoneRow
 	{
 		[JsonPropertyName("did")]
-		public required string Did { get; init; }
+		public string Did { get; set; }
 
 		[JsonPropertyName("what")]
-		public string? What { get; init; }
+		public string? What { get; set; }
 
 		[JsonPropertyName("link")]
-		public string? Link { get; init; }
+		public string? Link { get; set; }
 	}
 
 	public sealed record Draft
 	{
 		[JsonPropertyName("text")]
-		public required string Text { get; init; }
+		public string Text { get; set; }
 
 		[JsonPropertyName("to")]
-		public string? To { get; init; }
+		public string? To { get; set; }
 	}
 
 	public sealed record Choice
 	{
 		[JsonPropertyName("answer")]
-		public string? Answer { get; init; }
+		public string? Answer { get; set; }
 
 		[JsonPropertyName("detail")]
-		public string? Detail { get; init; }
+		public string? Detail { get; set; }
 
 		[JsonPropertyName("file")]
-		public string? File { get; init; }
+		public string? File { get; set; }
 
 		[JsonIgnore]
 		public string Reply
@@ -93,10 +93,10 @@ public sealed record ClickyAnswer
 	public sealed record NextStep
 	{
 		[JsonPropertyName("label")]
-		public required string Label { get; init; }
+		public string Label { get; set; }
 
 		[JsonPropertyName("open")]
-		public required string Open { get; init; }
+		public string Open { get; set; }
 	}
 
 	public enum NumbersLookKind
@@ -117,34 +117,34 @@ public sealed record ClickyAnswer
 	}
 
 	[JsonPropertyName("line")]
-	public required string Line { get; init; }
+	public string Line { get; set; }
 
 	[JsonPropertyName("numbers")]
-	public IReadOnlyList<Number>? Numbers { get; init; }
+	public IReadOnlyList<Number>? Numbers { get; set; }
 
 	[JsonPropertyName("list")]
-	public IReadOnlyList<Row>? List { get; init; }
+	public IReadOnlyList<Row>? List { get; set; }
 
 	[JsonPropertyName("ranked")]
-	public bool? Ranked { get; init; }
+	public bool? Ranked { get; set; }
 
 	[JsonPropertyName("done")]
-	public IReadOnlyList<DoneRow>? Done { get; init; }
+	public IReadOnlyList<DoneRow>? Done { get; set; }
 
 	[JsonPropertyName("draft")]
-	public Draft? DraftText { get; init; }
+	public Draft? DraftText { get; set; }
 
 	[JsonPropertyName("ask")]
-	public IReadOnlyList<Choice>? Ask { get; init; }
+	public IReadOnlyList<Choice>? Ask { get; set; }
 
 	[JsonPropertyName("note")]
-	public string? Note { get; init; }
+	public string? Note { get; set; }
 
 	[JsonPropertyName("next")]
-	public NextStep? Next { get; init; }
+	public NextStep? Next { get; set; }
 
 	[JsonPropertyName("quiet")]
-	public bool? Quiet { get; init; }
+	public bool? Quiet { get; set; }
 
 	[JsonIgnore]
 	public NumbersLookKind? NumbersLook

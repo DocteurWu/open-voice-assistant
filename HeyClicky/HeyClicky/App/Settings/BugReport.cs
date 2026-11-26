@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using HeyClicky.App.Billing;
 using HeyClicky.Core.Settings;
 using HeyClicky.Core.Telemetry;
 using HeyClicky.Core.Worker;
@@ -27,7 +28,15 @@ public static class BugReport
 	public static string Run(SettingsHost host)
 	{
 		string text = "clicky-" + Guid.NewGuid().ToString().ToLowerInvariant();
-		string text2 = host.Billing?.State.ReportPlanLabel ?? "unknown";
+		string text2;
+		if ((object)host.Billing?.State.Plan == null)
+		{
+			text2 = "unknown";
+		}
+		else
+		{
+			text2 = (host.Billing.State.IsUnlimited ? "pro" : "free");
+		}
 		string text3 = null;
 		try
 		{
@@ -66,13 +75,13 @@ public static class BugReport
 		handler4.AppendFormatted(GetSystemMetrics(80));
 		handler4.AppendLiteral("\n");
 		StringBuilder stringBuilder5 = stringBuilder4.Append(ref handler4);
-		string text4 = host.Billing?.State.PaidPlanName;
-		StringBuilder stringBuilder6 = stringBuilder5.Append((text4 != null) ? ("Plan: " + text4 + "\n") : "");
+		BillingUi? billing = host.Billing;
+		StringBuilder stringBuilder6 = stringBuilder5.Append((billing != null && billing.State.IsUnlimited) ? "Plan: HeyClicky Pro\n" : "");
 		StringBuilder.AppendInterpolatedStringHandler handler5 = new StringBuilder.AppendInterpolatedStringHandler(11, 1, stringBuilder6);
 		handler5.AppendLiteral("Report ID: ");
 		handler5.AppendFormatted(text);
-		string stringToEscape = stringBuilder6.Append(ref handler5).Append((text3 == null || isEnabled) ? "" : ("\nDiagnostics: please attach " + Path.GetFileName(text3))).ToString();
-		string url = "https://mail.google.com/mail/?view=cm&fs=1&to=hi%40heyclicky.com&su=" + Uri.EscapeDataString("hey clicky") + "&body=" + Uri.EscapeDataString(stringToEscape);
+		string stringToEscape = stringBuilder6.Append(ref handler5).Append(((text3 == null) | isEnabled) ? "" : ("\nDiagnostics: please attach " + Path.GetFileName(text3))).ToString();
+		string url = "https://mail.google.com/mail/?view=cm&fs=1&su=" + Uri.EscapeDataString("hey clicky") + "&body=" + Uri.EscapeDataString(stringToEscape);
 		host.OpenUrl(url);
 		host.App?.FoldNotchForOpenedLink();
 		ClickyAnalytics.TrackBugReportSubmitted(text);
@@ -137,7 +146,7 @@ public static class BugReport
 				["signed_in"] = host.IsSignedIn,
 				["running_agent_task_count"] = host.Services.Agents?.Tasks.Count
 			};
-			Task.Run(delegate
+			Task.Run(() =>
 			{
 				try
 				{
@@ -148,11 +157,11 @@ public static class BugReport
 					{
 						WriteIndented = true
 					})), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-					CrashReporter.Current.CaptureMessage("User Bug Report", CrashReportLevel.Info, new global::_003C_003Ez__ReadOnlySingleElementList<string>("user-bug-report"), new Dictionary<string, string>
+					CrashReporter.Current.CaptureMessage("User Bug Report", CrashReportLevel.Info, new _003C_003Ez__ReadOnlySingleElementList<string>("user-bug-report"), new Dictionary<string, string>
 					{
 						["report_id"] = id,
 						["plan"] = plan
-					}, "clicky_state", context, new global::_003C_003Ez__ReadOnlyArray<string>(new string[2] { text, text2 }));
+					}, "clicky_state", context, new _003C_003Ez__ReadOnlyArray<string>(new string[2] { text, text2 }));
 					Log.Info("bugreport", $"report {id} sent to Sentry with {new FileInfo(text).Length / 1024} KB of logs and the state snapshot");
 				}
 				catch (Exception ex2)
@@ -169,7 +178,7 @@ public static class BugReport
 
 	private static string RecentLogText()
 	{
-		List<FileInfo> list = (from f in Directory.Exists(Log.Directory) ? ((IEnumerable<string>)Directory.GetFiles(Log.Directory, "*.log")) : ((IEnumerable<string>)Array.Empty<string>())
+		List<FileInfo> list = (from f in Directory.Exists(Log.Directory) ? Directory.GetFiles(Log.Directory, "*.log") : Array.Empty<string>()
 			select new FileInfo(f) into f
 			where DateTime.Now - f.LastWriteTime <= TimeSpan.FromDays(2)
 			orderby f.LastWriteTime descending

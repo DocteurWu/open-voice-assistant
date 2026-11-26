@@ -7,7 +7,9 @@ public static class AppPaths
 {
 	private static readonly string? overrideRoot = Clean(Environment.GetEnvironmentVariable("HEYCLICKY_DATA_DIR"));
 
-	public static string Root { get; } = overrideRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HeyClicky");
+	// HeyClicky: not under AppData, which Windows redirects per caller for processes started from a
+	// packaged app (Claude desktop): the shortcut and such a process would each see different data.
+	public static string Root { get; } = overrideRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".heyclicky");
 
 	public static string DocumentsRoot { get; }
 

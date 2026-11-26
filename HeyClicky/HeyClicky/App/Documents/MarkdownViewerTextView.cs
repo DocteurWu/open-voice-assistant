@@ -65,9 +65,9 @@ public sealed class MarkdownViewerTextView : Grid
 
 	private sealed class Para
 	{
-		public required Paragraph P;
+		public Paragraph P;
 
-		public required List<Box> Boxes;
+		public List<Box> Boxes;
 
 		public double SpacingBefore;
 

@@ -5,17 +5,17 @@ namespace HeyClicky.Drawing.Painter;
 
 internal sealed class PenMask
 {
-	public required CompositionPathGeometry Geometry;
+	public CompositionPathGeometry Geometry;
 
-	public required ShapeVisual MaskVisual;
+	public ShapeVisual MaskVisual;
 
-	public required ContainerVisual MaskHolder;
+	public ContainerVisual MaskHolder;
 
-	public required SpriteVisual Sprite;
+	public SpriteVisual Sprite;
 
-	public required CompositionVisualSurface MaskSurface;
+	public CompositionVisualSurface MaskSurface;
 
-	public required CompositionSurfaceBrush Source;
+	public CompositionSurfaceBrush Source;
 
 	public CompositionDrawingSurface? Ink;
 
@@ -25,7 +25,7 @@ internal sealed class PenMask
 
 	public CompositionVisualSurface? ContentSurface;
 
-	public required CompositionMaskBrush Brush;
+	public CompositionMaskBrush Brush;
 
 	public Vector2 PixelOrigin;
 

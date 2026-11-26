@@ -19,13 +19,13 @@ public sealed class ScreenCaptureService : IScreenCaptureService, IDisposable
 {
 	private sealed class PendingEncode
 	{
-		public required DisplayInfo Display;
+		public DisplayInfo Display;
 
-		public required byte[] Pixels;
+		public byte[] Pixels;
 
-		public required int Width;
+		public int Width;
 
-		public required int Height;
+		public int Height;
 	}
 
 	private readonly object topologyGate = new object();

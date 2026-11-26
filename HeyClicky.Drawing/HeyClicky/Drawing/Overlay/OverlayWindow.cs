@@ -155,7 +155,7 @@ internal sealed class OverlayWindow : IDisposable
 				break;
 			}
 			int windowTextW = GetWindowTextW(window2, array, array.Length);
-			if (windowTextW != title.Length || !title.SequenceEqual(array.AsSpan(0, windowTextW)))
+			if (windowTextW != title.Length || !title.AsSpan().SequenceEqual(array.AsSpan(0, windowTextW)))
 			{
 				break;
 			}

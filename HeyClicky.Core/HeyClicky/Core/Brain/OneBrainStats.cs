@@ -10,56 +10,56 @@ public sealed class OneBrainStats
 {
 	public sealed record Session
 	{
-		public string Id { get; init; } = "";
+		public string Id { get; set; } = "";
 
-		public DateTimeOffset? StartedAt { get; init; }
+		public DateTimeOffset? StartedAt { get; set; }
 
-		public DateTimeOffset? LastTurnAt { get; init; }
+		public DateTimeOffset? LastTurnAt { get; set; }
 
-		public int ThreadItems { get; init; }
+		public int ThreadItems { get; set; }
 
-		public int ScreenshotsInThread { get; init; }
+		public int ScreenshotsInThread { get; set; }
 
-		public int LastInputTokens { get; init; }
+		public int LastInputTokens { get; set; }
 
-		public int BaselineInputTokens { get; init; }
+		public int BaselineInputTokens { get; set; }
 
-		public int NextCompactionCheckInputTokens { get; init; }
+		public int NextCompactionCheckInputTokens { get; set; }
 
-		public bool IsCompacting { get; init; }
+		public bool IsCompacting { get; set; }
 
-		public int TurnCount { get; init; }
+		public int TurnCount { get; set; }
 	}
 
 	public sealed record Turn
 	{
-		public string Kind { get; init; } = "";
+		public string Kind { get; set; } = "";
 
-		public string Model { get; init; } = "";
+		public string Model { get; set; } = "";
 
-		public DateTimeOffset? KeyUpAt { get; init; }
+		public DateTimeOffset? KeyUpAt { get; set; }
 
-		public DateTimeOffset? SentAt { get; init; }
+		public DateTimeOffset? SentAt { get; set; }
 
-		public int? FirstTokenMilliseconds { get; init; }
+		public int? FirstTokenMilliseconds { get; set; }
 
-		public DateTimeOffset? FirstHeardAt { get; init; }
+		public DateTimeOffset? FirstHeardAt { get; set; }
 
-		public int Rounds { get; init; }
+		public int Rounds { get; set; }
 
-		public int Input { get; init; }
+		public int Input { get; set; }
 
-		public int Cached { get; init; }
+		public int Cached { get; set; }
 
-		public int Wrote { get; init; }
+		public int Wrote { get; set; }
 
-		public int Output { get; init; }
+		public int Output { get; set; }
 
-		public int Reasoning { get; init; }
+		public int Reasoning { get; set; }
 
-		public double Cost { get; init; }
+		public double Cost { get; set; }
 
-		public double? IdleMinutesBefore { get; init; }
+		public double? IdleMinutesBefore { get; set; }
 	}
 
 	public sealed record Event(DateTimeOffset At, string Text);

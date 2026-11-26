@@ -13,7 +13,7 @@ public static class ClickyInkPagination
 {
 	public sealed record PartsInfo(int Count, IReadOnlyDictionary<string, int> PartOf, double Scale = 1.0)
 	{
-		public IReadOnlyDictionary<string, int> ItemPartOf { get; init; } = new Dictionary<string, int>();
+		public IReadOnlyDictionary<string, int> ItemPartOf { get; set; } = new Dictionary<string, int>();
 	}
 
 	private static readonly HashSet<ClickyInkDocument.Kind> SplittableKinds = new HashSet<ClickyInkDocument.Kind>

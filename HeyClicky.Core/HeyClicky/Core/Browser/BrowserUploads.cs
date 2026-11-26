@@ -9,11 +9,11 @@ namespace HeyClicky.Core.Browser;
 
 public static class BrowserUploads
 {
-	public static readonly string[] RefusedFolders = new string[26]
+	public static readonly string[] RefusedFolders = new string[]
 	{
 		".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker", ".config\\gcloud", ".config\\gh", ".codex", "AppData\\Roaming\\Microsoft\\Credentials",
 		"AppData\\Local\\Microsoft\\Credentials", "AppData\\Local\\Microsoft\\Vault", "AppData\\Roaming\\Microsoft\\Vault", "AppData\\Roaming\\Microsoft\\Protect", "AppData\\Roaming\\Microsoft\\Crypto", "AppData\\Local\\Microsoft\\Windows\\INetCookies", "AppData\\Local\\Google", "AppData\\Local\\Chromium", "AppData\\Local\\BraveSoftware", "AppData\\Local\\Microsoft\\Edge",
-		"AppData\\Local\\Vivaldi", "AppData\\Local\\Packages\\TheBrowserCompany.Arc", "AppData\\Roaming\\Mozilla", "AppData\\Local\\Mozilla", "AppData\\Local\\HeyClicky", "AppData\\Roaming\\HeyClicky"
+		"AppData\\Local\\Vivaldi", "AppData\\Local\\Packages\\TheBrowserCompany.Arc", "AppData\\Roaming\\Mozilla", "AppData\\Local\\Mozilla", "AppData\\Local\\HeyClicky", "AppData\\Local\\HeyClicky", "AppData\\Roaming\\HeyClicky", "AppData\\Roaming\\HeyClicky"
 	};
 
 	public static readonly string[] AllowedInsideRefused = new string[2] { "AppData\\Local\\HeyClicky\\Clickys", "AppData\\Local\\HeyClicky\\projects" };

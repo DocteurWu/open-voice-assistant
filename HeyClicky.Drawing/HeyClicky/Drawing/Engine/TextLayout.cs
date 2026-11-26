@@ -8,15 +8,15 @@ internal sealed class TextLayout
 {
 	public readonly record struct Line(double OriginX, double OriginY, TextShaper.ShapedLine Shaped);
 
-	public required List<Line> Lines { get; init; }
+	public List<Line> Lines { get; set; }
 
-	public required (double X, double Y, double Width, double Height) Box { get; init; }
+	public (double X, double Y, double Width, double Height) Box { get; set; }
 
-	public required TextShaper.Font Font { get; init; }
+	public TextShaper.Font Font { get; set; }
 
-	public required double Size { get; init; }
+	public double Size { get; set; }
 
-	public required double SyntheticBoldStrokeWidth { get; init; }
+	public double SyntheticBoldStrokeWidth { get; set; }
 
 	public static TextLayout Make(TextShaper shaper, JsonElement description)
 	{

@@ -4,41 +4,41 @@ namespace HeyClicky.Agents;
 
 public sealed record AgentLaunchRequest
 {
-	public required string Prompt { get; init; }
+	public string Prompt { get; set; }
 
-	public string? DisplayPrompt { get; init; }
+	public string? DisplayPrompt { get; set; }
 
-	public IReadOnlyList<byte[]>? ImagesJpeg { get; init; }
+	public IReadOnlyList<byte[]>? ImagesJpeg { get; set; }
 
-	public IReadOnlyList<string>? AttachedFilePaths { get; init; }
+	public IReadOnlyList<string>? AttachedFilePaths { get; set; }
 
-	public string? ClickySlug { get; init; }
+	public string? ClickySlug { get; set; }
 
-	public string? JobId { get; init; }
+	public string? JobId { get; set; }
 
-	public string? TargetThreadId { get; init; }
+	public string? TargetThreadId { get; set; }
 
-	public bool IsHudFollowUp { get; init; }
+	public bool IsHudFollowUp { get; set; }
 
-	public bool StartsNewJobConversation { get; init; }
+	public bool StartsNewJobConversation { get; set; }
 
-	public string? NewClickyName { get; init; }
+	public string? NewClickyName { get; set; }
 
-	public string NewClickyRole { get; init; } = "Helper";
+	public string NewClickyRole { get; set; } = "Helper";
 
-	public string? NewClickyOneLiner { get; init; }
+	public string? NewClickyOneLiner { get; set; }
 
-	public string? LaunchContext { get; init; }
+	public string? LaunchContext { get; set; }
 
-	public string LaunchSource { get; init; } = "voice";
+	public string LaunchSource { get; set; } = "voice";
 
-	public string UsageContext { get; init; } = "companion";
+	public string UsageContext { get; set; } = "companion";
 
-	public bool IsGeneratedTaskBrief { get; init; }
+	public bool IsGeneratedTaskBrief { get; set; }
 
-	public IReadOnlyList<(string User, string Assistant)>? PriorCompanionTurns { get; init; }
+	public IReadOnlyList<(string User, string Assistant)>? PriorCompanionTurns { get; set; }
 
-	public bool AutoApproveExtraUsage { get; init; }
+	public bool AutoApproveExtraUsage { get; set; }
 
-	public long? ProactiveSuggestionId { get; init; }
+	public long? ProactiveSuggestionId { get; set; }
 }

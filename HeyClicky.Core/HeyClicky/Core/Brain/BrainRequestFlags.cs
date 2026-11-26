@@ -4,7 +4,7 @@ namespace HeyClicky.Core.Brain;
 
 public sealed record BrainRequestFlags(bool JobsWorld, bool SavesDrawings, bool Drive)
 {
-	public bool FiguresFloat { get; init; }
+	public bool FiguresFloat { get; set; }
 
 	public static readonly BrainRequestFlags None = new BrainRequestFlags(JobsWorld: false, SavesDrawings: false, Drive: false);
 

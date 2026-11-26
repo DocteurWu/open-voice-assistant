@@ -34,11 +34,11 @@ public sealed class NotchView : INotchHost
 {
 	private sealed class Frame
 	{
-		public required NotchSurface Surface;
+		public NotchSurface Surface;
 
-		public required Grid Root;
+		public Grid Root;
 
-		public required Border Padded;
+		public Border Padded;
 
 		public double W;
 

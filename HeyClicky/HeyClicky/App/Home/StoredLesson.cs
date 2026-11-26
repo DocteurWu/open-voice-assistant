@@ -53,9 +53,9 @@ public sealed class StoredLesson
 		public bool HasNarration { get; set; }
 	}
 
-	public required string Folder { get; init; }
+	public string Folder { get; set; }
 
-	public required Meta Data { get; init; }
+	public Meta Data { get; set; }
 
 	public string ProgramPath => Path.Combine(Folder, "program.js");
 

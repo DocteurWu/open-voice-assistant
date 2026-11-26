@@ -4,29 +4,29 @@ namespace HeyClicky.Core.Proactive;
 
 public sealed record ProactiveSuggestionCard
 {
-	public Guid Id { get; init; } = Guid.NewGuid();
+	public Guid Id { get; set; } = Guid.NewGuid();
 
-	public required string Title { get; init; }
+	public string Title { get; set; }
 
-	public required string Description { get; init; }
+	public string Description { get; set; }
 
-	public required string AgentPrompt { get; init; }
+	public string AgentPrompt { get; set; }
 
-	public ProactiveCheckReason CheckReason { get; init; }
+	public ProactiveCheckReason CheckReason { get; set; }
 
-	public int? ServerSuggestionId { get; init; }
+	public int? ServerSuggestionId { get; set; }
 
-	public string? ClickySlug { get; init; }
+	public string? ClickySlug { get; set; }
 
-	public ProactiveNewClicky? NewClicky { get; init; }
+	public ProactiveNewClicky? NewClicky { get; set; }
 
-	public ProactiveRoutine? Routine { get; init; }
+	public ProactiveRoutine? Routine { get; set; }
 
-	public string? IntegrationName { get; init; }
+	public string? IntegrationName { get; set; }
 
-	public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.Now;
+	public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.Now;
 
-	public DateTimeOffset? ViewedAt { get; init; }
+	public DateTimeOffset? ViewedAt { get; set; }
 
 	public DateTimeOffset? ExpiresAt => CheckReason switch
 	{

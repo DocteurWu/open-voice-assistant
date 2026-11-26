@@ -35,9 +35,9 @@ public sealed class Scene3D
 
 	private sealed class Motion
 	{
-		public required Node3D Node;
+		public Node3D Node;
 
-		public required string Kind;
+		public string Kind;
 
 		public Vector3 Axis;
 
@@ -87,9 +87,9 @@ public sealed class Scene3D
 
 	private sealed class Label
 	{
-		public required string Id;
+		public string Id;
 
-		public required string Text;
+		public string Text;
 
 		public Vector3 Point;
 

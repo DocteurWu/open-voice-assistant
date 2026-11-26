@@ -42,15 +42,15 @@ public sealed class ThreeStage : IDisposable
 
 	private sealed class StageLabel
 	{
-		public required string Id;
+		public string Id;
 
-		public required string Text;
+		public string Text;
 
 		public double Size;
 
 		public double OneLineWidth;
 
-		public required string[] OneLine;
+		public string[] OneLine;
 
 		public string[]? TwoLines;
 

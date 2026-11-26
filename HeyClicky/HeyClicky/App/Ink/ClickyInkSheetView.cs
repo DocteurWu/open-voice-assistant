@@ -179,25 +179,33 @@ public sealed class ClickyInkSheetView : Panel, IClickyInkClocked
 			HashSet<string> shownKeys = new HashSet<string>();
 			foreach (Row item2 in list2)
 			{
-				bool num4 = PlaceIDs(item2).Any(hashSet.Contains);
-				double num5 = (num4 ? clock : (((object)table != null) ? RowClock(item2, table, clickyInkStyle) : clock));
-				ClickyInkSheetRowKind kind = ((!item2.PageSettledAt.HasValue) ? item2.Kind.Resolved(num5, clock) : item2.Kind);
-				double penClock = (num4 ? clock : 0.0);
-				FrameworkElement item;
-				if (num5 != clock)
+				bool flag = PlaceIDs(item2).Any(hashSet.Contains);
+				double num4;
+				if (flag)
 				{
-					string text = RowKey(item2, num5, penClock, clickyInkStyle, table);
+					num4 = clock;
+				}
+				else
+				{
+					num4 = (((object)table != null) ? RowClock(item2, table, clickyInkStyle) : clock);
+				}
+				ClickyInkSheetRowKind kind = ((!item2.PageSettledAt.HasValue) ? item2.Kind.Resolved(num4, clock) : item2.Kind);
+				double penClock = (flag ? clock : 0.0);
+				FrameworkElement item;
+				if (num4 != clock)
+				{
+					string text = RowKey(item2, num4, penClock, clickyInkStyle, table);
 					shownKeys.Add(text);
 					if (!keptRows.TryGetValue(text, out FrameworkElement value))
 					{
-						value = ClickyInkSheetRowView.Make(kind, num5, clickyInkStyle, paper, actions);
+						value = ClickyInkSheetRowView.Make(kind, num4, clickyInkStyle, paper, actions);
 						keptRows[text] = value;
 					}
 					item = value;
 				}
 				else
 				{
-					item = ClickyInkSheetRowView.Make(kind, num5, clickyInkStyle, paper, actions);
+					item = ClickyInkSheetRowView.Make(kind, num4, clickyInkStyle, paper, actions);
 				}
 				list3.Add(item);
 				infos.Add(item2.Info);
@@ -230,23 +238,23 @@ public sealed class ClickyInkSheetView : Panel, IClickyInkClocked
 	{
 		for (int i = 0; i < wanted.Count; i++)
 		{
-			if (i >= base.Children.Count || (object)base.Children[i] != wanted[i])
+			if (i >= Children.Count || (object)Children[i] != wanted[i])
 			{
-				int num = base.Children.IndexOf(wanted[i]);
+				int num = Children.IndexOf(wanted[i]);
 				if (num >= 0)
 				{
-					base.Children.RemoveAt(num);
+					Children.RemoveAt(num);
 				}
 				else if (wanted[i] is FrameworkElement { Parent: Panel parent } && parent != this)
 				{
 					parent.Children.Remove(wanted[i]);
 				}
-				base.Children.Insert(Math.Min(i, base.Children.Count), wanted[i]);
+				Children.Insert(Math.Min(i, Children.Count), wanted[i]);
 			}
 		}
-		while (base.Children.Count > wanted.Count)
+		while (Children.Count > wanted.Count)
 		{
-			base.Children.RemoveAt(base.Children.Count - 1);
+			Children.RemoveAt(Children.Count - 1);
 		}
 	}
 
@@ -257,14 +265,14 @@ public sealed class ClickyInkSheetView : Panel, IClickyInkClocked
 		{
 			double valueOrDefault = num.GetValueOrDefault();
 			double sheetWidth = SheetWidth;
-			base.Clip = new RectangleGeometry
+			Clip = new RectangleGeometry
 			{
 				Rect = new Rect(-40.0, 0.0, sheetWidth + 80.0, valueOrDefault)
 			};
 		}
 		else
 		{
-			base.Clip = null;
+			Clip = null;
 		}
 	}
 
@@ -357,13 +365,13 @@ public sealed class ClickyInkSheetView : Panel, IClickyInkClocked
 		ClickyInkLiveNote.Words title = note.Title;
 		if ((object)title != null && !isEmbedded)
 		{
-			list.Add(new Row("title", new ClickyInkSheetRowKind.Title(title), new ClickyInkSheetRowInfo.Row(new global::_003C_003Ez__ReadOnlySingleElementList<string>("title"), itemFractions)));
+			list.Add(new Row("title", new ClickyInkSheetRowKind.Title(title), new ClickyInkSheetRowInfo.Row(new _003C_003Ez__ReadOnlySingleElementList<string>("title"), itemFractions)));
 		}
 		bool flag = false;
 		for (int i = 0; i < note.Pages.Count; i++)
 		{
 			ClickyInkLiveNote.Page page = note.Pages[i];
-			if (isWindowPreview && flag)
+			if (isWindowPreview & flag)
 			{
 				break;
 			}
@@ -381,7 +389,7 @@ public sealed class ClickyInkSheetView : Panel, IClickyInkClocked
 			List<ClickyInkGroup> list3 = list2;
 			double num = page.Name.StartsAt ?? page.LandsAt;
 			bool flag2 = page.Blocks.Any((ClickyInkLiveNote.Block b) => b.LandsAt > clock && !b.VanishesAt.HasValue);
-			if (list3.Count == 0 && !(clock >= num && flag2))
+			if (list3.Count == 0 && !((clock >= num) & flag2))
 			{
 				continue;
 			}
@@ -390,7 +398,7 @@ public sealed class ClickyInkSheetView : Panel, IClickyInkClocked
 			{
 				bool flag3 = page.Blocks.Count > 0 && page.Blocks.All((ClickyInkLiveNote.Block b) => b.VanishesAt.HasValue);
 				double landsAt = Math.Min(num, (list3.Count == 0) ? num : list3.Min((ClickyInkGroup g) => g.LandsAt));
-				list.Add(new Row(ClickyInkLiveNote.PageFocusID(page.Id), new ClickyInkSheetRowKind.PageName(i, page.Id, page.Name, landsAt, flag3 ? new double?(page.Blocks.Max((ClickyInkLiveNote.Block b) => b.VanishesAt.Value)) : ((double?)null)), new ClickyInkSheetRowInfo.Row(new global::_003C_003Ez__ReadOnlySingleElementList<string>(ClickyInkLiveNote.PageFocusID(page.Id)), itemFractions)));
+				list.Add(new Row(ClickyInkLiveNote.PageFocusID(page.Id), new ClickyInkSheetRowKind.PageName(i, page.Id, page.Name, landsAt, flag3 ? new double?(page.Blocks.Max((ClickyInkLiveNote.Block b) => b.VanishesAt.Value)) : ((double?)null)), new ClickyInkSheetRowInfo.Row(new _003C_003Ez__ReadOnlySingleElementList<string>(ClickyInkLiveNote.PageFocusID(page.Id)), itemFractions)));
 			}
 			foreach (ClickyInkGroup item in isGlancePreview ? list3.Where((ClickyInkGroup g) => GlanceKinds.Contains(g.Kind)).Take(2).ToList() : list3)
 			{
@@ -402,7 +410,7 @@ public sealed class ClickyInkSheetView : Panel, IClickyInkClocked
 				if (item.Blocks.Count == 1 && item.Blocks[0].Items.Count > 0)
 				{
 					List<ClickyInkLiveNote.Item> items = item.Blocks[0].Items;
-					List<double> list4 = items.Select(delegate(ClickyInkLiveNote.Item item)
+					List<double> list4 = items.Select((ClickyInkLiveNote.Item item) =>
 					{
 						double num5 = ClickyInkClock.EaseInOut(ClickyInkClock.Progress(clock, item.LandsAt, item.LandsAt + 0.4));
 						double? vanishesAt = item.VanishesAt;
@@ -497,9 +505,9 @@ public sealed class ClickyInkSheetView : Panel, IClickyInkClocked
 					List<Row> list2;
 					int index = (list2 = rows2).Count - 1;
 					List<Row> list3 = rows2;
-					Row row2 = list3[list3.Count - 1]._003CClone_003E_0024();
+					Row row2 = list3[list3.Count - 1] with { };
 					Row row3 = row2;
-					ClickyInkSheetRowInfo.Row row4 = row._003CClone_003E_0024();
+					ClickyInkSheetRowInfo.Row row4 = row with { };
 					ClickyInkSheetRowInfo.Row row5 = row4;
 					IReadOnlyList<string> collapsedBelow = row.CollapsedBelow;
 					List<string> list4 = pending;
@@ -513,8 +521,8 @@ public sealed class ClickyInkSheetView : Panel, IClickyInkClocked
 					Span<string> span = CollectionsMarshal.AsSpan(list4);
 					span.CopyTo(new Span<string>(array).Slice(num2, span.Length));
 					num2 += span.Length;
-					row5.CollapsedBelow = new global::_003C_003Ez__ReadOnlyArray<string>(array);
-					row3.Info = row4;
+					row4 = row4 with { CollapsedBelow = new _003C_003Ez__ReadOnlyArray<string>(array) };
+					row2 = row2 with { Info = row4 };
 					list2[index] = row2;
 				}
 			}
@@ -531,9 +539,9 @@ public sealed class ClickyInkSheetView : Panel, IClickyInkClocked
 				{
 					List<Row> list5 = rows2;
 					int index2 = value;
-					Row row7 = rows2[value]._003CClone_003E_0024();
+					Row row7 = rows2[value] with { };
 					Row row8 = row7;
-					ClickyInkSheetRowInfo.Row row9 = row6._003CClone_003E_0024();
+					ClickyInkSheetRowInfo.Row row9 = row6 with { };
 					ClickyInkSheetRowInfo.Row row10 = row9;
 					IReadOnlyList<string> collapsedAbove = row6.CollapsedAbove;
 					List<string> list6 = pending;
@@ -547,8 +555,8 @@ public sealed class ClickyInkSheetView : Panel, IClickyInkClocked
 					Span<string> span2 = CollectionsMarshal.AsSpan(list6);
 					span2.CopyTo(new Span<string>(array2).Slice(num3, span2.Length));
 					num3 += span2.Length;
-					row10.CollapsedAbove = new global::_003C_003Ez__ReadOnlyArray<string>(array2);
-					row8.Info = row9;
+					row9 = row9 with { CollapsedAbove = new _003C_003Ez__ReadOnlyArray<string>(array2) };
+					row7 = row7 with { Info = row9 };
 					list5[index2] = row7;
 				}
 				pending = new List<string>();
@@ -594,12 +602,12 @@ public sealed class ClickyInkSheetView : Panel, IClickyInkClocked
 			}
 			else
 			{
-				readOnlyList = new global::_003C_003Ez__ReadOnlySingleElementList<string>(ClickyInkLiveNote.PageFocusID(pageName.PageID));
+				readOnlyList = new _003C_003Ez__ReadOnlySingleElementList<string>(ClickyInkLiveNote.PageFocusID(pageName.PageID));
 			}
 		}
 		else
 		{
-			readOnlyList = new global::_003C_003Ez__ReadOnlySingleElementList<string>("title");
+			readOnlyList = new _003C_003Ez__ReadOnlySingleElementList<string>("title");
 		}
 		double? pageSettledAt = row.PageSettledAt;
 		ClickyInkRowMotion.State state;
@@ -727,11 +735,11 @@ public sealed class ClickyInkSheetView : Panel, IClickyInkClocked
 			num3 = 0.0;
 		}
 		double num4 = num3;
-		for (int i = 0; i < base.Children.Count && i < infos.Count; i++)
+		for (int i = 0; i < Children.Count && i < infos.Count; i++)
 		{
 			if (infos[i] is ClickyInkSheetRowInfo.Background)
 			{
-				base.Children[i].Measure(new Size(sheetWidth, num + num4));
+				Children[i].Measure(new Size(sheetWidth, num + num4));
 			}
 		}
 		num2 = followsPenInHeight;
@@ -746,20 +754,20 @@ public sealed class ClickyInkSheetView : Panel, IClickyInkClocked
 	private List<double> StackHeights()
 	{
 		List<double> list = new List<double>(infos.Count);
-		for (int i = 0; i < base.Children.Count && i < infos.Count; i++)
+		for (int i = 0; i < Children.Count && i < infos.Count; i++)
 		{
 			ClickyInkSheetRowInfo clickyInkSheetRowInfo = infos[i];
 			if (!(clickyInkSheetRowInfo is ClickyInkSheetRowInfo.Background))
 			{
 				if (clickyInkSheetRowInfo is ClickyInkSheetRowInfo.Tail)
 				{
-					base.Children[i].Measure(new Size(ContentWidth, double.PositiveInfinity));
+					Children[i].Measure(new Size(ContentWidth, double.PositiveInfinity));
 					list.Add(0.0);
 				}
 				else
 				{
-					base.Children[i].Measure(new Size(ContentWidth, double.PositiveInfinity));
-					list.Add(base.Children[i].DesiredSize.Height);
+					Children[i].Measure(new Size(ContentWidth, double.PositiveInfinity));
+					list.Add(Children[i].DesiredSize.Height);
 				}
 			}
 			else
@@ -773,16 +781,16 @@ public sealed class ClickyInkSheetView : Panel, IClickyInkClocked
 	protected override Size ArrangeOverride(Size finalSize)
 	{
 		List<double> list = new List<double>(infos.Count);
-		for (int i = 0; i < base.Children.Count && i < infos.Count; i++)
+		for (int i = 0; i < Children.Count && i < infos.Count; i++)
 		{
-			list.Add((infos[i] is ClickyInkSheetRowInfo.Row) ? base.Children[i].DesiredSize.Height : 0.0);
+			list.Add((infos[i] is ClickyInkSheetRowInfo.Row) ? Children[i].DesiredSize.Height : 0.0);
 		}
 		double num = topInset + list.Sum() + bottomInset;
 		double num2 = 0.0;
 		double num3 = 0.0;
 		double? num4 = null;
 		double? num5 = followsPenInHeight;
-		bool flag = num5.HasValue;
+		bool hasValue = num5.HasValue;
 		num5 = cameraHeight;
 		if (num5.HasValue)
 		{
@@ -810,16 +818,16 @@ public sealed class ClickyInkSheetView : Panel, IClickyInkClocked
 				}
 				num6 += list[j];
 			}
-			double num7 = (flag ? windowMargin : 0.0);
+			double num7 = (hasValue ? windowMargin : 0.0);
 			num2 = ClickyInkSheetCamera.Offset(focus, dictionary, clock, valueOrDefault, Math.Max(0.0, num7 + num + num3 - valueOrDefault)) - num7;
 			num4 = ClickyInkSheetCamera.PenLine(focus, dictionary, clock);
 		}
-		double num8 = (flag ? num2 : 0.0);
+		double num8 = (hasValue ? num2 : 0.0);
 		double num9 = topInset - num8;
 		double sheetWidth = SheetWidth;
 		for (int k = 0; k < list.Count; k++)
 		{
-			UIElement uIElement = base.Children[k];
+			UIElement uIElement = Children[k];
 			ClickyInkSheetRowInfo clickyInkSheetRowInfo = infos[k];
 			if (!(clickyInkSheetRowInfo is ClickyInkSheetRowInfo.Background))
 			{
@@ -843,12 +851,12 @@ public sealed class ClickyInkSheetView : Panel, IClickyInkClocked
 		if (clickyInkPenAnchor != PenAnchor)
 		{
 			PenAnchor = clickyInkPenAnchor;
-			this.PenAnchorChanged?.Invoke(clickyInkPenAnchor);
+			PenAnchorChanged?.Invoke(clickyInkPenAnchor);
 		}
 		if (num10 != FollowOffset)
 		{
 			FollowOffset = num10;
-			this.FollowOffsetChanged?.Invoke(num10);
+			FollowOffsetChanged?.Invoke(num10);
 		}
 		return finalSize;
 	}

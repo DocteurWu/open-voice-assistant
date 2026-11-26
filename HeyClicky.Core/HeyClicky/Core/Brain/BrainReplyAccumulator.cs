@@ -32,11 +32,11 @@ public sealed class BrainReplyAccumulator : IBrainStreamSink
 
 	public string RawText => rawText.ToString();
 
-	public Action? OnFirstToken { get; init; }
+	public Action? OnFirstToken { get; set; }
 
-	public bool SpeechOnly { get; init; }
+	public bool SpeechOnly { get; set; }
 
-	public Action<string>? OnDriveLeaseId { get; init; }
+	public Action<string>? OnDriveLeaseId { get; set; }
 
 	public BrainReplyAccumulator(Action<string>? onCodeUpdate = null, Action<string>? onStatus = null, Action<BrainToolCall>? onToolCall = null, Func<long>? clockMilliseconds = null)
 	{

@@ -9,15 +9,15 @@ namespace HeyClicky.App.OneBrain;
 
 public sealed class ClickyTourJob
 {
-	public required string Title { get; init; }
+	public string Title { get; set; }
 
-	public required string Pitch { get; init; }
+	public string Pitch { get; set; }
 
-	public JsonObject? SpawnArguments { get; init; }
+	public JsonObject? SpawnArguments { get; set; }
 
-	public ProactiveSuggestionCard? PlannedCard { get; init; }
+	public ProactiveSuggestionCard? PlannedCard { get; set; }
 
-	public required TourPaperStock Paper { get; init; }
+	public TourPaperStock Paper { get; set; }
 
 	public string RailKey { get; } = "tour-job:" + Guid.NewGuid().ToString().ToUpperInvariant();
 
@@ -27,18 +27,18 @@ public sealed class ClickyTourJob
 		try
 		{
 			o = JsonNode.Parse(payload) as JsonObject;
-			string? Str(string key)
-			{
-				if (!(o[key] is JsonValue jsonValue) || !jsonValue.TryGetValue<string>(out string value2))
-				{
-					return null;
-				}
-				return value2;
-			}
 		}
 		catch (JsonException)
 		{
 			return null;
+		}
+		string? Str(string key)
+		{
+			if (!(o[key] is JsonValue jsonValue) || !jsonValue.TryGetValue<string>(out string value2))
+			{
+				return null;
+			}
+			return value2;
 		}
 		if (o == null)
 		{

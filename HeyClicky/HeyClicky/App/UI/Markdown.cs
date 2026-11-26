@@ -5,7 +5,6 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Text.RegularExpressions.Generated;
 using HeyClicky.App.Design;
-using HeyClicky.Contracts;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -21,27 +20,27 @@ public static class Markdown
 {
 	public sealed record Options(double FontSize, Color Text, Color Link, Color Secondary)
 	{
-		public double BlockSpacing { get; init; } = 10.0;
+		public double BlockSpacing { get; set; } = 10.0;
 
-		public double[] HeadingSizes { get; init; } = new double[4] { 20.0, 17.0, 15.0, 14.0 };
+		public double[] HeadingSizes { get; set; } = new double[4] { 20.0, 17.0, 15.0, 14.0 };
 
-		public double LineSpacing { get; init; }
+		public double LineSpacing { get; set; }
 
-		public double ListRowSpacing { get; init; } = 4.0;
+		public double ListRowSpacing { get; set; } = 4.0;
 
-		public double BulletIndent { get; init; }
+		public double BulletIndent { get; set; }
 
-		public double NumberIndent { get; init; }
+		public double NumberIndent { get; set; }
 
-		public Color CodeFill { get; init; } = DS.White(0.06);
+		public Color CodeFill { get; set; } = DS.White(0.06);
 
-		public Color CodeStroke { get; init; } = DS.White(0.08);
+		public Color CodeStroke { get; set; } = DS.White(0.08);
 
-		public Thickness CodePadding { get; init; } = new Thickness(10.0);
+		public Thickness CodePadding { get; set; } = new Thickness(10.0);
 
-		public bool CodeCopyButton { get; init; }
+		public bool CodeCopyButton { get; set; }
 
-		public FontWeight StrongWeight { get; init; } = FontWeights.SemiBold;
+		public FontWeight StrongWeight { get; set; } = FontWeights.SemiBold;
 	}
 
 	public static readonly Options NotchResponse = new Options(13.0, DS.Colors.TextPrimary, DS.Colors.Blue300, DS.White(0.55))
@@ -53,7 +52,7 @@ public static class Markdown
 
 	internal static void RaiseLinkOpened(XamlRoot? root, Uri uri)
 	{
-		Markdown.LinkOpened?.Invoke(root, uri);
+		LinkOpened?.Invoke(root, uri);
 	}
 
 	public static StackPanel Render(string source, Options o, out List<(string thumb, string link)> images)
@@ -218,7 +217,6 @@ public static class Markdown
 	{
 		TextBlock textBlock = new TextBlock
 		{
-			FlowDirection = FlowDirection.LeftToRight,
 			Text = code,
 			FontFamily = DS.Fonts.Mono,
 			FontSize = 12.0,
@@ -251,7 +249,7 @@ public static class Markdown
 		{
 			return border;
 		}
-		Grid obj = new Grid
+		Grid grid = new Grid
 		{
 			Children = { (UIElement)border }
 		};
@@ -266,19 +264,19 @@ public static class Markdown
 		};
 		TextBlock glyph = Icons.Glyph("\ue8c8", 11.0, o.Secondary);
 		copy.Children.Add(glyph);
-		copy.Click += delegate
+		copy.Click += () =>
 		{
 			DataPackage dataPackage = new DataPackage();
 			dataPackage.SetText(code);
 			Clipboard.SetContent(dataPackage);
 			glyph.Text = "\ue73e";
 		};
-		ToolTipService.SetToolTip(copy, Strings.Common.Copy);
-		obj.PointerEntered += delegate
+		ToolTipService.SetToolTip(copy, "Copy");
+		grid.PointerEntered += (object _, PointerRoutedEventArgs _) =>
 		{
 			copy.Opacity = 1.0;
 		};
-		obj.PointerExited += delegate(object _, PointerRoutedEventArgs e)
+		grid.PointerExited += (object _, PointerRoutedEventArgs e) =>
 		{
 			if (!PointerFrames.IsStale(e))
 			{
@@ -286,8 +284,8 @@ public static class Markdown
 				glyph.Text = "\ue8c8";
 			}
 		};
-		obj.Children.Add(copy);
-		return obj;
+		grid.Children.Add(copy);
+		return grid;
 	}
 
 	private static string[] Cells(string row)
@@ -413,9 +411,9 @@ public static class Markdown
 				if (Uri.TryCreate(item.Groups["lurl"].Value, UriKind.Absolute, out Uri uri))
 				{
 					hyperlink.NavigateUri = uri;
-					hyperlink.Click += delegate(Hyperlink s, HyperlinkClickEventArgs _)
+					hyperlink.Click += (Hyperlink s, HyperlinkClickEventArgs _) =>
 					{
-						Markdown.LinkOpened?.Invoke(s.XamlRoot, uri);
+						LinkOpened?.Invoke(s.XamlRoot, uri);
 					};
 				}
 				hyperlink.Inlines.Add(new Run
@@ -453,52 +451,45 @@ public static class Markdown
 		}
 	}
 
-	[GeneratedRegex("^(#{1,6})\\s+(.*)$")]
-	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.2218")]
+	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.404")]
 	private static Regex HeadingRegex()
 	{
-		return _003CRegexGenerator_g_003EF22FC3442AC5E4019D829E46656D354E5A091821F7E43602425AA67C175694FE5__HeadingRegex_1.Instance;
+		return _003CRegexGenerator_g_003EF28A2296322AA8157E781741CAF5411F71FD48521B596B17CD636AF2E2B4F490D__HeadingRegex_1.Instance;
 	}
 
-	[GeneratedRegex("^\\s*([-*_])(\\s*\\1){2,}\\s*$")]
-	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.2218")]
+	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.404")]
 	private static Regex RuleRegex()
 	{
-		return _003CRegexGenerator_g_003EF22FC3442AC5E4019D829E46656D354E5A091821F7E43602425AA67C175694FE5__RuleRegex_2.Instance;
+		return _003CRegexGenerator_g_003EF28A2296322AA8157E781741CAF5411F71FD48521B596B17CD636AF2E2B4F490D__RuleRegex_2.Instance;
 	}
 
-	[GeneratedRegex("^\\s*[-*]\\s+")]
-	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.2218")]
+	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.404")]
 	private static Regex BulletRegex()
 	{
-		return _003CRegexGenerator_g_003EF22FC3442AC5E4019D829E46656D354E5A091821F7E43602425AA67C175694FE5__BulletRegex_3.Instance;
+		return _003CRegexGenerator_g_003EF28A2296322AA8157E781741CAF5411F71FD48521B596B17CD636AF2E2B4F490D__BulletRegex_3.Instance;
 	}
 
-	[GeneratedRegex("^\\s*\\d+\\.\\s+")]
-	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.2218")]
+	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.404")]
 	private static Regex NumberRegex()
 	{
-		return _003CRegexGenerator_g_003EF22FC3442AC5E4019D829E46656D354E5A091821F7E43602425AA67C175694FE5__NumberRegex_4.Instance;
+		return _003CRegexGenerator_g_003EF28A2296322AA8157E781741CAF5411F71FD48521B596B17CD636AF2E2B4F490D__NumberRegex_4.Instance;
 	}
 
-	[GeneratedRegex("!\\[([^\\]]*)\\]\\(([^)]+)\\)")]
-	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.2218")]
+	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.404")]
 	private static Regex ImageRegex()
 	{
-		return _003CRegexGenerator_g_003EF22FC3442AC5E4019D829E46656D354E5A091821F7E43602425AA67C175694FE5__ImageRegex_5.Instance;
+		return _003CRegexGenerator_g_003EF28A2296322AA8157E781741CAF5411F71FD48521B596B17CD636AF2E2B4F490D__ImageRegex_5.Instance;
 	}
 
-	[GeneratedRegex("^\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)*\\|?$")]
-	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.2218")]
+	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.404")]
 	private static Regex TableRuleRegex()
 	{
-		return _003CRegexGenerator_g_003EF22FC3442AC5E4019D829E46656D354E5A091821F7E43602425AA67C175694FE5__TableRuleRegex_6.Instance;
+		return _003CRegexGenerator_g_003EF28A2296322AA8157E781741CAF5411F71FD48521B596B17CD636AF2E2B4F490D__TableRuleRegex_6.Instance;
 	}
 
-	[GeneratedRegex("\\*\\*(?<bold>[^*]+)\\*\\*|__(?<bold>[^_]+)__|\\*(?<ital>[^*\\s][^*]*)\\*|`(?<code>[^`]+)`|\\[(?<ltext>[^\\]]+)\\]\\((?<lurl>[^)\\s]+)\\)")]
-	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.2218")]
+	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.404")]
 	private static Regex InlineRegex()
 	{
-		return _003CRegexGenerator_g_003EF22FC3442AC5E4019D829E46656D354E5A091821F7E43602425AA67C175694FE5__InlineRegex_7.Instance;
+		return _003CRegexGenerator_g_003EF28A2296322AA8157E781741CAF5411F71FD48521B596B17CD636AF2E2B4F490D__InlineRegex_7.Instance;
 	}
 }

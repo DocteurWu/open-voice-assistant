@@ -21,3 +21,9 @@ auth.bin
 auth.localdev.bin
 *.token
 endpoints.local.json
+
+# HeyClicky server runtime data
+heyclicky/server/data/
+
+# API keys
+.env

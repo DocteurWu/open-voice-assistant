@@ -13,11 +13,11 @@ public sealed record ClickyInkEnvironment
 		}
 	}
 
-	public double ContentWidth { get; init; } = 378.0;
+	public double ContentWidth { get; set; } = 378.0;
 
-	public bool IsWindowPreview { get; init; }
+	public bool IsWindowPreview { get; set; }
 
-	public bool IsGlancePreview { get; init; }
+	public bool IsGlancePreview { get; set; }
 
 	public static ClickyInkEnvironment Current => current ?? Default;
 

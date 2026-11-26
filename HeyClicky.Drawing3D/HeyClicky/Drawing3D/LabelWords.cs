@@ -19,7 +19,7 @@ internal sealed class LabelWords : IDisposable
 {
 	private sealed class Face
 	{
-		public required IDWriteFontFace Native;
+		public IDWriteFontFace Native;
 
 		public float UnitsPerEm;
 
@@ -32,7 +32,7 @@ internal sealed class LabelWords : IDisposable
 
 	private sealed class ShapedGlyph
 	{
-		public required Face Face;
+		public Face Face;
 
 		public ushort Index;
 
@@ -59,7 +59,7 @@ internal sealed class LabelWords : IDisposable
 
 	private sealed class ShapedLine
 	{
-		public required ShapedGlyph[] Glyphs;
+		public ShapedGlyph[] Glyphs;
 
 		public float Advance;
 
@@ -165,11 +165,11 @@ internal sealed class LabelWords : IDisposable
 
 	private sealed class LayerRun
 	{
-		public required Face Face;
+		public Face Face;
 
-		public required ushort[] Glyph;
+		public ushort[] Glyph;
 
-		public required float[] Advance;
+		public float[] Advance;
 
 		public Vector2 Origin;
 
@@ -178,7 +178,7 @@ internal sealed class LabelWords : IDisposable
 
 	private sealed class Letter
 	{
-		public required ShapedGlyph Glyph;
+		public ShapedGlyph Glyph;
 
 		public float X;
 

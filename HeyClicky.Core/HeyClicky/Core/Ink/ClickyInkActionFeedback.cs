@@ -6,9 +6,9 @@ namespace HeyClicky.Core.Ink;
 
 public sealed record ClickyInkActionFeedback
 {
-	public ClickyInkSentAction? Pending { get; init; }
+	public ClickyInkSentAction? Pending { get; set; }
 
-	public IReadOnlyDictionary<string, ClickyInkSentAction> Answered { get; init; } = new Dictionary<string, ClickyInkSentAction>();
+	public IReadOnlyDictionary<string, ClickyInkSentAction> Answered { get; set; } = new Dictionary<string, ClickyInkSentAction>();
 
 	public bool IsLocked => (object)Pending != null;
 

@@ -58,7 +58,7 @@ public sealed class CompanionSession : ICompanionSession, IAsyncDisposable
 
 	internal sealed record TurnCapture(IReadOnlyList<ScreenCaptureFrame> Frames, IReadOnlyList<DisplayInfo> Displays, string? HighlightGesture, int CaptureMs, string? HighlightText = null)
 	{
-		public IReadOnlyList<ScreenCaptureFrame>? FramesWithoutInk { get; init; }
+		public IReadOnlyList<ScreenCaptureFrame>? FramesWithoutInk { get; set; }
 
 		public ScreenCaptureFrame WithoutUserInk(ScreenCaptureFrame frame)
 		{
@@ -80,15 +80,15 @@ public sealed class CompanionSession : ICompanionSession, IAsyncDisposable
 
 	internal sealed record TurnRequest(string? Words, string? Fact, bool Typed, bool AnswersInText, TurnCapture? Capture, (string? DisplayName, string? ProcessName) FrontApp, double? AudioSeconds, string Trigger, long StartedTicks, int TranscriptMs, int? WalkthroughStep = null)
 	{
-		public IReadOnlyList<string> AttachedFilePaths { get; init; } = Array.Empty<string>();
+		public IReadOnlyList<string> AttachedFilePaths { get; set; } = Array.Empty<string>();
 
-		public bool IsDrive { get; init; }
+		public bool IsDrive { get; set; }
 
-		public bool Screenless { get; init; }
+		public bool Screenless { get; set; }
 
-		public bool PointsOnly { get; init; }
+		public bool PointsOnly { get; set; }
 
-		public JsonObject? FlowBrief { get; init; }
+		public JsonObject? FlowBrief { get; set; }
 
 		public string? Flow
 		{
@@ -185,27 +185,27 @@ public sealed class CompanionSession : ICompanionSession, IAsyncDisposable
 
 	internal sealed record TurnBodyParts(List<JsonNode> Thread, List<JsonNode> TurnItems, string SessionId, string? TurnToken, string? UserLayer, string? UserLayerSignature, bool SendEnvironment, string? Words, string? Fact, string TimeLabel, string? FrontApp, string? FrontAppProcess, string? HighlightGesture, bool Typed, string LiveState, string ScreenshotBase64, ScreenCaptureFrame Screenshot, List<ScreenCaptureFrame> OtherScreens, string? StableNote, double? AudioSeconds, string Trigger, string? DrawingCode, string? DrawingOnScreen = null, int? WalkthroughStep = null, string? Flow = null, string? BrainModel = null, bool AppReads = false)
 	{
-		public bool OffersDrive { get; init; }
+		public bool OffersDrive { get; set; }
 
-		public bool IsDrive { get; init; }
+		public bool IsDrive { get; set; }
 
-		public JsonObject? DriveBillingFields { get; init; }
+		public JsonObject? DriveBillingFields { get; set; }
 
-		public PageContext? Page { get; init; }
+		public PageContext? Page { get; set; }
 
-		public bool PageAccessNoted { get; init; } = true;
+		public bool PageAccessNoted { get; set; } = true;
 
-		public IReadOnlyList<byte[]> AttachedImages { get; init; } = Array.Empty<byte[]>();
+		public IReadOnlyList<byte[]> AttachedImages { get; set; } = Array.Empty<byte[]>();
 
-		public BrainUserContext UserContext { get; init; } = BrainUserContext.Empty;
+		public BrainUserContext UserContext { get; set; } = BrainUserContext.Empty;
 
-		public string? HighlightText { get; init; }
+		public string? HighlightText { get; set; }
 
-		public JsonObject? FlowBrief { get; init; }
+		public JsonObject? FlowBrief { get; set; }
 
-		public bool Screenless { get; init; }
+		public bool Screenless { get; set; }
 
-		public BrainRequestFlags Flags { get; init; } = BrainRequestFlags.None;
+		public BrainRequestFlags Flags { get; set; } = BrainRequestFlags.None;
 	}
 
 	internal sealed class CanvasFeeder(CompanionSession owner, NarrationState narration, Func<bool> stillCurrent) : IProgramFeeder
@@ -3041,10 +3041,10 @@ public sealed class CompanionSession : ICompanionSession, IAsyncDisposable
 			writer.WriteBoolean("screenless", value: true);
 		}
 		writer.WriteBoolean("figure3d", value: true);
-		p.Flags with
+		(p.Flags with
 		{
 			Drive = ((p.Flags.Drive || p.OffersDrive) && !p.IsDrive)
-		}.Write(writer);
+		}).Write(writer);
 		if (p.IsDrive)
 		{
 			writer.WriteBoolean("takeover", value: true);

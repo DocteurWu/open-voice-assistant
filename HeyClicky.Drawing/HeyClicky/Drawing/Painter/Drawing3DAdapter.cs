@@ -17,11 +17,11 @@ internal sealed class Drawing3DAdapter
 {
 	private sealed class Figure
 	{
-		public required ThreeStage Stage;
+		public ThreeStage Stage;
 
-		public required Node Node;
+		public Node Node;
 
-		public required SpriteVisual Visual;
+		public SpriteVisual Visual;
 
 		public IFigureSurface? Surface;
 

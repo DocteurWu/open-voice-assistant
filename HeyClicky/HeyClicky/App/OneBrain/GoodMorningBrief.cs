@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -25,42 +24,25 @@ public sealed class GoodMorningBrief
 	public sealed record SavedResearch
 	{
 		[JsonPropertyName("userID")]
-		public required string UserId { get; init; }
+		public string UserId { get; set; }
 
 		[JsonPropertyName("savedAt")]
-		public required DateTimeOffset SavedAt { get; init; }
+		public DateTimeOffset SavedAt { get; set; }
 
 		[JsonPropertyName("jobID")]
-		public required string JobId { get; init; }
+		public string JobId { get; set; }
 
 		[JsonPropertyName("curatedEvidence")]
-		public required string CuratedEvidence { get; init; }
+		public string CuratedEvidence { get; set; }
 
 		[JsonPropertyName("headline")]
-		public string? Headline { get; init; }
+		public string? Headline { get; set; }
 
 		[JsonPropertyName("headlineLine")]
-		public string? HeadlineLine { get; init; }
+		public string? HeadlineLine { get; set; }
 
 		[JsonPropertyName("plateCards")]
-		public List<SavedCard>? PlateCards { get; init; }
-
-		[CompilerGenerated]
-		[SetsRequiredMembers]
-		private SavedResearch(SavedResearch original)
-		{
-			UserId = original.UserId;
-			SavedAt = original.SavedAt;
-			JobId = original.JobId;
-			CuratedEvidence = original.CuratedEvidence;
-			Headline = original.Headline;
-			HeadlineLine = original.HeadlineLine;
-			PlateCards = original.PlateCards;
-		}
-
-		public SavedResearch()
-		{
-		}
+		public List<SavedCard>? PlateCards { get; set; }
 	}
 
 	public sealed record SavedCard(string Title, string Description, string AgentPrompt, string? ClickySlug, int? RoutineEveryMinutes, string? RoutineTitle, string? IntegrationName);
@@ -146,7 +128,7 @@ public sealed class GoodMorningBrief
 				HeadlineLine = status.MorningHeadlineLine,
 				PlateCards = ((cards.Count == 0) ? null : cards.Select(Saved).ToList())
 			});
-			host.DispatcherQueue.TryEnqueue(delegate
+			host.DispatcherQueue.TryEnqueue(() =>
 			{
 				RefreshStatusFromDisk(userId);
 			});
@@ -255,7 +237,7 @@ public sealed class GoodMorningBrief
 				HasSavedResearch = false;
 				ResearchStatusLine = "No research saved yet.";
 			}
-			this.Changed?.Invoke();
+			Changed?.Invoke();
 		}
 	}
 
@@ -269,7 +251,7 @@ public sealed class GoodMorningBrief
 		if (userId == null)
 		{
 			ResearchStatusLine = "Sign in first.";
-			this.Changed?.Invoke();
+			Changed?.Invoke();
 			return;
 		}
 		ProactiveCoordinator proactive = host.Proactive;
@@ -279,22 +261,22 @@ public sealed class GoodMorningBrief
 		}
 		IsResearching = true;
 		ResearchStatusLine = "Reading your apps and the news… (a few minutes)";
-		this.Changed?.Invoke();
+		Changed?.Invoke();
 		DateTimeOffset started = DateTimeOffset.Now;
-		Task.Run(async delegate
+		Task.Run(async () =>
 		{
 			try
 			{
-				SavedResearch savedResearch = await RunResearchAsync(proactive, userId, started, delegate(string line)
+				SavedResearch savedResearch = await RunResearchAsync(proactive, userId, started, (string line) =>
 				{
-					host.DispatcherQueue.TryEnqueue(delegate
+					host.DispatcherQueue.TryEnqueue(() =>
 					{
 						ResearchStatusLine = line;
-						this.Changed?.Invoke();
+						Changed?.Invoke();
 					});
 				});
 				Save(savedResearch);
-				host.DispatcherQueue.TryEnqueue(delegate
+				host.DispatcherQueue.TryEnqueue(() =>
 				{
 					IsResearching = false;
 					RefreshStatusFromDisk(userId);
@@ -305,11 +287,11 @@ public sealed class GoodMorningBrief
 			{
 				Exception ex2 = ex;
 				Exception ex3 = ex2;
-				host.DispatcherQueue.TryEnqueue(delegate
+				host.DispatcherQueue.TryEnqueue(() =>
 				{
 					IsResearching = false;
 					ResearchStatusLine = "Research failed: " + ex3.Message;
-					this.Changed?.Invoke();
+					Changed?.Invoke();
 				});
 				Log.Warn("good morning", "research failed: " + ex3.Message);
 			}
@@ -372,7 +354,7 @@ public sealed class GoodMorningBrief
 		if ((object)savedResearch == null)
 		{
 			ResearchStatusLine = "Research first: nothing saved yet.";
-			this.Changed?.Invoke();
+			Changed?.Invoke();
 			ClickyTourJobCards.TrackFlowAction("play_skipped", isMorning: true, new JsonObject
 			{
 				["source"] = source,
@@ -458,9 +440,11 @@ public sealed class GoodMorningBrief
 			{
 				return new Evidence(Array.Empty<JsonObject>(), Array.Empty<(string, string)>());
 			}
-			List<JsonObject> findings = (jsonObject["findings"] as JsonArray)?.OfType<JsonObject>().ToList() ?? new List<JsonObject>();
+			JsonArray obj = jsonObject["findings"] as JsonArray;
+			List<JsonObject> findings = ((obj != null) ? obj.OfType<JsonObject>().ToList() : null) ?? new List<JsonObject>();
 			List<(string, string)> list = new List<(string, string)>();
-			foreach (JsonObject item in (jsonObject["summaries"] as JsonArray)?.OfType<JsonObject>() ?? Array.Empty<JsonObject>())
+			JsonArray obj2 = jsonObject["summaries"] as JsonArray;
+			foreach (JsonObject item in ((obj2 != null) ? obj2.OfType<JsonObject>() : null) ?? Array.Empty<JsonObject>())
 			{
 				if (item["source"] is JsonValue jsonValue && jsonValue.TryGetValue<string>(out string value) && item["summary"] is JsonValue jsonValue2 && jsonValue2.TryGetValue<string>(out string value2) && value2.Length > 0)
 				{
@@ -482,7 +466,7 @@ public sealed class GoodMorningBrief
 		{
 			return Array.Empty<string>();
 		}
-		return upcomingCalendarFetch.Events.Where((UpcomingCalendarEvent e) => e.StartsAt.LocalDateTime.Date == DateTime.Now.Date).Take(8).Select(delegate(UpcomingCalendarEvent e)
+		return upcomingCalendarFetch.Events.Where((UpcomingCalendarEvent e) => e.StartsAt.LocalDateTime.Date == DateTime.Now.Date).Take(8).Select((UpcomingCalendarEvent e) =>
 		{
 			string value = (e.IsAllDay ? "all day" : e.StartsAt.LocalDateTime.ToString("h:mm tt", CultureInfo.GetCultureInfo("en-US")));
 			string location = e.Location;

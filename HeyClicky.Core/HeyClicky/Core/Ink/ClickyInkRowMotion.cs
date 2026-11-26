@@ -17,7 +17,7 @@ public sealed record ClickyInkRowMotion
 
 	public sealed record Table(IReadOnlyDictionary<string, ClickyInkRowMotion> Places, ClickyInkRowMotion Switches, ClickyInkRowMotion RestingSwitches)
 	{
-		public string Key { get; init; } = "";
+		public string Key { get; set; } = "";
 	}
 
 	public IReadOnlyList<InkRange> Windows { get; }

@@ -171,7 +171,14 @@ internal sealed class NativeEngine : IDisposable
 			canvas = (ScriptObject)engine.Script.clickyCanvas;
 			drain = (ScriptObject)engine.Script.__drainRender;
 			fireTimer = (ScriptObject)engine.Script.__fireTimer;
-			Call("setPieces", File.ReadAllText(path2));
+			// HeyClicky's own pieces (bars, pie, flow, table...) run in the same scope, after Clicky's.
+			string pieces = File.ReadAllText(path2);
+			string ownPieces = Path.Combine(engineDirectory, "clicky-draw-heyclicky.js");
+			if (File.Exists(ownPieces))
+			{
+				pieces = pieces + "\n" + File.ReadAllText(ownPieces);
+			}
+			Call("setPieces", pieces);
 			object obj = engine.Evaluate("typeof ClickyDraw === 'object'");
 			bool flag = obj is bool && (bool)obj;
 			LoadMilliseconds = (DrawingThread.Now - now) * 1000.0;

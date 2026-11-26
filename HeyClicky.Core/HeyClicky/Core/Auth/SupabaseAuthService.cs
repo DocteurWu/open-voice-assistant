@@ -665,13 +665,39 @@ public sealed class SupabaseAuthService : IAuthService
 		}
 	}
 
+	private static StoredAuthSession LocalServerSession()
+	{
+		const string userId = "00000000-0000-4000-8000-00000000babe";
+		const string email = "louai@heyclicky.local";
+		long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+		string header = Base64Url("{\"alg\":\"HS256\",\"typ\":\"JWT\"}");
+		string payload = Base64Url($"{{\"sub\":\"{userId}\",\"email\":\"{email}\",\"role\":\"authenticated\",\"iat\":{now},\"exp\":{now + 2592000}}}");
+		return new StoredAuthSession
+		{
+			AccessToken = header + "." + payload + ".heyclicky",
+			RefreshToken = "heyclicky-refresh-" + Guid.NewGuid(),
+			UserId = userId,
+			Email = email
+		};
+		static string Base64Url(string text)
+		{
+			return Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(text)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+		}
+	}
+
 	private void RestoreSession()
 	{
 		StoredAuthSession storedAuthSession = store.Load();
 		if (storedAuthSession?.AccessToken == null || storedAuthSession.RefreshToken == null)
 		{
 			Log.Info("Auth", "No stored session found");
-			return;
+			if (!AppBundleConfiguration.IsLocalUrl(http.Endpoints.SupabaseUrl))
+			{
+				return;
+			}
+			// HeyClicky: the local server has one user and no passwords, so there is nothing to sign in to.
+			storedAuthSession = LocalServerSession();
+			store.Save(storedAuthSession);
 		}
 		Log.Info("Auth", "Found stored session, validating...");
 		JwtPayload.TryRead(storedAuthSession.AccessToken, out long _, out string subject, out string email);
