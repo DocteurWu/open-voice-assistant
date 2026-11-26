@@ -17,4 +17,3 @@ using System.Security.Permissions;
 [assembly: SupportedOSPlatform("Windows10.0.19041.0")]
 [assembly: AssemblyMetadata("Microsoft.Windows.CsWin32", "0.3.363+6f436ab751.RR")]
 [assembly: AssemblyVersion("1.1.7.0")]
-[module: RefSafetyRules(11)]

@@ -15,4 +15,3 @@ using System.Security.Permissions;
 [assembly: TargetPlatform("Windows10.0.22621.0")]
 [assembly: SupportedOSPlatform("Windows10.0.19041.0")]
 [assembly: AssemblyVersion("1.1.7.0")]
-[module: RefSafetyRules(11)]
