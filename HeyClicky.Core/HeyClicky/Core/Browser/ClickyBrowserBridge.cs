@@ -183,7 +183,7 @@ public sealed class ClickyBrowserBridge
 		}
 	}
 
-	public TimeSpan TidyReplyWait { get; init; } = BrowserTurnUsageTally.DefaultTidyWait;
+	public TimeSpan TidyReplyWait { get; set; } = BrowserTurnUsageTally.DefaultTidyWait;
 
 	public static ClickyBrowserBridge Shared => shared ?? (shared = new ClickyBrowserBridge());
 

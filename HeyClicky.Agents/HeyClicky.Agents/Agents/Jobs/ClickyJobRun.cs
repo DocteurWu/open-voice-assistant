@@ -6,17 +6,17 @@ namespace HeyClicky.Agents.Jobs;
 
 public sealed record ClickyJobRun
 {
-	public string? ThreadId { get; init; }
+	public string? ThreadId { get; set; }
 
-	public DateTimeOffset StartedAt { get; init; }
+	public DateTimeOffset StartedAt { get; set; }
 
-	public required string Ask { get; init; }
+	public required string Ask { get; set; }
 
-	public DateTimeOffset? FinishedAt { get; init; }
+	public DateTimeOffset? FinishedAt { get; set; }
 
-	public ClickyJobOutcome Outcome { get; init; }
+	public ClickyJobOutcome Outcome { get; set; }
 
-	public string? Summary { get; init; }
+	public string? Summary { get; set; }
 
 	[CompilerGenerated]
 	[SetsRequiredMembers]

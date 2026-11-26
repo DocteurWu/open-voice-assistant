@@ -94,7 +94,7 @@ public sealed class WasapiMicrophoneCapture : IMicrophoneCapture, IDisposable
 
 	public bool IsRunning => wantRunning;
 
-	public bool UseCommunicationsDevice { get; init; }
+	public bool UseCommunicationsDevice { get; set; }
 
 	private ERole DeviceRole
 	{

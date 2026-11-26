@@ -165,13 +165,13 @@ public sealed class PortraitView : Grid
 
 	private static Compositor C => CompositionTarget.GetCompositorForCurrentThread();
 
-	public bool AnimatesWhileIdle { get; init; }
+	public bool AnimatesWhileIdle { get; set; }
 
 	private bool IdleLifeEnabled => AnimatesWhileIdle;
 
-	public bool TracksPointer { get; init; } = true;
+	public bool TracksPointer { get; set; } = true;
 
-	public bool BlinksOnPointerEntry { get; init; } = true;
+	public bool BlinksOnPointerEntry { get; set; } = true;
 
 	public PortraitAppearance Appearance => a;
 

@@ -8,15 +8,15 @@ public sealed class ClickyRestartInterruptions
 {
 	public sealed record Turn
 	{
-		public required string Slug { get; init; }
+		public required string Slug { get; set; }
 
-		public string? ThreadId { get; init; }
+		public string? ThreadId { get; set; }
 
-		public DateTimeOffset StartedAt { get; init; }
+		public DateTimeOffset StartedAt { get; set; }
 
-		public DateTimeOffset? InterruptedAt { get; init; }
+		public DateTimeOffset? InterruptedAt { get; set; }
 
-		public bool? IsInChat { get; init; }
+		public bool? IsInChat { get; set; }
 	}
 
 	private const string DefaultsKey = "clicky.clickys.runningTurns.v1";

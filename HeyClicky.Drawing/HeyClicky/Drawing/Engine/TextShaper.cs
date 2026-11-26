@@ -18,24 +18,24 @@ internal sealed class TextShaper
 {
 	public sealed class ShapedLine
 	{
-		public required double Advance { get; init; }
+		public required double Advance { get; set; }
 
-		public required double LayoutAdvance { get; init; }
+		public required double LayoutAdvance { get; set; }
 
-		public required Glyph[] Glyphs { get; init; }
+		public required Glyph[] Glyphs { get; set; }
 
-		public bool HasOutlines { get; init; }
+		public bool HasOutlines { get; set; }
 	}
 
 	public sealed class Glyph
 	{
-		public CanvasGeometry? Outline { get; init; }
+		public CanvasGeometry? Outline { get; set; }
 
-		public required double X { get; init; }
+		public required double X { get; set; }
 
-		public required double Advance { get; init; }
+		public required double Advance { get; set; }
 
-		public ColorGlyph? Color { get; init; }
+		public ColorGlyph? Color { get; set; }
 	}
 
 	public sealed record ColorGlyph(CanvasFontFace Face, float Size, ushort Index, float Advance, string Text);
@@ -44,15 +44,15 @@ internal sealed class TextShaper
 
 	public sealed class Font
 	{
-		public required CanvasFontFace Face { get; init; }
+		public required CanvasFontFace Face { get; set; }
 
-		public required float Size { get; init; }
+		public required float Size { get; set; }
 
-		public required FontMetrics Metrics { get; init; }
+		public required FontMetrics Metrics { get; set; }
 
-		public required string Key { get; init; }
+		public required string Key { get; set; }
 
-		public required CanvasFontFace[] Fallbacks { get; init; }
+		public required CanvasFontFace[] Fallbacks { get; set; }
 	}
 
 	private sealed class BundledFace

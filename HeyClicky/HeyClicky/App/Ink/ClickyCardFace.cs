@@ -33,15 +33,15 @@ public sealed record ClickyCardFace(string Title, ClickyPaperGlyph Glyph, Clicky
 		Quiet
 	}
 
-	public string? Caps { get; init; }
+	public string? Caps { get; set; }
 
-	public CardHeadline? Headline { get; init; }
+	public CardHeadline? Headline { get; set; }
 
-	public CardDetail? Detail { get; init; }
+	public CardDetail? Detail { get; set; }
 
-	public string? Foot { get; init; }
+	public string? Foot { get; set; }
 
-	public CardFootTone FootTone { get; init; }
+	public CardFootTone FootTone { get; set; }
 
-	public ClickyPaperStickerKind? Sticker { get; init; }
+	public ClickyPaperStickerKind? Sticker { get; set; }
 }

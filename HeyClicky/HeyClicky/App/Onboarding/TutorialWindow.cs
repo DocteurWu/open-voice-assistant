@@ -151,7 +151,7 @@ public sealed class TutorialWindow
 
 	public PanelWindow Window => window;
 
-	public OnboardingTutorialViewModel? Vm { get; init; }
+	public OnboardingTutorialViewModel? Vm { get; set; }
 
 	private Color Theme => DS.CursorColor(s.Settings.CursorColorHex);
 
@@ -239,33 +239,33 @@ public sealed class TutorialWindow
 		}
 	}
 
-	public Action? StopVoiceAndMarks { get; init; }
+	public Action? StopVoiceAndMarks { get; set; }
 
-	public Action<Step?>? StepChanged { get; init; }
+	public Action<Step?>? StepChanged { get; set; }
 
-	public Func<bool>? DrawingShown { get; init; }
+	public Func<bool>? DrawingShown { get; set; }
 
-	public Func<string?>? MicrophoneName { get; init; }
+	public Func<string?>? MicrophoneName { get; set; }
 
-	public Action<string?, string>? MicrophonePicked { get; init; }
+	public Action<string?, string>? MicrophonePicked { get; set; }
 
 	public nint HwndForTests => window.Hwnd;
 
 	public IReadOnlyList<Step> VisibleStepsForTests => VisibleSteps.ToList();
 
-	public Func<bool>? CanReveal { get; init; }
+	public Func<bool>? CanReveal { get; set; }
 
-	public Func<Task>? RunReveal { get; init; }
+	public Func<Task>? RunReveal { get; set; }
 
-	public Func<bool>? CanDrawFinale { get; init; }
+	public Func<bool>? CanDrawFinale { get; set; }
 
-	public Func<Task>? RunDrawnFinale { get; init; }
+	public Func<Task>? RunDrawnFinale { get; set; }
 
-	public IScreenDrawingCanvas? Canvas { get; init; }
+	public IScreenDrawingCanvas? Canvas { get; set; }
 
-	public Action<bool>? Music { get; init; }
+	public Action<bool>? Music { get; set; }
 
-	public InterviewController? Interview { get; init; }
+	public InterviewController? Interview { get; set; }
 
 	public bool IsDrawStepStageRunning => drawStepStage != null;
 

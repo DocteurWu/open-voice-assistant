@@ -14,25 +14,25 @@ public sealed record ClickyPendingAgentRequest
 		ExtraUsage
 	}
 
-	public required string ThreadId { get; init; }
+	public required string ThreadId { get; set; }
 
-	public RequestKind Kind { get; init; }
+	public RequestKind Kind { get; set; }
 
-	public string RequestText { get; init; } = "";
+	public string RequestText { get; set; } = "";
 
-	public string? LeaseId { get; init; }
+	public string? LeaseId { get; set; }
 
-	public string? LeaseTurnId { get; init; }
+	public string? LeaseTurnId { get; set; }
 
-	public string? ClickySlug { get; init; }
+	public string? ClickySlug { get; set; }
 
-	public string? JobId { get; init; }
+	public string? JobId { get; set; }
 
-	public string? Title { get; init; }
+	public string? Title { get; set; }
 
-	public string Prompt { get; init; } = "";
+	public string Prompt { get; set; } = "";
 
-	public string? FinalSummary { get; init; }
+	public string? FinalSummary { get; set; }
 
-	public DateTimeOffset AskedAt { get; init; }
+	public DateTimeOffset AskedAt { get; set; }
 }

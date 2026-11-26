@@ -11,17 +11,17 @@ public sealed record ClickyNoteFace(string Title, ClickyPaperGlyph Glyph, Clicky
 
 	public sealed record NoteLine(string Text)
 	{
-		public LineMark Mark { get; init; } = new LineMark.None();
+		public LineMark Mark { get; set; } = new LineMark.None();
 
-		public LineTone Tone { get; init; }
+		public LineTone Tone { get; set; }
 
-		public string? Value { get; init; }
+		public string? Value { get; set; }
 
-		public bool IsCircled { get; init; }
+		public bool IsCircled { get; set; }
 
-		public LineRun[]? Runs { get; init; }
+		public LineRun[]? Runs { get; set; }
 
-		public bool HasCaret { get; init; }
+		public bool HasCaret { get; set; }
 	}
 
 	public abstract record LineMark
@@ -61,15 +61,15 @@ public sealed record ClickyNoteFace(string Title, ClickyPaperGlyph Glyph, Clicky
 
 	public sealed record NoteAction(string Id, string Title, ClickyPaperGel Gel = ClickyPaperGel.Blue);
 
-	public string? Meta { get; init; }
+	public string? Meta { get; set; }
 
-	public NoteFooter Footer { get; init; } = new NoteFooter.None();
+	public NoteFooter Footer { get; set; } = new NoteFooter.None();
 
-	public ClickyThingStatus? Stamp { get; init; }
+	public ClickyThingStatus? Stamp { get; set; }
 
-	public bool IsIdea { get; init; }
+	public bool IsIdea { get; set; }
 
-	public ClickyPaperGlyph? MetaLogo { get; init; }
+	public ClickyPaperGlyph? MetaLogo { get; set; }
 
-	public bool MetaIsClicky { get; init; }
+	public bool MetaIsClicky { get; set; }
 }

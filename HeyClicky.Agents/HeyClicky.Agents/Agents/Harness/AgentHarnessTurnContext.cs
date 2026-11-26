@@ -7,27 +7,27 @@ namespace HeyClicky.Agents.Harness;
 
 public sealed record AgentHarnessTurnContext
 {
-	public required string Instructions { get; init; }
+	public required string Instructions { get; set; }
 
-	public IReadOnlyList<AgentHarnessMcpServer> McpServers { get; init; } = Array.Empty<AgentHarnessMcpServer>();
+	public IReadOnlyList<AgentHarnessMcpServer> McpServers { get; set; } = Array.Empty<AgentHarnessMcpServer>();
 
-	public IReadOnlyList<string> SkillDirectories { get; init; } = Array.Empty<string>();
+	public IReadOnlyList<string> SkillDirectories { get; set; } = Array.Empty<string>();
 
-	public IReadOnlyList<string> UserSkillDirectories { get; init; } = Array.Empty<string>();
+	public IReadOnlyList<string> UserSkillDirectories { get; set; } = Array.Empty<string>();
 
-	public required string WorkerBaseUrl { get; init; }
+	public required string WorkerBaseUrl { get; set; }
 
-	public required string SessionToken { get; init; }
+	public required string SessionToken { get; set; }
 
-	public string? NotePath { get; init; }
+	public string? NotePath { get; set; }
 
-	public bool IsKeptThing { get; init; }
+	public bool IsKeptThing { get; set; }
 
-	public bool WritesNoteWithTools { get; init; }
+	public bool WritesNoteWithTools { get; set; }
 
-	public bool UsesPlanTool { get; init; }
+	public bool UsesPlanTool { get; set; }
 
-	public AgentHarnessModel Model { get; init; }
+	public AgentHarnessModel Model { get; set; }
 
 	[CompilerGenerated]
 	[SetsRequiredMembers]

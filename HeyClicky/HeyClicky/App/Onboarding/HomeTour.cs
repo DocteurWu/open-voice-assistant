@@ -53,7 +53,7 @@ public sealed class HomeTour
 
 	public bool WasAborted { get; private set; }
 
-	public bool IsDebugPreview { get; init; }
+	public bool IsDebugPreview { get; set; }
 
 	private NotchPresenter? Presenter => host.Services.Presenter as NotchPresenter;
 

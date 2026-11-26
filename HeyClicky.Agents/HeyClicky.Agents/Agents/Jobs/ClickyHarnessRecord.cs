@@ -14,7 +14,7 @@ public static class ClickyHarnessRecord
 {
 	public sealed class Turn
 	{
-		public int Number { get; init; }
+		public int Number { get; set; }
 
 		public string RawAsk { get; set; } = "";
 

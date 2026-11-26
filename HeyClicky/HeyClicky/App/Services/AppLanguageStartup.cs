@@ -6,7 +6,7 @@ using System.Linq;
 using HeyClicky.Contracts;
 using HeyClicky.Core.Settings;
 using HeyClicky.Core.Telemetry;
-using Microsoft.Windows.Globalization;
+using Windows.Globalization;
 using Windows.System.UserProfile;
 
 namespace HeyClicky.App.Services;

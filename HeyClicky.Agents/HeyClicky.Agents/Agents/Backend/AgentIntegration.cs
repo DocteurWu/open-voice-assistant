@@ -42,7 +42,7 @@ public sealed record AgentIntegration(string Id, string DisplayName, string Desc
 
 	public bool IsLocalIntegration => Id == "obsidian";
 
-	public IReadOnlyList<string> UseCases { get; init; } = Array.Empty<string>();
+	public IReadOnlyList<string> UseCases { get; set; } = Array.Empty<string>();
 
 	public const int MaximumActiveAccountsPerApp = 5;
 

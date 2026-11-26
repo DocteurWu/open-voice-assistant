@@ -109,7 +109,7 @@ public sealed class IntroWindow
 
 	public PanelWindow Window => window;
 
-	public PreSignInIntroViewModel? Vm { get; init; }
+	public PreSignInIntroViewModel? Vm { get; set; }
 
 	public Step CurrentStep => step;
 

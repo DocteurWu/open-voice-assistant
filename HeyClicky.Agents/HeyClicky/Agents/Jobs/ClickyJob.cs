@@ -7,51 +7,51 @@ namespace HeyClicky.Agents.Jobs;
 
 public sealed record ClickyJob
 {
-	public required string Id { get; init; }
+	public required string Id { get; set; }
 
-	public required string Title { get; init; }
+	public required string Title { get; set; }
 
-	public required string Prompt { get; init; }
+	public required string Prompt { get; set; }
 
-	public string? ThreadId { get; init; }
+	public string? ThreadId { get; set; }
 
-	public required string FolderPath { get; init; }
+	public required string FolderPath { get; set; }
 
-	public DateTimeOffset CreatedAt { get; init; }
+	public DateTimeOffset CreatedAt { get; set; }
 
-	public DateTimeOffset? FinishedAt { get; init; }
+	public DateTimeOffset? FinishedAt { get; set; }
 
-	public ClickyJobOutcome Outcome { get; init; }
+	public ClickyJobOutcome Outcome { get; set; }
 
-	public string? Summary { get; init; }
+	public string? Summary { get; set; }
 
-	public string? ReplyText { get; init; }
+	public string? ReplyText { get; set; }
 
-	public IReadOnlyList<string> ArtifactEntries { get; init; } = Array.Empty<string>();
+	public IReadOnlyList<string> ArtifactEntries { get; set; } = Array.Empty<string>();
 
-	public IReadOnlyList<string>? LatestReplyArtifactEntries { get; init; }
+	public IReadOnlyList<string>? LatestReplyArtifactEntries { get; set; }
 
-	public bool IsSeen { get; init; }
+	public bool IsSeen { get; set; }
 
-	public bool IsDismissed { get; init; }
+	public bool IsDismissed { get; set; }
 
-	public bool? FollowedUpOnLaterDay { get; init; }
+	public bool? FollowedUpOnLaterDay { get; set; }
 
-	public bool? IsArchived { get; init; }
+	public bool? IsArchived { get; set; }
 
-	public string? CloudColorName { get; init; }
+	public string? CloudColorName { get; set; }
 
-	public Guid? SuggestionCardId { get; init; }
+	public Guid? SuggestionCardId { get; set; }
 
-	public bool? WaitsForChrome { get; init; }
+	public bool? WaitsForChrome { get; set; }
 
-	public bool? SkipsChrome { get; init; }
+	public bool? SkipsChrome { get; set; }
 
-	public IReadOnlyList<ClickyJobRun>? Runs { get; init; }
+	public IReadOnlyList<ClickyJobRun>? Runs { get; set; }
 
-	public ClickyJobUserStep? WaitingStep { get; init; }
+	public ClickyJobUserStep? WaitingStep { get; set; }
 
-	public ClickyAnswer? ResultCard { get; init; }
+	public ClickyAnswer? ResultCard { get; set; }
 
 	[JsonIgnore]
 	public bool IsWaitingToStart

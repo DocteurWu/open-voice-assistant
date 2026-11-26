@@ -14,19 +14,19 @@ public sealed record ClickyProgramBatch
 
 	public sealed record AppEntry
 	{
-		public required string Toolkit { get; init; }
+		public required string Toolkit { get; set; }
 
-		public string? Slug { get; init; }
+		public string? Slug { get; set; }
 
-		public required string Name { get; init; }
+		public required string Name { get; set; }
 
-		public string? LogoUrl { get; init; }
+		public string? LogoUrl { get; set; }
 
-		public string Kind { get; init; } = "read";
+		public string Kind { get; set; } = "read";
 
-		public int Count { get; init; }
+		public int Count { get; set; }
 
-		public int Done { get; init; }
+		public int Done { get; set; }
 
 		[CompilerGenerated]
 		[SetsRequiredMembers]
@@ -46,21 +46,21 @@ public sealed record ClickyProgramBatch
 		}
 	}
 
-	public required string Id { get; init; }
+	public required string Id { get; set; }
 
-	public int SearchCount { get; init; }
+	public int SearchCount { get; set; }
 
-	public int SearchesDone { get; init; }
+	public int SearchesDone { get; set; }
 
-	public string? FirstQuery { get; init; }
+	public string? FirstQuery { get; set; }
 
-	public IReadOnlyList<SiteEntry> Sites { get; init; } = Array.Empty<SiteEntry>();
+	public IReadOnlyList<SiteEntry> Sites { get; set; } = Array.Empty<SiteEntry>();
 
-	public int SiteCount { get; init; }
+	public int SiteCount { get; set; }
 
-	public int SitesDone { get; init; }
+	public int SitesDone { get; set; }
 
-	public IReadOnlyList<AppEntry> Apps { get; init; } = Array.Empty<AppEntry>();
+	public IReadOnlyList<AppEntry> Apps { get; set; } = Array.Empty<AppEntry>();
 
 	public (string Text, ClickyInkWorkStep.StepKind Glyph)? Summary
 	{

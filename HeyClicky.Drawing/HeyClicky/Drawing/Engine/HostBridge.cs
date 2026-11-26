@@ -18,7 +18,7 @@ internal sealed class HostBridge : V8FastHostObject<HostBridge>
 
 	private string? measuredPathData;
 
-	public required NativeEngine Engine { get; init; }
+	public required NativeEngine Engine { get; set; }
 
 	static HostBridge()
 	{

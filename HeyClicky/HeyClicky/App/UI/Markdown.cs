@@ -20,27 +20,27 @@ public static class Markdown
 {
 	public sealed record Options(double FontSize, Color Text, Color Link, Color Secondary)
 	{
-		public double BlockSpacing { get; init; } = 10.0;
+		public double BlockSpacing { get; set; } = 10.0;
 
-		public double[] HeadingSizes { get; init; } = new double[4] { 20.0, 17.0, 15.0, 14.0 };
+		public double[] HeadingSizes { get; set; } = new double[4] { 20.0, 17.0, 15.0, 14.0 };
 
-		public double LineSpacing { get; init; }
+		public double LineSpacing { get; set; }
 
-		public double ListRowSpacing { get; init; } = 4.0;
+		public double ListRowSpacing { get; set; } = 4.0;
 
-		public double BulletIndent { get; init; }
+		public double BulletIndent { get; set; }
 
-		public double NumberIndent { get; init; }
+		public double NumberIndent { get; set; }
 
-		public Color CodeFill { get; init; } = DS.White(0.06);
+		public Color CodeFill { get; set; } = DS.White(0.06);
 
-		public Color CodeStroke { get; init; } = DS.White(0.08);
+		public Color CodeStroke { get; set; } = DS.White(0.08);
 
-		public Thickness CodePadding { get; init; } = new Thickness(10.0);
+		public Thickness CodePadding { get; set; } = new Thickness(10.0);
 
-		public bool CodeCopyButton { get; init; }
+		public bool CodeCopyButton { get; set; }
 
-		public FontWeight StrongWeight { get; init; } = FontWeights.SemiBold;
+		public FontWeight StrongWeight { get; set; } = FontWeights.SemiBold;
 	}
 
 	public static readonly Options NotchResponse = new Options(13.0, DS.Colors.TextPrimary, DS.Colors.Blue300, DS.White(0.55))
@@ -451,49 +451,42 @@ public static class Markdown
 		}
 	}
 
-	[GeneratedRegex("^(#{1,6})\\s+(.*)$")]
 	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.404")]
 	private static Regex HeadingRegex()
 	{
 		return _003CRegexGenerator_g_003EF28A2296322AA8157E781741CAF5411F71FD48521B596B17CD636AF2E2B4F490D__HeadingRegex_1.Instance;
 	}
 
-	[GeneratedRegex("^\\s*([-*_])(\\s*\\1){2,}\\s*$")]
 	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.404")]
 	private static Regex RuleRegex()
 	{
 		return _003CRegexGenerator_g_003EF28A2296322AA8157E781741CAF5411F71FD48521B596B17CD636AF2E2B4F490D__RuleRegex_2.Instance;
 	}
 
-	[GeneratedRegex("^\\s*[-*]\\s+")]
 	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.404")]
 	private static Regex BulletRegex()
 	{
 		return _003CRegexGenerator_g_003EF28A2296322AA8157E781741CAF5411F71FD48521B596B17CD636AF2E2B4F490D__BulletRegex_3.Instance;
 	}
 
-	[GeneratedRegex("^\\s*\\d+\\.\\s+")]
 	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.404")]
 	private static Regex NumberRegex()
 	{
 		return _003CRegexGenerator_g_003EF28A2296322AA8157E781741CAF5411F71FD48521B596B17CD636AF2E2B4F490D__NumberRegex_4.Instance;
 	}
 
-	[GeneratedRegex("!\\[([^\\]]*)\\]\\(([^)]+)\\)")]
 	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.404")]
 	private static Regex ImageRegex()
 	{
 		return _003CRegexGenerator_g_003EF28A2296322AA8157E781741CAF5411F71FD48521B596B17CD636AF2E2B4F490D__ImageRegex_5.Instance;
 	}
 
-	[GeneratedRegex("^\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)*\\|?$")]
 	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.404")]
 	private static Regex TableRuleRegex()
 	{
 		return _003CRegexGenerator_g_003EF28A2296322AA8157E781741CAF5411F71FD48521B596B17CD636AF2E2B4F490D__TableRuleRegex_6.Instance;
 	}
 
-	[GeneratedRegex("\\*\\*(?<bold>[^*]+)\\*\\*|__(?<bold>[^_]+)__|\\*(?<ital>[^*\\s][^*]*)\\*|`(?<code>[^`]+)`|\\[(?<ltext>[^\\]]+)\\]\\((?<lurl>[^)\\s]+)\\)")]
 	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.404")]
 	private static Regex InlineRegex()
 	{
