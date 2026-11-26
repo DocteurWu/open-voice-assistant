@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -16,24 +17,37 @@ namespace HeyClicky.App.Ink;
 
 public static class ClickyInkFrontPageView
 {
-	private sealed class Builder(ClickyInkLiveNote rawNote, double clock, ClickyInkFrontPageVariant variant, ClickyHomeSpreadPaper paper, ClickyInkActions actions, Size size, int? runNumber, string? dateLine)
+	private sealed class Builder
 	{
-		private readonly ClickyInkLiveNote note = rawNote.FoldingStruckWords(2.5);
+		private readonly ClickyInkLiveNote note;
 
 		private ClickyInkStyle? style;
 
-		private ClickyInkStyle Style => style ?? (style = new ClickyInkStyle(paper.Ink, paper.Quiet, paper.Deep, note.LatestEdit(clock)));
+		private ClickyInkStyle Style => style ?? (style = new ClickyInkStyle(_003Cpaper_003EP.Ink, _003Cpaper_003EP.Quiet, _003Cpaper_003EP.Deep, note.LatestEdit(_003Cclock_003EP)));
 
-		private bool IsMission => variant == ClickyInkFrontPageVariant.MissionControl;
+		private bool IsMission => _003Cvariant_003EP == ClickyInkFrontPageVariant.MissionControl;
 
-		private bool IsPenWriting => ClickyInkPenSchedule.Of(note).IsWriting(clock);
+		private bool IsPenWriting => ClickyInkPenSchedule.Of(note).IsWriting(_003Cclock_003EP);
+
+		public Builder(ClickyInkLiveNote rawNote, double clock, ClickyInkFrontPageVariant variant, ClickyHomeSpreadPaper paper, ClickyInkActions actions, Size size, int? runNumber, string? dateLine)
+		{
+			_003Cclock_003EP = clock;
+			_003Cvariant_003EP = variant;
+			_003Cpaper_003EP = paper;
+			_003Cactions_003EP = actions;
+			_003Csize_003EP = size;
+			_003CrunNumber_003EP = runNumber;
+			_003CdateLine_003EP = dateLine;
+			note = rawNote.FoldingStruckWords(2.5);
+			base._002Ector();
+		}
 
 		public FrameworkElement Body()
 		{
-			ClickyInkFrontPagePlanner.Plan plan = ClickyInkFrontPagePlans.For(note, variant, paper);
-			ClickyInkDashboardBoard board = Board(note, clock);
-			ClickyInkFrontPageContent clickyInkFrontPageContent = new ClickyInkFrontPageContent(note, board, plan, clock);
-			double num = Math.Min(size.Width / plan.Canvas.Width, size.Height / plan.Canvas.Height);
+			ClickyInkFrontPagePlanner.Plan plan = ClickyInkFrontPagePlans.For(note, _003Cvariant_003EP, _003Cpaper_003EP);
+			ClickyInkDashboardBoard board = Board(note, _003Cclock_003EP);
+			ClickyInkFrontPageContent clickyInkFrontPageContent = new ClickyInkFrontPageContent(note, board, plan, _003Cclock_003EP);
+			double num = Math.Min(_003Csize_003EP.Width / plan.Canvas.Width, _003Csize_003EP.Height / plan.Canvas.Height);
 			Canvas canvas = new Canvas
 			{
 				Width = plan.Canvas.Width,
@@ -67,7 +81,7 @@ public static class ClickyInkFrontPageView
 				for (int i = 0; i < plan.Rules.Count; i++)
 				{
 					Rect rect = plan.Rules[i];
-					Place(ClickyShapeView.Stroke(new ClickyInkRuledLine(new Point(0.5, 0.0), new Point(0.5, 1.0), 20 + i), PaperStroke.Round(paper.Ink.Opacity(0.22), 1.0)), rect.X, rect.Y, 1.0, Math.Max(0.0, rect.Height));
+					Place(ClickyShapeView.Stroke(new ClickyInkRuledLine(new Point(0.5, 0.0), new Point(0.5, 1.0), 20 + i), PaperStroke.Round(_003Cpaper_003EP.Ink.Opacity(0.22), 1.0)), rect.X, rect.Y, 1.0, Math.Max(0.0, rect.Height));
 				}
 			}
 			foreach (ClickyInkFrontPagePlanner.Column item in plan.Flow)
@@ -90,13 +104,13 @@ public static class ClickyInkFrontPageView
 			};
 			return new Grid
 			{
-				Width = size.Width,
-				Height = size.Height,
+				Width = _003Csize_003EP.Width,
+				Height = _003Csize_003EP.Height,
 				HorizontalAlignment = HorizontalAlignment.Left,
 				VerticalAlignment = VerticalAlignment.Top,
 				Clip = new RectangleGeometry
 				{
-					Rect = new Rect(0.0, 0.0, size.Width, size.Height)
+					Rect = new Rect(0.0, 0.0, _003Csize_003EP.Width, _003Csize_003EP.Height)
 				},
 				Children = { (UIElement)canvas }
 			};
@@ -122,7 +136,7 @@ public static class ClickyInkFrontPageView
 		{
 			if (IsMission)
 			{
-				return new PaperSurface(ClickyShape.RoundedRectangle(8.0), paper.Fill, 0.45)
+				return new PaperSurface(ClickyShape.RoundedRectangle(8.0), _003Cpaper_003EP.Fill, 0.45)
 				{
 					Washes = { ClickyInkFormKit.Dots(22.0, 1.0) }
 				};
@@ -135,11 +149,11 @@ public static class ClickyInkFrontPageView
 		{
 			ClickyInkLiveNote.Block run = board.Run;
 			ClickyInkRunLine clickyInkRunLine = ((run != null) ? new ClickyInkRunLine(run.Source) : null);
-			string number = clickyInkRunLine?.Number ?? runNumber?.ToString(CultureInfo.InvariantCulture);
+			string number = clickyInkRunLine?.Number ?? _003CrunNumber_003EP?.ToString(CultureInfo.InvariantCulture);
 			int num2;
 			if (board.Run == null)
 			{
-				int? num = runNumber;
+				int? num = _003CrunNumber_003EP;
 				num2 = (num.HasValue ? 1 : 0);
 			}
 			else
@@ -147,7 +161,7 @@ public static class ClickyInkFrontPageView
 				num2 = 1;
 			}
 			bool flag = (byte)num2 != 0;
-			string text = clickyInkRunLine?.RanAt ?? dateLine;
+			string text = clickyInkRunLine?.RanAt ?? _003CdateLine_003EP;
 			if (IsMission)
 			{
 				ClickyInkHStack clickyInkHStack = new ClickyInkHStack(16.0, InkVerticalAlignment.Center)
@@ -159,13 +173,13 @@ public static class ClickyInkFrontPageView
 				ClickyInkLiveNote.Words title = note.Title;
 				if ((object)title != null)
 				{
-					clickyInkHStack.Children.Add(ClickyInkWordsView.Make(title, clock, Style, ClickyPaperFonts.Hand(40.0)).With((InkTextView t) =>
+					clickyInkHStack.Children.Add(ClickyInkWordsView.Make(title, _003Cclock_003EP, Style, ClickyPaperFonts.Hand(40.0)).With(delegate(InkTextView t)
 					{
 						t.LineLimit = 1;
 						t.MinimumScale = 0.6;
 					}));
 				}
-				clickyInkHStack.Children.Add(ClickyInkFormKit.Text(flag ? "KEPT BY CLICKY" : "MADE BY CLICKY", ClickyPaperFonts.Typed(11.0, FontWeights.Bold), Style.Quiet, 1.6, 1.0, 1));
+				clickyInkHStack.Children.Add(ClickyInkFormKit.Text(flag ? Strings.Notes.KeptByClicky : Strings.Notes.MadeByClicky, ClickyPaperFonts.Typed(11.0, FontWeights.Bold), Style.Quiet, 1.6, 1.0, 1));
 				clickyInkHStack.Children.Add(new ClickyInkSpacer());
 				FrameworkElement frameworkElement = ClickyInkFormKit.Changes(board.Changes, Style, 16.0, 6.0);
 				if ((object)frameworkElement != null)
@@ -175,7 +189,7 @@ public static class ClickyInkFrontPageView
 				string text2 = clickyInkRunLine?.Next;
 				if (text2 != null)
 				{
-					clickyInkHStack.Children.Add(ClickyInkFormKit.Text("next run " + text2, ClickyPaperFonts.Hand(17.0), Style.Quiet, 0.0, 1.0, 1));
+					clickyInkHStack.Children.Add(ClickyInkFormKit.Text(Strings.Notes.NextRunNext(text2), ClickyPaperFonts.Hand(17.0), Style.Quiet, 0.0, 1.0, 1));
 				}
 				if (text != null)
 				{
@@ -207,7 +221,7 @@ public static class ClickyInkFrontPageView
 			ClickyInkLiveNote.Words title2 = note.Title;
 			if ((object)title2 != null)
 			{
-				InkTextView inkTextView = ClickyInkWordsView.Make(title2, clock, Style, ClickyPaperFonts.Hand(58.0)).With((InkTextView t) =>
+				InkTextView inkTextView = ClickyInkWordsView.Make(title2, _003Cclock_003EP, Style, ClickyPaperFonts.Hand(58.0)).With(delegate(InkTextView t)
 				{
 					t.LineLimit = 1;
 					t.MinimumScale = 0.5;
@@ -222,11 +236,11 @@ public static class ClickyInkFrontPageView
 				Spacing = 3.0,
 				VerticalAlignment = VerticalAlignment.Center
 			};
-			stackPanel2.Children.Add(ClickyInkFormKit.Text(flag ? "KEPT BY CLICKY" : "MADE BY CLICKY", ClickyPaperFonts.Typed(11.0, FontWeights.Bold), Style.Quiet, 1.6, 1.0, 1));
+			stackPanel2.Children.Add(ClickyInkFormKit.Text(flag ? Strings.Notes.KeptByClicky : Strings.Notes.MadeByClicky, ClickyPaperFonts.Typed(11.0, FontWeights.Bold), Style.Quiet, 1.6, 1.0, 1));
 			string text3 = clickyInkRunLine?.Next;
 			if (text3 != null)
 			{
-				stackPanel2.Children.Add(ClickyInkFormKit.Text(("NEXT RUN " + text3).ToUpperInvariant(), ClickyPaperFonts.Typed(10.0, FontWeights.Bold), Style.Quiet, 1.2, 1.0, 1));
+				stackPanel2.Children.Add(ClickyInkFormKit.Text(Strings.Notes.NextRun(text3).ToUpperInvariant(), ClickyPaperFonts.Typed(10.0, FontWeights.Bold), Style.Quiet, 1.2, 1.0, 1));
 			}
 			ClickyInkHStack clickyInkHStack2 = new ClickyInkHStack(8.0, InkVerticalAlignment.Center, stackPanel2, new ClickyInkSpacer());
 			FrameworkElement frameworkElement3 = Stamp(board, number, 14.0);
@@ -270,15 +284,15 @@ public static class ClickyInkFrontPageView
 			ClickyInkLiveNote.Block run = board.Run;
 			if (run != null)
 			{
-				return ClickyInkDashboardFormNeeds.RunStampMark(number, run.Source, clock, run.LandsAt, fontSize);
+				return ClickyInkDashboardFormNeeds.RunStampMark(number, run.Source, _003Cclock_003EP, run.LandsAt, fontSize);
 			}
 			if (number != null)
 			{
-				return new ClickyPaperStamp(ClickyThingStatus.Watching, "RUN " + number, fontSize, -5.0);
+				return new ClickyPaperStamp(ClickyThingStatus.Watching, Strings.Notes.Run(number), fontSize, -5.0);
 			}
-			if (clock >= note.FinishedClock - 0.6 && !IsPenWriting)
+			if (_003Cclock_003EP >= note.FinishedClock - 0.6 && !IsPenWriting)
 			{
-				return new ClickyPaperStamp(ClickyThingStatus.Ready, "DONE", fontSize, -5.0);
+				return new ClickyPaperStamp(ClickyThingStatus.Ready, Strings.Notes.Done, fontSize, -5.0);
 			}
 			return null;
 		}
@@ -304,23 +318,10 @@ public static class ClickyInkFrontPageView
 					StrokeThickness = 5.0,
 					Margin = new Thickness(-2.5)
 				};
-				ellipse.Transformed(0.0, 0.0, 0.0, 1.0 + 0.25 * (Math.Sin(clock * 5.0) + 1.0));
+				ellipse.Transformed(0.0, 0.0, 0.0, 1.0 + 0.25 * (Math.Sin(_003Cclock_003EP * 5.0) + 1.0));
 				grid.Children.Add(ellipse);
 			}
-			string text;
-			if (isPenWriting)
-			{
-				text = "LIVE";
-			}
-			else if (board.Overall != ClickyInkStatusState.Ok)
-			{
-				text = ((board.Overall == ClickyInkStatusState.Bad) ? "ALERT" : "NEEDS YOU");
-			}
-			else
-			{
-				text = "ALL GOOD";
-			}
-			InkTextView inkTextView = ClickyInkFormKit.Text(text, ClickyPaperFonts.Typed(12.0, FontWeights.ExtraBold), isPenWriting ? PaperColor.Hex("#C2302B") : ClickyInkDashboardFormNeeds.Word(board.Overall), 1.4, 1.0, 1);
+			InkTextView inkTextView = ClickyInkFormKit.Text(isPenWriting ? Strings.Notes.Live : ((board.Overall == ClickyInkStatusState.Ok) ? Strings.Notes.AllGood : ((board.Overall == ClickyInkStatusState.Bad) ? "ALERT" : Strings.Notes.NeedsYou)), ClickyPaperFonts.Typed(12.0, FontWeights.ExtraBold), isPenWriting ? PaperColor.Hex("#C2302B") : ClickyInkDashboardFormNeeds.Word(board.Overall), 1.4, 1.0, 1);
 			return new ClickyInkOverlay(new ClickyInkHStack(7.0, InkVerticalAlignment.Center, grid, inkTextView)
 			{
 				Margin = new Thickness(10.0, 5.0, 10.0, 5.0)
@@ -359,14 +360,14 @@ public static class ClickyInkFrontPageView
 			ClickyInkGroup quiet = board.Quiet;
 			if ((object)quiet != null)
 			{
-				frameworkElement = ClickyInkGrow.Around(QuietLine(quiet.Blocks[0], board.Answer?.Blocks.FirstOrDefault(), width), clock, quiet.LandsAt, quiet.VanishesAt);
+				frameworkElement = ClickyInkGrow.Around(QuietLine(quiet.Blocks[0], board.Answer?.Blocks.FirstOrDefault(), width), _003Cclock_003EP, quiet.LandsAt, quiet.VanishesAt);
 			}
 			else
 			{
 				ClickyInkGroup answer = board.Answer;
 				if ((object)answer != null)
 				{
-					frameworkElement = ClickyInkGrow.Around(AnswerLine(answer.Blocks[0], board, width), clock, answer.LandsAt, answer.VanishesAt);
+					frameworkElement = ClickyInkGrow.Around(AnswerLine(answer.Blocks[0], board, width), _003Cclock_003EP, answer.LandsAt, answer.VanishesAt);
 				}
 				else
 				{
@@ -397,10 +398,10 @@ public static class ClickyInkFrontPageView
 		private FrameworkElement QuietLine(ClickyInkLiveNote.Block block, ClickyInkLiveNote.Block? lastNews, double width)
 		{
 			ClickyInkQuietReading clickyInkQuietReading = new ClickyInkQuietReading(block.Source);
-			double num = ClickyInkClock.Progress(clock, block.LandsAt + 0.05, block.LandsAt + 0.35);
+			double num = ClickyInkClock.Progress(_003Cclock_003EP, block.LandsAt + 0.05, block.LandsAt + 0.35);
 			Grid grid = new Grid
 			{
-				Children = { (UIElement)new ClickyPaperStamp(ClickyThingStatus.Ready, "ALL QUIET", 22.0) }
+				Children = { (UIElement)new ClickyPaperStamp(ClickyThingStatus.Ready, Strings.Notes.AllQuiet, 22.0) }
 			};
 			grid.Transformed(0.0, 0.0, 0.0, 1.0 + 0.35 * (1.0 - num));
 			grid.Opacity = ((num > 0.0) ? (0.3 + 0.7 * num) : 0.0);
@@ -408,7 +409,7 @@ public static class ClickyInkFrontPageView
 			{
 				Spacing = 4.0
 			};
-			stackPanel.Children.Add(ClickyInkWordsView.Make(block.Words, clock, Style, ClickyPaperFonts.Hand(IsMission ? 34 : 42)).With((InkTextView t) =>
+			stackPanel.Children.Add(ClickyInkWordsView.Make(block.Words, _003Cclock_003EP, Style, ClickyPaperFonts.Hand(IsMission ? 34 : 42)).With(delegate(InkTextView t)
 			{
 				t.LineLimit = 2;
 			}));
@@ -419,7 +420,7 @@ public static class ClickyInkFrontPageView
 			}
 			if (lastNews != null)
 			{
-				ClickyInkHStack clickyInkHStack = new ClickyInkHStack(8.0, InkVerticalAlignment.FirstBaseline, ClickyInkFormKit.Pill("last news", ClickyPaperFonts.Hand(17.0), Style.Quiet, Style.Quiet.Opacity(0.5), 5.0), ClickyInkWordsView.Make(lastNews.Words, clock, Style, ClickyPaperFonts.Hand(21.0), pencil: false, Style.Ink.Opacity(0.75)).With((InkTextView t) =>
+				ClickyInkHStack clickyInkHStack = new ClickyInkHStack(8.0, InkVerticalAlignment.FirstBaseline, ClickyInkFormKit.Pill(Strings.Notes.LastNews, ClickyPaperFonts.Hand(17.0), Style.Quiet, Style.Quiet.Opacity(0.5), 5.0), ClickyInkWordsView.Make(lastNews.Words, _003Cclock_003EP, Style, ClickyPaperFonts.Hand(21.0), pencil: false, Style.Ink.Opacity(0.75)).With(delegate(InkTextView t)
 				{
 					t.LineLimit = 2;
 				}));
@@ -447,17 +448,17 @@ public static class ClickyInkFrontPageView
 			}
 			double num3 = num2;
 			int num4 = block.Words.Current.CharacterCount();
-			double num5 = ((!IsMission) ? ((num4 > 80) ? 36 : ((num4 > 50) ? 42 : 48)) : ((num4 > 70) ? 30 : 36));
+			double size = ((!IsMission) ? ((num4 > 80) ? 36 : ((num4 > 50) ? 42 : 48)) : ((num4 > 70) ? 30 : 36));
 			ClickyInkHStack clickyInkHStack = new ClickyInkHStack(22.0, InkVerticalAlignment.Center)
 			{
 				Width = width
 			};
 			if (IsMission)
 			{
-				clickyInkHStack.Children.Add(ClickyInkDashboardFormNeeds.LampView(board.Overall, 28.0, 4, ClickyInkClock.Progress(clock, block.LandsAt, block.LandsAt + 0.5)));
+				clickyInkHStack.Children.Add(ClickyInkDashboardFormNeeds.LampView(board.Overall, 28.0, 4, ClickyInkClock.Progress(_003Cclock_003EP, block.LandsAt, block.LandsAt + 0.5)));
 			}
-			bool flag = block.IsStruck(clock);
-			InkTextView inkTextView = ClickyInkWordsView.Make(block.Words, clock, Style, ClickyPaperFonts.Hand(num5), pencil: true, flag ? new Color?(Style.Quiet) : ((Color?)null));
+			bool flag = block.IsStruck(_003Cclock_003EP);
+			InkTextView inkTextView = ClickyInkWordsView.Make(block.Words, _003Cclock_003EP, Style, ClickyPaperFonts.Hand(size), pencil: true, flag ? new Color?(Style.Quiet) : ((Color?)null));
 			if (flag)
 			{
 				inkTextView.Strikethrough = Style.Fresh;
@@ -468,9 +469,9 @@ public static class ClickyInkFrontPageView
 			string text = block.Source["big"];
 			if (text != null && text.Length > 0)
 			{
-				FrameworkElement frameworkElement = ClickyInkDashboardFormNeeds.TickingNumber(block.Source, "big", clock, Style, (text.CharacterCount() > 6) ? 46 : 60, Math.Max(0.0, num3 - (num ?? num3)), text, ClickyInkChange.Previous(block.Source, "big") ?? block.Source["_was"], showsWas: false);
+				FrameworkElement frameworkElement = ClickyInkDashboardFormNeeds.TickingNumber(block.Source, "big", _003Cclock_003EP, Style, (text.CharacterCount() > 6) ? 46 : 60, Math.Max(0.0, num3 - (num ?? num3)), text, ClickyInkChange.Previous(block.Source, "big") ?? block.Source["_was"], showsWas: false);
 				frameworkElement.Margin = new Thickness(12.0, 4.0, 12.0, 4.0);
-				ClickyShapeView clickyShapeView = ClickyShapeView.Stroke(new ClickyHandRing(text.CharacterCount()).Trim(0.0, ClickyInkClock.Progress(clock, num3, num3 + 0.5)), PaperStroke.Round(Style.Fresh.Opacity(0.8), 2.8));
+				ClickyShapeView clickyShapeView = ClickyShapeView.Stroke(new ClickyHandRing(text.CharacterCount()).Trim(0.0, ClickyInkClock.Progress(_003Cclock_003EP, num3, num3 + 0.5)), PaperStroke.Round(Style.Fresh.Opacity(0.8), 2.8));
 				clickyShapeView.Margin = new Thickness(-5.0);
 				StackPanel stackPanel = new StackPanel
 				{
@@ -483,13 +484,13 @@ public static class ClickyInkFrontPageView
 				string text2 = block.Source["note"];
 				if (text2 != null && text2.Length > 0)
 				{
-					InkTextView inkTextView2 = ClickyInkFormKit.Text((num.HasValue && clock < num3) ? (ClickyInkChange.Previous(block.Source, "note") ?? text2) : text2, ClickyPaperFonts.Hand(19.0), Style.Fresh, 0.0, 1.0, 2).With((InkTextView t) =>
+					InkTextView inkTextView2 = ClickyInkFormKit.Text((num.HasValue && _003Cclock_003EP < num3) ? (ClickyInkChange.Previous(block.Source, "note") ?? text2) : text2, ClickyPaperFonts.Hand(19.0), Style.Fresh, 0.0, 1.0, 2).With(delegate(InkTextView t)
 					{
 						t.TextAlignment = TextAlignment.Center;
 					});
 					inkTextView2.MaxWidth = 220.0;
 					inkTextView2.HorizontalAlignment = HorizontalAlignment.Center;
-					inkTextView2.Opacity = ((clock >= num3) ? 1 : 0);
+					inkTextView2.Opacity = ((_003Cclock_003EP >= num3) ? 1 : 0);
 					stackPanel.Children.Add(inkTextView2);
 				}
 				clickyInkHStack.Children.Add(stackPanel);
@@ -519,8 +520,8 @@ public static class ClickyInkFrontPageView
 					for (int num3 = 0; num3 < list.Count; num3++)
 					{
 						ClickyInkLiveNote.Block block = list[num3];
-						double num4 = ClickyInkClock.Progress(clock, block.LandsAt, block.LandsAt + 0.5);
-						FrameworkElement frameworkElement = ClickyInkDashboardFormNeeds.Tile(block, clock, Style, num2 * num + num3);
+						double num4 = ClickyInkClock.Progress(_003Cclock_003EP, block.LandsAt, block.LandsAt + 0.5);
+						FrameworkElement frameworkElement = ClickyInkDashboardFormNeeds.Tile(block, _003Cclock_003EP, Style, num2 * num + num3);
 						frameworkElement.Margin = new Thickness(0.0, 8.0, 0.0, 0.0);
 						frameworkElement.VerticalAlignment = VerticalAlignment.Top;
 						frameworkElement.HorizontalAlignment = HorizontalAlignment.Left;
@@ -531,22 +532,22 @@ public static class ClickyInkFrontPageView
 						};
 						grid.Children.Add(PanelCard(PaperColor.Hex("#FFFDF6"), TileAccent(block), num3 + num2 * 5));
 						grid.Children.Add(frameworkElement);
-						grid.Opacity = ((clock >= block.LandsAt) ? Math.Min(1.0, num4 * 2.0) : 0.0);
+						grid.Opacity = ((_003Cclock_003EP >= block.LandsAt) ? Math.Min(1.0, num4 * 2.0) : 0.0);
 						stackPanel2.Children.Add(grid);
 					}
 					stackPanel.Children.Add(stackPanel2);
 				}
 				return stackPanel;
 			}
-			StackPanel stackPanel3 = new StackPanel
+			StackPanel obj = new StackPanel
 			{
 				Spacing = 4.0
 			};
-			InkTextView inkTextView = ClickyInkFormKit.Text("BY THE NUMBERS", ClickyPaperFonts.Typed(10.5, FontWeights.ExtraBold), Style.Quiet, 1.8, 1.0, 1);
+			InkTextView inkTextView = ClickyInkFormKit.Text(Strings.Notes.ByTheNumbers, ClickyPaperFonts.Typed(10.5, FontWeights.ExtraBold), Style.Quiet, 1.8, 1.0, 1);
 			inkTextView.Opacity = ((blocks.Count != 0) ? 1 : 0);
-			stackPanel3.Children.Add(inkTextView);
-			stackPanel3.Children.Add(ClickyInkDashboardFormNeeds.Tiles(blocks, clock, Style, frame.Width));
-			return stackPanel3;
+			obj.Children.Add(inkTextView);
+			obj.Children.Add(ClickyInkDashboardFormNeeds.Tiles(blocks, _003Cclock_003EP, Style, frame.Width));
+			return obj;
 		}
 
 		private Color TileAccent(ClickyInkLiveNote.Block block)
@@ -578,7 +579,7 @@ public static class ClickyInkFrontPageView
 			{
 				clickyInkHStack.Children.Add(ClickyInkDashboardFormNeeds.LampView(ClickyInkStatusState.Watch, 16.0, 7).BaselineFromBottom(3.0));
 			}
-			clickyInkHStack.Children.Add(ClickyInkFormKit.Text("your move", ClickyPaperFonts.Hand(IsMission ? 23 : 26), PaperColor.Hex("#B05F00"), 0.0, 1.0, 1));
+			clickyInkHStack.Children.Add(ClickyInkFormKit.Text(Strings.Notes.YourMove2, ClickyPaperFonts.Hand(IsMission ? 23 : 26), PaperColor.Hex("#B05F00"), 0.0, 1.0, 1));
 			clickyInkHStack.Children.Add(ClickyInkFormKit.Squiggle(5, PaperColor.Hex("#B05F00").Opacity(0.3)));
 			clickyInkHStack.Margin = new Thickness(0.0, 0.0, 0.0, 10.0);
 			stackPanel.Children.Add(clickyInkHStack);
@@ -605,23 +606,23 @@ public static class ClickyInkFrontPageView
 				{
 					Background = Ui.Brush(PaperColor.Hex("#FFF3D1").Opacity(0.55))
 				});
-				grid.Children.Add(ClickyShapeView.Stroke(new ClickyInkRuledBox(6).Trim(0.0, ClickyInkClock.Progress(clock, num, num + 0.6)), PaperStroke.Round(PaperColor.Hex("#B05F00").Opacity(0.6), 1.4)));
+				grid.Children.Add(ClickyShapeView.Stroke(new ClickyInkRuledBox(6).Trim(0.0, ClickyInkClock.Progress(_003Cclock_003EP, num, num + 0.6)), PaperStroke.Round(PaperColor.Hex("#B05F00").Opacity(0.6), 1.4)));
 				clickyInkOverlay.Behind(grid);
 			}
-			clickyInkOverlay.Opacity = ((clock >= num) ? 1 : 0);
+			clickyInkOverlay.Opacity = ((_003Cclock_003EP >= num) ? 1 : 0);
 			return clickyInkOverlay;
 		}
 
 		private FrameworkElement PieceView(ClickyInkGroup group, double extraGap)
 		{
-			FrameworkElement item = ClickyInkGroupView.Make(group, clock, Style, paper, actions);
+			FrameworkElement item = ClickyInkGroupView.Make(group, _003Cclock_003EP, Style, _003Cpaper_003EP, _003Cactions_003EP);
 			return ClickyInkGrow.Around(new Grid
 			{
 				Width = 378.0,
 				HorizontalAlignment = HorizontalAlignment.Left,
 				Children = { (UIElement)item },
 				Margin = new Thickness(0.0, 0.0, 0.0, 12.0 + extraGap)
-			}, clock, group.LandsAt, group.VanishesAt);
+			}, _003Cclock_003EP, group.LandsAt, group.VanishesAt);
 		}
 
 		private FrameworkElement ChunkView(ClickyInkFrontPagePlanner.Chunk chunk, ClickyInkFrontPageContent content, ClickyInkFrontPagePlanner.Plan plan, double extraGap)
@@ -642,7 +643,7 @@ public static class ClickyInkFrontPageView
 				});
 				if ((object)words != null)
 				{
-					clickyInkHStack.Children.Add(ClickyInkWordsView.Make(words, clock, Style, ClickyPaperFonts.Hand(21.0)).With((InkTextView t) =>
+					clickyInkHStack.Children.Add(ClickyInkWordsView.Make(words, _003Cclock_003EP, Style, ClickyPaperFonts.Hand(21.0)).With(delegate(InkTextView t)
 					{
 						t.LineLimit = 1;
 					}));
@@ -652,7 +653,7 @@ public static class ClickyInkFrontPageView
 					clickyInkHStack.Children.Add(ClickyInkFormKit.Text("cont.", ClickyPaperFonts.Hand(15.0), Style.Quiet, 0.0, 1.0, 1));
 				}
 				clickyInkHStack.Children.Add(new ClickyInkSpacer());
-				foreach (FrameworkElement item in Tags(content.Counts(chunk.StoryID, clock)))
+				foreach (FrameworkElement item in Tags(content.Counts(chunk.StoryID, _003Cclock_003EP)))
 				{
 					clickyInkHStack.Children.Add(item);
 				}
@@ -666,7 +667,7 @@ public static class ClickyInkFrontPageView
 			}
 			else if (chunk.IsContinuation)
 			{
-				InkTextView inkTextView = ClickyInkFormKit.Text((words?.Current.ToLowerInvariant() ?? "continued") + ", continued", ClickyPaperFonts.Hand(16.0), Style.Quiet, 0.0, 1.0, 1);
+				InkTextView inkTextView = ClickyInkFormKit.Text(Strings.Notes.Continued(words?.Current.ToLowerInvariant() ?? "continued"), ClickyPaperFonts.Hand(16.0), Style.Quiet, 0.0, 1.0, 1);
 				inkTextView.VerticalAlignment = VerticalAlignment.Top;
 				stackPanel.Children.Add(new Grid
 				{
@@ -684,13 +685,13 @@ public static class ClickyInkFrontPageView
 				stackPanel2.Children.Add(new Border
 				{
 					Height = 1.2,
-					Background = Ui.Brush(paper.Ink.Opacity(0.55))
+					Background = Ui.Brush(_003Cpaper_003EP.Ink.Opacity(0.55))
 				});
-				ClickyInkHStack clickyInkHStack2 = new ClickyInkHStack(8.0, InkVerticalAlignment.FirstBaseline, ClickyInkWordsView.Make(words, clock, Style, ClickyPaperFonts.Hand(25.0)).With((InkTextView t) =>
+				ClickyInkHStack clickyInkHStack2 = new ClickyInkHStack(8.0, InkVerticalAlignment.FirstBaseline, ClickyInkWordsView.Make(words, _003Cclock_003EP, Style, ClickyPaperFonts.Hand(25.0)).With(delegate(InkTextView t)
 				{
 					t.LineLimit = 1;
 				}));
-				foreach (FrameworkElement item2 in Tags(content.Counts(chunk.StoryID, clock)))
+				foreach (FrameworkElement item2 in Tags(content.Counts(chunk.StoryID, _003Cclock_003EP)))
 				{
 					clickyInkHStack2.Children.Add(item2);
 				}
@@ -722,8 +723,8 @@ public static class ClickyInkFrontPageView
 			{
 				clickyInkOverlay.Behind(PanelCard(PaperColor.Hex("#FFFDF6"), color, chunk.StoryID.CharacterCount() + (chunk.IsContinuation ? 3 : 0)));
 			}
-			clickyInkOverlay.Opacity = ((clock >= num) ? 1 : 0);
-			FrameworkElement frameworkElement = ClickyInkGrow.Around(clickyInkOverlay, clock, num, null);
+			clickyInkOverlay.Opacity = ((_003Cclock_003EP >= num) ? 1 : 0);
+			FrameworkElement frameworkElement = ClickyInkGrow.Around(clickyInkOverlay, _003Cclock_003EP, num, null);
 			frameworkElement.Margin = new Thickness(0.0, 0.0, 0.0, plan.StoryGap + extraGap);
 			return frameworkElement;
 		}
@@ -749,12 +750,12 @@ public static class ClickyInkFrontPageView
 			}
 			if ((object)words != null)
 			{
-				clickyInkHStack.Children.Add(ClickyInkWordsView.Make(words, clock, Style, ClickyPaperFonts.Hand(IsMission ? 21 : 25)).With((InkTextView t) =>
+				clickyInkHStack.Children.Add(ClickyInkWordsView.Make(words, _003Cclock_003EP, Style, ClickyPaperFonts.Hand(IsMission ? 21 : 25)).With(delegate(InkTextView t)
 				{
 					t.LineLimit = 1;
 				}));
 			}
-			foreach (FrameworkElement item in Tags(content.Counts(band.StoryID, clock)))
+			foreach (FrameworkElement item in Tags(content.Counts(band.StoryID, _003Cclock_003EP)))
 			{
 				clickyInkHStack.Children.Add(item);
 			}
@@ -772,12 +773,12 @@ public static class ClickyInkFrontPageView
 				{
 					Height = 1.2,
 					VerticalAlignment = VerticalAlignment.Top,
-					Background = Ui.Brush(paper.Ink.Opacity(0.55))
+					Background = Ui.Brush(_003Cpaper_003EP.Ink.Opacity(0.55))
 				});
 			}
 			stackPanel.Children.Add(grid);
-			FrameworkElement view = ClickyInkTable.Create(clickyInkGroup.Blocks[0], clock, Style, band.Frame.Width - (IsMission ? 32.0 : 0.0));
-			stackPanel.Children.Add(ClickyInkGrow.Around(view, clock, clickyInkGroup.LandsAt, clickyInkGroup.VanishesAt));
+			FrameworkElement view = ClickyInkTable.Create(clickyInkGroup.Blocks[0], _003Cclock_003EP, Style, band.Frame.Width - (IsMission ? 32.0 : 0.0));
+			stackPanel.Children.Add(ClickyInkGrow.Around(view, _003Cclock_003EP, clickyInkGroup.LandsAt, clickyInkGroup.VanishesAt));
 			stackPanel.Margin = new Thickness(IsMission ? 16.0 : 0.0, IsMission ? 4 : 0, IsMission ? 16.0 : 0.0, 0.0);
 			ClickyInkOverlay clickyInkOverlay = new ClickyInkOverlay(stackPanel)
 			{
@@ -787,7 +788,7 @@ public static class ClickyInkFrontPageView
 			{
 				clickyInkOverlay.Behind(PanelCard(PaperColor.Hex("#FFFDF6"), Accent(content, band.StoryID), band.GroupID.CharacterCount()));
 			}
-			clickyInkOverlay.Opacity = ((clock >= clickyInkGroup.LandsAt) ? 1 : 0);
+			clickyInkOverlay.Opacity = ((_003Cclock_003EP >= clickyInkGroup.LandsAt) ? 1 : 0);
 			return clickyInkOverlay;
 		}
 
@@ -795,17 +796,17 @@ public static class ClickyInkFrontPageView
 		{
 			if (counts.Needs > 0)
 			{
-				yield return ClickyInkTag.Make("needs you", PaperColor.Hex("#B86A00"));
+				yield return ClickyInkTag.Make(Strings.Notes.NeedsYou3, PaperColor.Hex("#B86A00"));
 			}
 			if (counts.New > 0)
 			{
-				yield return ClickyInkTag.Make($"{counts.New} new", ClickyPaperInk.DoneGreen);
+				yield return ClickyInkTag.Make(Strings.Notes.New(counts.New), ClickyPaperInk.DoneGreen);
 			}
 		}
 
 		private Color Accent(ClickyInkFrontPageContent content, string storyID)
 		{
-			(int, int) tuple = content.Counts(storyID, clock);
+			(int, int) tuple = content.Counts(storyID, _003Cclock_003EP);
 			if (tuple.Item2 > 0)
 			{
 				return ClickyInkDashboardFormNeeds.Lamp(ClickyInkStatusState.Watch);
@@ -836,17 +837,17 @@ public static class ClickyInkFrontPageView
 				});
 			}
 			ClickyInkHStack clickyInkHStack = new ClickyInkHStack(14.0, InkVerticalAlignment.FirstBaseline);
-			clickyInkHStack.Children.Add(ClickyInkFormKit.Text(IsMission ? "FEED" : "SOURCES", ClickyPaperFonts.Typed(10.5, FontWeights.ExtraBold), Style.Quiet, 1.6, 1.0, 1));
+			clickyInkHStack.Children.Add(ClickyInkFormKit.Text(IsMission ? Strings.Notes.Feed : "SOURCES", ClickyPaperFonts.Typed(10.5, FontWeights.ExtraBold), Style.Quiet, 1.6, 1.0, 1));
 			foreach (ClickyInkLiveNote.Block item in board.Sources.Take(6))
 			{
-				if (clock >= item.LandsAt)
+				if (_003Cclock_003EP >= item.LandsAt)
 				{
-					clickyInkHStack.Children.Add(ClickyInkFormKit.SourceLink(item, clock, Style, actions, 11.0, 12.5));
+					clickyInkHStack.Children.Add(ClickyInkFormKit.SourceLink(item, _003Cclock_003EP, Style, _003Cactions_003EP, 11.0, 12.5));
 				}
 			}
 			if (plan.OverflowNames.Count > 0)
 			{
-				clickyInkHStack.Children.Add(ClickyInkFormKit.Text("also inside: " + string.Join(" · ", plan.OverflowNames), ClickyPaperFonts.Hand(16.0), Style.Quiet, 0.0, 1.0, 1));
+				clickyInkHStack.Children.Add(ClickyInkFormKit.Text(Strings.Notes.AlsoInside + string.Join(" · ", plan.OverflowNames), ClickyPaperFonts.Hand(16.0), Style.Quiet, 0.0, 1.0, 1));
 			}
 			clickyInkHStack.Children.Add(new ClickyInkSpacer());
 			stackPanel.Children.Add(clickyInkHStack);

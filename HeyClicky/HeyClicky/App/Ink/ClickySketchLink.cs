@@ -23,10 +23,10 @@ public sealed class ClickySketchLink : Pressable
 		});
 		double halfLeading = ClickyHandTextMetrics.For(paperFont, fontSize, 1.0).HalfLeading;
 		textBlock.Margin = new Thickness(0.0, halfLeading, 0.0, halfLeading);
-		Children.Add(textBlock);
-		HorizontalAlignment = HorizontalAlignment.Left;
-		VerticalAlignment = VerticalAlignment.Top;
-		Click += action;
+		base.Children.Add(textBlock);
+		base.HorizontalAlignment = HorizontalAlignment.Left;
+		base.VerticalAlignment = VerticalAlignment.Top;
+		base.Click += action;
 		ClickySketchPressStyle.Apply(this);
 		AutomationProperties.SetName(this, title);
 	}

@@ -89,7 +89,7 @@ public sealed class ClickyTakeBackWatch : IDisposable, ILowLevelInputSink, IThre
 	private void Report(Kind kind)
 	{
 		PointD pointer = DisplayEnumeratorFast.CursorPositionPx();
-		ThreadPool.UnsafeQueueUserWorkItem((object? _) =>
+		ThreadPool.UnsafeQueueUserWorkItem(delegate
 		{
 			if (Volatile.Read(in disposed) == 1)
 			{

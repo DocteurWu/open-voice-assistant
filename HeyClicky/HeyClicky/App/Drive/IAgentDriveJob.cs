@@ -16,6 +16,8 @@ public interface IAgentDriveJob
 
 	bool NeedsChromeConnection { get; }
 
+	bool FoundChromeNotConnectedThisTurn { get; }
+
 	string? PendingComputerUseRequest { get; set; }
 
 	string? PendingComputerUseSummary { get; set; }

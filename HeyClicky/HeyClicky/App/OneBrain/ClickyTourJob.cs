@@ -9,15 +9,15 @@ namespace HeyClicky.App.OneBrain;
 
 public sealed class ClickyTourJob
 {
-	public required string Title { get; set; }
+	public required string Title { get; init; }
 
-	public required string Pitch { get; set; }
+	public required string Pitch { get; init; }
 
-	public JsonObject? SpawnArguments { get; set; }
+	public JsonObject? SpawnArguments { get; init; }
 
-	public ProactiveSuggestionCard? PlannedCard { get; set; }
+	public ProactiveSuggestionCard? PlannedCard { get; init; }
 
-	public required TourPaperStock Paper { get; set; }
+	public required TourPaperStock Paper { get; init; }
 
 	public string RailKey { get; } = "tour-job:" + Guid.NewGuid().ToString().ToUpperInvariant();
 

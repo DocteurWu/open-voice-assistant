@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -14,61 +16,113 @@ public sealed record ClickyAnswer
 	public sealed record Number
 	{
 		[JsonPropertyName("value")]
-		public required string Value { get; set; }
+		public required string Value { get; init; }
 
 		[JsonPropertyName("label")]
-		public string? Label { get; set; }
+		public string? Label { get; init; }
 
 		[JsonPropertyName("was")]
-		public string? Was { get; set; }
+		public string? Was { get; init; }
 
 		[JsonPropertyName("of")]
-		public string? Of { get; set; }
+		public string? Of { get; init; }
 
 		[JsonPropertyName("better")]
-		public string? Better { get; set; }
+		public string? Better { get; init; }
+
+		[CompilerGenerated]
+		[SetsRequiredMembers]
+		private Number(Number original)
+		{
+			Value = original.Value;
+			Label = original.Label;
+			Was = original.Was;
+			Of = original.Of;
+			Better = original.Better;
+		}
+
+		public Number()
+		{
+		}
 	}
 
 	public sealed record Row
 	{
 		[JsonPropertyName("text")]
-		public required string Text { get; set; }
+		public required string Text { get; init; }
 
 		[JsonPropertyName("detail")]
-		public string? Detail { get; set; }
+		public string? Detail { get; init; }
+
+		[CompilerGenerated]
+		[SetsRequiredMembers]
+		private Row(Row original)
+		{
+			Text = original.Text;
+			Detail = original.Detail;
+		}
+
+		public Row()
+		{
+		}
 	}
 
 	public sealed record DoneRow
 	{
 		[JsonPropertyName("did")]
-		public required string Did { get; set; }
+		public required string Did { get; init; }
 
 		[JsonPropertyName("what")]
-		public string? What { get; set; }
+		public string? What { get; init; }
 
 		[JsonPropertyName("link")]
-		public string? Link { get; set; }
+		public string? Link { get; init; }
+
+		[CompilerGenerated]
+		[SetsRequiredMembers]
+		private DoneRow(DoneRow original)
+		{
+			Did = original.Did;
+			What = original.What;
+			Link = original.Link;
+		}
+
+		public DoneRow()
+		{
+		}
 	}
 
 	public sealed record Draft
 	{
 		[JsonPropertyName("text")]
-		public required string Text { get; set; }
+		public required string Text { get; init; }
 
 		[JsonPropertyName("to")]
-		public string? To { get; set; }
+		public string? To { get; init; }
+
+		[CompilerGenerated]
+		[SetsRequiredMembers]
+		private Draft(Draft original)
+		{
+			Text = original.Text;
+			To = original.To;
+		}
+
+		public Draft()
+		{
+		}
 	}
 
 	public sealed record Choice
 	{
 		[JsonPropertyName("answer")]
-		public string? Answer { get; set; }
+		public string? Answer { get; init; }
 
 		[JsonPropertyName("detail")]
-		public string? Detail { get; set; }
+		public string? Detail { get; init; }
 
 		[JsonPropertyName("file")]
-		public string? File { get; set; }
+		public string? File { get; init; }
 
 		[JsonIgnore]
 		public string Reply
@@ -93,10 +147,22 @@ public sealed record ClickyAnswer
 	public sealed record NextStep
 	{
 		[JsonPropertyName("label")]
-		public required string Label { get; set; }
+		public required string Label { get; init; }
 
 		[JsonPropertyName("open")]
-		public required string Open { get; set; }
+		public required string Open { get; init; }
+
+		[CompilerGenerated]
+		[SetsRequiredMembers]
+		private NextStep(NextStep original)
+		{
+			Label = original.Label;
+			Open = original.Open;
+		}
+
+		public NextStep()
+		{
+		}
 	}
 
 	public enum NumbersLookKind
@@ -117,34 +183,34 @@ public sealed record ClickyAnswer
 	}
 
 	[JsonPropertyName("line")]
-	public required string Line { get; set; }
+	public required string Line { get; init; }
 
 	[JsonPropertyName("numbers")]
-	public IReadOnlyList<Number>? Numbers { get; set; }
+	public IReadOnlyList<Number>? Numbers { get; init; }
 
 	[JsonPropertyName("list")]
-	public IReadOnlyList<Row>? List { get; set; }
+	public IReadOnlyList<Row>? List { get; init; }
 
 	[JsonPropertyName("ranked")]
-	public bool? Ranked { get; set; }
+	public bool? Ranked { get; init; }
 
 	[JsonPropertyName("done")]
-	public IReadOnlyList<DoneRow>? Done { get; set; }
+	public IReadOnlyList<DoneRow>? Done { get; init; }
 
 	[JsonPropertyName("draft")]
-	public Draft? DraftText { get; set; }
+	public Draft? DraftText { get; init; }
 
 	[JsonPropertyName("ask")]
-	public IReadOnlyList<Choice>? Ask { get; set; }
+	public IReadOnlyList<Choice>? Ask { get; init; }
 
 	[JsonPropertyName("note")]
-	public string? Note { get; set; }
+	public string? Note { get; init; }
 
 	[JsonPropertyName("next")]
-	public NextStep? Next { get; set; }
+	public NextStep? Next { get; init; }
 
 	[JsonPropertyName("quiet")]
-	public bool? Quiet { get; set; }
+	public bool? Quiet { get; init; }
 
 	[JsonIgnore]
 	public NumbersLookKind? NumbersLook
@@ -204,7 +270,7 @@ public sealed record ClickyAnswer
 			}
 			if (list.Count > 2 && list.Contains(Block.Ask))
 			{
-				return new _003C_003Ez__ReadOnlyArray<Block>(new Block[2]
+				return new global::_003C_003Ez__ReadOnlyArray<Block>(new Block[2]
 				{
 					list[0],
 					Block.Ask
@@ -212,7 +278,7 @@ public sealed record ClickyAnswer
 			}
 			if (list.Count > 2 && list.Contains(Block.Draft))
 			{
-				return new _003C_003Ez__ReadOnlyArray<Block>(new Block[2]
+				return new global::_003C_003Ez__ReadOnlyArray<Block>(new Block[2]
 				{
 					list[0],
 					Block.Draft
@@ -265,7 +331,7 @@ public sealed record ClickyAnswer
 			}
 			return node.DeepClone();
 		}
-		return new JsonObject(from kv in source.OrderBy((KeyValuePair<string, JsonNode> kv) => kv.Key, StringComparer.Ordinal)
+		return new JsonObject(from kv in source.OrderBy<KeyValuePair<string, JsonNode>, string>((KeyValuePair<string, JsonNode> kv) => kv.Key, StringComparer.Ordinal)
 			select KeyValuePair.Create(kv.Key, (kv.Value == null) ? null : Sorted(kv.Value.DeepClone())));
 	}
 
@@ -321,7 +387,7 @@ public sealed record ClickyAnswer
 		{
 			return null;
 		}
-		List<Number> list = Arr(jsonObject["numbers"]).Select((JsonNode any) =>
+		List<Number> list = Arr(jsonObject["numbers"]).Select(delegate(JsonNode any)
 		{
 			if (any is JsonObject jsonObject4)
 			{
@@ -344,7 +410,7 @@ public sealed record ClickyAnswer
 			}
 			return (Number)null;
 		}).OfType<Number>().ToList();
-		List<Row> list2 = Arr(jsonObject["list"]).Select((JsonNode any) =>
+		List<Row> list2 = Arr(jsonObject["list"]).Select(delegate(JsonNode any)
 		{
 			if (!(any is JsonObject jsonObject4))
 			{
@@ -365,7 +431,7 @@ public sealed record ClickyAnswer
 				Detail = Fitting(jsonObject4["detail"], 24)
 			};
 		}).OfType<Row>().ToList();
-		List<DoneRow> list3 = Arr(jsonObject["done"]).Select((JsonNode any) =>
+		List<DoneRow> list3 = Arr(jsonObject["done"]).Select(delegate(JsonNode any)
 		{
 			if (!(any is JsonObject jsonObject4))
 			{
@@ -415,7 +481,7 @@ public sealed record ClickyAnswer
 		}
 		goto IL_02a8;
 		IL_02a8:
-		List<Choice> source = Arr(jsonObject["ask"]).Select((JsonNode any) =>
+		List<Choice> source = Arr(jsonObject["ask"]).Select(delegate(JsonNode any)
 		{
 			if (any is JsonObject jsonObject4)
 			{
@@ -448,15 +514,7 @@ public sealed record ClickyAnswer
 		}).OfType<Choice>().ToList();
 		List<Choice> list4 = source.Where((Choice c) => c.File != null).ToList();
 		List<Choice> list5 = source.Where((Choice c) => c.File == null).ToList();
-		IReadOnlyList<Choice> ask;
-		if (list4.Count >= 2)
-		{
-			ask = list4.Take(3).ToList();
-		}
-		else
-		{
-			ask = ((list5.Count >= 2) ? list5.Take(4).ToList() : null);
-		}
+		IReadOnlyList<Choice> ask = ((list4.Count >= 2) ? list4.Take(3).ToList() : ((list5.Count >= 2) ? list5.Take(4).ToList() : null));
 		NextStep next = null;
 		if (jsonObject["next"] is JsonObject jsonObject3)
 		{
@@ -475,20 +533,20 @@ public sealed record ClickyAnswer
 			}
 		}
 		List<Row> list6 = ((list2.Count > 0) ? list2.Take(4).ToList() : null);
-		bool value = default;
-		bool value2 = default;
+		bool value = default(bool);
+		bool value2 = default(bool);
 		return new ClickyAnswer
 		{
 			Line = text4,
 			Numbers = ((list.Count > 0) ? list.Take(3).ToList() : null),
 			List = list6,
-			Ranked = (((list6 != null && jsonObject["ranked"] is JsonValue jsonValue && jsonValue.TryGetValue<bool>(out value)) & value) ? new bool?(true) : ((bool?)null)),
+			Ranked = ((list6 != null && jsonObject["ranked"] is JsonValue jsonValue && jsonValue.TryGetValue<bool>(out value) && value) ? new bool?(true) : ((bool?)null)),
 			Done = ((list3.Count > 0) ? list3.Take(3).ToList() : null),
 			DraftText = draftText,
 			Ask = ask,
 			Note = Optional(jsonObject["note"], 100),
 			Next = next,
-			Quiet = (((jsonObject["quiet"] is JsonValue jsonValue2 && jsonValue2.TryGetValue<bool>(out value2)) & value2) ? new bool?(true) : ((bool?)null))
+			Quiet = ((jsonObject["quiet"] is JsonValue jsonValue2 && jsonValue2.TryGetValue<bool>(out value2) && value2) ? new bool?(true) : ((bool?)null))
 		};
 	}
 
@@ -589,5 +647,25 @@ public sealed record ClickyAnswer
 			return s;
 		}
 		return s.Substring(0, n);
+	}
+
+	[CompilerGenerated]
+	[SetsRequiredMembers]
+	private ClickyAnswer(ClickyAnswer original)
+	{
+		Line = original.Line;
+		Numbers = original.Numbers;
+		List = original.List;
+		Ranked = original.Ranked;
+		Done = original.Done;
+		DraftText = original.DraftText;
+		Ask = original.Ask;
+		Note = original.Note;
+		Next = original.Next;
+		Quiet = original.Quiet;
+	}
+
+	public ClickyAnswer()
+	{
 	}
 }

@@ -84,14 +84,14 @@ internal static class GraphicsCaptureSource
 			Log.Warn("Capture", "IsBorderRequired=false refused: " + ex.Message);
 		}
 		TaskCompletionSource<Direct3D11CaptureFrame?> firstFrame = new TaskCompletionSource<Direct3D11CaptureFrame>(TaskCreationOptions.RunContinuationsAsynchronously);
-		framePool.FrameArrived += (Direct3D11CaptureFramePool pool, object _) =>
+		framePool.FrameArrived += delegate(Direct3D11CaptureFramePool pool, object _)
 		{
 			firstFrame.TrySetResult(pool.TryGetNextFrame());
 		};
 		session.StartCapture();
 		using CancellationTokenSource timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 		timeoutSource.CancelAfter(timeout);
-		using (timeoutSource.Token.Register(() =>
+		using (timeoutSource.Token.Register(delegate
 		{
 			firstFrame.TrySetResult(null);
 		}))
@@ -104,6 +104,10 @@ internal static class GraphicsCaptureSource
 			using ID3D11Texture2D iD3D11Texture2D = TextureFromSurface(direct3D11CaptureFrame.Surface);
 			lock (gpu.Gate)
 			{
+				if (gpu.IsDisposed)
+				{
+					return null;
+				}
 				Texture2DDescription description = iD3D11Texture2D.Description;
 				ID3D11Texture2D sourceCopyTexture = gpu.GetSourceCopyTexture((int)description.Width, (int)description.Height);
 				gpu.Context.CopyResource(sourceCopyTexture, iD3D11Texture2D);
@@ -116,7 +120,7 @@ internal static class GraphicsCaptureSource
 	{
 		nint thisPtr = ActivationFactory.Get("Windows.Graphics.Capture.GraphicsCaptureItem", IID_IGraphicsCaptureItemInterop).ThisPtr;
 		Guid iID_IGraphicsCaptureItem = IID_IGraphicsCaptureItem;
-		nint num = default;
+		nint num = default(nint);
 		Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, nint, Guid*, nint*, int>)(*(IntPtr*)((nint)(*(IntPtr*)thisPtr) + (nint)4 * (nint)sizeof(nint))))(thisPtr, monitorHandle, &iID_IGraphicsCaptureItem, &num));
 		try
 		{
@@ -138,7 +142,7 @@ internal static class GraphicsCaptureSource
 			try
 			{
 				Guid iID_ID3D11Texture2D = IID_ID3D11Texture2D;
-				nint nativePtr = default;
+				nint nativePtr = default(nint);
 				Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, Guid*, nint*, int>)(*(IntPtr*)((nint)(*(IntPtr*)ppv) + (nint)3 * (nint)sizeof(nint))))(ppv, &iID_ID3D11Texture2D, &nativePtr));
 				return new ID3D11Texture2D(nativePtr);
 			}

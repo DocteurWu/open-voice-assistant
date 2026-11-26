@@ -29,6 +29,10 @@ public static class NotchPeekLayout
 
 	public const double HeaderRowTopPadding = 4.0;
 
+	public const double IslandTopBreathingRoom = 6.0;
+
+	public const double TopBandHeight = 36.0;
+
 	public const double BlackToGreyFadeHeight = 56.0;
 
 	private const double ArcCardWidth = 494.0;
@@ -50,10 +54,6 @@ public static class NotchPeekLayout
 	public const double GreetingBodyHeight = 64.0;
 
 	public const double FullReplyMinimumBodyHeight = 140.0;
-
-	public const double FullReplyFooterHeight = 32.0;
-
-	public const double FullReplyFooterWithFollowUpsHeight = 60.0;
 
 	public const double SettingsPanelWidth = 820.0;
 
@@ -89,7 +89,7 @@ public static class NotchPeekLayout
 
 	public static double ChatBodyFrameHeight => BodyHeight - 6.0;
 
-	public static double ChatPanelHeight => 38.0 + BodyHeight;
+	public static double ChatPanelHeight => 44.0 + BodyHeight;
 
 	public static (double W, double H) PanelSize(NotchTabs tabs, ChatHandOffs? handOffs, (double W, double H)? frontCardSize)
 	{
@@ -105,26 +105,30 @@ public static class NotchPeekLayout
 				if (fullReplyContentHeight.HasValue)
 				{
 					double valueOrDefault2 = fullReplyContentHeight.GetValueOrDefault();
-					double num3 = 34.0;
+					double num3 = 40.0;
 					double val = num3 + valueOrDefault2 + FullReplyFooter(handOffs, expandedReplyEntryId) + 6.0;
-					double val2 = 678.0;
+					double val2 = 684.0;
 					return (W: ChatReplyPreview.UsesWideLayout(ChatReplyPreview.FullReplyMarkdown(handOffs?.Entry(expandedReplyEntryId))) ? Math.Max(num, 820.0) : num, H: Math.Min(val2, Math.Max(num3 + 140.0, val)));
 				}
 			}
-			return (W: num, H: ChatPanelHeight);
+			return (W: Math.Max(num, NotchChatSize.ContentWidth + 36.0), H: 44.0 + NotchChatSize.BodyHeight);
 		}
 		case NotchTab.Document:
-			return (W: Math.Max(num, 820.0), H: 678.0);
+			return (W: Math.Max(num, 820.0), H: 684.0);
 		case NotchTab.Settings:
-			return (W: Math.Max(num, 820.0), H: 648.0);
+			return (W: Math.Max(num, 820.0), H: 654.0);
 		default:
 		{
-			double num2 = 138.0;
+			double num2 = 144.0;
 			if (frontCardSize.HasValue)
 			{
 				(double, double) valueOrDefault = frontCardSize.GetValueOrDefault();
 				num = Math.Max(num, valueOrDefault.Item1 + 56.0);
 				num2 += 20.0 + valueOrDefault.Item2 + 22.0;
+			}
+			else
+			{
+				num2 += 20.0;
 			}
 			return (W: num, H: num2);
 		}
@@ -133,11 +137,7 @@ public static class NotchPeekLayout
 
 	public static double FullReplyFooter(ChatHandOffs? handOffs, string entryId)
 	{
-		if (handOffs == null || handOffs.ShownFollowUps(entryId).Count <= 0)
-		{
-			return 32.0;
-		}
-		return 60.0;
+		return 64.0;
 	}
 
 	public static double FullReplyContentWidth(string? markdown)

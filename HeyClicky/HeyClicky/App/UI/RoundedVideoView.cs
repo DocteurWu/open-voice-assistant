@@ -37,12 +37,13 @@ public sealed class RoundedVideoView : Grid
 
 	public RoundedVideoView(double width, double height, double cornerRadius)
 	{
-		Width = width;
-		Height = height;
-		IsHitTestVisible = false;
-		Background = Ui.Brush(Colors.Black);
+		this.StaysLeftToRight();
+		base.Width = width;
+		base.Height = height;
+		base.IsHitTestVisible = false;
+		base.Background = Ui.Brush(Colors.Black);
 		dq = DispatcherQueue.GetForCurrentThread();
-		Children.Add(image);
+		base.Children.Add(image);
 		Ui.ClipRounded(this, cornerRadius);
 	}
 
@@ -74,7 +75,7 @@ public sealed class RoundedVideoView : Grid
 		{
 			return;
 		}
-		dq.TryEnqueue(() =>
+		dq.TryEnqueue(delegate
 		{
 			Interlocked.Exchange(ref pending, 0);
 			if (sender == player)
@@ -89,12 +90,12 @@ public sealed class RoundedVideoView : Grid
 		try
 		{
 			CanvasDevice sharedDevice = CanvasDevice.GetSharedDevice();
-			scale = XamlRoot?.RasterizationScale ?? scale;
-			int num = Math.Max(1, (int)Math.Round(Width * scale));
-			int num2 = Math.Max(1, (int)Math.Round(Height * scale));
+			scale = base.XamlRoot?.RasterizationScale ?? scale;
+			int num = Math.Max(1, (int)Math.Round(base.Width * scale));
+			int num2 = Math.Max(1, (int)Math.Round(base.Height * scale));
 			if ((object)target == null || Math.Abs(targetScale - scale) > 0.001)
 			{
-				target = new CanvasImageSource(sharedDevice, (float)Width, (float)Height, (float)(96.0 * scale));
+				target = new CanvasImageSource(sharedDevice, (float)base.Width, (float)base.Height, (float)(96.0 * scale));
 				targetScale = scale;
 				image.Source = target;
 			}
@@ -110,7 +111,7 @@ public sealed class RoundedVideoView : Grid
 			}
 			mp.CopyFrameToVideoSurface(frame);
 			using CanvasDrawingSession canvasDrawingSession = target.CreateDrawingSession(Colors.Black);
-			canvasDrawingSession.DrawImage(frame, new Rect(0.0, 0.0, Width, Height), new Rect((double)(num6 - num) / 2.0, (double)(num7 - num2) / 2.0, num, num2));
+			canvasDrawingSession.DrawImage(frame, new Rect(0.0, 0.0, base.Width, base.Height), new Rect((double)(num6 - num) / 2.0, (double)(num7 - num2) / 2.0, num, num2));
 		}
 		catch (Exception ex) when (CanvasDevice.GetSharedDevice().IsDeviceLost(ex.HResult))
 		{

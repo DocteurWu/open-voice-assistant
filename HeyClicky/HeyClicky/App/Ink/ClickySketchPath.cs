@@ -73,7 +73,7 @@ public static class ClickySketchPath
 	{
 		ClickySketchRandom random = new ClickySketchRandom(seed);
 		double drift = 0.0;
-		return Smooth(RoundedRectPoints(rect, radius).Select((Point point) =>
+		return Smooth(RoundedRectPoints(rect, radius).Select(delegate(Point point)
 		{
 			drift = drift * 0.6 + random.Uniform(0.0 - jitter, jitter) * 0.4;
 			double x = point.X + drift + random.Uniform(-0.25, 0.25);

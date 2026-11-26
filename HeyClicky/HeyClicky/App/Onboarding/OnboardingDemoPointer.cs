@@ -95,18 +95,20 @@ internal static class OnboardingDemoPointer
 
 	internal static async Task<string> AskAsync(ClickyHttp http, string token, byte[] jpeg, string imageLabel)
 	{
-		JsonObject jsonObject = new JsonObject
+		JsonObject obj = new JsonObject
 		{
 			["prompt_profile"] = "onboarding_demo",
 			["response_model_selection"] = "standard",
-			["user_prompt"] = "look around my screen and find something interesting to point at",
-			["images"] = new JsonArray((JsonNode)new JsonObject
-			{
-				["base64_image_data"] = Convert.ToBase64String(jpeg),
-				["image_label"] = imageLabel,
-				["image_media_type"] = "image/jpeg"
-			})
+			["user_prompt"] = "look around my screen and find something interesting to point at"
 		};
+		JsonNode reference = new JsonObject
+		{
+			["base64_image_data"] = Convert.ToBase64String(jpeg),
+			["image_label"] = imageLabel,
+			["image_media_type"] = "image/jpeg"
+		};
+		obj["images"] = new JsonArray(new ReadOnlySpan<JsonNode>(in reference));
+		JsonObject jsonObject = obj;
 		using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, http.WorkerUrl("/chat"))
 		{
 			Content = new StringContent(jsonObject.ToJsonString(), Encoding.UTF8, "application/json")
@@ -116,7 +118,7 @@ internal static class OnboardingDemoPointer
 		using HttpResponseMessage response = await http.Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(continueOnCapturedContext: false);
 		if (!response.IsSuccessStatusCode)
 		{
-			throw new HttpRequestException($"/chat answered {(int)response.StatusCode}");
+			throw new HttpRequestException($"/chat answered {response.StatusCode}");
 		}
 		using StreamReader reader = new StreamReader(await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(continueOnCapturedContext: false));
 		StringBuilder text = new StringBuilder();

@@ -29,7 +29,7 @@ public sealed class LessonStore
 			{
 				return Array.Empty<StoredLesson>();
 			}
-			return (from StoredLesson l in from l in Directory.EnumerateDirectories(Root).Select((string folder) =>
+			return (from StoredLesson l in from l in Directory.EnumerateDirectories(Root).Select(delegate(string folder)
 					{
 						try
 						{
@@ -100,7 +100,7 @@ public sealed class LessonStore
 			meta.HasNarration = narration != null && narration.Length > 0 && record.NarrationSampleRate > 0;
 			StoredLesson.Meta meta2 = meta;
 			string folder = Path.Combine(Root, $"{record.At.ToLocalTime():yyyy-MM-dd HHmmss} {meta2.Id}");
-			await Task.Run(() =>
+			await Task.Run(delegate
 			{
 				Directory.CreateDirectory(folder);
 				File.WriteAllText(Path.Combine(folder, "program.js"), record.Program);
@@ -125,7 +125,7 @@ public sealed class LessonStore
 				File.WriteAllText(Path.Combine(folder, "lesson.json"), JsonSerializer.Serialize(meta2, Json));
 			});
 			Log.Info("lessons", $"saved \"{meta2.Title}\" ({meta2.Lines.Count} lines, {(meta2.HasNarration ? $"voice {(double)record.Narration.Length / 2.0 / (double)record.NarrationSampleRate:0.0} s" : "no voice")}, {photos?.Count ?? 0} photos) to {folder}");
-			Changed?.Invoke();
+			this.Changed?.Invoke();
 			return new StoredLesson
 			{
 				Folder = folder,
@@ -150,6 +150,6 @@ public sealed class LessonStore
 		{
 			Log.Warn("lessons", "delete: " + ex.Message);
 		}
-		Changed?.Invoke();
+		this.Changed?.Invoke();
 	}
 }

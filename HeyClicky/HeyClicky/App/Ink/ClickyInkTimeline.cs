@@ -43,12 +43,12 @@ public sealed class ClickyInkTimeline : Grid
 		dispatcher = DispatcherQueue.GetForCurrentThread();
 		interval = minimumInterval;
 		Draw();
-		Loaded += (object _, RoutedEventArgs _) =>
+		base.Loaded += delegate
 		{
 			isLoaded = true;
 			Schedule();
 		};
-		Unloaded += (object _, RoutedEventArgs _) =>
+		base.Unloaded += delegate
 		{
 			isLoaded = false;
 			StopTimer();
@@ -81,8 +81,8 @@ public sealed class ClickyInkTimeline : Grid
 		FrameworkElement frameworkElement = build(now);
 		if ((object)frameworkElement != shown)
 		{
-			Children.Clear();
-			Children.Add(frameworkElement);
+			base.Children.Clear();
+			base.Children.Add(frameworkElement);
 			shown = frameworkElement;
 		}
 	}
@@ -99,7 +99,7 @@ public sealed class ClickyInkTimeline : Grid
 				{
 					timer = dispatcher.CreateTimer();
 					timer.IsRepeating = true;
-					timer.Tick += (DispatcherQueueTimer _, object _) =>
+					timer.Tick += delegate
 					{
 						Draw();
 					};

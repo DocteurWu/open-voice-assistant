@@ -34,6 +34,8 @@ internal abstract class WasapiRenderStream : IDisposable
 
 	protected const double IdleStopAfterSeconds = 1.5;
 
+	private readonly OutputOpenFailures openFailures = new OutputOpenFailures();
+
 	private bool loggedNoDevice;
 
 	private AudioEndpointInfo? openDevice;
@@ -41,6 +43,10 @@ internal abstract class WasapiRenderStream : IDisposable
 	private (AudioEndpointInfo From, int DroppedBuffers, bool WasRunning)? pendingRouteChange;
 
 	private bool deviceNotificationsWork;
+
+	protected virtual double IdleStopSeconds => 1.5;
+
+	protected string? OpenDeviceTransport => openDevice?.TransportCategory;
 
 	protected abstract bool HasPendingAudio { get; }
 
@@ -161,8 +167,19 @@ internal abstract class WasapiRenderStream : IDisposable
 					defaultDeviceChangeListener = null;
 					Log.Warn("AudioOut", "device-change notifications unavailable: " + ex.Message);
 				}
-				while (!disposed && !RunOneDeviceSession(iMMDeviceEnumerator) && WaitHandle.WaitAny(new WaitHandle[3] { stopRequestedEvent, deviceChangedEvent, wakeEvent }, 1000) != 0)
+				while (!disposed && !(openFailures.DrainsByWallClock(HasPendingAudio) ? RunWithoutDevice(untilIdle: true) : RunOneDeviceSession(iMMDeviceEnumerator)))
 				{
+					if (!openFailures.DrainsByWallClock(HasPendingAudio))
+					{
+						switch (WaitHandle.WaitAny(new WaitHandle[3] { stopRequestedEvent, deviceChangedEvent, wakeEvent }, 1000))
+						{
+						case 1:
+							openFailures.NoteDeviceChanged();
+							break;
+						case 0:
+							return;
+						}
+					}
 				}
 			}
 			catch (Exception ex2)
@@ -188,7 +205,8 @@ internal abstract class WasapiRenderStream : IDisposable
 
 	private unsafe bool RunOneDeviceSession(IMMDeviceEnumerator deviceEnumerator)
 	{
-		IMMDevice iMMDevice = AudioDevices.Resolve(deviceEnumerator, EDataFlow.eRender, ERole.eConsole, out var usedPreferred);
+		bool usedPreferred;
+		IMMDevice iMMDevice = AudioDevices.Resolve(deviceEnumerator, EDataFlow.eRender, ERole.eConsole, out usedPreferred);
 		bool flag = false;
 		if (iMMDevice == null)
 		{
@@ -211,6 +229,7 @@ internal abstract class WasapiRenderStream : IDisposable
 			Log.Info("AudioOut", $"{streamName}: opened {(usedPreferred ? "picked" : "default")} render device, buffer {pNumBufferFrames} frames @ {SampleRate} Hz");
 			AudioEndpointInfo to = AudioEndpoints.Describe(iMMDevice);
 			flag = true;
+			openFailures.NoteOpened();
 			CompletePendingRouteChange(to, restartSucceeded: true);
 			openDevice = to;
 			long num = 0L;
@@ -277,10 +296,11 @@ internal abstract class WasapiRenderStream : IDisposable
 				{
 					audioClock.GetPosition(out var pu64Position, null);
 					OnClockPosition((long)((ulong)((long)pu64Position * (long)SampleRate) / Math.Max(1uL, pu64Frequency)));
-					int num3 = WriteAvailable(audioClient, audioRenderClient, pNumBufferFrames, num, out var realFrames2);
+					int realFrames2;
+					int num3 = WriteAvailable(audioClient, audioRenderClient, pNumBufferFrames, num, out realFrames2);
 					num += num3;
 					num2 = ((realFrames2 > 0) ? 0 : (num2 + num3));
-					if (num2 >= (long)(1.5 * (double)SampleRate) && !HasPendingAudio)
+					if (num2 >= (long)(IdleStopSeconds * (double)SampleRate) && !HasPendingAudio)
 					{
 						audioClient.Stop();
 						audioClient.Reset();
@@ -303,6 +323,10 @@ internal abstract class WasapiRenderStream : IDisposable
 				CompletePendingRouteChange(null, restartSucceeded: false);
 			}
 			Log.Warn("AudioOut", $"{streamName}: render device lost (0x{ex.HResult:X8}); reopening");
+			if (!flag)
+			{
+				NoteOpenFailed(iMMDevice);
+			}
 			OnStreamReset(causedByFlush: false);
 			return false;
 		}
@@ -313,6 +337,10 @@ internal abstract class WasapiRenderStream : IDisposable
 				CompletePendingRouteChange(null, restartSucceeded: false);
 			}
 			Log.Error("AudioOut", $"{streamName}: render stream error (0x{ex2.HResult:X8})", ex2);
+			if (!flag)
+			{
+				NoteOpenFailed(iMMDevice);
+			}
 			OnStreamReset(causedByFlush: false);
 			return false;
 		}
@@ -334,7 +362,7 @@ internal abstract class WasapiRenderStream : IDisposable
 		{
 			return 0;
 		}
-		byte* pointer = default;
+		byte* pointer = default(byte*);
 		renderClient.GetBuffer((uint)num, &pointer);
 		Span<byte> destination = new Span<byte>(pointer, num * BytesPerFrame);
 		realFrames = Fill(destination, num);
@@ -348,9 +376,13 @@ internal abstract class WasapiRenderStream : IDisposable
 		return num;
 	}
 
-	private bool RunWithoutDevice()
+	private bool RunWithoutDevice(bool untilIdle = false)
 	{
-		if (!loggedNoDevice)
+		if (untilIdle)
+		{
+			Log.Warn("AudioOut", $"{streamName}: the device failed to open {openFailures.ConsecutiveFailures} times in a row; playing this burst against the wall clock");
+		}
+		else if (!loggedNoDevice)
 		{
 			loggedNoDevice = true;
 			Log.Warn("AudioOut", streamName + ": no render device; playing against the wall clock");
@@ -377,13 +409,23 @@ internal abstract class WasapiRenderStream : IDisposable
 			{
 				if (!HasPendingAudio)
 				{
-					switch (WaitHandle.WaitAny(waitHandles, deviceNotificationsWork ? (-1) : 2000))
+					if (untilIdle)
+					{
+						openFailures.NoteDrainedByWallClock();
+						return false;
+					}
+					int num4 = WaitHandle.WaitAny(waitHandles, deviceNotificationsWork ? (-1) : 2000);
+					switch (num4)
 					{
 					case 0:
 						return true;
 					case 1:
-					case 258:
-						return false;
+						openFailures.NoteDeviceChanged();
+						break;
+					}
+					if (num4 == 1 || num4 == 258)
+					{
+						break;
 					}
 					continue;
 				}
@@ -396,28 +438,47 @@ internal abstract class WasapiRenderStream : IDisposable
 			case 0:
 				return true;
 			case 1:
+				openFailures.NoteDeviceChanged();
 				OnStreamReset(causedByFlush: false);
 				return false;
 			}
 			if (!flushRequested)
 			{
-				long num4 = (long)(Stopwatch.GetElapsedTime(timestamp).TotalSeconds * (double)SampleRate);
-				OnClockPosition(Math.Min(num4, num2));
-				while (num2 < num4 + num)
+				long num5 = (long)(Stopwatch.GetElapsedTime(timestamp).TotalSeconds * (double)SampleRate);
+				OnClockPosition(Math.Min(num5, num2));
+				while (num2 < num5 + num)
 				{
 					Array.Clear(array);
-					int num5 = Fill(array, num);
+					int num6 = Fill(array, num);
 					num2 += num;
-					OnFramesWritten(num2, num5, num);
-					num3 = ((num5 > 0) ? 0 : (num3 + num));
+					OnFramesWritten(num2, num6, num);
+					num3 = ((num6 > 0) ? 0 : (num3 + num));
 				}
-				if (num3 >= (long)(1.5 * (double)SampleRate) && !HasPendingAudio)
+				if (num3 >= (long)(IdleStopSeconds * (double)SampleRate) && !HasPendingAudio)
 				{
 					flag = false;
 					num2 = 0L;
 					OnStreamReset(causedByFlush: false);
 				}
 			}
+		}
+		return false;
+	}
+
+	private void NoteOpenFailed(IMMDevice device)
+	{
+		if (openFailures.NoteOpenFailed())
+		{
+			AudioEndpointInfo audioEndpointInfo = null;
+			try
+			{
+				audioEndpointInfo = AudioEndpoints.Describe(device);
+			}
+			catch (Exception)
+			{
+			}
+			Log.Warn("AudioOut", $"{streamName}: {audioEndpointInfo?.Name ?? "the device"} failed to open {3} times in a row; its audio plays against the wall clock until it opens");
+			AudioOutputRoute.RaiseOutputUnavailable(streamName, audioEndpointInfo?.TransportCategory ?? "unknown", audioEndpointInfo?.Name ?? "unknown");
 		}
 	}
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -52,8 +53,8 @@ public static class ClickyInkReviewList
 		}
 		bool flag = (byte)num != 0;
 		List<string> list = ClickyInkReviewRules.ItemsToSend(source, alreadySent);
-		int openCount = Enumerable.Count(source.Items, ClickyInkReviewRules.IsOpen);
-		bool isLocked = feedback.IsLocked | flag;
+		int openCount = source.Items.Count(ClickyInkReviewRules.IsOpen);
+		bool isLocked = feedback.IsLocked || flag;
 		double val = ((block.Items.Count == 0) ? 0.0 : block.Items.Max((ClickyInkLiveNote.Item i) => Math.Max(Math.Max(i.LandsAt, i.Words.FinishedAt), i.Detail?.FinishedAt ?? 0.0)));
 		bool flag2 = clock >= Math.Max(val, block.Words.FinishedAt);
 		bool isCompact = ClickyInkReviewListRules.IsCompact(block.Items.Count);
@@ -89,14 +90,14 @@ public static class ClickyInkReviewList
 
 	private static FrameworkElement Header(ClickyInkLiveNote.Block block, double clock, ClickyInkStyle style, bool isPending, int openCount, bool isWritten, bool wasSkipped)
 	{
-		FrameworkElement e = ((block.Words.Current.Length == 0) ? InkViews.Plain("Your OK", ClickyPaperFonts.Hand(21.0), style.Ink) : InkViews.Words(block.Words, clock, style, ClickyPaperFonts.Hand(21.0), null, pencil: true, (InkTextView t) =>
+		FrameworkElement e = ((block.Words.Current.Length == 0) ? InkViews.Plain(Strings.Notes.YourOk, ClickyPaperFonts.Hand(21.0), style.Ink) : InkViews.Words(block.Words, clock, style, ClickyPaperFonts.Hand(21.0), null, pencil: true, delegate(InkTextView t)
 		{
 			t.LineLimit = 2;
 		}));
 		ClickyInkHStack clickyInkHStack = new ClickyInkHStack(8.0, InkVerticalAlignment.FirstBaseline, ClickyInkHStack.Flexible(e), new ClickyInkSpacer());
-		if (((openCount > 0) & isWritten) && !wasSkipped)
+		if (openCount > 0 && isWritten && !wasSkipped)
 		{
-			clickyInkHStack.Children.Add(ClickyInkTag.Make(isPending ? "on its way" : "waiting on you", isPending ? style.Fresh : WaitingAmber));
+			clickyInkHStack.Children.Add(ClickyInkTag.Make(isPending ? Strings.Notes.OnItsWay : Strings.Notes.WaitingOnYou, isPending ? style.Fresh : WaitingAmber));
 		}
 		return clickyInkHStack;
 	}
@@ -107,7 +108,7 @@ public static class ClickyInkReviewList
 		bool flag = source.Mark == ClickyInkDocument.Mark.Done;
 		bool flag2 = source.Mark == ClickyInkDocument.Mark.Gone;
 		bool flag3 = ClickyInkReviewRules.WasSent(source, alreadySent);
-		bool flag4 = (source.IsChecked == true) | flag;
+		bool flag4 = source.IsChecked == true || flag;
 		double? goneAt = item.GoneAt;
 		double? num;
 		if (goneAt.HasValue)
@@ -141,7 +142,7 @@ public static class ClickyInkReviewList
 			num3 = 0;
 		}
 		bool flag5 = (byte)num3 != 0;
-		bool canTick = !isLocked && !flag && !flag2 && !flag5 && !(flag3 & flag4);
+		bool canTick = !isLocked && !flag && !flag2 && !flag5 && !(flag3 && flag4);
 		(ClickyInkLiveNote.Words, ClickyInkLiveNote.Words)? tuple = item.Words.Split(" — ") ?? item.Words.Split(" – ");
 		ClickyInkLiveNote.Words words = (flag2 ? (item.Detail ?? tuple?.Item2) : (tuple?.Item2 ?? item.Detail));
 		ClickyInkLiveNote.Words words2 = tuple?.Item1 ?? item.Words;
@@ -176,14 +177,14 @@ public static class ClickyInkReviewList
 		{
 			if (ClickyInkWords.IsStarted(words, clock))
 			{
-				frameworkElement = InkViews.Words(words, clock, style, ClickyPaperFonts.Typed(11.0), style.Quiet, pencil: false, (InkTextView t) =>
+				frameworkElement = InkViews.Words(words, clock, style, ClickyPaperFonts.Typed(11.0), style.Quiet, pencil: false, delegate(InkTextView t)
 				{
 					t.LineLimit = 1;
 				});
 			}
 			else
 			{
-				frameworkElement = InkViews.Plain(ClickyInkParser.Emphasis.Strip(words.Current), ClickyPaperFonts.Typed(11.0), style.Quiet, (InkTextView t) =>
+				frameworkElement = InkViews.Plain(ClickyInkParser.Emphasis.Strip(words.Current), ClickyPaperFonts.Typed(11.0), style.Quiet, delegate(InkTextView t)
 				{
 					t.LineLimit = 1;
 				});
@@ -202,9 +203,9 @@ public static class ClickyInkReviewList
 			}
 			else if (flag2)
 			{
-				frameworkElement2 = ClickyInkTag.Make("couldn't", PaperColor.Hex("#C2410C"));
+				frameworkElement2 = ClickyInkTag.Make(Strings.Notes.Couldnt, PaperColor.Hex("#C2410C"));
 			}
-			else if (flag3 & flag4)
+			else if (flag3 && flag4)
 			{
 				frameworkElement2 = ClickyInkTag.Make("sent", style.Fresh);
 			}
@@ -224,7 +225,7 @@ public static class ClickyInkReviewList
 		StackPanel stackPanel = InkViews.VStack(1.0, clickyInkHStack);
 		if (!isCompact && (object)words != null && ClickyInkWords.IsStarted(words, clock))
 		{
-			InkTextView inkTextView = InkViews.Words(words, clock, style, ClickyPaperFonts.Typed(11.5), style.Quiet, pencil: false, (InkTextView t) =>
+			InkTextView inkTextView = InkViews.Words(words, clock, style, ClickyPaperFonts.Typed(11.5), style.Quiet, pencil: false, delegate(InkTextView t)
 			{
 				t.LineLimit = 2;
 			});
@@ -240,7 +241,7 @@ public static class ClickyInkReviewList
 			IsHitTestVisible = false,
 			Margin = new Thickness(-34.0, 0.0, -14.0, 0.0)
 		};
-		Pressable pressable = InkViews.PlainButton(new ClickyInkOverlay(stackPanel, border), () =>
+		Pressable pressable = InkViews.PlainButton(new ClickyInkOverlay(stackPanel, border), delegate
 		{
 			if (canTick)
 			{
@@ -252,7 +253,7 @@ public static class ClickyInkReviewList
 		{
 			pressable.IsHitTestVisible = false;
 		}
-		AutomationProperties.SetItemStatus(pressable, flag4 ? "ticked" : "not ticked");
+		AutomationProperties.SetItemStatus(pressable, flag4 ? "ticked" : Strings.Notes.NotTicked);
 		return pressable;
 	}
 
@@ -314,7 +315,7 @@ public static class ClickyInkReviewList
 			ClickyShapeView clickyShapeView = ClickyShapeView.Stroke(new ClickyInkTick(), new PaperStroke(ClickyPaperInk.DoneGreen, 2.2, PenLineCap.Round, PenLineJoin.Round));
 			clickyShapeView.Width = 14.0;
 			clickyShapeView.Height = 12.0;
-			return new ClickyInkHStack(6.0, InkVerticalAlignment.Center, clickyShapeView, InkViews.Plain("all done", ClickyPaperFonts.Hand(17.0), ClickyPaperInk.DoneGreen));
+			return new ClickyInkHStack(6.0, InkVerticalAlignment.Center, clickyShapeView, InkViews.Plain(Strings.Notes.AllDone, ClickyPaperFonts.Hand(17.0), ClickyPaperInk.DoneGreen));
 		}
 		return new InkViewThatFits(new ClickyInkHStack(8.0, InkVerticalAlignment.Center, Count(), new ClickyInkSpacer
 		{
@@ -330,7 +331,7 @@ public static class ClickyInkReviewList
 			};
 			if (source["skip"] != null)
 			{
-				ClickyPaperGelButton clickyPaperGelButton = new ClickyPaperGelButton(ClickyInkNoteActions.Plain(source["skip_label"] ?? "Not now"), () =>
+				ClickyPaperGelButton clickyPaperGelButton = new ClickyPaperGelButton(ClickyInkNoteActions.Plain(source["skip_label"] ?? Strings.Common.NotNow), delegate
 				{
 					if (!isLocked)
 					{
@@ -347,9 +348,9 @@ public static class ClickyInkReviewList
 				}
 				stackPanel.Children.Add(clickyPaperGelButton);
 			}
-			ClickyPaperGelButton clickyPaperGelButton2 = new ClickyPaperGelButton(ClickyInkReviewRules.GoLabel(source, count), () =>
+			ClickyPaperGelButton clickyPaperGelButton2 = new ClickyPaperGelButton(ClickyInkReviewRules.GoLabel(source, count), delegate
 			{
-				if (!((count <= 0) | isLocked))
+				if (!(count <= 0 || isLocked))
 				{
 					ClickyInkNoteAction clickyInkNoteAction = ClickyInkNoteActions.Review(source, toSend, openCount);
 					if ((object)clickyInkNoteAction != null)
@@ -358,7 +359,7 @@ public static class ClickyInkReviewList
 					}
 				}
 			}, ClickyPaperGel.Blue, 30.0, 15.0, 12.5);
-			if ((count == 0) | isLocked)
+			if (count == 0 || isLocked)
 			{
 				clickyPaperGelButton2.IsHitTestVisible = false;
 				clickyPaperGelButton2.Opacity = 0.45;
@@ -368,7 +369,7 @@ public static class ClickyInkReviewList
 		}
 		FrameworkElement Count()
 		{
-			return InkViews.Plain(ClickyInkReviewListRules.Count(count, openCount), ClickyPaperFonts.Hand(16.0), style.Quiet, (InkTextView t) =>
+			return InkViews.Plain(ClickyInkReviewListRules.Count(count, openCount), ClickyPaperFonts.Hand(16.0), style.Quiet, delegate(InkTextView t)
 			{
 				t.LineLimit = 1;
 			});

@@ -10,8 +10,9 @@ internal static class ScreenPenMath
 
 	private static double[] Numbers(string value)
 	{
+		double result;
 		return (from part in value.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-			select (!double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out var result)) ? double.NaN : result into n
+			select (!double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out result)) ? double.NaN : result into n
 			where !double.IsNaN(n)
 			select n).ToArray();
 	}

@@ -105,9 +105,9 @@ internal static class ScreenGrab
 	public static async Task SavePixelsAsync(string path, byte[] pixels, int w, int h)
 	{
 		using InMemoryRandomAccessStream stream = new InMemoryRandomAccessStream();
-		BitmapEncoder bitmapEncoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
-		bitmapEncoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)w, (uint)h, 96.0, 96.0, pixels);
-		await bitmapEncoder.FlushAsync();
+		BitmapEncoder obj = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
+		obj.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)w, (uint)h, 96.0, 96.0, pixels);
+		await obj.FlushAsync();
 		byte[] bytes = new byte[stream.Size];
 		stream.Seek(0uL);
 		using (DataReader reader = new DataReader(stream.GetInputStreamAt(0uL)))

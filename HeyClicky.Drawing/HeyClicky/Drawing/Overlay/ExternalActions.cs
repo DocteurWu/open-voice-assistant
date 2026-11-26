@@ -24,7 +24,7 @@ internal static class ExternalActions
 
 	public static void CopyText(string text)
 	{
-		Thread thread = new Thread(() =>
+		Thread thread = new Thread((ThreadStart)delegate
 		{
 			for (int i = 0; i < 5; i++)
 			{

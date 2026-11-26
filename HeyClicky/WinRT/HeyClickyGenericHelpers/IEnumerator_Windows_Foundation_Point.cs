@@ -14,7 +14,7 @@ internal static class IEnumerator_Windows_Foundation_Point
 
 	private unsafe static bool Init()
 	{
-		return IEnumeratorMethods<Point, Point>.InitCcw((delegate* unmanaged[Stdcall]<nint, Point*, int>)(&Do_Abi_get_Current_0), (delegate* unmanaged[Stdcall]<nint, byte*, int>)(&Do_Abi_get_HasCurrent_1), (delegate* unmanaged[Stdcall]<nint, byte*, int>)(&Do_Abi_MoveNext_2), (delegate* unmanaged[Stdcall]<nint, int, nint, uint*, int>)(&Do_Abi_GetMany_3));
+		return IEnumeratorMethods<Point, Point>.InitCcw((delegate* unmanaged[Stdcall]<nint, Point*, int>)(delegate*<nint, Point*, int>)(&Do_Abi_get_Current_0), (delegate* unmanaged[Stdcall]<nint, byte*, int>)(delegate*<nint, byte*, int>)(&Do_Abi_get_HasCurrent_1), (delegate* unmanaged[Stdcall]<nint, byte*, int>)(delegate*<nint, byte*, int>)(&Do_Abi_MoveNext_2), (delegate* unmanaged[Stdcall]<nint, int, nint, uint*, int>)(delegate*<nint, int, nint, uint*, int>)(&Do_Abi_GetMany_3));
 	}
 
 	[UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvStdcall) })]
@@ -58,8 +58,8 @@ internal static class IEnumerator_Windows_Foundation_Point
 	[UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvStdcall) })]
 	private unsafe static int Do_Abi_get_Current_0(nint thisPtr, Point* __return_value__)
 	{
-		Point point = default;
-		*__return_value__ = default;
+		Point point = default(Point);
+		*__return_value__ = default(Point);
 		try
 		{
 			point = IEnumeratorMethods<Point>.Abi_get_Current_0(thisPtr);

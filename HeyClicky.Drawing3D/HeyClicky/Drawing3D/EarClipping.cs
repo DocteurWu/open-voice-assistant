@@ -38,7 +38,7 @@ internal static class EarClipping
 				}
 				if (!flag2)
 				{
-					list2.AddRange(new _003C_003Ez__ReadOnlyArray<int>(new int[3] { num2, num3, num4 }));
+					list2.AddRange(new global::_003C_003Ez__ReadOnlyArray<int>(new int[3] { num2, num3, num4 }));
 					list.RemoveAt(i);
 					flag = true;
 					break;
@@ -53,7 +53,7 @@ internal static class EarClipping
 		{
 			for (int j = 1; j < list.Count - 1; j++)
 			{
-				list2.AddRange(new _003C_003Ez__ReadOnlyArray<int>(new int[3]
+				list2.AddRange(new global::_003C_003Ez__ReadOnlyArray<int>(new int[3]
 				{
 					list[0],
 					list[j],

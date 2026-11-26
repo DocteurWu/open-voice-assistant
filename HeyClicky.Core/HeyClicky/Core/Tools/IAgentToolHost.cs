@@ -21,6 +21,16 @@ public interface IAgentToolHost
 
 	Task SteerAsync(string taskId, string text, CancellationToken ct);
 
+	Task SteerAsync(string taskId, string text, IReadOnlyList<byte[]>? imagesJpeg, CancellationToken ct)
+	{
+		return SteerAsync(taskId, text, ct);
+	}
+
+	string? BuildsOnContext(IReadOnlyList<string> jobIds, string? receivingThreadId)
+	{
+		return null;
+	}
+
 	string OpenThread(string threadId);
 
 	Task StopAsync(string taskId);
@@ -63,6 +73,25 @@ public interface IAgentToolHost
 	}
 
 	void DeclineComputerUse(string taskId)
+	{
+	}
+
+	Task<string> FindJobsAsync(string query, int limit)
+	{
+		return Task.FromResult("{\"status\":\"none\",\"jobs\":[],\"message\":\"No earlier work on this PC yet.\"}");
+	}
+
+	(bool IsJob, string? ThreadId) ThreadIdForJobId(string jobId)
+	{
+		return (IsJob: false, ThreadId: null);
+	}
+
+	string JobIdForThread(string threadId)
+	{
+		return threadId;
+	}
+
+	void RetitleJob(string threadId, string title)
 	{
 	}
 }

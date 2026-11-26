@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using HeyClicky.Contracts;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Media.Audio;
@@ -84,7 +85,7 @@ public static class AudioEndpoints
 			device.OpenPropertyStore(STGM.STGM_DIRECT, out var ppProperties);
 			try
 			{
-				string name = ReadString(ppProperties, DevicePropertiesFormat, 14u) ?? "Microphone";
+				string name = ReadString(ppProperties, DevicePropertiesFormat, 14u) ?? Strings.Common.Microphone;
 				string enumeratorName = ReadString(ppProperties, DevicePropertiesFormat, 24u) ?? "";
 				uint? num = ReadUInt(ppProperties, AudioEndpointFormat, 0u);
 				int num2;
@@ -105,7 +106,7 @@ public static class AudioEndpoints
 				CoreAudio.ReleaseComObject(ppProperties);
 			}
 		}
-		catch (Exception ex) when ((ex is COMException || ex is InvalidCastException) ? true : false)
+		catch (Exception ex) when (((ex is COMException || ex is InvalidCastException) ? 1 : 0) != 0)
 		{
 			Log.Warn("AudioDevices", $"endpoint properties unreadable (0x{ex.HResult:X8})");
 			return null;

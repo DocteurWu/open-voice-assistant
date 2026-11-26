@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using HeyClicky.Agents.Jobs;
+using HeyClicky.Contracts;
 
 namespace HeyClicky.Agents.Turns;
 
@@ -18,7 +20,7 @@ public sealed record StructuredFinalReply(string Text, IReadOnlyList<string> Nex
 				{
 					return Cap(Text, 320);
 				}
-				text = "Codex child worker completed successfully.";
+				text = Strings.Agents.CodexChildWorkerCompleted;
 			}
 			return text;
 		}
@@ -31,7 +33,7 @@ public sealed record StructuredFinalReply(string Text, IReadOnlyList<string> Nex
 		string text = NormalizingStructuredBlockTags(CitationMarkers.Strip(raw));
 		List<string> nextActions = ExtractList(ref text, "NEXT_ACTIONS", keepPathCharacters: false, 4);
 		string text2 = ExtractBlock(ref text, "DONE_TITLE");
-		string text3 = ((text2 != null) ? Cap(text2.Trim().Trim(new char[4] { '"', '\'', '`', '.' }).Trim(), 60) : null);
+		string text3 = ((text2 != null) ? Cap(text2.Trim().Trim('"', '\'', '`', '.').Trim(), 60) : null);
 		List<string> artifacts = ExtractList(ref text, "ARTIFACTS", keepPathCharacters: true, 8);
 		ClickyAnswer clickyAnswer = ClickyAnswer.Parse(ExtractTaggedBlock(ref text, "ANSWER"));
 		string text4 = ExtractBlock(ref text, "SUMMARY")?.Trim();
@@ -117,7 +119,7 @@ public sealed record StructuredFinalReply(string Text, IReadOnlyList<string> Nex
 				string text4 = text3;
 				text3 = text4.Substring(1, text4.Length - 1).Trim();
 			}
-			text3 = (keepPathCharacters ? text3.Trim(new char[3] { '"', '\'', '`' }).Trim() : text3.Trim(new char[7] { '"', '\'', '`', '.', ',', ';', ':' }).Trim());
+			text3 = (keepPathCharacters ? text3.Trim('"', '\'', '`').Trim() : text3.Trim('"', '\'', '`', '.', ',', ';', ':').Trim());
 			if (text3.Length > 0)
 			{
 				list.Add(text3);
@@ -128,5 +130,20 @@ public sealed record StructuredFinalReply(string Text, IReadOnlyList<string> Nex
 			}
 		}
 		return list;
+	}
+
+	[CompilerGenerated]
+	private StructuredFinalReply(StructuredFinalReply original)
+	{
+		Text = original.Text;
+		NextActions = original.NextActions;
+		DoneTitle = original.DoneTitle;
+		Artifacts = original.Artifacts;
+		Summary = original.Summary;
+		Routine = original.Routine;
+		ComputerUseRequest = original.ComputerUseRequest;
+		UserStep = original.UserStep;
+		LearnedHowTos = original.LearnedHowTos;
+		Answer = original.Answer;
 	}
 }

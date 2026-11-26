@@ -1,10 +1,17 @@
 namespace HeyClicky.Platform.Overlay;
 
-internal readonly struct OverlayFrame(double timeSeconds, double deltaSeconds, PointD mousePx)
+internal readonly struct OverlayFrame
 {
-	public readonly double TimeSeconds = timeSeconds;
+	public readonly double TimeSeconds;
 
-	public readonly double DeltaSeconds = deltaSeconds;
+	public readonly double DeltaSeconds;
 
-	public readonly PointD MousePx = mousePx;
+	public readonly PointD MousePx;
+
+	public OverlayFrame(double timeSeconds, double deltaSeconds, PointD mousePx)
+	{
+		TimeSeconds = timeSeconds;
+		DeltaSeconds = deltaSeconds;
+		MousePx = mousePx;
+	}
 }

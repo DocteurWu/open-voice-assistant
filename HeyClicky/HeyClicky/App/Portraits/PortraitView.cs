@@ -165,13 +165,13 @@ public sealed class PortraitView : Grid
 
 	private static Compositor C => CompositionTarget.GetCompositorForCurrentThread();
 
-	public bool AnimatesWhileIdle { get; set; }
+	public bool AnimatesWhileIdle { get; init; }
 
 	private bool IdleLifeEnabled => AnimatesWhileIdle;
 
-	public bool TracksPointer { get; set; } = true;
+	public bool TracksPointer { get; init; } = true;
 
-	public bool BlinksOnPointerEntry { get; set; } = true;
+	public bool BlinksOnPointerEntry { get; init; } = true;
 
 	public PortraitAppearance Appearance => a;
 
@@ -254,28 +254,20 @@ public sealed class PortraitView : Grid
 				flag = false;
 				break;
 			}
-			double val;
-			if (flag)
-			{
-				val = 0.6;
-			}
-			else
-			{
-				val = ((expression == PortraitExpression.Happy) ? 0.22 : 0.0);
-			}
-			return Math.Max(val, (pack == PortraitPack.StorybookSpirits) ? 0.32 : 0.0);
+			return Math.Max(flag ? 0.6 : ((expression == PortraitExpression.Happy) ? 0.22 : 0.0), (pack == PortraitPack.StorybookSpirits) ? 0.32 : 0.0);
 		}
 	}
 
 	public PortraitView(PortraitAppearance appearance, double width, double height, PortraitExpression expression = PortraitExpression.Curious, bool showsAvatarBackground = true, Color? glow = null, double glowRadius = 0.0)
 	{
+		this.StaysLeftToRight();
 		a = appearance;
 		pack = appearance.Pack;
 		caretEyes = pack == PortraitPack.ClassicClouds;
 		this.expression = expression;
-		Width = width;
-		Height = height;
-		IsHitTestVisible = true;
+		base.Width = width;
+		base.Height = height;
+		base.IsHitTestVisible = true;
 		AutomationProperties_SetName("HeyClicky");
 		double num = Math.Min(width, height);
 		if (showsAvatarBackground)
@@ -296,11 +288,11 @@ public sealed class PortraitView : Grid
 			Color valueOrDefault = glow.GetValueOrDefault();
 			if (glowRadius > 0.0)
 			{
-				Children.Add(GlowHost(valueOrDefault, glowRadius));
+				base.Children.Add(GlowHost(valueOrDefault, glowRadius));
 			}
 		}
 		art.Children.Add(stage);
-		Children.Add(art);
+		base.Children.Add(art);
 		stage.Children.Add(breath);
 		breath.Children.Add(hairBack);
 		breath.Children.Add(head);
@@ -320,18 +312,18 @@ public sealed class PortraitView : Grid
 			compositionEllipseGeometry.Radius = new Vector2((float)num / 2f);
 			ElementCompositionPreview.GetElementVisual(art).Clip = C.CreateGeometricClip(compositionEllipseGeometry);
 		}
-		Background = Ui.Transparent;
-		PointerEntered += OnPointerEntered;
-		PointerMoved += OnPointerMoved;
-		PointerExited += OnPointerExited;
-		Loaded += (object _, RoutedEventArgs _) =>
+		base.Background = Ui.Transparent;
+		base.PointerEntered += OnPointerEntered;
+		base.PointerMoved += OnPointerMoved;
+		base.PointerExited += OnPointerExited;
+		base.Loaded += delegate
 		{
 			loaded = true;
 			live = true;
-			IsHitTestVisible = TracksPointer;
+			base.IsHitTestVisible = TracksPointer;
 			UpdateActivity();
 		};
-		Unloaded += (object _, RoutedEventArgs _) =>
+		base.Unloaded += delegate
 		{
 			loaded = false;
 			UpdateActivity();
@@ -356,7 +348,7 @@ public sealed class PortraitView : Grid
 	private (double X, double Y) DrawingPoint(Point p)
 	{
 		(double, double, double, double) viewport = Viewport;
-		return (X: viewport.Item1 + (p.X - (Width - viewport.Item3 * scale) / 2.0) / scale, Y: viewport.Item2 + (p.Y - (Height - viewport.Item4 * scale) / 2.0) / scale);
+		return (X: viewport.Item1 + (p.X - (base.Width - viewport.Item3 * scale) / 2.0) / scale, Y: viewport.Item2 + (p.Y - (base.Height - viewport.Item4 * scale) / 2.0) / scale);
 	}
 
 	private void BuildArtwork(bool avatarBackground)
@@ -495,7 +487,7 @@ public sealed class PortraitView : Grid
 	{
 		Color? fill = piece.Fill switch
 		{
-			PieceFill.Hair => (Color?)a.Hair, 
+			PieceFill.Hair => a.Hair, 
 			PieceFill.HairShadow => Tinted(a.Hair, 0.0, 0.23), 
 			PieceFill.HairHighlight => Tinted(a.Hair, 1.0, 0.16), 
 			PieceFill.Outfit => a.Outfit, 
@@ -517,7 +509,7 @@ public sealed class PortraitView : Grid
 
 	private static Path Shape(PPath path, Color? fill, Color? stroke, double lineWidth = 3.2)
 	{
-		Path path2 = new Path
+		Path obj = new Path
 		{
 			Data = path.ToXaml()
 		};
@@ -531,7 +523,7 @@ public sealed class PortraitView : Grid
 		{
 			fill2 = null;
 		}
-		path2.Fill = (Brush)fill2;
+		obj.Fill = (Brush)fill2;
 		object stroke2;
 		if (stroke.HasValue)
 		{
@@ -542,12 +534,12 @@ public sealed class PortraitView : Grid
 		{
 			stroke2 = null;
 		}
-		path2.Stroke = (Brush)stroke2;
-		path2.StrokeThickness = lineWidth;
-		path2.StrokeLineJoin = PenLineJoin.Round;
-		path2.StrokeStartLineCap = PenLineCap.Round;
-		path2.StrokeEndLineCap = PenLineCap.Round;
-		return path2;
+		obj.Stroke = (Brush)stroke2;
+		obj.StrokeThickness = lineWidth;
+		obj.StrokeLineJoin = PenLineJoin.Round;
+		obj.StrokeStartLineCap = PenLineCap.Round;
+		obj.StrokeEndLineCap = PenLineCap.Round;
+		return obj;
 	}
 
 	private void MakeEye(double cx, double cy)
@@ -555,17 +547,17 @@ public sealed class PortraitView : Grid
 		bool flag = pack == PortraitPack.KiCrew;
 		bool flag2 = pack == PortraitPack.ArcadeAllStars;
 		bool flag3 = pack == PortraitPack.StorybookSpirits;
-		bool flag4 = pack.IsCloud();
-		double num = (flag4 ? 72 : (flag ? 86 : (flag3 ? 44 : (flag2 ? 82 : 90))));
-		double num2 = (flag4 ? 86 : (flag ? 64 : (flag3 ? 54 : (flag2 ? 92 : 112))));
+		bool num = pack.IsCloud();
+		double num2 = (num ? 72 : (flag ? 86 : (flag3 ? 44 : (flag2 ? 82 : 90))));
+		double num3 = (num ? 86 : (flag ? 64 : (flag3 ? 54 : (flag2 ? 92 : 112))));
 		Canvas canvas = new Canvas
 		{
-			Width = num,
-			Height = num2,
-			CenterPoint = new Vector3((float)num / 2f, (float)num2 / 2f, 0f)
+			Width = num2,
+			Height = num3,
+			CenterPoint = new Vector3((float)num2 / 2f, (float)num3 / 2f, 0f)
 		};
-		Canvas.SetLeft(canvas, cx - num / 2.0);
-		Canvas.SetTop(canvas, cy - num2 / 2.0);
+		Canvas.SetLeft(canvas, cx - num2 / 2.0);
+		Canvas.SetTop(canvas, cy - num3 / 2.0);
 		PPath path;
 		if (flag3)
 		{
@@ -573,7 +565,7 @@ public sealed class PortraitView : Grid
 		}
 		else if (!flag)
 		{
-			path = ((a.Hairstyle != Hairstyle.Robot) ? PPath.Oval(0.0, 0.0, num, num2) : PPath.Rounded(0.0, 0.0, num, num2, 22.0));
+			path = ((a.Hairstyle != Hairstyle.Robot) ? PPath.Oval(0.0, 0.0, num2, num3) : PPath.Rounded(0.0, 0.0, num2, num3, 22.0));
 		}
 		else
 		{
@@ -581,24 +573,24 @@ public sealed class PortraitView : Grid
 				.Q(41.0, 65.0, 15.0, 58.0)
 				.Q(4.0, 46.0, 2.0, 9.0)
 				.Z();
-			path = ((cx > 162.0) ? pPath.Transformed(new Matrix3x2(-1f, 0f, 0f, 1f, (float)num, 0f)) : pPath);
+			path = ((cx > 162.0) ? pPath.Transformed(new Matrix3x2(-1f, 0f, 0f, 1f, (float)num2, 0f)) : pPath);
 		}
 		Canvas canvas2 = new Canvas
 		{
-			Width = num,
-			Height = num2
+			Width = num2,
+			Height = num3
 		};
 		Color value = (flag3 ? PortraitData.StorybookFaceInk : PortraitData.Rgb(0.99, 0.99, 0.98));
 		canvas2.Children.Add(Shape(path, value, null));
 		Canvas canvas3 = new Canvas
 		{
-			Width = num,
-			Height = num2
+			Width = num2,
+			Height = num3
 		};
 		(double, double, double, double) valueTuple;
 		if (!flag3)
 		{
-			(int, int, double, double) tuple = (flag ? (25, 9, 38.0, 54.0) : (6, 1, num - 12.0, num2 - 6.0));
+			(int, int, double, double) tuple = (flag ? (25, 9, 38.0, 54.0) : (6, 1, num2 - 12.0, num3 - 6.0));
 			valueTuple = (tuple.Item1, tuple.Item2, tuple.Item3, tuple.Item4);
 		}
 		else
@@ -609,7 +601,7 @@ public sealed class PortraitView : Grid
 		(double, double, double, double) valueTuple2;
 		if (!flag3)
 		{
-			(int, int, double, double) tuple = (flag ? (35, 11, 22.0, 46.0) : (16, 4, num - 25.0, num2 - 16.0));
+			(int, int, double, double) tuple = (flag ? (35, 11, 22.0, 46.0) : (16, 4, num2 - 25.0, num3 - 16.0));
 			valueTuple2 = (tuple.Item1, tuple.Item2, tuple.Item3, tuple.Item4);
 		}
 		else
@@ -618,21 +610,9 @@ public sealed class PortraitView : Grid
 		}
 		(double, double, double, double) tuple3 = valueTuple2;
 		(double, double, double, double) valueTuple3;
-		if (!flag4)
+		if (!num)
 		{
-			(int, int, int, int) tuple4;
-			if (flag)
-			{
-				tuple4 = (46, 17, 8, 12);
-			}
-			else if (flag3)
-			{
-				tuple4 = (25, 11, 6, 8);
-			}
-			else
-			{
-				tuple4 = (flag2 ? (44, 16, 18, 22) : (49, 18, 20, 24));
-			}
+			(int, int, int, int) tuple4 = (flag ? (46, 17, 8, 12) : (flag3 ? (25, 11, 6, 8) : (flag2 ? (44, 16, 18, 22) : (49, 18, 20, 24))));
 			valueTuple3 = (tuple4.Item1, tuple4.Item2, tuple4.Item3, tuple4.Item4);
 		}
 		else
@@ -643,7 +623,7 @@ public sealed class PortraitView : Grid
 		canvas3.Children.Add(Shape(PPath.Oval(tuple2.Item1, tuple2.Item2, tuple2.Item3, tuple2.Item4), a.Eyes, null));
 		canvas3.Children.Add(Shape(PPath.Oval(tuple3.Item1, tuple3.Item2, tuple3.Item3, tuple3.Item4), flag3 ? PortraitData.StorybookFaceInk : PortraitData.Ink, null));
 		canvas3.Children.Add(Shape(PPath.Oval(tuple5.Item1, tuple5.Item2, tuple5.Item3, tuple5.Item4), PortraitData.Rgb(1.0, 1.0, 1.0), null));
-		Path path2 = Shape(flag ? PortraitArt.HeartPath(0.65, 0.55, 17.0, 13.0) : PortraitArt.HeartPath(num / 78.0, num2 / 100.0), PortraitData.Rgb(14836871u), null);
+		Path path2 = Shape(flag ? PortraitArt.HeartPath(0.65, 0.55, 17.0, 13.0) : PortraitArt.HeartPath(num2 / 78.0, num3 / 100.0), PortraitData.Rgb(14836871u), null);
 		path2.Opacity = 0.0;
 		canvas2.Children.Add(canvas3);
 		canvas2.Children.Add(path2);
@@ -658,8 +638,8 @@ public sealed class PortraitView : Grid
 		pupils.Add(canvas3);
 		hearts.Add(path2);
 		eyeCenters.Add((cx, cy));
-		double num3 = (flag3 ? 18 : 30);
-		MorphPath morphPath = new MorphPath(null, PortraitData.Ink, 3.2, new PPath().M(cx - num3, cy + 3.0).Q(cx, cy + 17.0, cx + num3, cy + 3.0));
+		double num4 = (flag3 ? 18 : 30);
+		MorphPath morphPath = new MorphPath(null, PortraitData.Ink, 3.2, new PPath().M(cx - num4, cy + 3.0).Q(cx, cy + 17.0, cx + num4, cy + 3.0));
 		morphPath.Root.Opacity = 0.0;
 		head.Children.Add(morphPath.Root);
 		lids.Add(morphPath);
@@ -670,7 +650,7 @@ public sealed class PortraitView : Grid
 			Opacity = 0.0
 		};
 		Canvas.SetLeft(canvas4, cx);
-		Canvas.SetTop(canvas4, cy - num2 / 2.0 - 2.0);
+		Canvas.SetTop(canvas4, cy - num3 / 2.0 - 2.0);
 		canvas4.Children.Add(Shape(new PPath().M(-17.0, 0.0).Q(0.0, -4.0, 17.0, 0.0), null, PortraitData.Ink, 3.4));
 		head.Children.Add(canvas4);
 		brows.Add(canvas4);
@@ -773,7 +753,7 @@ public sealed class PortraitView : Grid
 		{
 			CompositionVisualSurface compositionVisualSurface = C.CreateVisualSurface();
 			compositionVisualSurface.SourceVisual = ElementCompositionPreview.GetElementVisual(art);
-			Vector2 size = (compositionVisualSurface.SourceSize = new Vector2((float)Width, (float)Height));
+			Vector2 size = (compositionVisualSurface.SourceSize = new Vector2((float)base.Width, (float)base.Height));
 			CompositionSurfaceBrush compositionSurfaceBrush = C.CreateSurfaceBrush(compositionVisualSurface);
 			compositionSurfaceBrush.Stretch = CompositionStretch.None;
 			DropShadow dropShadow = C.CreateDropShadow();
@@ -805,17 +785,7 @@ public sealed class PortraitView : Grid
 		for (int j = 0; j < lids.Count; j++)
 		{
 			lids[j].Set(LidPath(j, expression), animated);
-			Canvas root = lids[j].Root;
-			double to;
-			if (closedEyes)
-			{
-				to = ((pack == PortraitPack.ClassicClouds && expression != PortraitExpression.Laughing) ? 0.58 : 1.0);
-			}
-			else
-			{
-				to = 0.0;
-			}
-			Fade(root, to, animated);
+			Fade(lids[j].Root, closedEyes ? ((pack == PortraitPack.ClassicClouds && expression != PortraitExpression.Laughing) ? 0.58 : 1.0) : 0.0, animated);
 		}
 		foreach (Path heart in hearts)
 		{
@@ -849,15 +819,7 @@ public sealed class PortraitView : Grid
 				flag = false;
 				break;
 			}
-			double val;
-			if (flag)
-			{
-				val = 0.6;
-			}
-			else
-			{
-				val = ((expression == PortraitExpression.Happy) ? 0.22 : 0.0);
-			}
+			double val = (flag ? 0.6 : ((expression == PortraitExpression.Happy) ? 0.22 : 0.0));
 			double val2 = ((pack == PortraitPack.StorybookSpirits) ? 0.32 : 0.0);
 			Fade(cheek, Math.Max(val, val2), animated);
 		}
@@ -872,15 +834,7 @@ public sealed class PortraitView : Grid
 			}
 			bool flag3 = flag;
 			Fade(brows[l], flag3 ? 1 : 0, animated);
-			double radians;
-			if (expression == PortraitExpression.Determined)
-			{
-				radians = ((l == 0) ? 0.28 : (-0.28));
-			}
-			else
-			{
-				radians = ((l == 0) ? (-0.12) : 0.08);
-			}
+			double radians = ((expression == PortraitExpression.Determined) ? ((l == 0) ? 0.28 : (-0.28)) : ((l == 0) ? (-0.12) : 0.08));
 			Rotate(brows[l], Deg(radians), animated);
 			TranslateTo(brows[l], new Vector3(0f, (expression == PortraitExpression.Surprised) ? (-8) : 5, 0f), animated);
 		}
@@ -1106,9 +1060,9 @@ public sealed class PortraitView : Grid
 			StartBreathing();
 			if ((object)idleTimer == null)
 			{
-				idleTimer = DispatcherQueue.CreateTimer();
+				idleTimer = base.DispatcherQueue.CreateTimer();
 				idleTimer.IsRepeating = false;
-				idleTimer.Tick += (DispatcherQueueTimer _, object _) =>
+				idleTimer.Tick += delegate
 				{
 					IdleBeat();
 					ScheduleIdle(3.4, 6.5);

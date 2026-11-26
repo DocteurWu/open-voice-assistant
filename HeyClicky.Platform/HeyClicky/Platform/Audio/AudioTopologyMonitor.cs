@@ -168,7 +168,7 @@ public sealed class AudioTopologyMonitor : IDisposable
 		}
 		try
 		{
-			Changed?.Invoke(audioTopologySnapshot);
+			this.Changed?.Invoke(audioTopologySnapshot);
 		}
 		catch (Exception ex)
 		{

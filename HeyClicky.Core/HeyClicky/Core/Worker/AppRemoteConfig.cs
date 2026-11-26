@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
 using System.Text;
@@ -22,18 +23,6 @@ public sealed class AppRemoteConfig
 
 	public static AppRemoteConfig Shared => shared.Value;
 
-	public string? AgentHarnessDefault
-	{
-		get
-		{
-			using (gate.EnterScope())
-			{
-				string value;
-				return (config?["agentHarnessDefault"] is JsonValue jsonValue && jsonValue.TryGetValue<string>(out value)) ? value : null;
-			}
-		}
-	}
-
 	public AppRemoteLinks Links
 	{
 		get
@@ -48,7 +37,30 @@ public sealed class AppRemoteConfig
 		}
 	}
 
-	public event Action<string?>? AgentHarnessDefaultFetched;
+	public IReadOnlyList<PaywallQuote> PaywallQuotes
+	{
+		get
+		{
+			JsonArray fromWorker;
+			using (gate.EnterScope())
+			{
+				fromWorker = config?["paywallQuotes"]?.DeepClone() as JsonArray;
+			}
+			return PaywallQuote.ListFrom(fromWorker);
+		}
+	}
+
+	public string PaywallUserCountDisplay
+	{
+		get
+		{
+			using (gate.EnterScope())
+			{
+				string value;
+				return (config?["paywallUserCountDisplay"] is JsonValue jsonValue && jsonValue.TryGetValue<string>(out value) && value.Trim().Length > 0) ? value.Trim() : "80,000+";
+			}
+		}
+	}
 
 	public event Action? Changed;
 
@@ -70,8 +82,8 @@ public sealed class AppRemoteConfig
 
 	private static string? Link(JsonObject? links, string key)
 	{
-		string value = default;
-		Uri result = default;
+		string value = default(string);
+		Uri result = default(Uri);
 		bool flag = links?[key] is JsonValue jsonValue && jsonValue.TryGetValue<string>(out value) && Uri.TryCreate(value, UriKind.Absolute, out result);
 		if (flag)
 		{
@@ -117,19 +129,10 @@ public sealed class AppRemoteConfig
 			flag = config?.ToJsonString() != text;
 			config = (JsonObject)jsonObject.DeepClone();
 		}
-		string obj = ((jsonObject["agentHarnessDefault"] is JsonValue jsonValue && jsonValue.TryGetValue<string>(out string value)) ? value : null);
-		try
-		{
-			AgentHarnessDefaultFetched?.Invoke(obj);
-		}
-		catch (Exception ex3)
-		{
-			Log.Warn("app-config", "agentHarnessDefault: " + ex3.Message);
-		}
 		if (flag)
 		{
 			Log.Info("app-config", "fetched a new config");
-			Changed?.Invoke();
+			this.Changed?.Invoke();
 		}
 		return true;
 	}

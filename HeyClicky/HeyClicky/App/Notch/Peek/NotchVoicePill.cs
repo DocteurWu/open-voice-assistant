@@ -34,20 +34,31 @@ public static class NotchVoicePill
 			}
 			ActivitySurface activitySurface = new ActivitySurface(phase2, valueOrDefault.Item2 ?? "", recording: false, () => DS.CursorColor(host.Services.Settings.CursorColorHex), 12.0);
 			activitySurface.AttachAsPill(host.Services);
+			double num = 12.0;
+			Border item = new Border
+			{
+				BorderBrush = Ui.Brush(DS.White(0.14)),
+				BorderThickness = new Thickness(1.0),
+				CornerRadius = new CornerRadius(num),
+				IsHitTestVisible = false
+			};
 			Grid child3 = new Grid
 			{
 				Height = 24.0,
 				Tag = activitySurface,
-				Children = { (UIElement)activitySurface.View }
+				Children = 
+				{
+					(UIElement)activitySurface.View,
+					(UIElement)item
+				}
 			};
-			Border item = new Border
+			Border border3 = new Border
 			{
 				Background = Ui.Brush(Colors.Black),
-				BorderBrush = Ui.Brush(DS.White(0.14)),
-				BorderThickness = new Thickness(1.0),
-				CornerRadius = new CornerRadius(12.0),
+				CornerRadius = new CornerRadius(num),
 				Child = child3
 			};
+			Ui.ClipRounded(border3, num);
 			Grid pill = new Grid
 			{
 				Tag = "voice-pill",
@@ -55,10 +66,10 @@ public static class NotchVoicePill
 				VerticalAlignment = VerticalAlignment.Top
 			};
 			pill.Children.Add(new ShadowLayer(12.0, DS.Black(0.45), 10.0, 3.0));
-			pill.Children.Add(item);
-			float num = 0.86f;
-			pill.Scale = new Vector3(num, num, 1f);
-			pill.SizeChanged += (object _, SizeChangedEventArgs e) =>
+			pill.Children.Add(border3);
+			float num2 = 0.86f;
+			pill.Scale = new Vector3(num2, num2, 1f);
+			pill.SizeChanged += delegate(object _, SizeChangedEventArgs e)
 			{
 				pill.CenterPoint = new Vector3((float)e.NewSize.Width / 2f, 0f, 0f);
 			};
@@ -71,8 +82,8 @@ public static class NotchVoicePill
 			}
 			SwiftSpring spring = new SwiftSpring(0.32, 0.82);
 			pill.Opacity = 0.0;
-			pill.Scale = new Vector3(num * 0.8f, num * 0.8f, 1f);
-			Anim.ScaleSpring(pill, num, spring);
+			pill.Scale = new Vector3(num2 * 0.8f, num2 * 0.8f, 1f);
+			Anim.ScaleSpring(pill, num2, spring);
 			Anim.OpacitySpring(pill, 1f, spring);
 		}
 		else if ((object)grid != null)
@@ -98,7 +109,7 @@ public static class NotchVoicePill
 		DispatcherQueueTimer dispatcherQueueTimer = layer.DispatcherQueue.CreateTimer().Rooted();
 		dispatcherQueueTimer.Interval = TimeSpan.FromSeconds(0.3);
 		dispatcherQueueTimer.IsRepeating = false;
-		dispatcherQueueTimer.Tick += (DispatcherQueueTimer _, object _) =>
+		dispatcherQueueTimer.Tick += delegate
 		{
 			layer.Children.Remove(pill);
 		};

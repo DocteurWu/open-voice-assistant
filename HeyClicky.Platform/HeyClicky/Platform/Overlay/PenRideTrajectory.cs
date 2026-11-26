@@ -81,7 +81,7 @@ public sealed class PenRideTrajectory
 		trajectoryStart = now;
 		positions = new PointD[1] { start };
 		velocities = new PointD[1];
-		turnsAndScales = new (double, double)[1] { (0.0, 1.0) };
+		turnsAndScales = new(double, double)[1] { (0.0, 1.0) };
 		EndsSettled = false;
 	}
 
@@ -111,7 +111,7 @@ public sealed class PenRideTrajectory
 	{
 		if (positions.Length == 0)
 		{
-			return (Position: default, Velocity: default, TurnDegrees: 0.0, Scale: 1.0);
+			return (Position: default(PointD), Velocity: default(PointD), TurnDegrees: 0.0, Scale: 1.0);
 		}
 		double num = (time - trajectoryStart) / (1.0 / 120.0);
 		if (num <= 0.0)
@@ -120,7 +120,7 @@ public sealed class PenRideTrajectory
 		}
 		if (num >= (double)(positions.Length - 1))
 		{
-			return (Position: positions[^1], Velocity: default, TurnDegrees: turnsAndScales[^1].Degrees, Scale: turnsAndScales[^1].Scale);
+			return (Position: positions[^1], Velocity: default(PointD), TurnDegrees: turnsAndScales[^1].Degrees, Scale: turnsAndScales[^1].Scale);
 		}
 		int num2 = (int)num;
 		double fraction = num - (double)num2;
@@ -153,7 +153,7 @@ public sealed class PenRideTrajectory
 		{
 			if (positions.Length == 0)
 			{
-				return default;
+				return default(PointD);
 			}
 			return positions[^1];
 		}
@@ -291,7 +291,7 @@ public sealed class PenRideTrajectory
 				continue;
 			}
 			list[list.Count - 1] = pointD;
-			list2[list2.Count - 1] = default;
+			list2[list2.Count - 1] = default(PointD);
 			endsSettled = true;
 			break;
 		}

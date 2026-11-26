@@ -46,7 +46,7 @@ internal sealed class NativeEngine : IDisposable
 
 	public static string ClickyInkHex = "#3380FF";
 
-	private const string HostShim = "(function (g) {\n  'use strict';\n  const raw = g.__hostRaw;\n  let lastPath = null;\n  const usePath = d => { d = d == null ? '' : String(d); if (d !== lastPath) { raw.setPath(d); lastPath = d; } };\n  g.__host = {\n    now: () => raw.now(),\n    schedule: (id, seconds) => raw.schedule(id | 0, +seconds || 0),\n    cancel: id => raw.cancel(id | 0),\n    log: m => raw.log(String(m)),\n    textWidth: (family, size, weight, text) => raw.textWidth(String(family), +size || 0, weight | 0, String(text)),\n    textBox: d => { raw.textBox(String(d)); return [raw.r0(), raw.r1(), raw.r2(), raw.r3()]; },\n    pathLength: d => { usePath(d); return raw.pathLength(); },\n    pathPoint: (d, length) => { usePath(d); raw.pathPoint(+length || 0); return [raw.r0(), raw.r1()]; },\n    pathBox: d => { raw.pathBox(d == null ? '' : String(d)); return [raw.r0(), raw.r1(), raw.r2(), raw.r3()]; },\n    inkFor: (x, y, w, h) => raw.inkFor(+x || 0, +y || 0, +w || 0, +h || 0),\n    busyFor: (x, y, w, h) => raw.busyFor(+x || 0, +y || 0, +w || 0, +h || 0),\n    lumFor: (x, y, w, h) => raw.lumFor(+x || 0, +y || 0, +w || 0, +h || 0),\n    // Stream mode: a 3D figure never stands on a card or in a window, it floats.\n    figuresFloat: () => raw.figuresFloat() === true,\n    caption: json => raw.caption(String(json)),\n    markSound: (mark, json) => raw.markSound(mark | 0, String(json)),\n    buttonReady: (mark, seconds) => raw.buttonReady(mark | 0, Number.isFinite(+seconds) ? +seconds : 0),\n    shape3d: (kind, recipe) => raw.shape3d(String(kind), String(recipe)),\n  };\n  // Calls from the app with plain arguments (no host objects cross into the engine).\n  g.__win = {\n    beginStream: (w, h, width, subtitles, ink) => clickyCanvas.beginStream({ w, h, width, subtitles, ink }),\n    feed: (code, done) => clickyCanvas.feed({ code, done }),\n    continueStream: subtitles => clickyCanvas.continueStream({ subtitles }),\n    closeCard: marksJson => clickyCanvas.closeCard({ marks: JSON.parse(marksJson) }),\n    zoomCard: (marksJson, toJson) => clickyCanvas.zoomCard({ marks: JSON.parse(marksJson), to: JSON.parse(toJson) }),\n    moveCard: (marksJson, dx, dy) => clickyCanvas.moveCard({ marks: JSON.parse(marksJson), dx, dy }),\n    markBox: i => clickyCanvas.markBox({ i }),\n    buttonSpot: json => clickyCanvas.buttonSpot(JSON.parse(json)),\n    renderWhole: (w, h, width, code, ink) => clickyCanvas.renderWhole({ w, h, width, code, ink }),\n    tick3d: (stage, ticksJson, dt) => {\n      const poses = clickyCanvas.tick3d({ stage, ticks: JSON.parse(ticksJson), dt });\n      return poses ? Array.prototype.join.call(poses, ',') : '';\n    },\n  };\n})(this);";
+	private const string HostShim = "(function (g) {\n  'use strict';\n  const raw = g.__hostRaw;\n  let lastPath = null;\n  const usePath = d => { d = d == null ? '' : String(d); if (d !== lastPath) { raw.setPath(d); lastPath = d; } };\n  g.__host = {\n    now: () => raw.now(),\n    schedule: (id, seconds) => raw.schedule(id | 0, +seconds || 0),\n    cancel: id => raw.cancel(id | 0),\n    log: m => raw.log(String(m)),\n    textWidth: (family, size, weight, text) => raw.textWidth(String(family), +size || 0, weight | 0, String(text)),\n    textBox: d => { raw.textBox(String(d)); return [raw.r0(), raw.r1(), raw.r2(), raw.r3()]; },\n    pathLength: d => { usePath(d); return raw.pathLength(); },\n    pathPoint: (d, length) => { usePath(d); raw.pathPoint(+length || 0); return [raw.r0(), raw.r1()]; },\n    pathBox: d => { raw.pathBox(d == null ? '' : String(d)); return [raw.r0(), raw.r1(), raw.r2(), raw.r3()]; },\n    inkFor: (x, y, w, h) => raw.inkFor(+x || 0, +y || 0, +w || 0, +h || 0),\n    busyFor: (x, y, w, h) => raw.busyFor(+x || 0, +y || 0, +w || 0, +h || 0),\n    lumFor: (x, y, w, h) => raw.lumFor(+x || 0, +y || 0, +w || 0, +h || 0),\n    // Stream mode: a 3D figure never stands on a card or in a window, it floats.\n    figuresFloat: () => raw.figuresFloat() === true,\n    caption: json => raw.caption(String(json)),\n    markSound: (mark, json) => raw.markSound(mark | 0, String(json)),\n    buttonReady: (mark, seconds) => raw.buttonReady(mark | 0, Number.isFinite(+seconds) ? +seconds : 0),\n    shape3d: (kind, recipe) => raw.shape3d(String(kind), String(recipe)),\n  };\n  // Calls from the app with plain arguments (no host objects cross into the engine).\n  g.__win = {\n    beginStream: (w, h, width, subtitles, ink) => clickyCanvas.beginStream({ w, h, width, subtitles, ink }),\n    feed: (code, done) => clickyCanvas.feed({ code, done }),\n    continueStream: subtitles => clickyCanvas.continueStream({ subtitles }),\n    closeCard: marksJson => clickyCanvas.closeCard({ marks: JSON.parse(marksJson) }),\n    zoomCard: (marksJson, toJson) => clickyCanvas.zoomCard({ marks: JSON.parse(marksJson), to: JSON.parse(toJson) }),\n    moveCard: (marksJson, dx, dy) => clickyCanvas.moveCard({ marks: JSON.parse(marksJson), dx, dy }),\n    markBox: i => clickyCanvas.markBox({ i }),\n    scrollScreen: (id, x, y, regionJson, lost, sx, sy) => clickyCanvas.scrollScreen({ id, x, y, region: JSON.parse(regionJson), lost, sx, sy }),\n    scrollShift: (x, y) => clickyCanvas.scrollShift({ x, y }),\n    setTurnScrollBase: (id, x, y) => clickyCanvas.setTurnScrollBase({ id, x, y }),\n    resetScrollAreas: () => clickyCanvas.resetScrollAreas(),\n    forgetScrollArea: id => clickyCanvas.forgetScrollArea({ id }),\n    screenMarkCount: () => clickyCanvas.screenMarkCount(),\n    buttonSpot: json => clickyCanvas.buttonSpot(JSON.parse(json)),\n    renderWhole: (w, h, width, code, ink) => clickyCanvas.renderWhole({ w, h, width, code, ink }),\n    tick3d: (stage, ticksJson, dt) => {\n      const poses = clickyCanvas.tick3d({ stage, ticks: JSON.parse(ticksJson), dt });\n      return poses ? Array.prototype.join.call(poses, ',') : '';\n    },\n  };\n})(this);";
 
 	private readonly Dictionary<int, MarkSound> pendingMarkSounds = new Dictionary<int, MarkSound>();
 
@@ -150,7 +150,7 @@ internal sealed class NativeEngine : IDisposable
 			{
 				Engine = this
 			});
-			engine.Execute(new DocumentInfo("clicky-host-shim.js"), "(function (g) {\n  'use strict';\n  const raw = g.__hostRaw;\n  let lastPath = null;\n  const usePath = d => { d = d == null ? '' : String(d); if (d !== lastPath) { raw.setPath(d); lastPath = d; } };\n  g.__host = {\n    now: () => raw.now(),\n    schedule: (id, seconds) => raw.schedule(id | 0, +seconds || 0),\n    cancel: id => raw.cancel(id | 0),\n    log: m => raw.log(String(m)),\n    textWidth: (family, size, weight, text) => raw.textWidth(String(family), +size || 0, weight | 0, String(text)),\n    textBox: d => { raw.textBox(String(d)); return [raw.r0(), raw.r1(), raw.r2(), raw.r3()]; },\n    pathLength: d => { usePath(d); return raw.pathLength(); },\n    pathPoint: (d, length) => { usePath(d); raw.pathPoint(+length || 0); return [raw.r0(), raw.r1()]; },\n    pathBox: d => { raw.pathBox(d == null ? '' : String(d)); return [raw.r0(), raw.r1(), raw.r2(), raw.r3()]; },\n    inkFor: (x, y, w, h) => raw.inkFor(+x || 0, +y || 0, +w || 0, +h || 0),\n    busyFor: (x, y, w, h) => raw.busyFor(+x || 0, +y || 0, +w || 0, +h || 0),\n    lumFor: (x, y, w, h) => raw.lumFor(+x || 0, +y || 0, +w || 0, +h || 0),\n    // Stream mode: a 3D figure never stands on a card or in a window, it floats.\n    figuresFloat: () => raw.figuresFloat() === true,\n    caption: json => raw.caption(String(json)),\n    markSound: (mark, json) => raw.markSound(mark | 0, String(json)),\n    buttonReady: (mark, seconds) => raw.buttonReady(mark | 0, Number.isFinite(+seconds) ? +seconds : 0),\n    shape3d: (kind, recipe) => raw.shape3d(String(kind), String(recipe)),\n  };\n  // Calls from the app with plain arguments (no host objects cross into the engine).\n  g.__win = {\n    beginStream: (w, h, width, subtitles, ink) => clickyCanvas.beginStream({ w, h, width, subtitles, ink }),\n    feed: (code, done) => clickyCanvas.feed({ code, done }),\n    continueStream: subtitles => clickyCanvas.continueStream({ subtitles }),\n    closeCard: marksJson => clickyCanvas.closeCard({ marks: JSON.parse(marksJson) }),\n    zoomCard: (marksJson, toJson) => clickyCanvas.zoomCard({ marks: JSON.parse(marksJson), to: JSON.parse(toJson) }),\n    moveCard: (marksJson, dx, dy) => clickyCanvas.moveCard({ marks: JSON.parse(marksJson), dx, dy }),\n    markBox: i => clickyCanvas.markBox({ i }),\n    buttonSpot: json => clickyCanvas.buttonSpot(JSON.parse(json)),\n    renderWhole: (w, h, width, code, ink) => clickyCanvas.renderWhole({ w, h, width, code, ink }),\n    tick3d: (stage, ticksJson, dt) => {\n      const poses = clickyCanvas.tick3d({ stage, ticks: JSON.parse(ticksJson), dt });\n      return poses ? Array.prototype.join.call(poses, ',') : '';\n    },\n  };\n})(this);");
+			engine.Execute(new DocumentInfo("clicky-host-shim.js"), "(function (g) {\n  'use strict';\n  const raw = g.__hostRaw;\n  let lastPath = null;\n  const usePath = d => { d = d == null ? '' : String(d); if (d !== lastPath) { raw.setPath(d); lastPath = d; } };\n  g.__host = {\n    now: () => raw.now(),\n    schedule: (id, seconds) => raw.schedule(id | 0, +seconds || 0),\n    cancel: id => raw.cancel(id | 0),\n    log: m => raw.log(String(m)),\n    textWidth: (family, size, weight, text) => raw.textWidth(String(family), +size || 0, weight | 0, String(text)),\n    textBox: d => { raw.textBox(String(d)); return [raw.r0(), raw.r1(), raw.r2(), raw.r3()]; },\n    pathLength: d => { usePath(d); return raw.pathLength(); },\n    pathPoint: (d, length) => { usePath(d); raw.pathPoint(+length || 0); return [raw.r0(), raw.r1()]; },\n    pathBox: d => { raw.pathBox(d == null ? '' : String(d)); return [raw.r0(), raw.r1(), raw.r2(), raw.r3()]; },\n    inkFor: (x, y, w, h) => raw.inkFor(+x || 0, +y || 0, +w || 0, +h || 0),\n    busyFor: (x, y, w, h) => raw.busyFor(+x || 0, +y || 0, +w || 0, +h || 0),\n    lumFor: (x, y, w, h) => raw.lumFor(+x || 0, +y || 0, +w || 0, +h || 0),\n    // Stream mode: a 3D figure never stands on a card or in a window, it floats.\n    figuresFloat: () => raw.figuresFloat() === true,\n    caption: json => raw.caption(String(json)),\n    markSound: (mark, json) => raw.markSound(mark | 0, String(json)),\n    buttonReady: (mark, seconds) => raw.buttonReady(mark | 0, Number.isFinite(+seconds) ? +seconds : 0),\n    shape3d: (kind, recipe) => raw.shape3d(String(kind), String(recipe)),\n  };\n  // Calls from the app with plain arguments (no host objects cross into the engine).\n  g.__win = {\n    beginStream: (w, h, width, subtitles, ink) => clickyCanvas.beginStream({ w, h, width, subtitles, ink }),\n    feed: (code, done) => clickyCanvas.feed({ code, done }),\n    continueStream: subtitles => clickyCanvas.continueStream({ subtitles }),\n    closeCard: marksJson => clickyCanvas.closeCard({ marks: JSON.parse(marksJson) }),\n    zoomCard: (marksJson, toJson) => clickyCanvas.zoomCard({ marks: JSON.parse(marksJson), to: JSON.parse(toJson) }),\n    moveCard: (marksJson, dx, dy) => clickyCanvas.moveCard({ marks: JSON.parse(marksJson), dx, dy }),\n    markBox: i => clickyCanvas.markBox({ i }),\n    scrollScreen: (id, x, y, regionJson, lost, sx, sy) => clickyCanvas.scrollScreen({ id, x, y, region: JSON.parse(regionJson), lost, sx, sy }),\n    scrollShift: (x, y) => clickyCanvas.scrollShift({ x, y }),\n    setTurnScrollBase: (id, x, y) => clickyCanvas.setTurnScrollBase({ id, x, y }),\n    resetScrollAreas: () => clickyCanvas.resetScrollAreas(),\n    forgetScrollArea: id => clickyCanvas.forgetScrollArea({ id }),\n    screenMarkCount: () => clickyCanvas.screenMarkCount(),\n    buttonSpot: json => clickyCanvas.buttonSpot(JSON.parse(json)),\n    renderWhole: (w, h, width, code, ink) => clickyCanvas.renderWhole({ w, h, width, code, ink }),\n    tick3d: (stage, ticksJson, dt) => {\n      const poses = clickyCanvas.tick3d({ stage, ticks: JSON.parse(ticksJson), dt });\n      return poses ? Array.prototype.join.call(poses, ',') : '';\n    },\n  };\n})(this);");
 			string[] array = new string[2] { "clicky-draw-native", "clicky-draw-engine" };
 			foreach (string text in array)
 			{
@@ -272,6 +272,7 @@ internal sealed class NativeEngine : IDisposable
 				case "keepNotesOnly":
 				case "dropPointing":
 				case "now":
+				case "inkLeft":
 					flag = true;
 					break;
 				default:
@@ -331,7 +332,7 @@ internal sealed class NativeEngine : IDisposable
 			if (!string.IsNullOrEmpty(text))
 			{
 				painter.Apply(text);
-				RenderOps?.Invoke(text);
+				this.RenderOps?.Invoke(text);
 			}
 		}
 	}
@@ -407,6 +408,24 @@ internal sealed class NativeEngine : IDisposable
 	public (int Closed, int Left)? CloseCard(IEnumerable<int> marks)
 	{
 		return Pair(Call("closeCard", JsonSerializer.Serialize(marks)), "closed", "left");
+	}
+
+	public int? InkLeft()
+	{
+		object obj = Call("inkLeft");
+		if (!(obj is int value))
+		{
+			if (!(obj is long num))
+			{
+				if (obj is double num2)
+				{
+					return (int)num2;
+				}
+				return null;
+			}
+			return (int)num;
+		}
+		return value;
 	}
 
 	private static (int, int)? Pair(object? value, string first, string second)
@@ -501,23 +520,23 @@ internal sealed class NativeEngine : IDisposable
 
 	public int ZoomCard(IEnumerable<int> marks, double? scale, double offsetX = 0.0, double offsetY = 0.0)
 	{
-		string text;
+		object obj;
 		if (scale.HasValue)
 		{
 			double valueOrDefault = scale.GetValueOrDefault();
-			text = JsonSerializer.Serialize(new double[3] { valueOrDefault, offsetX, offsetY });
+			obj = JsonSerializer.Serialize(new double[3] { valueOrDefault, offsetX, offsetY });
 		}
 		else
 		{
-			text = "null";
+			obj = "null";
 		}
-		string text2 = text;
-		object obj = Call("zoomCard", JsonSerializer.Serialize(marks), text2);
-		if (obj == null)
+		string text = (string)obj;
+		object obj2 = Call("zoomCard", JsonSerializer.Serialize(marks), text);
+		if (obj2 == null)
 		{
 			return 0;
 		}
-		return Convert.ToInt32(obj);
+		return Convert.ToInt32(obj2);
 	}
 
 	public int MoveCard(IEnumerable<int> marks, double dx, double dy)
@@ -528,6 +547,96 @@ internal sealed class NativeEngine : IDisposable
 			return 0;
 		}
 		return Convert.ToInt32(obj);
+	}
+
+	public (int Moved, int Riding, int Hidden)? ScrollScreenMarks(string areaId, double x, double y, double startX, double startY, RectD? region, bool lost)
+	{
+		object obj;
+		if (region.HasValue)
+		{
+			RectD valueOrDefault = region.GetValueOrDefault();
+			obj = JsonSerializer.Serialize(new double[4] { valueOrDefault.X, valueOrDefault.Y, valueOrDefault.Right, valueOrDefault.Bottom });
+		}
+		else
+		{
+			obj = "null";
+		}
+		string text = (string)obj;
+		string text2 = AsString(Call("scrollScreen", areaId, x, y, text, lost, startX, startY));
+		if (text2 == null)
+		{
+			return null;
+		}
+		try
+		{
+			using JsonDocument jsonDocument = JsonDocument.Parse(text2);
+			JsonElement rootElement = jsonDocument.RootElement;
+			return ((int)Number(rootElement, "moved"), (int)Number(rootElement, "riding"), (int)Number(rootElement, "hidden"));
+		}
+		catch
+		{
+			return null;
+		}
+	}
+
+	public (double Dx, double Dy, bool Hidden, string? AreaId, (double X0, double Y0, double X1, double Y1)? Region, bool Lost) ScrollShift(double x, double y)
+	{
+		string text = AsString(Call("scrollShift", x, y));
+		if (text == null)
+		{
+			return (Dx: 0.0, Dy: 0.0, Hidden: false, AreaId: null, Region: null, Lost: false);
+		}
+		try
+		{
+			using JsonDocument jsonDocument = JsonDocument.Parse(text);
+			JsonElement rootElement = jsonDocument.RootElement;
+			(double, double, double, double)? item = null;
+			if (rootElement.TryGetProperty("region", out var value) && value.ValueKind == JsonValueKind.Array && value.GetArrayLength() == 4)
+			{
+				item = (value[0].GetDouble(), value[1].GetDouble(), value[2].GetDouble(), value[3].GetDouble());
+			}
+			JsonElement value2;
+			JsonElement value3;
+			JsonElement value4;
+			return (Dx: Number(rootElement, "dx"), Dy: Number(rootElement, "dy"), Hidden: rootElement.TryGetProperty("hidden", out value2) && value2.ValueKind == JsonValueKind.True, AreaId: (rootElement.TryGetProperty("area", out value3) && value3.ValueKind == JsonValueKind.String) ? value3.GetString() : null, Region: item, Lost: rootElement.TryGetProperty("lost", out value4) && value4.ValueKind == JsonValueKind.True);
+		}
+		catch
+		{
+			return (Dx: 0.0, Dy: 0.0, Hidden: false, AreaId: null, Region: null, Lost: false);
+		}
+	}
+
+	public void ResetScrollAreas()
+	{
+		Call("resetScrollAreas");
+	}
+
+	public void SetTurnScrollBase(string areaId, double x, double y)
+	{
+		Call("setTurnScrollBase", areaId, x, y);
+	}
+
+	public void ForgetScrollArea(string areaId)
+	{
+		Call("forgetScrollArea", areaId);
+	}
+
+	public int? ScreenMarkCount()
+	{
+		object obj = Call("screenMarkCount");
+		if (obj == null)
+		{
+			return null;
+		}
+		try
+		{
+			int num = Convert.ToInt32(obj);
+			return (num < 0) ? ((int?)null) : new int?(num);
+		}
+		catch
+		{
+			return null;
+		}
 	}
 
 	public RectD? DrawnBox(int mark)
@@ -618,7 +727,7 @@ internal sealed class NativeEngine : IDisposable
 	{
 		try
 		{
-			return thread.Invoke(() =>
+			return thread.Invoke(delegate
 			{
 				if (engine == null)
 				{
@@ -654,7 +763,7 @@ internal sealed class NativeEngine : IDisposable
 		{
 			thread.CancelTimer(value);
 		}
-		timerTokens[identifier] = thread.ScheduleTimer(DrawingThread.Now + Math.Max(0.0, seconds), () =>
+		timerTokens[identifier] = thread.ScheduleTimer(DrawingThread.Now + Math.Max(0.0, seconds), delegate
 		{
 			FireTimer(identifier);
 		});
@@ -714,12 +823,12 @@ internal sealed class NativeEngine : IDisposable
 
 	internal void RaiseCaption(string json)
 	{
-		Caption?.Invoke(json);
+		this.Caption?.Invoke(json);
 	}
 
 	internal void RaiseButtonReady(int mark, double seconds)
 	{
-		ButtonReady?.Invoke(mark, double.IsFinite(seconds) ? Math.Max(0.0, seconds) : 0.0);
+		this.ButtonReady?.Invoke(mark, double.IsFinite(seconds) ? Math.Max(0.0, seconds) : 0.0);
 	}
 
 	private List<SoundItem> Curated(List<SoundItem> items)
@@ -790,7 +899,8 @@ internal sealed class NativeEngine : IDisposable
 				}
 			}
 			double num = Math.Max(0.0, Number(rootElement, "delay"));
-			string texture = ((rootElement.TryGetProperty("texture", out var value4) && value4.ValueKind == JsonValueKind.String) ? value4.GetString() : null);
+			JsonElement value4;
+			string texture = ((rootElement.TryGetProperty("texture", out value4) && value4.ValueKind == JsonValueKind.String) ? value4.GetString() : null);
 			pendingMarkSounds[mark] = new MarkSound(texture, list.ToArray(), DrawingThread.Now + num, Math.Max(0.0, Number(rootElement, "dur")));
 		}
 		catch

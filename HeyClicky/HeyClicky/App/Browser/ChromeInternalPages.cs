@@ -39,14 +39,22 @@ public static class ChromeInternalPages
 
 	private const uint KEYEVENTF_UNICODE = 4u;
 
-	public static void Open(string browserExecutable, string url)
+	private static bool IsInternalPage(string url)
 	{
-		if (!url.StartsWith("chrome://", StringComparison.OrdinalIgnoreCase))
+		if (!url.StartsWith("chrome://", StringComparison.OrdinalIgnoreCase) && !url.StartsWith("edge://", StringComparison.OrdinalIgnoreCase))
 		{
-			Launch(browserExecutable, url);
-			return;
+			return url.StartsWith("brave://", StringComparison.OrdinalIgnoreCase);
 		}
-		Task.Run(async () =>
+		return true;
+	}
+
+	public static Task<bool> Open(string browserExecutable, string url)
+	{
+		if (!IsInternalPage(url))
+		{
+			return Task.FromResult(Launch(browserExecutable, url));
+		}
+		return Task.Run(async delegate
 		{
 			HashSet<nint> before = BrowserWindows(browserExecutable);
 			Launch(browserExecutable, "about:blank", newWindow: true);
@@ -63,15 +71,16 @@ public static class ChromeInternalPages
 						TypeText(url);
 						PressEnter();
 						Log.Info("Browser", $"opened {url} in a new {Path.GetFileNameWithoutExtension(browserExecutable)} window");
-						return;
+						return true;
 					}
 				}
 			}
 			Log.Warn("Browser", "couldn't open " + url + ": the browser's new window never came to the front");
+			return false;
 		});
 	}
 
-	private static void Launch(string exe, string url, bool newWindow = false)
+	private static bool Launch(string exe, string url, bool newWindow = false)
 	{
 		ProcessStartInfo processStartInfo = new ProcessStartInfo(exe)
 		{
@@ -85,17 +94,19 @@ public static class ChromeInternalPages
 		try
 		{
 			Process.Start(processStartInfo)?.Dispose();
+			return true;
 		}
 		catch (Exception ex)
 		{
 			Log.Warn("Browser", "open " + url + " failed: " + ex.Message);
+			return false;
 		}
 	}
 
 	private static HashSet<nint> BrowserWindows(string exe)
 	{
 		string fileNameWithoutExtension = Path.GetFileNameWithoutExtension(exe);
-		HashSet<uint> pids = Process.GetProcessesByName(fileNameWithoutExtension).Select((Process p) =>
+		HashSet<uint> pids = Process.GetProcessesByName(fileNameWithoutExtension).Select(delegate(Process p)
 		{
 			using (p)
 			{
@@ -103,7 +114,7 @@ public static class ChromeInternalPages
 			}
 		}).ToHashSet();
 		HashSet<nint> windows = new HashSet<nint>();
-		EnumWindows((nint hwnd, nint _) =>
+		EnumWindows(delegate(nint hwnd, nint _)
 		{
 			if (IsWindowVisible(hwnd) && GetWindowThreadProcessId(hwnd, out var pid) != 0 && pids.Contains(pid))
 			{

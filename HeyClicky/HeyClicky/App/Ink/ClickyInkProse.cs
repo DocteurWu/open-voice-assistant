@@ -11,7 +11,7 @@ public static class ClickyInkProse
 	{
 		double contentWidth = ClickyInkEnvironment.Current.ContentWidth;
 		bool flag = block.Words.Current.CharacterCount() > 150;
-		bool flag2 = block.Source.Kind == ClickyInkDocument.Kind.Quote;
+		bool num = block.Source.Kind == ClickyInkDocument.Kind.Quote;
 		InkTextView inkTextView = ClickyInkWordsView.Make(block.Words, clock, style, flag ? ClickyPaperFonts.Typed(13.5) : ClickyPaperFonts.Hand(19.0));
 		inkTextView.LineSpacing = ((!flag) ? 1 : 3);
 		double? goneAt = block.GoneAt;
@@ -37,7 +37,7 @@ public static class ClickyInkProse
 		{
 			Width = new GridLength(1.0, GridUnitType.Star)
 		});
-		if (flag2)
+		if (num)
 		{
 			grid.Children.Add(new Border
 			{

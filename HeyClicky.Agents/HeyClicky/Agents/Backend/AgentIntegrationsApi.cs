@@ -14,8 +14,8 @@ internal static class AgentIntegrationsApi
 		{
 			return new AgentIntegrationCatalog(ComposioConfigured: false, Array.Empty<AgentIntegration>());
 		}
-		bool value = default;
-		bool composioConfigured = (!(o["composio_configured"] is JsonValue jsonValue) || !jsonValue.TryGetValue<bool>(out value)) | value;
+		bool value = default(bool);
+		bool composioConfigured = !(o["composio_configured"] is JsonValue jsonValue) || !jsonValue.TryGetValue<bool>(out value) || value;
 		List<AgentIntegration> integrations = ((o["integrations"] as JsonArray) ?? new JsonArray()).OfType<JsonObject>().Select(AgentIntegration.Parse).OfType<AgentIntegration>()
 			.ToList();
 		return new AgentIntegrationCatalog(composioConfigured, integrations);
@@ -38,5 +38,20 @@ internal static class AgentIntegrationsApi
 		{
 		}
 		return fallback;
+	}
+
+	public static string? ErrorCode(string body)
+	{
+		try
+		{
+			if (JsonNode.Parse(body) is JsonObject jsonObject && jsonObject["error_code"] is JsonValue jsonValue && jsonValue.TryGetValue<string>(out string value) && value.Length > 0)
+			{
+				return value;
+			}
+		}
+		catch (JsonException)
+		{
+		}
+		return null;
 	}
 }

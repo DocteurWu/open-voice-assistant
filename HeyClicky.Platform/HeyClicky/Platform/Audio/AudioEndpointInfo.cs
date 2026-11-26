@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace HeyClicky.Platform.Audio;
 
 public sealed record AudioEndpointInfo(string Id, string Name, AudioTransport Transport, int FormFactor, string EnumeratorName)
@@ -64,4 +66,14 @@ public sealed record AudioEndpointInfo(string Id, string Name, AudioTransport Tr
 	public const int FormFactorDisplayAudio = 9;
 
 	public const int FormFactorUnknown = 10;
+
+	[CompilerGenerated]
+	private AudioEndpointInfo(AudioEndpointInfo original)
+	{
+		Id = original.Id;
+		Name = original.Name;
+		Transport = original.Transport;
+		FormFactor = original.FormFactor;
+		EnumeratorName = original.EnumeratorName;
+	}
 }

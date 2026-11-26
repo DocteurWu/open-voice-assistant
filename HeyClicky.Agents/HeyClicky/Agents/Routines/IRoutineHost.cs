@@ -25,4 +25,8 @@ internal interface IRoutineHost
 	string? CreateJobForMovedRoutine(ClickyRoutine routine);
 
 	void RetireClickysNoteForMovedRoutineJob(string jobId, bool onlyWhenLeft);
+
+	void BackfillWorkReportsIfNeeded()
+	{
+	}
 }

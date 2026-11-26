@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
@@ -12,16 +11,21 @@ using System.Threading.Tasks;
 using HeyClicky.Agents;
 using HeyClicky.Agents.Clickys;
 using HeyClicky.Agents.Routines;
+using HeyClicky.App.Billing;
 using HeyClicky.App.Notch;
+using HeyClicky.App.Notch.Surfaces;
 using HeyClicky.App.OneBrain;
 using HeyClicky.App.Portraits;
 using HeyClicky.App.Services;
 using HeyClicky.App.Settings;
+using HeyClicky.App.UI;
 using HeyClicky.App.Wiring;
+using HeyClicky.Contracts;
+using HeyClicky.Core.Billing;
+using HeyClicky.Core.Browser;
 using HeyClicky.Core.Proactive;
 using HeyClicky.Core.Settings;
 using HeyClicky.Core.Telemetry;
-using HeyClicky.Core.Voice;
 using HeyClicky.Platform.Win32;
 using Microsoft.UI.Dispatching;
 using WinRT;
@@ -99,6 +103,8 @@ public sealed class ProactiveCoordinator : IDisposable
 
 	private Guid? currentCardId;
 
+	private const bool IsDebugBuild = false;
+
 	private const string OnboardingFirstAskIntegrationNote = "This ask was written during onboarding to show what you can do, so it may reach for an app (Gmail, Notion, Google Calendar, Sheets, Linear, GitHub) the user has not connected. Assume NOTHING is connected unless your own tool list says otherwise. Never stall on that: do the strongest app-free version now with web research and files you make (the people in a CSV, the emails drafted right here in the chat, the plan as a doc), and then, plainly and eagerly, tell the user which one app to connect to finish the job and exactly what you would do the moment they do (\"Connect Gmail and I'll send these as drafts to your inbox\"). One sentence, at the end, no nagging.";
 
 	private const string OnboardingFirstJobRunsOnItsOwnNote = "This is one of their very first jobs, picked during onboarding so it needs nothing from them: finish it start to finish without asking anything (this overrides any ask-first guidance above). Where something is open, make the sensible choice from the brief and the web and say in one line what you assumed; never stop to ask and never end on a question.";
@@ -171,11 +177,11 @@ public sealed class ProactiveCoordinator : IDisposable
 
 	private readonly HashSet<string> heldBackReasons = new HashSet<string>();
 
-	public const bool MorningSuggestionsInvitationHasASurface = false;
+	public const bool MorningSuggestionsInvitationHasASurface = true;
 
-	public const bool IsMorningInvitationPaused = true;
+	public const bool IsMorningInvitationPaused = false;
 
-	public static readonly bool MorningInvitationHasASurface = false;
+	public static readonly bool MorningInvitationHasASurface = true;
 
 	private DispatcherQueueTimer? greetingTimer;
 
@@ -192,6 +198,16 @@ public sealed class ProactiveCoordinator : IDisposable
 	private IReadOnlyList<AgentNotification> notifications = Array.Empty<AgentNotification>();
 
 	private TapVoiceCapture? remoteTaskVoice;
+
+	private static readonly TimeSpan SuggestionsFeedbackThanksHold = TimeSpan.FromSeconds(3.2);
+
+	private volatile SuggestionsFeedbackNotice? feedbackNotice;
+
+	private DispatcherQueueTimer? feedbackTimer;
+
+	private Action? feedbackTickAction;
+
+	private bool feedbackTimerHooked;
 
 	public static ProactiveCoordinator? Current { get; private set; }
 
@@ -238,6 +254,10 @@ public sealed class ProactiveCoordinator : IDisposable
 			return false;
 		}
 	}
+
+	internal AppHost Host => host;
+
+	internal bool IsVoiceListening => real.Companion.State == VoiceState.Listening;
 
 	public bool IsEnabled => ProactiveLanePause.IsLaneEnabled(real.Core.Settings.Read((AppSettings s) => s.ProactiveAgentSuggestionsEnabled));
 
@@ -376,6 +396,8 @@ public sealed class ProactiveCoordinator : IDisposable
 		}
 	}
 
+	internal bool PlaysDrawingSounds => real.Core.Settings.Read((AppSettings s) => s.DrawingSoundsEnabled);
+
 	private bool HasGreetedToday => store.Read((ProactiveStoreData d) => d.MorningGreetingLastDay) == MorningGreetingPolicy.DayKey(Now.LocalDateTime);
 
 	public IReadOnlyList<AgentNotification> Notifications => notifications;
@@ -386,9 +408,13 @@ public sealed class ProactiveCoordinator : IDisposable
 
 	public bool IsRemoteTaskVoiceActive => remoteTaskVoice?.IsActive ?? false;
 
+	public SuggestionsFeedbackNotice? FeedbackNotice => feedbackNotice;
+
 	public event Action? Changed;
 
 	public event Action? NotificationsChanged;
+
+	public event Action? FeedbackChanged;
 
 	public ProactiveCoordinator(AppHost host, RealStack real)
 	{
@@ -402,13 +428,13 @@ public sealed class ProactiveCoordinator : IDisposable
 		clockOffset = ReadTestClockOffset();
 		slotsTimer = dq.CreateTimer();
 		slotsTimer.Interval = SlotsPollInterval;
-		slotsTimer.Tick += (DispatcherQueueTimer _, object _) =>
+		slotsTimer.Tick += delegate
 		{
 			proactiveCoordinator.EvaluateSlots();
 		};
 		expiryTimer = dq.CreateTimer();
 		expiryTimer.IsRepeating = false;
-		expiryTimer.Tick += (DispatcherQueueTimer _, object _) =>
+		expiryTimer.Tick += delegate
 		{
 			proactiveCoordinator.ExpireOutdatedCards();
 			proactiveCoordinator.ScheduleExpiry();
@@ -433,35 +459,37 @@ public sealed class ProactiveCoordinator : IDisposable
 			return;
 		}
 		started = true;
+		ProactiveSuggestionCard.RestoreCardLifetime(store.Read((ProactiveStoreData d) => d.CardLifetimeHours));
+		WireSuggestionsFeedback();
 		wasOnboardingCompleted = real.Core.Settings.Read((AppSettings s) => s.Onboarding.HasCompletedOnboarding);
-		real.Core.Auth.Changed += (object? _, EventArgs _) =>
+		real.Core.Auth.Changed += delegate
 		{
 			dq.TryEnqueue(OnAuthOrSettingsChanged);
 		};
-		real.Core.Settings.Changed += (object? _, EventArgs _) =>
+		real.Core.Settings.Changed += delegate
 		{
 			dq.TryEnqueue(OnAuthOrSettingsChanged);
 		};
-		real.Agents.TaskEvent += (object? _, AgentTaskEvent e) =>
+		real.Agents.TaskEvent += delegate(object? _, AgentTaskEvent e)
 		{
-			dq.TryEnqueue(() =>
+			dq.TryEnqueue(delegate
 			{
 				OnAgentTaskEvent(e);
 			});
 		};
-		real.Agents.TasksChanged += (object? _, EventArgs _) =>
+		real.Agents.TasksChanged += delegate
 		{
 			dq.TryEnqueue(DrainQueue);
 		};
-		real.Companion.TurnCompleted += (object? _, CompanionTurnMetrics _) =>
+		real.Companion.TurnCompleted += delegate
 		{
 			dq.TryEnqueue(NoteAdjustmentTurnCompleted);
 		};
-		ClickyRoster.Shared.Changed += (object? _, EventArgs _) =>
+		ClickyRoster.Shared.Changed += delegate
 		{
 			dq.TryEnqueue(RaiseChanged);
 		};
-		host.NotchUi.Window.RawMessage += (uint msg, nint w, nint _) =>
+		host.NotchUi.Window.RawMessage += delegate(uint msg, nint w, nint _)
 		{
 			if (msg == 536 && (w == 18 || w == 7))
 			{
@@ -478,12 +506,17 @@ public sealed class ProactiveCoordinator : IDisposable
 		ScheduleNextGreetingCheck(evaluatingNow: true);
 	}
 
+	private bool CanRunSweep(ProactiveCheckReason reason)
+	{
+		return IsEnabled;
+	}
+
 	private void OnAuthOrSettingsChanged()
 	{
 		bool hasCompletedOnboarding = HasCompletedOnboarding;
 		if (hasCompletedOnboarding && !wasOnboardingCompleted && !store.Read((ProactiveStoreData d) => d.OnboardingFirstCompletedAt).HasValue)
 		{
-			store.Update((ProactiveStoreData d) =>
+			store.Update(delegate(ProactiveStoreData d)
 			{
 				d.OnboardingFirstCompletedAt = Now;
 			});
@@ -584,7 +617,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		}
 		try
 		{
-			Changed?.Invoke();
+			this.Changed?.Invoke();
 		}
 		catch (Exception ex)
 		{
@@ -610,7 +643,7 @@ public sealed class ProactiveCoordinator : IDisposable
 	{
 		ExpireOutdatedCards();
 		string text = accountKey;
-		if (text == null || !IsEnabled || !HasCompletedOnboarding || !CanAdvancePastPermissions || IsTutorialEngaged || IsWithinPostOnboardingQuietPeriod || IsMorningLaneResting)
+		if (text == null || !IsEnabled || !HasCompletedOnboarding || !CanAdvancePastPermissions || IsTutorialEngaged || IsWithinPostOnboardingQuietPeriod)
 		{
 			return;
 		}
@@ -640,7 +673,7 @@ public sealed class ProactiveCoordinator : IDisposable
 
 	private void RecordFailure()
 	{
-		UpdateSlots((ProactiveSlotDayState s) =>
+		UpdateSlots(delegate(ProactiveSlotDayState s)
 		{
 			int num = s.ConsecutiveFailedAttempts.GetValueOrDefault() + 1;
 			return s with
@@ -661,7 +694,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		string text = accountKey;
 		if (text != null)
 		{
-			store.UpdateAccount(text, (ProactiveAccountState a) =>
+			store.UpdateAccount(text, delegate(ProactiveAccountState a)
 			{
 				a.Slots = change(a.Slots);
 			});
@@ -673,12 +706,12 @@ public sealed class ProactiveCoordinator : IDisposable
 		if (jobCts == null)
 		{
 			string key = accountKey;
-			if (key != null && IsEnabled && HasCompletedOnboarding && CanAdvancePastPermissions && !IsTutorialEngaged)
+			if (key != null && CanRunSweep(reason) && HasCompletedOnboarding && CanAdvancePastPermissions && !IsTutorialEngaged)
 			{
 				PendingSuggestionJob pending = store.ReadAccount(key, (ProactiveAccountState a) => a.PendingJob);
 				if ((object)pending != null && DateTimeOffset.Now - pending.StartedAt >= JobReceiptLifetime)
 				{
-					store.UpdateAccount(key, (ProactiveAccountState a) =>
+					store.UpdateAccount(key, delegate(ProactiveAccountState a)
 					{
 						a.PendingJob = null;
 					});
@@ -705,7 +738,7 @@ public sealed class ProactiveCoordinator : IDisposable
 				RecordAttempt();
 				RaiseChanged();
 				Log.Info("Proactive", ((object)pending == null) ? ("suggestion sweep starting (" + origin.Wire() + ")") : $"resuming suggestion job {pending.JobId} ({origin.Wire()})");
-				Task.Run(async () =>
+				Task.Run(async delegate
 				{
 					IReadOnlyList<ProactiveSuggestionCard> result = null;
 					string error = null;
@@ -722,7 +755,7 @@ public sealed class ProactiveCoordinator : IDisposable
 						error = ex2.Message;
 						Log.Warn("Proactive", "suggestion sweep failed: " + ex2.Message);
 					}
-					dq.TryEnqueue(() =>
+					dq.TryEnqueue(delegate
 					{
 						FinishJob(runId, key, origin, result, error, cts.IsCancellationRequested);
 					});
@@ -750,12 +783,12 @@ public sealed class ProactiveCoordinator : IDisposable
 		if (result == null)
 		{
 			RecordFailure();
-			FetchError = error ?? "Could not load suggestions. We’ll try again in a little while.";
+			FetchError = error ?? Strings.App.CouldNotLoadSuggestions;
 			RaiseChanged();
 			return;
 		}
 		LastFetchedAt = Now;
-		store.UpdateAccount(key, (ProactiveAccountState a) =>
+		store.UpdateAccount(key, delegate(ProactiveAccountState a)
 		{
 			a.SuggestionsLastFetchedAt = LastFetchedAt;
 		});
@@ -777,10 +810,11 @@ public sealed class ProactiveCoordinator : IDisposable
 		ProactiveJobStatus proactiveJobStatus = await client.StartJobAsync(inputs, Now, ct).ConfigureAwait(continueOnCapturedContext: false);
 		if (proactiveJobStatus.IsSettled)
 		{
-			return SettledCards(proactiveJobStatus, key);
+			return SettledCards(proactiveJobStatus, key, reason);
 		}
+		NoteCardLifetime(proactiveJobStatus.CardLifetimeHours);
 		PendingSuggestionJob job = new PendingSuggestionJob(proactiveJobStatus.JobId, DateTimeOffset.Now, reason);
-		store.UpdateAccount(key, (ProactiveAccountState a) =>
+		store.UpdateAccount(key, delegate(ProactiveAccountState a)
 		{
 			a.PendingJob = job;
 		});
@@ -802,12 +836,12 @@ public sealed class ProactiveCoordinator : IDisposable
 				{
 					continue;
 				}
-				store.UpdateAccount(key, (ProactiveAccountState a) =>
+				store.UpdateAccount(key, delegate(ProactiveAccountState a)
 				{
 					a.PendingJob = null;
 				});
 				Log.Info("Proactive", $"suggestion job {job.JobId} settled: {proactiveJobStatus.State}");
-				return SettledCards(proactiveJobStatus, key);
+				return SettledCards(proactiveJobStatus, key, job.CheckReason);
 			}
 			catch (OperationCanceledException)
 			{
@@ -829,7 +863,7 @@ public sealed class ProactiveCoordinator : IDisposable
 				}
 			}
 		}
-		store.UpdateAccount(key, (ProactiveAccountState a) =>
+		store.UpdateAccount(key, delegate(ProactiveAccountState a)
 		{
 			a.PendingJob = null;
 		});
@@ -837,14 +871,26 @@ public sealed class ProactiveCoordinator : IDisposable
 		return null;
 	}
 
-	private IReadOnlyList<ProactiveSuggestionCard>? SettledCards(ProactiveJobStatus status, string key)
+	private void NoteCardLifetime(double? hours)
 	{
+		if (ProactiveSuggestionCard.NoteCardLifetime(hours))
+		{
+			store.Update(delegate(ProactiveStoreData d)
+			{
+				d.CardLifetimeHours = hours;
+			});
+		}
+	}
+
+	private IReadOnlyList<ProactiveSuggestionCard>? SettledCards(ProactiveJobStatus status, string key, ProactiveCheckReason reason)
+	{
+		NoteCardLifetime(status.CardLifetimeHours);
 		DateTimeOffset? breakUntil = status.BreakUntil;
 		if (breakUntil.HasValue)
 		{
 			DateTimeOffset until = breakUntil.GetValueOrDefault();
 			Log.Info("Proactive", $"morning suggestions on an ignored-suggestions break until {until:u}");
-			store.UpdateAccount(key, (ProactiveAccountState a) =>
+			store.UpdateAccount(key, delegate(ProactiveAccountState a)
 			{
 				a.IgnoredSuggestionsBreakUntil = until;
 			});
@@ -860,6 +906,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		{
 			GoodMorningBrief.Shared?.NoteSettledSweep(status, userId, result);
 		}
+		NoteSettledSweepForLab(status, result, reason);
 		return result;
 	}
 
@@ -886,12 +933,62 @@ public sealed class ProactiveCoordinator : IDisposable
 		List<(string, string)> customConnectors = (from c in CustomConnectorStore.Load()
 			orderby c.CreatedAt
 			select (Name: c.Name, EffectiveCapabilityDescription: c.EffectiveCapabilityDescription)).ToList();
+		(bool Connected, bool Available) tuple = BrowserStateForSuggestionWriters();
+		bool item = tuple.Connected;
+		bool item2 = tuple.Available;
 		ProactiveRequestInputs proactiveRequestInputs = new ProactiveRequestInputs(list, store.Read((ProactiveStoreData d) => d.History.ToList()), reason, Array.Empty<ProactiveClickyDescriptor>(), customConnectors);
 		ProactiveRequestInputs proactiveRequestInputs2 = proactiveRequestInputs;
 		bool flag = (uint)reason <= 1u;
 		proactiveRequestInputs2.ReadsForMorningPaper = flag && GoodMorningBrief.IsMorningPaperEnabled(real.Core.Settings);
 		proactiveRequestInputs.ExistingRoutines = routines.Select((ClickyRoutine r) => (Title: r.Title, IntervalMinutes: r.IntervalMinutes)).ToList();
+		proactiveRequestInputs.AutonomousCards = false;
+		proactiveRequestInputs.ReuseResearch = null;
+		proactiveRequestInputs.BrowserConnected = item;
+		proactiveRequestInputs.BrowserAvailable = item2;
+		proactiveRequestInputs.SuggestionsFeedback = store.Read((ProactiveStoreData d) => SuggestionsFeedbackStore.WireEntries(d.SuggestionsFeedback, Now));
 		return proactiveRequestInputs;
+	}
+
+	public static (bool Connected, bool Available) BrowserStateForSuggestionWriters()
+	{
+		ClickyBrowserBridge shared = ClickyBrowserBridge.Shared;
+		int num;
+		if (shared != null)
+		{
+			if (shared.IsConnected)
+			{
+				num = 1;
+				goto IL_0045;
+			}
+			if (shared.HasEverConnected)
+			{
+				num = (shared.IsEnabled ? 1 : 0);
+				if (num != 0)
+				{
+					goto IL_0045;
+				}
+			}
+			else
+			{
+				num = 0;
+			}
+		}
+		else
+		{
+			num = 0;
+		}
+		if (shared != null && shared.HasEverConnected && !shared.IsEnabled)
+		{
+			goto IL_0045;
+		}
+		int num2 = (ChromiumBrowsers.DefaultBrowserIsChromium ? 1 : 0);
+		goto IL_0046;
+		IL_0046:
+		bool item = (byte)num2 != 0;
+		return (Connected: (byte)num != 0, Available: item);
+		IL_0045:
+		num2 = 0;
+		goto IL_0046;
 	}
 
 	private static Guid StarterId(StarterTaskCard s)
@@ -901,7 +998,7 @@ public sealed class ProactiveCoordinator : IDisposable
 
 	private static ProactiveSuggestionCard FromStarter(StarterTaskCard s)
 	{
-		ProactiveSuggestionCard proactiveSuggestionCard = new ProactiveSuggestionCard
+		ProactiveSuggestionCard obj = new ProactiveSuggestionCard
 		{
 			Id = StarterId(s),
 			Title = s.Title,
@@ -912,8 +1009,16 @@ public sealed class ProactiveCoordinator : IDisposable
 			ClickySlug = s.ClickySlug
 		};
 		int? routineEveryMinutes = s.RoutineEveryMinutes;
-		proactiveSuggestionCard.Routine = ((routineEveryMinutes.HasValue && routineEveryMinutes.GetValueOrDefault() > 0) ? new ProactiveRoutine(s.RoutineEveryMinutes.Value, s.RoutineTitle ?? s.Title) : null);
-		return proactiveSuggestionCard;
+		obj.Routine = ((routineEveryMinutes.HasValue && routineEveryMinutes.GetValueOrDefault() > 0) ? new ProactiveRoutine(s.RoutineEveryMinutes.Value, s.RoutineTitle ?? s.Title) : null);
+		obj.Plan = s.Plan;
+		obj.Result = s.Result;
+		obj.ResultWhere = s.ResultWhere;
+		obj.ResultKind = s.ResultKind;
+		obj.Minutes = s.Minutes;
+		obj.Sketch = s.Sketch;
+		obj.Drawing = s.Drawing;
+		obj.NeedsBrowser = s.NeedsBrowser;
+		return obj;
 	}
 
 	private ProactiveSuggestionCard? FindCard(Guid id)
@@ -939,11 +1044,12 @@ public sealed class ProactiveCoordinator : IDisposable
 		if (text != null)
 		{
 			List<ProactiveSuggestionCard> snapshot = cards.ToList();
-			store.UpdateAccount(text, (ProactiveAccountState a) =>
+			store.UpdateAccount(text, delegate(ProactiveAccountState a)
 			{
 				a.Cards = snapshot;
 			});
 		}
+		NoteSuggestionBatchesOnHand();
 	}
 
 	private void PersistQueue()
@@ -952,7 +1058,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		if (text != null)
 		{
 			List<QueuedProactiveTask> snapshot = queue.ToList();
-			store.UpdateAccount(text, (ProactiveAccountState a) =>
+			store.UpdateAccount(text, delegate(ProactiveAccountState a)
 			{
 				a.Queue = snapshot;
 			});
@@ -961,7 +1067,7 @@ public sealed class ProactiveCoordinator : IDisposable
 
 	private void PresentCards(IReadOnlyList<ProactiveSuggestionCard> fresh, bool announce)
 	{
-		Dictionary<int, ProactiveSuggestionCard> kept = cards.Where((ProactiveSuggestionCard c) =>
+		Dictionary<int, ProactiveSuggestionCard> kept = cards.Where(delegate(ProactiveSuggestionCard c)
 		{
 			int? serverSuggestionId = c.ServerSuggestionId;
 			if (serverSuggestionId.HasValue)
@@ -971,7 +1077,7 @@ public sealed class ProactiveCoordinator : IDisposable
 			}
 			return false;
 		}).ToDictionary((ProactiveSuggestionCard c) => c.ServerSuggestionId.Value);
-		fresh = fresh.Select((ProactiveSuggestionCard f) =>
+		fresh = fresh.Select(delegate(ProactiveSuggestionCard f)
 		{
 			int? serverSuggestionId = f.ServerSuggestionId;
 			if (serverSuggestionId.HasValue)
@@ -988,7 +1094,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		DateTimeOffset now = Now;
 		if (stale.Count > 0)
 		{
-			store.Update((ProactiveStoreData d) =>
+			store.Update(delegate(ProactiveStoreData d)
 			{
 				foreach (ProactiveSuggestionCard item in stale)
 				{
@@ -1027,8 +1133,8 @@ public sealed class ProactiveCoordinator : IDisposable
 			CreatedAt = Now
 		});
 		PersistCards();
-		Report(new _003C_003Ez__ReadOnlySingleElementList<ProactiveSuggestionCard>(card), "presented");
-		ClickyAnalytics.TrackProactiveAgentsRecommended(new _003C_003Ez__ReadOnlySingleElementList<string>(card.Title), ProactiveCheckReason.Conversation.Wire());
+		Report(new global::_003C_003Ez__ReadOnlySingleElementList<ProactiveSuggestionCard>(card), "presented");
+		ClickyAnalytics.TrackProactiveAgentsRecommended(new global::_003C_003Ez__ReadOnlySingleElementList<string>(card.Title), ProactiveCheckReason.Conversation.Wire());
 		RaiseChanged();
 		return true;
 	}
@@ -1045,17 +1151,39 @@ public sealed class ProactiveCoordinator : IDisposable
 		}
 	}
 
+	public void MarkGlanced(IReadOnlyList<Guid> ids)
+	{
+		List<ProactiveSuggestionCard> list = new List<ProactiveSuggestionCard>();
+		foreach (Guid id in ids)
+		{
+			int num = cards.FindIndex((ProactiveSuggestionCard c) => c.Id == id);
+			if (num >= 0 && !cards[num].GlancedAt.HasValue)
+			{
+				cards[num] = cards[num]with
+				{
+					GlancedAt = Now
+				};
+				list.Add(cards[num]);
+			}
+		}
+		if (list.Count != 0)
+		{
+			PersistCards();
+			Report(list, "glanced");
+		}
+	}
+
 	public void MarkViewed(Guid id)
 	{
 		int num = cards.FindIndex((ProactiveSuggestionCard c) => c.Id == id);
 		if (num >= 0 && !cards[num].ViewedAt.HasValue)
 		{
-			cards[num] = cards[num] with
+			cards[num] = cards[num]with
 			{
 				ViewedAt = Now
 			};
 			PersistCards();
-			Report(new _003C_003Ez__ReadOnlySingleElementList<ProactiveSuggestionCard>(cards[num]), "viewed");
+			Report(new global::_003C_003Ez__ReadOnlySingleElementList<ProactiveSuggestionCard>(cards[num]), "viewed");
 		}
 	}
 
@@ -1069,17 +1197,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		if (!(dateTimeOffset == default(DateTimeOffset)))
 		{
 			TimeSpan timeSpan = dateTimeOffset - Now;
-			DispatcherQueueTimer dispatcherQueueTimer = expiryTimer;
-			TimeSpan interval;
-			if (timeSpan < TimeSpan.FromSeconds(1L))
-			{
-				interval = TimeSpan.FromSeconds(1L);
-			}
-			else
-			{
-				interval = ((timeSpan > TimeSpan.FromHours(6)) ? TimeSpan.FromHours(6) : timeSpan);
-			}
-			dispatcherQueueTimer.Interval = interval;
+			expiryTimer.Interval = ((timeSpan < TimeSpan.FromSeconds(1L)) ? TimeSpan.FromSeconds(1L) : ((timeSpan > TimeSpan.FromHours(6)) ? TimeSpan.FromHours(6) : timeSpan));
 			expiryTimer.Start();
 		}
 	}
@@ -1092,7 +1210,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		{
 			return;
 		}
-		store.Update((ProactiveStoreData d) =>
+		store.Update(delegate(ProactiveStoreData d)
 		{
 			foreach (ProactiveSuggestionCard item in expired)
 			{
@@ -1137,21 +1255,21 @@ public sealed class ProactiveCoordinator : IDisposable
 		}
 		statusSyncLastRunAt = DateTimeOffset.Now;
 		statusSyncInFlight = true;
-		Task.Run(async () =>
+		Task.Run(async delegate
 		{
 			IReadOnlyDictionary<int, string> statuses = await client.FetchStatusesAsync(ids).ConfigureAwait(continueOnCapturedContext: false);
-			dq.TryEnqueue(() =>
+			dq.TryEnqueue(delegate
 			{
 				statusSyncInFlight = false;
 				if (statuses != null)
 				{
-					HashSet<int> decided = (from s in statuses.Where((KeyValuePair<int, string> s) =>
+					HashSet<int> decided = (from s in statuses.Where<KeyValuePair<int, string>>(delegate(KeyValuePair<int, string> s)
 						{
 							string value = s.Value;
 							return (value == "approved" || value == "denied") ? true : false;
 						})
 						select s.Key).ToHashSet();
-					int num = cards.RemoveAll((ProactiveSuggestionCard c) =>
+					int num = cards.RemoveAll(delegate(ProactiveSuggestionCard c)
 					{
 						int? serverSuggestionId = c.ServerSuggestionId;
 						if (serverSuggestionId.HasValue)
@@ -1182,7 +1300,7 @@ public sealed class ProactiveCoordinator : IDisposable
 	{
 		string inputSurface2 = (string)(inputSurface ?? (inputMethod switch
 		{
-			"voice" => (object)"global_voice_input", 
+			"voice" => "global_voice_input", 
 			"text" => "notch_text_box", 
 			"scheduled" => "routine", 
 			_ => "hud_button", 
@@ -1221,11 +1339,11 @@ public sealed class ProactiveCoordinator : IDisposable
 		RemoveCard(cardId);
 		ScheduleExpiry();
 		DateTimeOffset now = Now;
-		store.Update((ProactiveStoreData d) =>
+		store.Update(delegate(ProactiveStoreData d)
 		{
 			d.History = ProactiveHistory.Record(d.History, new ProactiveHistoryEntry(card.Title, card.Description, ProactiveResolution.Approved, now, null, true), now);
 		});
-		Report(new _003C_003Ez__ReadOnlySingleElementList<ProactiveSuggestionCard>(card), "approved");
+		Report(new global::_003C_003Ez__ReadOnlySingleElementList<ProactiveSuggestionCard>(card), "approved");
 		Func<ProactiveJobLaunch, bool> launchApprovedCardAsJob = ProactiveHooks.LaunchApprovedCardAsJob;
 		if (launchApprovedCardAsJob != null)
 		{
@@ -1240,7 +1358,7 @@ public sealed class ProactiveCoordinator : IDisposable
 			{
 				real.Core.BrainSession.NoteForNextTurn("[App] \"" + card.Title + "\", the job its card offered, is running now (see [Your jobs]): never start it again.");
 			}
-			if (announce & flag)
+			if (announce && flag)
 			{
 				Func<bool>? isInterviewSendOffInProgress = FlowHooks.IsInterviewSendOffInProgress;
 				if (isInterviewSendOffInProgress == null || !isInterviewSendOffInProgress())
@@ -1284,7 +1402,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		}
 		Log.Info("Proactive", $"approved \"{card.Title}\" → {item2} ({status2.Title}){((queuedProactiveTask.AdjustmentText == null) ? "" : " with an adjustment")}");
 		jsonObject["queued"] = proactiveQueueStatus.Kind != ProactiveQueueStatusKind.Ready;
-		jsonObject["launch_dispatched"] = (proactiveQueueStatus.Kind == ProactiveQueueStatusKind.Ready) & flag2;
+		jsonObject["launch_dispatched"] = proactiveQueueStatus.Kind == ProactiveQueueStatusKind.Ready && flag2;
 		jsonObject["clicky_id"] = ClickyAnalytics.ProductClickyIdentifier(item);
 		ClickyAnalytics.TrackProactiveAgentApproved(card.Title, card.Description, (DateTimeOffset.Now - card.CreatedAt).TotalSeconds, flag2, card.CheckReason.Wire(), jsonObject);
 		if (announce)
@@ -1316,11 +1434,11 @@ public sealed class ProactiveCoordinator : IDisposable
 			RemoveCard(cardId);
 			ScheduleExpiry();
 			DateTimeOffset now = Now;
-			store.Update((ProactiveStoreData d) =>
+			store.Update(delegate(ProactiveStoreData d)
 			{
 				d.History = ProactiveHistory.Record(d.History, new ProactiveHistoryEntry(card.Title, card.Description, ProactiveResolution.Denied, now, denyReason, true), now);
 			});
-			Report(new _003C_003Ez__ReadOnlySingleElementList<ProactiveSuggestionCard>(card), "denied", denyReason);
+			Report(new global::_003C_003Ez__ReadOnlySingleElementList<ProactiveSuggestionCard>(card), "denied", denyReason);
 			Log.Info("Proactive", "denied \"" + card.Title + "\"" + ((denyReason == null) ? "" : " with a reason"));
 			RaiseChanged();
 		}
@@ -1412,6 +1530,18 @@ public sealed class ProactiveCoordinator : IDisposable
 		{
 			text2 = text2 + " The card repeats (" + routine.CadenceLabel.ToLowerInvariant() + "): this is its first run, so do the whole task now; HeyClicky runs this job again on that schedule. Don't emit a <ROUTINE> block for it.";
 		}
+		if (card.FinishesOnItsOwn == true)
+		{
+			string text3 = text2;
+			DefaultInterpolatedStringHandler defaultInterpolatedStringHandler = new DefaultInterpolatedStringHandler(428, 2);
+			defaultInterpolatedStringHandler.AppendLiteral(" This card was pitched as doing the whole job by itself (\"");
+			defaultInterpolatedStringHandler.AppendFormatted(card.Outcome ?? card.Title);
+			defaultInterpolatedStringHandler.AppendLiteral("\"), so do all of it, a refund or payment it names by amount included, and end by reporting exactly what you did. They may have said yes to several cards at once and don't want agents to look after: bring back the finished result");
+			string result = card.Result;
+			defaultInterpolatedStringHandler.AppendFormatted((result != null) ? (" (\"" + result + "\")") : "");
+			defaultInterpolatedStringHandler.AppendLiteral(", never a draft for them to check or a question you could answer yourself. Stop and ask only if what you find differs from what the card said.");
+			text2 = text3 + defaultInterpolatedStringHandler.ToStringAndClear();
+		}
 		return new ProactiveJobLaunch(card, transcript, text2);
 	}
 
@@ -1447,7 +1577,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		int num = queue.FindIndex((QueuedProactiveTask e) => e.Id == approval.Id);
 		if (num >= 0)
 		{
-			queue[num] = queue[num] with
+			queue[num] = queue[num]with
 			{
 				IsLaunching = true
 			};
@@ -1475,7 +1605,7 @@ public sealed class ProactiveCoordinator : IDisposable
 				int num2 = queue.FindIndex((QueuedProactiveTask e) => e.Id == approval.Id);
 				if (num2 >= 0)
 				{
-					queue[num2] = queue[num2] with
+					queue[num2] = queue[num2]with
 					{
 						IsLaunching = false
 					};
@@ -1516,7 +1646,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		{
 			if (queue[num].ClickySlug == queuedProactiveTask.ClickySlug)
 			{
-				queue[num] = queue[num] with
+				queue[num] = queue[num]with
 				{
 					IsPaused = false
 				};
@@ -1546,7 +1676,7 @@ public sealed class ProactiveCoordinator : IDisposable
 				int num = queue.FindIndex((QueuedProactiveTask e) => e.Id == entry.Id);
 				if (num >= 0)
 				{
-					queue[num] = queue[num] with
+					queue[num] = queue[num]with
 					{
 						IsPaused = true,
 						IsLaunching = false
@@ -1575,7 +1705,7 @@ public sealed class ProactiveCoordinator : IDisposable
 			{
 				if (queue[i].ClickySlug == text)
 				{
-					queue[i] = queue[i] with
+					queue[i] = queue[i]with
 					{
 						IsPaused = true,
 						IsLaunching = false
@@ -1588,7 +1718,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		DispatcherQueueTimer dispatcherQueueTimer = dq.CreateTimer().Rooted();
 		dispatcherQueueTimer.Interval = TimeSpan.FromMilliseconds(400L, 0L);
 		dispatcherQueueTimer.IsRepeating = false;
-		dispatcherQueueTimer.Tick += (DispatcherQueueTimer _, object _) =>
+		dispatcherQueueTimer.Tick += delegate
 		{
 			DrainQueue();
 		};
@@ -1596,7 +1726,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		RaiseChanged();
 	}
 
-	public void BeginAdjusting(Guid cardId)
+	public void BeginAdjusting(Guid cardId, bool speaksOpening = true)
 	{
 		ProactiveSuggestionCard proactiveSuggestionCard = FindCard(cardId);
 		if ((object)proactiveSuggestionCard != null && !proactiveSuggestionCard.IsExpired(Now) && host.AllowsChatSubmission())
@@ -1607,7 +1737,10 @@ public sealed class ProactiveCoordinator : IDisposable
 			adjustmentAnswerCount = 0;
 			UpdateLiveStateHook();
 			RaiseChanged();
-			real.Companion.AskWithAppFactAsync("[App] The user clicked Adjust on the suggestion currently in view. Ask one short, natural question about what they would like to change, then wait for their answer. Do not read the proposal back or start the task.", "suggestion_adjust");
+			if (speaksOpening)
+			{
+				real.Companion.AskWithAppFactAsync("[App] The user clicked Adjust on the suggestion currently in view. Ask one short, natural question about what they would like to change, then wait for their answer. Do not read the proposal back or start the task.", "suggestion_adjust");
+			}
 		}
 	}
 
@@ -1720,7 +1853,7 @@ public sealed class ProactiveCoordinator : IDisposable
 
 	private void Speak(string line)
 	{
-		Task.Run(async () =>
+		Task.Run(async delegate
 		{
 			try
 			{
@@ -1753,7 +1886,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		string text = accountKey;
 		if (text != null)
 		{
-			store.UpdateAccount(text, (ProactiveAccountState a) =>
+			store.UpdateAccount(text, delegate(ProactiveAccountState a)
 			{
 				a.PendingJob = null;
 				a.Cards = new List<ProactiveSuggestionCard>();
@@ -1763,7 +1896,7 @@ public sealed class ProactiveCoordinator : IDisposable
 				a.IgnoredSuggestionsBreakUntil = null;
 			});
 		}
-		store.Update((ProactiveStoreData d) =>
+		store.Update(delegate(ProactiveStoreData d)
 		{
 			d.History = new List<ProactiveHistoryEntry>();
 			d.MorningSettledAt = null;
@@ -1774,12 +1907,26 @@ public sealed class ProactiveCoordinator : IDisposable
 		RaiseChanged();
 	}
 
+	public void ForgetForAccountDeletion()
+	{
+		CancelJob();
+		DismissMorningNotice();
+		cards = new List<ProactiveSuggestionCard>();
+		store.Update(delegate(ProactiveStoreData d)
+		{
+			d.Accounts.Clear();
+			d.History = new List<ProactiveHistoryEntry>();
+		});
+		LastFetchedAt = null;
+		RaiseChanged();
+	}
+
 	public void MarkRowSeen()
 	{
 		string text = accountKey;
 		if (text != null)
 		{
-			store.UpdateAccount(text, (ProactiveAccountState a) =>
+			store.UpdateAccount(text, delegate(ProactiveAccountState a)
 			{
 				a.SuggestionsRowLastSeenAt = Now;
 			});
@@ -1791,7 +1938,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		string text = accountKey;
 		if (text != null)
 		{
-			store.UpdateAccount(text, (ProactiveAccountState a) =>
+			store.UpdateAccount(text, delegate(ProactiveAccountState a)
 			{
 				a.SuggestionsRowLastSeenAt = DateTimeOffset.MinValue;
 			});
@@ -1833,9 +1980,9 @@ public sealed class ProactiveCoordinator : IDisposable
 		{
 			if (count != 0)
 			{
-				return "Looking for fresh ideas. This can take 5–10 minutes.";
+				return Strings.Home.LookingForFreshIdeas;
 			}
-			return "Looking through your connected apps.";
+			return Strings.Home.LookingThroughYourConnected;
 		}
 		string fetchError = FetchError;
 		if (fetchError != null)
@@ -1844,16 +1991,16 @@ public sealed class ProactiveCoordinator : IDisposable
 		}
 		string text = count switch
 		{
-			0 => "No new suggestions right now.", 
-			1 => "One idea, ready when you are.", 
-			_ => $"{count} ideas, ready when you are.", 
+			0 => Strings.Home.NoNewSuggestionsRight, 
+			1 => Strings.Home.OneIdeaReadyWhen, 
+			_ => Strings.Home.IdeasReadyWhenYou(count), 
 		};
 		DateTimeOffset? lastFetchedAt = LastFetchedAt;
 		if (!lastFetchedAt.HasValue)
 		{
 			return text;
 		}
-		return text + " Last checked " + lastFetchedAt.GetValueOrDefault().LocalDateTime.ToString("h:mm tt", CultureInfo.GetCultureInfo("en-US")) + ".";
+		return text + Strings.Common.LastChecked(lastFetchedAt.GetValueOrDefault().LocalDateTime.ToString("t", Loc.Culture));
 	}
 
 	public string? ClickyName(string? slug)
@@ -1878,8 +2025,8 @@ public sealed class ProactiveCoordinator : IDisposable
 		};
 		cards.Insert(0, proactiveSuggestionCard2);
 		PersistCards();
-		Report(new _003C_003Ez__ReadOnlySingleElementList<ProactiveSuggestionCard>(proactiveSuggestionCard2), "presented");
-		ClickyAnalytics.TrackProactiveAgentsRecommended(new _003C_003Ez__ReadOnlySingleElementList<string>(proactiveSuggestionCard2.Title), proactiveSuggestionCard2.CheckReason.Wire());
+		Report(new global::_003C_003Ez__ReadOnlySingleElementList<ProactiveSuggestionCard>(proactiveSuggestionCard2), "presented");
+		ClickyAnalytics.TrackProactiveAgentsRecommended(new global::_003C_003Ez__ReadOnlySingleElementList<string>(proactiveSuggestionCard2.Title), proactiveSuggestionCard2.CheckReason.Wire());
 		Log.Info("Proactive", "tour card added to Suggestions: " + proactiveSuggestionCard2.Title);
 		RaiseChanged();
 		return proactiveSuggestionCard2;
@@ -1900,7 +2047,7 @@ public sealed class ProactiveCoordinator : IDisposable
 
 	public IReadOnlyList<ProactiveSuggestionCard> LiveCards(params ProactiveCheckReason[] reasons)
 	{
-		return cards.Where((ProactiveSuggestionCard c) => !c.IsExpired(Now) && Enumerable.Contains(reasons, c.CheckReason)).ToList();
+		return cards.Where((ProactiveSuggestionCard c) => !c.IsExpired(Now) && reasons.Contains(c.CheckReason)).ToList();
 	}
 
 	private Task<IReadOnlyList<AgentIntegrationInfo>> RefreshIntegrationsAsync()
@@ -1916,7 +2063,7 @@ public sealed class ProactiveCoordinator : IDisposable
 			try
 			{
 				IReadOnlyList<AgentIntegrationInfo> list = await backend.FetchIntegrationsAsync().ConfigureAwait(continueOnCapturedContext: false);
-				dq.TryEnqueue(() =>
+				dq.TryEnqueue(delegate
 				{
 					catalog = list;
 					catalogFetchedAt = DateTimeOffset.Now;
@@ -1946,7 +2093,7 @@ public sealed class ProactiveCoordinator : IDisposable
 					IEnumerable<string> availableToolkits = list.Where((AgentIntegrationInfo i) => !i.IsLocal && i.IsEligibleForConnectionSuggestion).SelectMany((AgentIntegrationInfo i) => i.ToolkitSlugs.Append(i.Id).Append(i.PrimaryToolkitSlug));
 					integrationRules.SetAvailableToolkits(availableToolkits);
 					NotchSurfaces.UseCasesFor = UseCasesFor;
-					Log.Info("Integrations", $"catalog: {list.Count} app(s), {Enumerable.Count(list, (AgentIntegrationInfo i) => i.IsActiveConnection)} connected, {integrationRules.AvailableToolkitCount} promptable");
+					Log.Info("Integrations", $"catalog: {list.Count} app(s), {list.Count((AgentIntegrationInfo i) => i.IsActiveConnection)} connected, {integrationRules.AvailableToolkitCount} promptable");
 				});
 				return list;
 			}
@@ -1960,7 +2107,7 @@ public sealed class ProactiveCoordinator : IDisposable
 
 	private IReadOnlyList<string> UseCasesFor(string toolkit)
 	{
-		AgentIntegrationInfo agentIntegrationInfo = catalog.FirstOrDefault((AgentIntegrationInfo i) => i.ToolkitSlugs.Contains(toolkit, StringComparer.OrdinalIgnoreCase) || i.Id.Equals(toolkit, StringComparison.OrdinalIgnoreCase));
+		AgentIntegrationInfo agentIntegrationInfo = catalog.FirstOrDefault((AgentIntegrationInfo i) => i.ToolkitSlugs.Contains<string>(toolkit, StringComparer.OrdinalIgnoreCase) || i.Id.Equals(toolkit, StringComparison.OrdinalIgnoreCase));
 		if ((object)agentIntegrationInfo != null)
 		{
 			IReadOnlyList<string> useCases = agentIntegrationInfo.UseCases;
@@ -1969,7 +2116,13 @@ public sealed class ProactiveCoordinator : IDisposable
 				return agentIntegrationInfo.UseCases;
 			}
 		}
-		return new _003C_003Ez__ReadOnlyArray<string>(new string[4] { "Answer questions with your data", "Automate busywork", "Draft and summarize", "Keep things in sync" });
+		return new global::_003C_003Ez__ReadOnlyArray<string>(new string[4]
+		{
+			"Answer questions with your data",
+			Strings.Common.AutomateBusywork,
+			Strings.Notch.DraftAndSummarize,
+			Strings.Notch.KeepThingsInSync
+		});
 	}
 
 	private void UpdateIntegrationMonitor()
@@ -1983,7 +2136,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		{
 			integrationTimer = dq.CreateTimer();
 			integrationTimer.Interval = IntegrationSuggestionRules.PollInterval;
-			integrationTimer.Tick += (DispatcherQueueTimer _, object _) =>
+			integrationTimer.Tick += delegate
 			{
 				SampleForegroundActivity();
 			};
@@ -2057,7 +2210,7 @@ public sealed class ProactiveCoordinator : IDisposable
 			return;
 		}
 		integrationSampleInFlight = true;
-		Task.Run(async () =>
+		Task.Run(async delegate
 		{
 			ForegroundActivity activity = null;
 			try
@@ -2065,7 +2218,8 @@ public sealed class ProactiveCoordinator : IDisposable
 				ForegroundApp foregroundApp = await ForegroundAppInfo.CaptureAsync().ConfigureAwait(continueOnCapturedContext: false);
 				if ((object)foregroundApp != null && foregroundApp.ProcessId != Environment.ProcessId)
 				{
-					bool isBrowser = ForegroundAppInfo.IsBrowserProcess(foregroundApp.ProcessName, out var _);
+					bool isFirefox;
+					bool isBrowser = ForegroundAppInfo.IsBrowserProcess(foregroundApp.ProcessName, out isFirefox);
 					(string? Host, string? Path) tuple = ParseAddress(foregroundApp.BrowserUrl);
 					string item = tuple.Host;
 					string item2 = tuple.Path;
@@ -2076,7 +2230,7 @@ public sealed class ProactiveCoordinator : IDisposable
 			{
 				Log.Info("Integrations", "foreground sample: " + ex.Message);
 			}
-			dq.TryEnqueue(() =>
+			dq.TryEnqueue(delegate
 			{
 				integrationSampleInFlight = false;
 				ProactiveStoreData state = store.Read((ProactiveStoreData d) => d);
@@ -2123,7 +2277,7 @@ public sealed class ProactiveCoordinator : IDisposable
 			Log.Info("Integrations", "suggestion suppressed before presentation (" + text + ") toolkit=" + candidate.ToolkitSlug);
 			return;
 		}
-		AgentIntegrationInfo agentIntegrationInfo = catalog.FirstOrDefault((AgentIntegrationInfo i) => i.ToolkitSlugs.Contains(candidate.ToolkitSlug, StringComparer.OrdinalIgnoreCase) || i.Id.Equals(candidate.ToolkitSlug, StringComparison.OrdinalIgnoreCase));
+		AgentIntegrationInfo agentIntegrationInfo = catalog.FirstOrDefault((AgentIntegrationInfo i) => i.ToolkitSlugs.Contains<string>(candidate.ToolkitSlug, StringComparer.OrdinalIgnoreCase) || i.Id.Equals(candidate.ToolkitSlug, StringComparison.OrdinalIgnoreCase));
 		if ((object)agentIntegrationInfo == null || !agentIntegrationInfo.IsEligibleForConnectionSuggestion)
 		{
 			integrationRules.ResetDwell(candidate.ToolkitSlug);
@@ -2140,7 +2294,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		PlayEarcon("connectionQuestion", 0.85f);
 		integrationRules.ResetDwell(candidate.ToolkitSlug);
 		DateTimeOffset now = Now;
-		store.Update((ProactiveStoreData d) =>
+		store.Update(delegate(ProactiveStoreData d)
 		{
 			d.IntegrationPromptTimestamps = d.IntegrationPromptTimestamps.Where((DateTimeOffset t) => t >= now - IntegrationSuggestionRules.PromptsWindow).Append(now).ToList();
 		});
@@ -2152,7 +2306,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		DispatcherQueueTimer t = dq.CreateTimer().Rooted();
 		t.Interval = TimeSpan.FromSeconds(1L);
 		bool seen = false;
-		t.Tick += (DispatcherQueueTimer _, object _) =>
+		t.Tick += delegate
 		{
 			if (host.Services.Presenter.Presentation is NotchPresentation.LiveEvent liveEvent && liveEvent.Event is NotchLiveEvent.IntegrationSuggestion)
 			{
@@ -2162,7 +2316,7 @@ public sealed class ProactiveCoordinator : IDisposable
 			{
 				t.Stop();
 				IntegrationCandidate integrationCandidate = activeIntegrationSuggestion;
-				if (((object)integrationCandidate != null) & seen)
+				if ((object)integrationCandidate != null && seen)
 				{
 					integrationRules.ResetDwell(integrationCandidate.ToolkitSlug);
 					activeIntegrationSuggestion = null;
@@ -2221,12 +2375,17 @@ public sealed class ProactiveCoordinator : IDisposable
 		}
 		TrackIntegrationSuggestion("accepted", activeIntegrationSuggestion);
 		AgentIntegrationInfo agentIntegrationInfo = catalog.FirstOrDefault((AgentIntegrationInfo i) => i.PrimaryToolkitSlug.Equals(slug, StringComparison.OrdinalIgnoreCase));
-		ClickyAnalytics.TrackIntegrationInitiated(agentIntegrationInfo?.Id ?? slug, agentIntegrationInfo?.DisplayName ?? activeIntegrationSuggestion?.DisplayName ?? slug, agentIntegrationInfo?.ToolkitSlugs ?? new _003C_003Ez__ReadOnlySingleElementList<string>(slug), "integration_suggestion", "not_connected", 0, 1);
-		pendingSuggestionConnect = (slug, DateTimeOffset.Now);
+		ClickyAnalytics.TrackIntegrationInitiated(agentIntegrationInfo?.Id ?? slug, agentIntegrationInfo?.DisplayName ?? activeIntegrationSuggestion?.DisplayName ?? slug, agentIntegrationInfo?.ToolkitSlugs ?? new global::_003C_003Ez__ReadOnlySingleElementList<string>(slug), "integration_suggestion", "not_connected", 0, 1);
 		Snooze(slug);
 		ClearIntegrationSuggestion();
+		if (IntegrationUpgradePaywall.ConnectNeedsUpgrade(host.Services.Billing, slug) && IntegrationUpgradePaywall.PresentAppLimit(host.Services.Billing, slug))
+		{
+			Log.Info("Integrations", "suggestion accepted: " + slug + " is past Free's app limit → paywall");
+			return;
+		}
+		pendingSuggestionConnect = (slug, DateTimeOffset.Now);
 		Log.Info("Integrations", "suggestion accepted: connecting " + slug);
-		Task.Run(async () =>
+		Task.Run(async delegate
 		{
 			try
 			{
@@ -2238,7 +2397,7 @@ public sealed class ProactiveCoordinator : IDisposable
 				else
 				{
 					int baseline = catalog.FirstOrDefault((AgentIntegrationInfo i) => Matches(i, slug))?.ConnectedCount ?? 0;
-					dq.TryEnqueue(() =>
+					dq.TryEnqueue(delegate
 					{
 						pendingConnection = new PendingConnection(slug, baseline, DateTimeOffset.Now);
 						PollPendingConnectionAsync();
@@ -2251,6 +2410,13 @@ public sealed class ProactiveCoordinator : IDisposable
 			catch (Exception ex)
 			{
 				Log.Warn("Integrations", "connect " + slug + " failed: " + ex.Message);
+				if (IntegrationLimits.IsFreeAppLimitReached(ex.Data["error_code"] as string))
+				{
+					dq.TryEnqueue(delegate
+					{
+						IntegrationUpgradePaywall.PresentAppLimit(host.Services.Billing, slug);
+					});
+				}
 			}
 		});
 	}
@@ -2259,7 +2425,7 @@ public sealed class ProactiveCoordinator : IDisposable
 	{
 		if (!i.Id.Equals(slug, StringComparison.OrdinalIgnoreCase))
 		{
-			return i.ToolkitSlugs.Contains(slug, StringComparer.OrdinalIgnoreCase);
+			return i.ToolkitSlugs.Contains<string>(slug, StringComparer.OrdinalIgnoreCase);
 		}
 		return true;
 	}
@@ -2398,7 +2564,7 @@ public sealed class ProactiveCoordinator : IDisposable
 			return;
 		}
 		TrackIntegrationSuggestion("declined", activeIntegrationSuggestion);
-		store.Update((ProactiveStoreData d) =>
+		store.Update(delegate(ProactiveStoreData d)
 		{
 			if (!d.IntegrationNeverAsk.Contains(slug))
 			{
@@ -2413,7 +2579,7 @@ public sealed class ProactiveCoordinator : IDisposable
 	private void Snooze(string slug)
 	{
 		DateTimeOffset until = Now + IntegrationSuggestionRules.NotNowSnooze;
-		store.Update((ProactiveStoreData d) =>
+		store.Update(delegate(ProactiveStoreData d)
 		{
 			d.IntegrationSnoozedUntil[slug] = until;
 		});
@@ -2431,7 +2597,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		if (!spotifyTipActive && IntegrationSuppressionReason() == null)
 		{
 			spotifyTipActive = true;
-			store.Update((ProactiveStoreData d) =>
+			store.Update(delegate(ProactiveStoreData d)
 			{
 				d.SpotifyVoiceTipShown = true;
 			});
@@ -2445,7 +2611,7 @@ public sealed class ProactiveCoordinator : IDisposable
 	public void AcknowledgeSpotifyTip()
 	{
 		spotifyTipActive = false;
-		store.Update((ProactiveStoreData d) =>
+		store.Update(delegate(ProactiveStoreData d)
 		{
 			d.SpotifyVoiceTipShown = true;
 		});
@@ -2455,7 +2621,7 @@ public sealed class ProactiveCoordinator : IDisposable
 	public void ResetIntegrationSuggestionPreferences()
 	{
 		StopIntegrationMonitor();
-		store.Update((ProactiveStoreData d) =>
+		store.Update(delegate(ProactiveStoreData d)
 		{
 			d.IntegrationNeverAsk.Clear();
 			d.IntegrationSnoozedUntil.Clear();
@@ -2481,7 +2647,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		{
 			meetingsTimer = dq.CreateTimer();
 			meetingsTimer.Interval = MeetingCountdownRules.TickInterval;
-			meetingsTimer.Tick += (DispatcherQueueTimer _, object _) =>
+			meetingsTimer.Tick += delegate
 			{
 				TickMeetings();
 			};
@@ -2526,10 +2692,10 @@ public sealed class ProactiveCoordinator : IDisposable
 			}
 			meetingsRefreshInFlight = true;
 			int generation = meetingsAuthGeneration;
-			Task.Run(async () =>
+			Task.Run(async delegate
 			{
 				UpcomingCalendarFetch result = await meetingsClient.FetchAsync().ConfigureAwait(continueOnCapturedContext: false);
-				dq.TryEnqueue(() =>
+				dq.TryEnqueue(delegate
 				{
 					meetingsRefreshInFlight = false;
 					if (generation == meetingsAuthGeneration)
@@ -2676,13 +2842,17 @@ public sealed class ProactiveCoordinator : IDisposable
 
 	private bool InvitationHasSomewhereToGo(MorningSuggestionsNotice notice)
 	{
-		return notice.IsDebugPreview;
+		if (!notice.IsDebugPreview)
+		{
+			return true;
+		}
+		return true;
 	}
 
 	private void QueueMorningNotice()
 	{
 		DismissMorningNotice();
-		store.Update((ProactiveStoreData d) =>
+		store.Update(delegate(ProactiveStoreData d)
 		{
 			d.MorningSettledAt = null;
 		});
@@ -2695,7 +2865,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		switch (rebuildDecision.Kind)
 		{
 		case MorningSuggestionsInvitationPolicy.RebuildKind.SettleForToday:
-			store.Update((ProactiveStoreData d) =>
+			store.Update(delegate(ProactiveStoreData d)
 			{
 				d.MorningSettledAt = Now;
 			});
@@ -2711,24 +2881,21 @@ public sealed class ProactiveCoordinator : IDisposable
 
 	private void ScheduleReadiness(TimeSpan delay)
 	{
-		MorningSuggestionsNotice morningSuggestionsNotice = morningNotice;
-		if ((object)morningSuggestionsNotice == null || morningSuggestionsNotice.IsDebugPreview)
+		_ = morningNotice?.IsDebugPreview;
+		if ((object)readinessTimer == null)
 		{
-			if ((object)readinessTimer == null)
-			{
-				readinessTimer = CreateReadinessTimer();
-			}
-			readinessTimer.Stop();
-			readinessTimer.Interval = ((delay < TimeSpan.FromMilliseconds(50L, 0L)) ? TimeSpan.FromMilliseconds(50L, 0L) : delay);
-			readinessTimer.Start();
+			readinessTimer = CreateReadinessTimer();
 		}
+		readinessTimer.Stop();
+		readinessTimer.Interval = ((delay < TimeSpan.FromMilliseconds(50L, 0L)) ? TimeSpan.FromMilliseconds(50L, 0L) : delay);
+		readinessTimer.Start();
 	}
 
 	private DispatcherQueueTimer CreateReadinessTimer()
 	{
 		DispatcherQueueTimer dispatcherQueueTimer = dq.CreateTimer().Rooted();
 		dispatcherQueueTimer.IsRepeating = false;
-		dispatcherQueueTimer.Tick += (DispatcherQueueTimer _, object _) =>
+		dispatcherQueueTimer.Tick += delegate
 		{
 			CheckMorningReadiness();
 		};
@@ -2796,10 +2963,10 @@ public sealed class ProactiveCoordinator : IDisposable
 					select c.ServerSuggestionId into i
 					where i.HasValue
 					select i).Cast<int>().ToList();
-				Task.Run(async () =>
+				Task.Run(async delegate
 				{
 					bool granted = await client.ClaimMorningInvitationAsync(ids).ConfigureAwait(continueOnCapturedContext: false);
-					dq.TryEnqueue(() =>
+					dq.TryEnqueue(delegate
 					{
 						claimInFlight = false;
 						if (!(morningNotice?.Id != notice.Id))
@@ -2897,7 +3064,7 @@ public sealed class ProactiveCoordinator : IDisposable
 				["invitation_id"] = notice.Id.ToString().ToUpperInvariant(),
 				["suggestion_count"] = num,
 				["waiting_minutes"] = WaitingMinutes(notice),
-				["held_back_reasons"] = new JsonArray(((IEnumerable<string>)heldBackReasons.Order(StringComparer.Ordinal)).Select((Func<string, JsonNode>)((string r) => JsonValue.Create(r))).ToArray())
+				["held_back_reasons"] = new JsonArray(((IEnumerable<string>)heldBackReasons.Order<string>(StringComparer.Ordinal)).Select((Func<string, JsonNode>)((string r) => JsonValue.Create(r))).ToArray())
 			});
 		}
 	}
@@ -2927,19 +3094,47 @@ public sealed class ProactiveCoordinator : IDisposable
 
 	private void SettleMorningNoticeForToday()
 	{
-		store.Update((ProactiveStoreData d) =>
+		store.Update(delegate(ProactiveStoreData d)
 		{
 			d.MorningSettledAt = Now;
 		});
 		DismissMorningNotice();
 	}
 
-	public void OpenSuggestionsFromMorningNotch()
+	public IReadOnlyList<ProactiveSuggestionCard> MorningDeckCards()
+	{
+		return MorningDeck.Cards(morningNotice, cards, VisibleCards, Now);
+	}
+
+	public void OpenSuggestionsFromMorningNotch(Guid? focusing = null, (double Width, double Height)? growingFrom = null)
 	{
 		Log.Info("Proactive", "morning invitation: Show me");
 		ClickyAnalytics.TrackProductEvent("morning_suggestions_invitation_action", null, null, new JsonObject { ["action"] = "open" });
-		SettleMorningNoticeForToday();
+		(double Width, double Height)? notchSize = growingFrom ?? SuggestionsTable.NotchSizeUnderPointerNow();
+		double seconds = MorningDeckPanel.Shared.CloseAll();
+		AfterMorningDeckTucks(seconds, SettleMorningNoticeForToday);
 		host.CorePresenter?.SuppressHoverUntilPointerReentry();
+		if (focusing.HasValue)
+		{
+			Guid valueOrDefault = focusing.GetValueOrDefault();
+			Log.Info("Proactive", $"morning deck: card {valueOrDefault} clicked");
+		}
+		AfterMorningDeckTucks(seconds, delegate
+		{
+			SuggestionsTable.Shared.Show(this, focusing, notchSize);
+		});
+	}
+
+	private void AfterMorningDeckTucks(double seconds, Action work)
+	{
+		if (seconds <= 0.0)
+		{
+			work();
+		}
+		else
+		{
+			Once.After(seconds, work, dq);
+		}
 	}
 
 	public void PlayMorningPaperFromNotch()
@@ -2953,11 +3148,12 @@ public sealed class ProactiveCoordinator : IDisposable
 
 	public void DismissMorningNoticeFromExplicitClose()
 	{
+		bool isDebugPreview = morningNotice?.IsDebugPreview ?? true;
 		MorningSuggestionsNotice morningSuggestionsNotice = morningNotice;
 		if ((object)morningSuggestionsNotice != null && !morningSuggestionsNotice.IsDebugPreview)
 		{
 			MorningDismissalHistory updated = MorningSuggestionsInvitationPolicy.RecordingDismissal(store.Read((ProactiveStoreData d) => d.MorningDismissals), Now);
-			store.Update((ProactiveStoreData d) =>
+			store.Update(delegate(ProactiveStoreData d)
 			{
 				d.MorningDismissals = updated;
 			});
@@ -2971,7 +3167,16 @@ public sealed class ProactiveCoordinator : IDisposable
 		}
 		ClickyAnalytics.TrackProductEvent("morning_suggestions_invitation_action", null, null, new JsonObject { ["action"] = "dismiss" });
 		Log.Info("Proactive", "morning invitation: dismissed");
-		SettleMorningNoticeForToday();
+		double seconds = MorningDeckPanel.Shared.CloseAll();
+		host.CorePresenter?.SuppressHoverUntilPointerReentry();
+		AfterMorningDeckTucks(seconds, delegate
+		{
+			SettleMorningNoticeForToday();
+			if (!isDebugPreview)
+			{
+				AskForSuggestionsFeedbackIfDue("morning_deck");
+			}
+		});
 	}
 
 	private void NoteSuggestionApprovedForMorningStreak()
@@ -2979,7 +3184,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		MorningDismissalHistory history = store.Read((ProactiveStoreData d) => d.MorningDismissals);
 		if (history.DismissedDays.Count != 0 || history.RestingUntil.HasValue)
 		{
-			store.Update((ProactiveStoreData d) =>
+			store.Update(delegate(ProactiveStoreData d)
 			{
 				d.MorningDismissals = MorningSuggestionsInvitationPolicy.RecordingApproval(history);
 			});
@@ -3046,7 +3251,7 @@ public sealed class ProactiveCoordinator : IDisposable
 	{
 		DispatcherQueueTimer dispatcherQueueTimer = dq.CreateTimer().Rooted();
 		dispatcherQueueTimer.IsRepeating = false;
-		dispatcherQueueTimer.Tick += (DispatcherQueueTimer _, object _) =>
+		dispatcherQueueTimer.Tick += delegate
 		{
 			ScheduleNextGreetingCheck(evaluatingNow: true);
 		};
@@ -3119,7 +3324,7 @@ public sealed class ProactiveCoordinator : IDisposable
 				return;
 			}
 			DateTimeOffset presentedAt = Now;
-			store.Update((ProactiveStoreData d) =>
+			store.Update(delegate(ProactiveStoreData d)
 			{
 				d.MorningGreetingLastDay = armedGreetingDay;
 				d.MorningGreetingLastPresentedAt = presentedAt;
@@ -3153,7 +3358,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		{
 			notificationsTimer = dq.CreateTimer();
 			notificationsTimer.Interval = AgentBackendClient.PollInterval;
-			notificationsTimer.Tick += (DispatcherQueueTimer _, object _) =>
+			notificationsTimer.Tick += delegate
 			{
 				PollNotificationsNow();
 			};
@@ -3171,7 +3376,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		if (clear && notifications.Count > 0)
 		{
 			notifications = Array.Empty<AgentNotification>();
-			NotificationsChanged?.Invoke();
+			this.NotificationsChanged?.Invoke();
 		}
 	}
 
@@ -3182,7 +3387,7 @@ public sealed class ProactiveCoordinator : IDisposable
 			return;
 		}
 		notificationsPollInFlight = true;
-		Task.Run(async () =>
+		Task.Run(async delegate
 		{
 			IReadOnlyList<AgentNotification> fetched = null;
 			try
@@ -3193,7 +3398,7 @@ public sealed class ProactiveCoordinator : IDisposable
 			{
 				Log.Info("Notifications", "poll failed: " + ex.Message);
 			}
-			dq.TryEnqueue(() =>
+			dq.TryEnqueue(delegate
 			{
 				notificationsPollInFlight = false;
 				if (fetched != null)
@@ -3203,7 +3408,7 @@ public sealed class ProactiveCoordinator : IDisposable
 					if (num)
 					{
 						Log.Info("Notifications", $"{fetched.Count} unread notification(s)");
-						NotificationsChanged?.Invoke();
+						this.NotificationsChanged?.Invoke();
 					}
 				}
 			});
@@ -3213,8 +3418,8 @@ public sealed class ProactiveCoordinator : IDisposable
 	public void MarkNotificationRead(AgentNotification n)
 	{
 		notifications = notifications.Where((AgentNotification x) => x.Id != n.Id).ToList();
-		NotificationsChanged?.Invoke();
-		Task.Run(async () =>
+		this.NotificationsChanged?.Invoke();
+		Task.Run(async delegate
 		{
 			try
 			{
@@ -3235,8 +3440,8 @@ public sealed class ProactiveCoordinator : IDisposable
 			return;
 		}
 		notifications = Array.Empty<AgentNotification>();
-		NotificationsChanged?.Invoke();
-		Task.Run(async () =>
+		this.NotificationsChanged?.Invoke();
+		Task.Run(async delegate
 		{
 			try
 			{
@@ -3275,7 +3480,7 @@ public sealed class ProactiveCoordinator : IDisposable
 		{
 			return;
 		}
-		Task.Run(async () =>
+		Task.Run(async delegate
 		{
 			_ = 1;
 			try
@@ -3303,10 +3508,10 @@ public sealed class ProactiveCoordinator : IDisposable
 		{
 			return;
 		}
-		Task.Run(async () =>
+		Task.Run(async delegate
 		{
 			string context = await RemoteTaskContextAsync(n).ConfigureAwait(continueOnCapturedContext: false);
-			dq.TryEnqueue(() =>
+			dq.TryEnqueue(delegate
 			{
 				PendingRemoteTaskContext = context;
 				host.OpenRemoteTaskComposer(n.Title);
@@ -3330,9 +3535,9 @@ public sealed class ProactiveCoordinator : IDisposable
 		}
 		else
 		{
-			if (!remoteTaskVoice.Start((string words) =>
+			if (!remoteTaskVoice.Start(delegate(string words)
 			{
-				dq.TryEnqueue(() =>
+				dq.TryEnqueue(delegate
 				{
 					SubmitRemoteTaskModification(words);
 				});
@@ -3342,10 +3547,10 @@ public sealed class ProactiveCoordinator : IDisposable
 			}
 			Log.Info("Notifications", "modify \"" + n.Title + "\" by voice: listening");
 			PendingRemoteTaskContext = AgentBackendClient.BuildContext(n, null);
-			Task.Run(async () =>
+			Task.Run(async delegate
 			{
 				string context = await RemoteTaskContextAsync(n).ConfigureAwait(continueOnCapturedContext: false);
-				dq.TryEnqueue(() =>
+				dq.TryEnqueue(delegate
 				{
 					if (PendingRemoteTaskContext != null)
 					{
@@ -3359,11 +3564,11 @@ public sealed class ProactiveCoordinator : IDisposable
 	private TapVoiceCapture CreateRemoteTaskVoice()
 	{
 		TapVoiceCapture tapVoiceCapture = new TapVoiceCapture(real);
-		tapVoiceCapture.ActiveChanged += (bool _) =>
+		tapVoiceCapture.ActiveChanged += delegate
 		{
-			dq.TryEnqueue(() =>
+			dq.TryEnqueue(delegate
 			{
-				NotificationsChanged?.Invoke();
+				this.NotificationsChanged?.Invoke();
 			});
 		};
 		return tapVoiceCapture;
@@ -3394,7 +3599,7 @@ public sealed class ProactiveCoordinator : IDisposable
 			Prompt = prompt,
 			LaunchSource = "text",
 			IsGeneratedTaskBrief = false
-		}).ContinueWith((Task<string> t) =>
+		}).ContinueWith(delegate(Task<string> t)
 		{
 			Log.Info("Notifications", t.IsFaulted ? ("modification launch failed: " + t.Exception?.GetBaseException().Message) : ("modification launched as " + t.Result));
 		});
@@ -3404,5 +3609,262 @@ public sealed class ProactiveCoordinator : IDisposable
 	public void CancelRemoteTaskModification()
 	{
 		PendingRemoteTaskContext = null;
+	}
+
+	public void ForgetOnboardingFirstCompletedForReset()
+	{
+		store.Update(delegate(ProactiveStoreData d)
+		{
+			d.OnboardingFirstCompletedAt = null;
+		});
+	}
+
+	internal void WireSuggestionsFeedback()
+	{
+		FlowHooks.TakeHeldKeyWordsAsSuggestionsFeedback = TakeHeldKeyWordsAsSuggestionsFeedback;
+	}
+
+	private void NoteSuggestionBatchesOnHand()
+	{
+		List<ProactiveSuggestionCard> snapshot = cards.ToList();
+		if (store.Read((ProactiveStoreData d) => d.SuggestionsFeedback.LatestBatch) < (from c in snapshot
+			where c.CheckReason != ProactiveCheckReason.Conversation
+			select c.CreatedAt.ToUnixTimeSeconds()).DefaultIfEmpty(0L).Max())
+		{
+			store.Update(delegate(ProactiveStoreData d)
+			{
+				SuggestionsFeedbackStore.NoteBatchesOnHand(d.SuggestionsFeedback, snapshot);
+			});
+		}
+	}
+
+	public void AskForSuggestionsFeedbackIfDue(string source, double afterSeconds = 0.5)
+	{
+		string localDay = ProactiveAgentsClient.LocalDay(Now);
+		if (!store.Read((ProactiveStoreData d) => SuggestionsFeedbackStore.IsDue(d.SuggestionsFeedback, localDay)))
+		{
+			return;
+		}
+		StartFeedbackTimer(TimeSpan.FromSeconds(afterSeconds), delegate
+		{
+			if (HasCompletedOnboarding && !IsTutorialEngaged && (object)feedbackNotice == null && store.Read((ProactiveStoreData d) => SuggestionsFeedbackStore.IsDue(d.SuggestionsFeedback, localDay)))
+			{
+				store.Update(delegate(ProactiveStoreData d)
+				{
+					SuggestionsFeedbackStore.NoteAsked(d.SuggestionsFeedback, localDay);
+				});
+				SetFeedbackNotice(new SuggestionsFeedbackNotice(SuggestionsFeedbackStep.Rating, null, source, localDay));
+				PlayEarcon("clickyQuestion", 0.22f);
+				Log.Info("Proactive", "suggestions question asked (" + source + ")");
+				ClickyAnalytics.TrackProductEvent("suggestions_feedback", null, null, new JsonObject
+				{
+					["action"] = "shown",
+					["source"] = source
+				});
+			}
+		});
+	}
+
+	public void RateSuggestions(SuggestionsFeedbackRating rating)
+	{
+		SuggestionsFeedbackNotice notice = feedbackNotice;
+		if ((object)notice == null || notice.Step != SuggestionsFeedbackStep.Rating)
+		{
+			return;
+		}
+		DateTimeOffset now = Now;
+		if (!IsFeedbackPreview(notice))
+		{
+			store.Update(delegate(ProactiveStoreData d)
+			{
+				SuggestionsFeedbackStore.Record(d.SuggestionsFeedback, rating, notice.LocalDay, now);
+			});
+		}
+		ClickyAnalytics.TrackProductEvent("suggestions_feedback", null, null, new JsonObject
+		{
+			["action"] = "rated",
+			["rating"] = rating.Wire(),
+			["source"] = notice.Source
+		});
+		if (rating == SuggestionsFeedbackRating.Liked)
+		{
+			SetFeedbackNotice(notice with
+			{
+				Step = SuggestionsFeedbackStep.Thanks,
+				Rating = rating
+			});
+			PlayEarcon("textSend", 0.3f);
+			ScheduleFeedbackThanksHide();
+		}
+		else
+		{
+			SetFeedbackNotice(notice with
+			{
+				Step = SuggestionsFeedbackStep.Tell,
+				Rating = rating
+			});
+		}
+	}
+
+	public bool SubmitSuggestionsFeedbackComment(string text, bool spoken)
+	{
+		SuggestionsFeedbackNotice suggestionsFeedbackNotice = feedbackNotice;
+		if ((object)suggestionsFeedbackNotice == null || suggestionsFeedbackNotice.Step != SuggestionsFeedbackStep.Tell)
+		{
+			return false;
+		}
+		if (string.IsNullOrWhiteSpace(text))
+		{
+			return false;
+		}
+		if (!IsFeedbackPreview(suggestionsFeedbackNotice) && !RecordFeedbackComment(text, suggestionsFeedbackNotice.LocalDay))
+		{
+			return false;
+		}
+		ClickyAnalytics.TrackProductEvent("suggestions_feedback", null, null, new JsonObject
+		{
+			["action"] = "told",
+			["rating"] = suggestionsFeedbackNotice.Rating?.Wire() ?? "",
+			["input"] = (spoken ? "voice" : "text"),
+			["source"] = suggestionsFeedbackNotice.Source
+		});
+		SetFeedbackNotice(suggestionsFeedbackNotice with
+		{
+			Step = SuggestionsFeedbackStep.Thanks
+		});
+		PlayEarcon("textSend", 0.3f);
+		ScheduleFeedbackThanksHide();
+		return true;
+	}
+
+	private bool RecordFeedbackComment(string text, string localDay)
+	{
+		bool recorded = false;
+		store.Update(delegate(ProactiveStoreData d)
+		{
+			recorded = SuggestionsFeedbackStore.RecordComment(d.SuggestionsFeedback, text, localDay);
+		});
+		return recorded;
+	}
+
+	private bool TakeHeldKeyWordsAsSuggestionsFeedback(string words)
+	{
+		SuggestionsFeedbackNotice suggestionsFeedbackNotice = feedbackNotice;
+		if ((object)suggestionsFeedbackNotice == null || suggestionsFeedbackNotice.Step != SuggestionsFeedbackStep.Tell || string.IsNullOrWhiteSpace(words))
+		{
+			return false;
+		}
+		dq.TryEnqueue(delegate
+		{
+			SubmitSuggestionsFeedbackComment(words, spoken: true);
+		});
+		return true;
+	}
+
+	public void DismissSuggestionsFeedback()
+	{
+		SuggestionsFeedbackNotice suggestionsFeedbackNotice = feedbackNotice;
+		if ((object)suggestionsFeedbackNotice != null)
+		{
+			feedbackTimer?.Stop();
+			if (suggestionsFeedbackNotice.Step != SuggestionsFeedbackStep.Thanks)
+			{
+				ClickyAnalytics.TrackProductEvent("suggestions_feedback", null, null, new JsonObject
+				{
+					["action"] = "dismissed",
+					["step"] = suggestionsFeedbackNotice.Step.Wire(),
+					["source"] = suggestionsFeedbackNotice.Source
+				});
+			}
+			SetFeedbackNotice(null);
+			host.CorePresenter?.SuppressHoverUntilPointerReentry();
+		}
+	}
+
+	public void ForgetSuggestionsFeedbackForSignOut()
+	{
+		feedbackTimer?.Stop();
+		SetFeedbackNotice(null);
+		store.Update(delegate(ProactiveStoreData d)
+		{
+			d.SuggestionsFeedback = new SuggestionsFeedbackState();
+		});
+	}
+
+	public void PreviewSuggestionsFeedback()
+	{
+		feedbackTimer?.Stop();
+		SetFeedbackNotice(new SuggestionsFeedbackNotice(SuggestionsFeedbackStep.Rating, null, "developer_preview", "developer-preview"));
+	}
+
+	private static bool IsFeedbackPreview(SuggestionsFeedbackNotice notice)
+	{
+		return notice.LocalDay == "developer-preview";
+	}
+
+	private void ScheduleFeedbackThanksHide()
+	{
+		StartFeedbackTimer(SuggestionsFeedbackThanksHold, delegate
+		{
+			SuggestionsFeedbackNotice? suggestionsFeedbackNotice = feedbackNotice;
+			if ((object)suggestionsFeedbackNotice != null && suggestionsFeedbackNotice.Step == SuggestionsFeedbackStep.Thanks)
+			{
+				SetFeedbackNotice(null);
+			}
+		});
+	}
+
+	private void StartFeedbackTimer(TimeSpan delay, Action fire)
+	{
+		if ((object)feedbackTimer == null)
+		{
+			feedbackTimer = dq.CreateTimer().Rooted();
+		}
+		feedbackTimer.Stop();
+		feedbackTimer.IsRepeating = false;
+		feedbackTimer.Interval = ((delay < TimeSpan.FromMilliseconds(1L, 0L)) ? TimeSpan.FromMilliseconds(1L, 0L) : delay);
+		feedbackTickAction = fire;
+		if (!feedbackTimerHooked)
+		{
+			feedbackTimerHooked = true;
+			feedbackTimer.Tick += delegate
+			{
+				Action? action = feedbackTickAction;
+				feedbackTickAction = null;
+				action?.Invoke();
+			};
+		}
+		feedbackTimer.Start();
+	}
+
+	private void SetFeedbackNotice(SuggestionsFeedbackNotice? notice)
+	{
+		feedbackNotice = notice;
+		INotchPresenter presenter = host.Services.Presenter;
+		if ((object)notice == null)
+		{
+			presenter.DismissLiveEvent(typeof(NotchLiveEvent.SuggestionsFeedback));
+		}
+		else
+		{
+			presenter.ShowLiveEvent(new NotchLiveEvent.SuggestionsFeedback(notice.Step.Wire()));
+		}
+		try
+		{
+			this.FeedbackChanged?.Invoke();
+		}
+		catch (Exception ex)
+		{
+			Log.Error("Proactive", "FeedbackChanged handler threw", ex);
+		}
+	}
+
+	internal ProactiveResolution? RecentDecision(ProactiveSuggestionCard card)
+	{
+		return SuggestionsTableRules.RecentDecision(store.Read((ProactiveStoreData d) => d.History.ToList()), card.Title, Now);
+	}
+
+	private void NoteSettledSweepForLab(ProactiveJobStatus status, IReadOnlyList<ProactiveSuggestionCard> cards, ProactiveCheckReason reason)
+	{
 	}
 }

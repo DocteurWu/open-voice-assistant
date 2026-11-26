@@ -98,7 +98,7 @@ public sealed class LessonPlaybackStage : IDisposable
 	public Task<bool> LoadAsync(LessonPlaybackScript lessonScript, int stageWidthInPixels)
 	{
 		TaskCompletionSource<bool> loaded = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-		thread.Post(() =>
+		thread.Post(delegate
 		{
 			try
 			{
@@ -114,7 +114,7 @@ public sealed class LessonPlaybackStage : IDisposable
 					ShowsOnScreen = false,
 					PhotoProvider = photoProvider
 				};
-				painter.PhotoShown += () =>
+				painter.PhotoShown += delegate
 				{
 					if (!isPlaying)
 					{
@@ -159,7 +159,7 @@ public sealed class LessonPlaybackStage : IDisposable
 
 	public void Play()
 	{
-		Post(() =>
+		Post(delegate
 		{
 			if (!isPlaying)
 			{
@@ -176,7 +176,7 @@ public sealed class LessonPlaybackStage : IDisposable
 
 	public void Pause()
 	{
-		Post(() =>
+		Post(delegate
 		{
 			if (isPlaying)
 			{
@@ -191,15 +191,15 @@ public sealed class LessonPlaybackStage : IDisposable
 
 	public void Seek(double position)
 	{
-		Post(() =>
+		Post(delegate
 		{
-			bool flag = isPlaying;
-			if (flag)
+			bool num = isPlaying;
+			if (num)
 			{
 				thread.PauseClock();
 			}
 			Rebuild(Math.Clamp(position, 0.0, script.Duration));
-			if (flag)
+			if (num)
 			{
 				thread.ResumeClock();
 			}
@@ -209,10 +209,10 @@ public sealed class LessonPlaybackStage : IDisposable
 
 	public void BeginCapturingSounds()
 	{
-		Post(() =>
+		Post(delegate
 		{
 			capturedSounds = new List<SoundItem>();
-			engine.SoundsScheduled = (List<SoundItem> items) =>
+			engine.SoundsScheduled = delegate(List<SoundItem> items)
 			{
 				capturedSounds?.AddRange(items);
 			};
@@ -222,7 +222,7 @@ public sealed class LessonPlaybackStage : IDisposable
 	public Task<LessonPlaybackSounds> EndCapturingSoundsAsync()
 	{
 		TaskCompletionSource<LessonPlaybackSounds> done = new TaskCompletionSource<LessonPlaybackSounds>(TaskCreationOptions.RunContinuationsAsynchronously);
-		thread.Post(() =>
+		thread.Post(delegate
 		{
 			if (engine != null)
 			{
@@ -236,7 +236,7 @@ public sealed class LessonPlaybackStage : IDisposable
 
 	private void OnPenStrokes(IReadOnlyList<PenStroke> strokes)
 	{
-		if (PenStrokes == null || painter == null)
+		if (this.PenStrokes == null || painter == null)
 		{
 			return;
 		}
@@ -253,7 +253,7 @@ public sealed class LessonPlaybackStage : IDisposable
 		}
 		try
 		{
-			PenStrokes?.Invoke(list, DrawingThread.Now);
+			this.PenStrokes?.Invoke(list, DrawingThread.Now);
 		}
 		catch (Exception ex)
 		{
@@ -263,7 +263,7 @@ public sealed class LessonPlaybackStage : IDisposable
 
 	private void Post(Action action)
 	{
-		thread.Post(() =>
+		thread.Post(delegate
 		{
 			if (!disposed && engine != null && painter != null && (object)script != null)
 			{
@@ -279,7 +279,7 @@ public sealed class LessonPlaybackStage : IDisposable
 		thread.ResetClock();
 		hasEnded = false;
 		SetBeat(-1);
-		Raise(PenReset);
+		Raise(this.PenReset);
 		engine.PlaysSounds = false;
 		painter.Configure(new Vector2(lessonPlaybackScript.CanvasWidth, lessonPlaybackScript.CanvasHeight), lessonPlaybackScript.PointWidth, lessonPlaybackScript.DisplayScale);
 		painter.StageVisual.Offset = Vector3.Zero;
@@ -295,7 +295,7 @@ public sealed class LessonPlaybackStage : IDisposable
 		{
 			int beat = i;
 			(double Start, double? Length) line = lessonPlaybackScript.Lines[i];
-			thread.ScheduleTimer(line.Start, () =>
+			thread.ScheduleTimer(line.Start, delegate
 			{
 				engine.Line(beat);
 				double? item = line.Length;
@@ -324,7 +324,7 @@ public sealed class LessonPlaybackStage : IDisposable
 		isPlaying = false;
 		StopFrames();
 		RenderFrame();
-		Raise(Ended);
+		Raise(this.Ended);
 	}
 
 	private void SetBeat(int beat)
@@ -336,7 +336,7 @@ public sealed class LessonPlaybackStage : IDisposable
 		currentBeat = beat;
 		try
 		{
-			BeatChanged?.Invoke(beat);
+			this.BeatChanged?.Invoke(beat);
 		}
 		catch (Exception ex)
 		{
@@ -359,11 +359,11 @@ public sealed class LessonPlaybackStage : IDisposable
 	private void StartFrames()
 	{
 		StopFrames();
-		frameTimer = new Timer((object? _) =>
+		frameTimer = new Timer(delegate
 		{
 			if (Interlocked.CompareExchange(ref renderInFlight, 1, 0) == 0)
 			{
-				thread.Post(() =>
+				thread.Post(delegate
 				{
 					try
 					{
@@ -389,7 +389,7 @@ public sealed class LessonPlaybackStage : IDisposable
 
 	private void RenderFrame()
 	{
-		if (painter == null || FrameReady == null)
+		if (painter == null || this.FrameReady == null)
 		{
 			return;
 		}
@@ -404,7 +404,7 @@ public sealed class LessonPlaybackStage : IDisposable
 				DrawPen(canvasRenderTarget, valueOrDefault);
 			}
 			byte[] pixelBytes = canvasRenderTarget.GetPixelBytes();
-			FrameReady?.Invoke(new LessonPlaybackFrame(pixelBytes, (int)canvasRenderTarget.SizeInPixels.Width, (int)canvasRenderTarget.SizeInPixels.Height, now));
+			this.FrameReady?.Invoke(new LessonPlaybackFrame(pixelBytes, (int)canvasRenderTarget.SizeInPixels.Width, (int)canvasRenderTarget.SizeInPixels.Height, now));
 		}
 		catch (Exception ex)
 		{
@@ -477,7 +477,7 @@ public sealed class LessonPlaybackStage : IDisposable
 	{
 		try
 		{
-			thread.Invoke(() =>
+			thread.Invoke(delegate
 			{
 				disposed = true;
 				StopFrames();

@@ -255,7 +255,7 @@ public sealed class SpreadsheetGridRenderer
 			}
 		}
 		SpreadsheetCellRange visibleBlock = new SpreadsheetCellRange(item, item3, Math.Max(item, item2 - 1), Math.Max(item3, item4 - 1));
-		List<SpreadsheetCellRange> list = ((flag | flag2) ? new List<SpreadsheetCellRange>() : Sheet.MergedRanges.Where((SpreadsheetCellRange m) => m.Intersects(visibleBlock) && m.FirstRow >= geometry.RowStart && m.FirstRow < geometry.RowEnd && m.FirstColumn >= geometry.ColumnStart && m.FirstColumn < geometry.ColumnEnd).ToList());
+		List<SpreadsheetCellRange> list = ((flag || flag2) ? new List<SpreadsheetCellRange>() : Sheet.MergedRanges.Where((SpreadsheetCellRange m) => m.Intersects(visibleBlock) && m.FirstRow >= geometry.RowStart && m.FirstRow < geometry.RowEnd && m.FirstColumn >= geometry.ColumnStart && m.FirstColumn < geometry.ColumnEnd).ToList());
 		foreach (SpreadsheetCellRange item5 in list)
 		{
 			SpreadsheetCell spreadsheetCell = Sheet.Cell(item5.FirstRow, item5.FirstColumn);
@@ -366,17 +366,17 @@ public sealed class SpreadsheetGridRenderer
 		double num = 4.0;
 		double num2 = (double)style.IndentLevel * 9.0;
 		SpreadsheetColor? textColor = style.TextColor;
-		Color color;
+		Color obj;
 		if (!textColor.HasValue)
 		{
-			color = (flag ? SpreadsheetTextAttributes.HyperlinkColor : SpreadsheetTextAttributes.DefaultTextColor);
+			obj = (flag ? SpreadsheetTextAttributes.HyperlinkColor : SpreadsheetTextAttributes.DefaultTextColor);
 		}
 		else
 		{
 			SpreadsheetColor valueOrDefault = textColor.GetValueOrDefault();
-			color = SpreadsheetTextAttributes.ColorOf(valueOrDefault);
+			obj = SpreadsheetTextAttributes.ColorOf(valueOrDefault);
 		}
-		Color color2 = color;
+		Color color = obj;
 		SpreadsheetHorizontalAlignment spreadsheetHorizontalAlignment = style.HorizontalAlignment;
 		if (spreadsheetHorizontalAlignment == SpreadsheetHorizontalAlignment.General)
 		{
@@ -421,14 +421,14 @@ public sealed class SpreadsheetGridRenderer
 			};
 			using (ds.CreateLayer(1f, R(cellRect.Inset(1.0, 1.0))))
 			{
-				ds.DrawTextLayout(value.Item2, (float)(cellRect.MinX + num + num2), (float)num4, color2);
+				ds.DrawTextLayout(value.Item2, (float)(cellRect.MinX + num + num2), (float)num4, color);
 				return;
 			}
 		}
 		if (!singleLineTextCache.TryGetValue(address, out (string, double, CanvasTextLayout) value2))
 		{
 			string text = (cell.DisplayText.Contains('\n') ? cell.DisplayText.Replace("\n", " ") : cell.DisplayText);
-			CanvasTextLayout canvasTextLayout2 = attributes.SingleLineLayout(ds, text, attributes.CellFormat(style), style.IsUnderlined | flag, style.IsStruckThrough);
+			CanvasTextLayout canvasTextLayout2 = attributes.SingleLineLayout(ds, text, attributes.CellFormat(style), style.IsUnderlined || flag, style.IsStruckThrough);
 			value2 = (text, Math.Ceiling(canvasTextLayout2.LayoutBoundsIncludingTrailingWhitespace.Width), canvasTextLayout2);
 			singleLineTextCache[address] = value2;
 		}
@@ -439,10 +439,10 @@ public sealed class SpreadsheetGridRenderer
 			int i = address.Column + 1;
 			double maxX;
 			SpreadsheetCell value3;
-			Color color4;
-			Color color3;
 			SpreadsheetRect spreadsheetRect2;
-			for (maxX = cellRect.MaxX; num5 > 0.0 && i < columnLimit && (rowCells == null || !rowCells.TryGetValue(i, out value3) || value3.DisplayText.Length <= 0) && !MergedRange(address.Row, i).HasValue; color4 = color3, ds.FillRectangle(R(spreadsheetRect2.MinX - 1.0, spreadsheetRect2.MinY, spreadsheetRect2.Width, spreadsheetRect2.Height - (double)(Sheet.ShowsGridLines ? 1 : 0)), color4), maxX = spreadsheetRect2.MaxX, num5 -= spreadsheetRect2.Width, i++)
+			Color color2;
+			Color color3;
+			for (maxX = cellRect.MaxX; num5 > 0.0 && i < columnLimit && (rowCells == null || !rowCells.TryGetValue(i, out value3) || value3.DisplayText.Length <= 0) && !MergedRange(address.Row, i).HasValue; color3 = color2, ds.FillRectangle(R(spreadsheetRect2.MinX - 1.0, spreadsheetRect2.MinY, spreadsheetRect2.Width, spreadsheetRect2.Height - (double)(Sheet.ShowsGridLines ? 1 : 0)), color3), maxX = spreadsheetRect2.MaxX, num5 -= spreadsheetRect2.Width, i++)
 			{
 				spreadsheetRect2 = Layout.CellRect(address.Row, i).Offset(ox, oy);
 				if (rowCells != null && rowCells.TryGetValue(i, out SpreadsheetCell value4))
@@ -451,11 +451,11 @@ public sealed class SpreadsheetGridRenderer
 					if (textColor.HasValue)
 					{
 						SpreadsheetColor valueOrDefault2 = textColor.GetValueOrDefault();
-						color3 = SpreadsheetTextAttributes.ColorOf(valueOrDefault2);
+						color2 = SpreadsheetTextAttributes.ColorOf(valueOrDefault2);
 						continue;
 					}
 				}
-				color3 = SpreadsheetGridPalette.Paper;
+				color2 = SpreadsheetGridPalette.Paper;
 			}
 			spreadsheetRect = spreadsheetRect with
 			{
@@ -478,7 +478,7 @@ public sealed class SpreadsheetGridRenderer
 		double num8 = Math.Round(value5, MidpointRounding.AwayFromZero) + SpreadsheetTextAttributes.Ascender(style.FontSize) - attributes.Baseline(attributes.CellFormat(style));
 		using (ds.CreateLayer(1f, R(spreadsheetRect.Inset(1.0, 0.0))))
 		{
-			ds.DrawTextLayout(value2.Item3, (float)num7, (float)num8, color2);
+			ds.DrawTextLayout(value2.Item3, (float)num7, (float)num8, color);
 		}
 	}
 
@@ -604,21 +604,7 @@ public sealed class SpreadsheetGridRenderer
 			{
 				ds.FillRectangle(R(spreadsheetRect), flag ? SpreadsheetGridPalette.HeaderFullySelectedFill : SpreadsheetGridPalette.HeaderSelectedFill);
 			}
-			SpreadsheetGridRenderer spreadsheetGridRenderer = this;
-			CanvasDrawingSession ds2 = ds;
-			string label = SpreadsheetCellAddress.ColumnLetters(i);
-			SpreadsheetRect rect = spreadsheetRect;
-			bool selected = flag2;
-			Color color;
-			if (flag2)
-			{
-				color = (flag ? Colors.White : SpreadsheetGridPalette.HeaderSelectedText);
-			}
-			else
-			{
-				color = SpreadsheetGridPalette.HeaderText;
-			}
-			spreadsheetGridRenderer.DrawLabel(ds2, label, rect, selected, color, onlyIfFits: false);
+			DrawLabel(ds, SpreadsheetCellAddress.ColumnLetters(i), spreadsheetRect, flag2, (!flag2) ? SpreadsheetGridPalette.HeaderText : (flag ? Colors.White : SpreadsheetGridPalette.HeaderSelectedText), onlyIfFits: false);
 			ds.FillRectangle(R(spreadsheetRect.MaxX - 1.0, spreadsheetRect.MinY, 1.0, spreadsheetRect.Height), SpreadsheetGridPalette.HeaderLine);
 		}
 		ds.FillRectangle(R(dirtyRect.MinX, strip.MaxY - 1.0, dirtyRect.Width, 1.0), SpreadsheetGridPalette.HeaderLine);
@@ -685,21 +671,7 @@ public sealed class SpreadsheetGridRenderer
 			{
 				ds.FillRectangle(R(spreadsheetRect), flag ? SpreadsheetGridPalette.HeaderFullySelectedFill : SpreadsheetGridPalette.HeaderSelectedFill);
 			}
-			SpreadsheetGridRenderer spreadsheetGridRenderer = this;
-			CanvasDrawingSession ds2 = ds;
-			string label = (i + 1).ToString(CultureInfo.InvariantCulture);
-			SpreadsheetRect rect = spreadsheetRect;
-			bool selected = flag2;
-			Color color;
-			if (flag2)
-			{
-				color = (flag ? Colors.White : SpreadsheetGridPalette.HeaderSelectedText);
-			}
-			else
-			{
-				color = SpreadsheetGridPalette.HeaderText;
-			}
-			spreadsheetGridRenderer.DrawLabel(ds2, label, rect, selected, color, onlyIfFits: true);
+			DrawLabel(ds, (i + 1).ToString(CultureInfo.InvariantCulture), spreadsheetRect, flag2, (!flag2) ? SpreadsheetGridPalette.HeaderText : (flag ? Colors.White : SpreadsheetGridPalette.HeaderSelectedText), onlyIfFits: true);
 			ds.FillRectangle(R(spreadsheetRect.MinX, spreadsheetRect.MaxY - 1.0, spreadsheetRect.Width, 1.0), SpreadsheetGridPalette.HeaderLine);
 		}
 		ds.FillRectangle(R(strip.MaxX - 1.0, dirtyRect.MinY, 1.0, dirtyRect.Height), SpreadsheetGridPalette.HeaderLine);

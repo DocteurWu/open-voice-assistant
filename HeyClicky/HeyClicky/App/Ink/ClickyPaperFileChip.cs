@@ -12,11 +12,11 @@ public sealed class ClickyPaperFileChip : Grid
 	public ClickyPaperFileChip(string name, ClickyPaperFileKind? kind = null, double height = 24.0, double fontSize = 11.0)
 	{
 		ClickyPaperFileKind kind2 = kind ?? ClickyPaperFileKinds.ForFileName(name);
-		Height = height;
-		HorizontalAlignment = HorizontalAlignment.Left;
-		IsHitTestVisible = false;
+		base.Height = height;
+		base.HorizontalAlignment = HorizontalAlignment.Left;
+		base.IsHitTestVisible = false;
 		PaperSurface item = new PaperSurface(ClickyShape.RoundedRectangle(6.0), PaperFill.Of(PaperColor.White.Opacity(0.88))).WithShadow(PaperColor.Black.Opacity(0.08), 0.75, 0.0, 1.0).WithOutline(new PaperStroke(PaperColor.Hex("#2B2620").Opacity(0.28)));
-		Children.Add(item);
+		base.Children.Add(item);
 		StackPanel stackPanel = new StackPanel
 		{
 			Orientation = Orientation.Horizontal,
@@ -53,6 +53,6 @@ public sealed class ClickyPaperFileChip : Grid
 		paperDrawing.Stroke(new PaperPath().AddRoundedRect(rect, 2.0), new PaperStroke(PaperColor.Black.Opacity(0.22)));
 		stackPanel.Children.Add(paperDrawing);
 		stackPanel.Children.Add(PaperText.Line(name, ClickyPaperFonts.Typed(fontSize, FontWeights.SemiBold), PaperColor.Hex("#2B2620")));
-		Children.Add(stackPanel);
+		base.Children.Add(stackPanel);
 	}
 }

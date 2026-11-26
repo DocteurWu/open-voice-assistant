@@ -176,15 +176,7 @@ public sealed class WorkerTools
 		{
 			jsonObject["query"] = query;
 		}
-		string text6;
-		if (track.Name == null)
-		{
-			text6 = "Started Spotify playback.";
-		}
-		else
-		{
-			text6 = ((track.Artists == null) ? ("Now playing " + track.Name + " on Spotify.") : $"Now playing {track.Name} by {track.Artists} on Spotify.");
-		}
+		string text6 = ((track.Name == null) ? "Started Spotify playback." : ((track.Artists == null) ? ("Now playing " + track.Name + " on Spotify.") : $"Now playing {track.Name} by {track.Artists} on Spotify."));
 		if (text5 == "web_player")
 		{
 			text6 = ((track.Name == null) ? "Opened the track" : ("Opened " + track.Name)) + " in Spotify's web player (the Spotify app isn't installed on this PC).";
@@ -301,9 +293,9 @@ public sealed class WorkerTools
 	}
 
 	[GeneratedRegex("^[A-Za-z0-9]{22}$")]
-	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.404")]
+	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.2218")]
 	private static Regex SpotifyId()
 	{
-		return _003CRegexGenerator_g_003EF3DE0466A33065F525404D2C03AE66B4D6E66F4B7C1D500F9A47B728120B2290F__SpotifyId_47.Instance;
+		return _003CRegexGenerator_g_003EF2293F005F5215E754ACA5B5947EDD485CAEB73FF5AC6A337733C2528C7D22F24__SpotifyId_47.Instance;
 	}
 }

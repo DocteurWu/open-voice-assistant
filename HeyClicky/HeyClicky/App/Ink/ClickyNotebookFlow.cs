@@ -18,7 +18,7 @@ public sealed class ClickyNotebookFlow : Panel
 		double num2 = 0.0;
 		double num3 = 0.0;
 		double val = 0.0;
-		foreach (UIElement child in Children)
+		foreach (UIElement child in base.Children)
 		{
 			child.Measure(new Size(width, double.PositiveInfinity));
 			Size desiredSize = child.DesiredSize;
@@ -40,7 +40,7 @@ public sealed class ClickyNotebookFlow : Panel
 		double num = 0.0;
 		double num2 = 0.0;
 		double num3 = 0.0;
-		foreach (UIElement child in Children)
+		foreach (UIElement child in base.Children)
 		{
 			Size desiredSize = child.DesiredSize;
 			if (num > 0.0 && num + desiredSize.Width > finalSize.Width)

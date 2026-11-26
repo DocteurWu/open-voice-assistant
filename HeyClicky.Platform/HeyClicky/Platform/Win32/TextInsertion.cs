@@ -21,7 +21,7 @@ public static class TextInsertion
 
 	private static readonly BlockingCollection<Action> Work = new BlockingCollection<Action>();
 
-	private static readonly Lazy<Thread> ClipboardThread = new Lazy<Thread>(() =>
+	private static readonly Lazy<Thread> ClipboardThread = new Lazy<Thread>(delegate
 	{
 		Thread thread = new Thread(ClipboardThreadMain);
 		thread.IsBackground = true;
@@ -42,7 +42,7 @@ public static class TextInsertion
 	public static Task<bool> PasteTextAsync(string text, TimeSpan? restoreAfter = null, bool restoreClipboard = true)
 	{
 		TimeSpan? restoreDelay = (restoreClipboard ? new TimeSpan?(restoreAfter ?? DefaultRestoreDelay) : ((TimeSpan?)null));
-		return RunOnClipboardThreadAsync(() =>
+		return RunOnClipboardThreadAsync(delegate
 		{
 			List<(uint, byte[])> snapshot = null;
 			if (restoreDelay.HasValue)
@@ -65,7 +65,7 @@ public static class TextInsertion
 				TimeSpan valueOrDefault = restoreDelay.GetValueOrDefault();
 				if (snapshot != null)
 				{
-					Task.Delay(valueOrDefault).ContinueWith((Task _) => RunOnClipboardThreadAsync(() =>
+					Task.Delay(valueOrDefault).ContinueWith((Task _) => RunOnClipboardThreadAsync(delegate
 					{
 						if (PInvoke.GetClipboardSequenceNumber() == injectedSequence)
 						{
@@ -87,7 +87,7 @@ public static class TextInsertion
 	{
 		uint injectedSequence = 0u;
 		List<(uint, byte[])> snapshot = null;
-		if (!(await RunOnClipboardThreadAsync(() =>
+		if (!(await RunOnClipboardThreadAsync(delegate
 		{
 			snapshot = ((pendingRestoreSnapshot != null && pendingRestoreSequence == PInvoke.GetClipboardSequenceNumber()) ? pendingRestoreSnapshot : SnapshotClipboard());
 			if (!WriteText(text, markTransient: true))
@@ -104,7 +104,7 @@ public static class TextInsertion
 		{
 			return false;
 		}
-		Task.Run(async () =>
+		Task.Run(async delegate
 		{
 			long started = Environment.TickCount64;
 			string verification = "not_observed";
@@ -147,7 +147,7 @@ public static class TextInsertion
 					await Task.Delay((int)num).ConfigureAwait(continueOnCapturedContext: false);
 				}
 			}
-			await RunOnClipboardThreadAsync(() =>
+			await RunOnClipboardThreadAsync(delegate
 			{
 				if (PInvoke.GetClipboardSequenceNumber() == injectedSequence)
 				{
@@ -194,24 +194,24 @@ public static class TextInsertion
 	}
 
 	[GeneratedRegex("[ \\t]*—[ \\t]*")]
-	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.404")]
+	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.2218")]
 	private static Regex EmDashPattern()
 	{
-		return _003CRegexGenerator_g_003EF2811876830D1BE444FDA9BB3355F564652CBC14E424CC02AD59B326B9D5499F8__EmDashPattern_0.Instance;
+		return _003CRegexGenerator_g_003EFE730AE73930FFA34707BFF2F1257B20E3072ECF7BD3F9333B6F0A9CD465C1B44__EmDashPattern_0.Instance;
 	}
 
 	[GeneratedRegex("(?m)^, ")]
-	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.404")]
+	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.2218")]
 	private static Regex LeadingCommaPattern()
 	{
-		return _003CRegexGenerator_g_003EF2811876830D1BE444FDA9BB3355F564652CBC14E424CC02AD59B326B9D5499F8__LeadingCommaPattern_1.Instance;
+		return _003CRegexGenerator_g_003EFE730AE73930FFA34707BFF2F1257B20E3072ECF7BD3F9333B6F0A9CD465C1B44__LeadingCommaPattern_1.Instance;
 	}
 
 	private static Task<T> RunOnClipboardThreadAsync<T>(Func<T> work)
 	{
 		_ = ClipboardThread.Value;
 		TaskCompletionSource<T> completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-		Work.Add(() =>
+		Work.Add(delegate
 		{
 			try
 			{
@@ -220,7 +220,7 @@ public static class TextInsertion
 			catch (Exception ex)
 			{
 				Log.Warn("TextInsertion", ex.Message);
-				completion.TrySetResult(default);
+				completion.TrySetResult(default(T));
 			}
 		});
 		return completion.Task;
@@ -262,7 +262,7 @@ public static class TextInsertion
 				return false;
 			}
 			byte[] array = new byte[(text.Length + 1) * 2];
-			MemoryMarshal.AsBytes<char>(text).CopyTo(array);
+			MemoryMarshal.AsBytes(text.AsSpan()).CopyTo(array);
 			if (!SetClipboardBytes(13u, array))
 			{
 				return false;
@@ -434,6 +434,16 @@ public static class TextInsertion
 		{
 			PInvoke.CloseClipboard();
 		}
+	}
+
+	public unsafe static void SendSelectAll()
+	{
+		Span<INPUT> span = stackalloc INPUT[4];
+		span[0] = KeyInput(17, keyUp: false);
+		span[1] = KeyInput(65, keyUp: false);
+		span[2] = KeyInput(65, keyUp: true);
+		span[3] = KeyInput(17, keyUp: true);
+		PInvoke.SendInput(span, sizeof(INPUT));
 	}
 
 	private unsafe static void SendControlV()

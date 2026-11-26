@@ -2,8 +2,6 @@ using System;
 using System.Numerics;
 using HeyClicky.App.Design;
 using HeyClicky.App.UI;
-using Microsoft.Graphics.Canvas;
-using Microsoft.Graphics.Canvas.Geometry;
 using Microsoft.UI;
 using Windows.UI;
 using Windows.UI.Composition;
@@ -27,7 +25,7 @@ public sealed class NotchCornerGlow
 
 	private readonly ContainerVisual pulseLayer;
 
-	private readonly (SpriteVisual sprite, CompositionRadialGradientBrush blob)[] blobs = new (SpriteVisual, CompositionRadialGradientBrush)[3];
+	private readonly (SpriteVisual sprite, CompositionRadialGradientBrush blob)[] blobs = new(SpriteVisual, CompositionRadialGradientBrush)[3];
 
 	private readonly CompositionColorGradientStop[][] blobStops = new CompositionColorGradientStop[3][];
 
@@ -35,16 +33,20 @@ public sealed class NotchCornerGlow
 
 	private bool motionInstalled;
 
-	private static readonly (float ax, float ay, float k, float intensity)[] Specs = new (float, float, float, float)[3]
+	private static readonly (float ax, float ay, float k, float intensity)[] Specs = new(float, float, float, float)[3]
 	{
 		(0.05f, 1f, 1.05f, 1f),
 		(0.22f, 0.95f, 0.85f, 1f),
 		(0.42f, 0.92f, 0.65f, 0.9f)
 	};
 
-	private static readonly float[] BlobStops = new float[5] { 0f, 0.35f, 0.65f, 0.85f, 1f };
+	private static readonly float[] BlobStops = new float[8] { 0f, 0.22f, 0.41f, 0.53f, 0.625f, 0.75f, 0.875f, 1f };
 
-	private static readonly float[] BlobFactors = new float[5] { 1f, 0.95f, 0.7f, 0.3f, 0f };
+	private static readonly float[] BlobFactors = new float[8] { 0.82f, 0.76f, 0.58f, 0.42f, 0.3f, 0.16f, 0.06f, 0f };
+
+	private const float BlobSpread = 1.6f;
+
+	private const double VoiceStripOpacity = 0.6;
 
 	private static readonly float[] MaskStops = new float[8] { 0f, 0.42f, 0.55f, 0.68f, 0.8f, 0.9f, 0.97f, 1f };
 
@@ -62,8 +64,10 @@ public sealed class NotchCornerGlow
 		pulseLayer = c.CreateContainerVisual();
 		pulseLayer.RelativeSizeAdjustment = Vector2.One;
 		Root.Children.InsertAtTop(pulseLayer);
-		ContainerVisual containerVisual = Part(c.CreateGeometricClip(clip));
-		ContainerVisual containerVisual2 = Part(TrailingShoulderClip());
+		ContainerVisual containerVisual = c.CreateContainerVisual();
+		containerVisual.RelativeSizeAdjustment = Vector2.One;
+		containerVisual.Clip = c.CreateGeometricClip(clip);
+		pulseLayer.Children.InsertAtTop(containerVisual);
 		for (int i = 0; i < 3; i++)
 		{
 			(float ax, float ay, float k, float intensity) tuple = Specs[i];
@@ -79,7 +83,7 @@ public sealed class NotchCornerGlow
 				compositionRadialGradientBrush.ColorStops.Add(blobStops[i][j]);
 			}
 			Bind(compositionRadialGradientBrush, "EllipseCenter", FormattableString.Invariant($"Vector2(p.Width * {1f - item:0.###}, p.Height * {item2:0.###})"));
-			Bind(compositionRadialGradientBrush, "EllipseRadius", FormattableString.Invariant($"Vector2(Max(p.Height, 40) * {item3:0.###}, Max(p.Height, 40) * {item3:0.###})"));
+			Bind(compositionRadialGradientBrush, "EllipseRadius", FormattableString.Invariant($"Vector2(Max(p.Height, 40) * {item3 * 1.6f:0.###}, Max(p.Height, 40) * {item3 * 1.6f:0.###})"));
 			CompositionRadialGradientBrush compositionRadialGradientBrush2 = c.CreateRadialGradientBrush();
 			compositionRadialGradientBrush2.MappingMode = CompositionMappingMode.Absolute;
 			for (int k = 0; k < MaskStops.Length; k++)
@@ -93,18 +97,8 @@ public sealed class NotchCornerGlow
 			compositionMaskBrush.Mask = compositionRadialGradientBrush2;
 			SpriteVisual spriteVisual = Sprite(compositionMaskBrush);
 			containerVisual.Children.InsertAtTop(spriteVisual);
-			containerVisual2.Children.InsertAtTop(Sprite(compositionMaskBrush));
 			blobs[i] = (sprite: spriteVisual, blob: compositionRadialGradientBrush);
 		}
-	}
-
-	private ContainerVisual Part(CompositionClip clip)
-	{
-		ContainerVisual containerVisual = c.CreateContainerVisual();
-		containerVisual.RelativeSizeAdjustment = Vector2.One;
-		containerVisual.Clip = clip;
-		pulseLayer.Children.InsertAtTop(containerVisual);
-		return containerVisual;
 	}
 
 	private SpriteVisual Sprite(CompositionBrush brush)
@@ -114,20 +108,6 @@ public sealed class NotchCornerGlow
 		Bind(spriteVisual, "Offset", "Vector3((p.EnvW - p.Width) / 2, p.Gap, 0)");
 		Bind(spriteVisual, "Size", "Vector2(p.Width, p.Height)");
 		return spriteVisual;
-	}
-
-	private CompositionGeometricClip TrailingShoulderClip()
-	{
-		float num = 10f;
-		CanvasPathBuilder canvasPathBuilder = new CanvasPathBuilder(CanvasDevice.GetSharedDevice());
-		canvasPathBuilder.BeginFigure(0f, 0f);
-		canvasPathBuilder.AddLine(num, 0f);
-		canvasPathBuilder.AddArc(new Vector2(0f, num), num, num, 0f, CanvasSweepDirection.CounterClockwise, CanvasArcSize.Small);
-		canvasPathBuilder.EndFigure(CanvasFigureLoop.Closed);
-		CompositionGeometricClip compositionGeometricClip = c.CreateGeometricClip(c.CreatePathGeometry(new CompositionPath(CanvasGeometry.CreatePath(canvasPathBuilder))));
-		Bind(compositionGeometricClip, "Offset", FormattableString.Invariant($"Vector2((p.EnvW + p.Width) / 2 - {num}, p.Gap)"));
-		Bind(compositionGeometricClip, "Scale", "Vector2(p.Concavity, p.Concavity)");
-		return compositionGeometricClip;
 	}
 
 	private void Bind(CompositionObject target, string property, string expression)
@@ -176,18 +156,19 @@ public sealed class NotchCornerGlow
 								Color primary = DS.Hex(1755979u);
 								return new Appearance(primary, primary.WithAlpha(0.85), primary.WithAlpha(0.95), 1.0, Style.Orbit, 11.0, 10.0, 5.5, 0.92, 0.18);
 							}
-							return new Appearance(DS.Rgb(1.0, 0.5, 0.2), DS.Rgb(1.0, 0.25, 0.45), DS.Rgb(1.0, 0.75, 0.35), 1.0, Style.Pulse, 6.0, 10.0, 3.0, 0.92, 0.14);
+							return new Appearance(DS.Rgb(1.0, 0.5, 0.2), DS.Rgb(1.0, 0.25, 0.45), DS.Rgb(1.0, 0.75, 0.35), 0.6, Style.Pulse, 6.0, 10.0, 3.0, 0.92, 0.14);
 						}
-						return new Appearance(DS.Rgb(0.129, 0.773, 0.369), DS.Rgb(0.05, 0.6, 0.4), DS.Rgb(0.55, 0.95, 0.65), 1.0, Style.Wave, 5.0, 8.0, 2.6, 0.92, 0.18);
+						return new Appearance(DS.Rgb(0.129, 0.773, 0.369), DS.Rgb(0.05, 0.6, 0.4), DS.Rgb(0.55, 0.95, 0.65), 0.6, Style.Wave, 5.0, 8.0, 2.6, 0.92, 0.18);
 					}
+					double opacity = ((notchLiveEvent is NotchLiveEvent.AgentMultiActivity) ? 1.0 : 0.6);
 					if (agentTint.HasValue)
 					{
 						Color valueOrDefault2 = agentTint.GetValueOrDefault();
-						return new Appearance(valueOrDefault2, valueOrDefault2.WithAlpha(0.85), valueOrDefault2.WithAlpha(0.95), 1.0, Style.Orbit, 11.0, 10.0, 5.5, 0.92, 0.18);
+						return new Appearance(valueOrDefault2, valueOrDefault2.WithAlpha(0.85), valueOrDefault2.WithAlpha(0.95), opacity, Style.Orbit, 11.0, 10.0, 5.5, 0.92, 0.18);
 					}
-					return new Appearance(DS.Rgb(0.85, 0.15, 1.0), DS.Rgb(1.0, 0.2, 0.7), DS.Rgb(0.55, 0.35, 1.0), 1.0, Style.Orbit, 11.0, 10.0, 5.5, 0.92, 0.18);
+					return new Appearance(DS.Rgb(0.85, 0.15, 1.0), DS.Rgb(1.0, 0.2, 0.7), DS.Rgb(0.55, 0.35, 1.0), opacity, Style.Orbit, 11.0, 10.0, 5.5, 0.92, 0.18);
 				}
-				return new Appearance(DS.Rgb(0.1, 0.92, 1.0), DS.Rgb(0.2, 0.5, 1.0), DS.Rgb(0.55, 1.0, 1.0), 1.0, Style.Wave, 6.0, 8.0, 3.0, 0.92, 0.18);
+				return new Appearance(DS.Rgb(0.1, 0.92, 1.0), DS.Rgb(0.2, 0.5, 1.0), DS.Rgb(0.55, 1.0, 1.0), 0.6, Style.Wave, 6.0, 8.0, 3.0, 0.92, 0.18);
 			}
 		}
 		return null;

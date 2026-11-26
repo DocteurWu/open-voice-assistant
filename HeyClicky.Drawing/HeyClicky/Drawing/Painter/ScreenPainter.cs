@@ -55,6 +55,45 @@ internal sealed class ScreenPainter
 		}
 	}
 
+	public readonly record struct ScrollGlide(IReadOnlyList<(double Seconds, Vector2 Offset)> Path, double FadeSeconds = 0.16, double PlannedAt = 0.0);
+
+	private readonly record struct ScrollFade(float From, float To, double Begin, double Seconds)
+	{
+		public float At(double now)
+		{
+			if (Seconds <= 0.0 || now >= Begin + Seconds)
+			{
+				return To;
+			}
+			double u = Math.Max(0.0, (now - Begin) / Seconds);
+			return From + (To - From) * (float)EaseOut(u);
+		}
+
+		private static double EaseOut(double u)
+		{
+			double num = 0.0;
+			double num2 = 1.0;
+			double num3 = u;
+			for (int i = 0; i < 24; i++)
+			{
+				num3 = (num + num2) / 2.0;
+				if (Bezier(num3, 0.0, 0.58) < u)
+				{
+					num = num3;
+				}
+				else
+				{
+					num2 = num3;
+				}
+			}
+			return Bezier(num3, 0.0, 1.0);
+			static double Bezier(double t, double p1, double p2)
+			{
+				return 3.0 * (1.0 - t) * (1.0 - t) * t * p1 + 3.0 * (1.0 - t) * t * t * p2 + t * t * t;
+			}
+		}
+	}
+
 	private readonly record struct AnimationRecord(string Property, Vector4 From, Vector4 To, double BeginTime, double Duration, Vector4 Timing, bool FillBackwards, Func<double, double>? Curve = null);
 
 	private readonly record struct TextGlow(Color TightColor, float TightBlur, Color WideColor, float WideBlur, float WideOffsetY)
@@ -125,6 +164,14 @@ internal sealed class ScreenPainter
 
 	public Drawing3DAdapter? Figures;
 
+	private readonly HashSet<Visual> scrollGlidingVisuals = new HashSet<Visual>();
+
+	private readonly Dictionary<Visual, ScrollFade> scrollFades = new Dictionary<Visual, ScrollFade>();
+
+	private CompositionEasingFunction? scrollLinearEasing;
+
+	private CompositionEasingFunction? scrollSettleEasing;
+
 	private readonly List<(Node Node, Vector3 Offset)> cardDragNodes = new List<(Node, Vector3)>();
 
 	private readonly List<Node> isolationHiddenNodes = new List<Node>();
@@ -165,13 +212,15 @@ internal sealed class ScreenPainter
 
 	public Vector2 CanvasSize => canvasSize;
 
+	public ScrollGlide? ScrollGlideNow { get; set; }
+
 	public bool IsIsolatingACard => (object)fullScreenBackdrop != null;
 
 	public int UnitCount => unitNodes.Count;
 
-	public int AppliedMaskCount => containersByMask.Values.Sum((List<Node> list) => Enumerable.Count(list, (Node node) => node.Mask?.IsApplied ?? false));
+	public int AppliedMaskCount => containersByMask.Values.Sum((List<Node> list) => list.Count((Node node) => node.Mask?.IsApplied ?? false));
 
-	public int RecordedAnimationCount => animationRecords.Values.Sum((List<AnimationRecord> list) => Enumerable.Count(list, (AnimationRecord r) => r.BeginTime + r.Duration > Now));
+	public int RecordedAnimationCount => animationRecords.Values.Sum((List<AnimationRecord> list) => list.Count((AnimationRecord r) => r.BeginTime + r.Duration > Now));
 
 	public event Action<IReadOnlyList<MarkTiming>>? MarkTimingsReady;
 
@@ -200,7 +249,8 @@ internal sealed class ScreenPainter
 	private WindowChromeInfo WindowInfo(JsonElement attributes)
 	{
 		double num = 1.0 / Math.Max(PointsPerUnit, 0.01);
-		double num2 = (SvgValues.TryNumber(Attr(attributes, "data-tint-alpha"), out var number) ? number : 0.15);
+		double number;
+		double num2 = (SvgValues.TryNumber(Attr(attributes, "data-tint-alpha"), out number) ? number : 0.15);
 		double x = SvgValues.Number(Attr(attributes, "x"));
 		double y = SvgValues.Number(Attr(attributes, "y"));
 		double width = Math.Max(16.0, SvgValues.Number(Attr(attributes, "width")));
@@ -504,6 +554,8 @@ internal sealed class ScreenPainter
 		maskDefinitions.Clear();
 		unitNodes.Clear();
 		glowNodesByUnit.Clear();
+		scrollGlidingVisuals.Clear();
+		scrollFades.Clear();
 		cardDragNodes.Clear();
 		isolationHiddenNodes.Clear();
 		if ((object)fullScreenBackdrop != null)
@@ -589,7 +641,8 @@ internal sealed class ScreenPainter
 							{
 								break;
 							}
-							int? beforeUnit = ((item.TryGetProperty("before", out var value5) && value5.ValueKind == JsonValueKind.Number) ? new int?(value5.GetInt32()) : ((int?)null));
+							JsonElement value5;
+							int? beforeUnit = ((item.TryGetProperty("before", out value5) && value5.ValueKind == JsonValueKind.Number) ? new int?(value5.GetInt32()) : ((int?)null));
 							UnitResult unitResult = BuildUnit(value3, text, value4, beforeUnit);
 							if (!value3.TryGetProperty("k", out var value6) || value6.ValueKind != JsonValueKind.Number)
 							{
@@ -632,7 +685,7 @@ internal sealed class ScreenPainter
 			}
 			DrawStaleInk();
 			Figures?.SyncPlacements(this);
-			Action<IReadOnlyList<MarkTiming>> action = MarkTimingsReady;
+			Action<IReadOnlyList<MarkTiming>> action = this.MarkTimingsReady;
 			if (action != null)
 			{
 				List<MarkTiming> list4 = new List<MarkTiming>();
@@ -640,7 +693,8 @@ internal sealed class ScreenPainter
 				{
 					if (dictionary3.TryGetValue(item2, out var value11))
 					{
-						List<PenStroke> penStrokes = (dictionary.TryGetValue(item2, out var value12) ? value12.ConvertAll((PenStroke s) => s.Resolved()) : new List<PenStroke>());
+						List<PenStroke> value12;
+						List<PenStroke> penStrokes = (dictionary.TryGetValue(item2, out value12) ? value12.ConvertAll((PenStroke s) => s.Resolved()) : new List<PenStroke>());
 						list4.Add(new MarkTiming(item2, value11.Item1, value11.Item2, penStrokes));
 					}
 				}
@@ -649,7 +703,7 @@ internal sealed class ScreenPainter
 					action(list4);
 				}
 			}
-			Action<IReadOnlyList<PenStroke>> action2 = PenStrokesReady;
+			Action<IReadOnlyList<PenStroke>> action2 = this.PenStrokesReady;
 			if (action2 == null)
 			{
 				return;
@@ -715,15 +769,18 @@ internal sealed class ScreenPainter
 			if (text != null)
 			{
 				int @int = value.GetInt32();
-				JsonElement attributes = ((node.TryGetProperty("a", out var value2) && value2.ValueKind == JsonValueKind.Object) ? value2 : default(JsonElement));
+				JsonElement value2;
+				JsonElement attributes = ((node.TryGetProperty("a", out value2) && value2.ValueKind == JsonValueKind.Object) ? value2 : default(JsonElement));
 				if (text == "window" && unitNodes.TryGetValue(@int, out Node value3) && (object)value3.Window != null && value3.Parent != null)
 				{
 					ResizeWindow(value3, @int, attributes);
 					return result;
 				}
 				RemoveUnit(@int);
-				JsonElement jsonElement = ((node.TryGetProperty("st", out var value4) && value4.ValueKind == JsonValueKind.Object) ? value4 : default(JsonElement));
-				AnimationSpec? animation = (node.TryGetProperty("anim", out var value5) ? AnimationSpec.From(value5, Now) : ((AnimationSpec?)null));
+				JsonElement value4;
+				JsonElement jsonElement = ((node.TryGetProperty("st", out value4) && value4.ValueKind == JsonValueKind.Object) ? value4 : default(JsonElement));
+				JsonElement value5;
+				AnimationSpec? animation = (node.TryGetProperty("anim", out value5) ? AnimationSpec.From(value5, Now) : ((AnimationSpec?)null));
 				switch (text)
 				{
 				case "path":
@@ -946,9 +1003,15 @@ internal sealed class ScreenPainter
 
 	private void RemoveUnit(int unit)
 	{
+		Node node = GlowNode(unit);
+		if (node != null)
+		{
+			ForgetScrollMotion(node.Visual);
+		}
 		RemoveGlow(unit);
 		if (unitNodes.Remove(unit, out Node value))
 		{
+			ForgetScrollMotion(value.Visual);
 			Figures?.RemoveUnit(unit, value);
 			if (value.Kind == NodeKind.Wrapper)
 			{
@@ -1344,29 +1407,52 @@ internal sealed class ScreenPainter
 		int @int = value.GetInt32();
 		Node parent = value3.Parent;
 		Node node = ((parent != null && parent.Kind == NodeKind.MaskedContainer) ? parent : value3);
+		Node node2 = GlowNode(value2.GetInt32());
 		Node parent2 = node.Parent;
 		if (parent2 != null && parent2.Kind == NodeKind.Wrapper)
 		{
 			unitNodes[@int] = parent2;
+			if (node2 != null && node2.Parent != parent2)
+			{
+				MoveGlowUnder(node2, parent2, node);
+			}
 			return;
 		}
 		Node parent3 = node.Parent;
 		if (parent3 != null)
 		{
-			Node node2 = MakeWrapper();
-			node2.Unit = @int;
+			Node node3 = MakeWrapper();
+			node3.Unit = @int;
 			int num = parent3.Children.IndexOf(node);
 			Detach(node);
-			InsertAt(node2, parent3, (num < 0) ? parent3.Children.Count : num);
-			AppendChild(node2, node);
-			unitNodes[@int] = node2;
+			InsertAt(node3, parent3, (num < 0) ? parent3.Children.Count : num);
+			AppendChild(node3, node);
+			unitNodes[@int] = node3;
+			if (node2 != null)
+			{
+				MoveGlowUnder(node2, node3, node);
+			}
+		}
+	}
+
+	private void MoveGlowUnder(Node glow, Node wrapper, Node stroke)
+	{
+		if (glow.Parent != null && wrapper.Children != null && wrapper.Children.Contains(stroke))
+		{
+			Detach(glow);
+			InsertBelow(glow, wrapper, stroke);
 		}
 	}
 
 	private void ApplyProperty(JsonElement operation)
 	{
-		double? num = ((operation.TryGetProperty("value", out var value) && value.ValueKind == JsonValueKind.Number) ? new double?(value.GetDouble()) : ((double?)null));
-		int? num2 = ((operation.TryGetProperty("n", out var value2) && value2.ValueKind == JsonValueKind.Number) ? new int?(value2.GetInt32()) : ((int?)null));
+		JsonElement value;
+		double? num = ((operation.TryGetProperty("value", out value) && value.ValueKind == JsonValueKind.Number) ? new double?(value.GetDouble()) : ((double?)null));
+		JsonElement value2;
+		int? num2 = ((operation.TryGetProperty("n", out value2) && value2.ValueKind == JsonValueKind.Number) ? new int?(value2.GetInt32()) : ((int?)null));
+		int valueOrDefault2;
+		Matrix3x2? transform;
+		Node node;
 		switch (Str(operation, "key"))
 		{
 		case "opacity":
@@ -1375,21 +1461,36 @@ internal sealed class ScreenPainter
 			{
 				break;
 			}
-			int valueOrDefault2 = num2.GetValueOrDefault();
-			if (unitNodes.TryGetValue(valueOrDefault2, out Node value4) && num.HasValue)
+			int valueOrDefault6 = num2.GetValueOrDefault();
+			if (!unitNodes.TryGetValue(valueOrDefault6, out Node value5) || !num.HasValue)
 			{
-				double valueOrDefault3 = num.GetValueOrDefault();
-				ShowLiveIfInked(value4);
-				value4.Visual.StopAnimation("Opacity");
-				ForgetRecords(value4.Visual, "Opacity");
-				value4.Visual.Opacity = (float)valueOrDefault3;
-				Node node = GlowNode(valueOrDefault2);
-				if (node != null)
+				break;
+			}
+			double valueOrDefault7 = num.GetValueOrDefault();
+			ShowLiveIfInked(value5);
+			ScrollGlide? scrollGlideNow = ScrollGlideNow;
+			if (scrollGlideNow.HasValue)
+			{
+				ScrollGlide valueOrDefault8 = scrollGlideNow.GetValueOrDefault();
+				FadeForScroll(value5.Visual, (float)valueOrDefault7, valueOrDefault8.FadeSeconds);
+				Node node2 = GlowNode(valueOrDefault6);
+				if (node2 != null)
 				{
-					node.Visual.StopAnimation("Opacity");
-					ForgetRecords(node.Visual, "Opacity");
-					node.Visual.Opacity = (float)valueOrDefault3;
+					FadeForScroll(node2.Visual, (float)valueOrDefault7, valueOrDefault8.FadeSeconds);
 				}
+				break;
+			}
+			value5.Visual.StopAnimation("Opacity");
+			ForgetRecords(value5.Visual, "Opacity");
+			value5.Visual.Opacity = (float)valueOrDefault7;
+			scrollFades.Remove(value5.Visual);
+			Node node3 = GlowNode(valueOrDefault6);
+			if (node3 != null)
+			{
+				node3.Visual.StopAnimation("Opacity");
+				ForgetRecords(node3.Visual, "Opacity");
+				node3.Visual.Opacity = (float)valueOrDefault7;
+				scrollFades.Remove(node3.Visual);
 			}
 			break;
 		}
@@ -1399,25 +1500,53 @@ internal sealed class ScreenPainter
 			{
 				break;
 			}
-			int valueOrDefault4 = num2.GetValueOrDefault();
-			if (!unitNodes.TryGetValue(valueOrDefault4, out Node value5))
+			valueOrDefault2 = num2.GetValueOrDefault();
+			if (!unitNodes.TryGetValue(valueOrDefault2, out Node value4))
 			{
 				break;
 			}
-			ShowLiveIfInked(value5);
-			Matrix3x2? transform = SvgValues.Transform(Str(operation, "value"));
-			if (value5.Kind == NodeKind.Wrapper)
+			ShowLiveIfInked(value4);
+			transform = SvgValues.Transform(Str(operation, "value"));
+			if (value4.Kind == NodeKind.Wrapper)
 			{
-				SetWrapperTransform(value5, transform);
+				ScrollGlide? scrollGlideNow = ScrollGlideNow;
+				if (scrollGlideNow.HasValue)
+				{
+					ScrollGlide valueOrDefault3 = scrollGlideNow.GetValueOrDefault();
+					if (value4.HasTransformMotion)
+					{
+						value4.Visual.StopAnimation("Scale");
+						value4.Visual.StopAnimation("Offset");
+						ForgetRecords(value4.Visual, "Scale");
+						ForgetRecords(value4.Visual, "Offset");
+						value4.HasTransformMotion = false;
+					}
+					if (!GlideWrapper(value4, transform, valueOrDefault3))
+					{
+						scrollGlidingVisuals.Remove(value4.Visual);
+						value4.Visual.StopAnimation("Offset");
+						SetWrapperTransform(value4, transform);
+						goto IL_034c;
+					}
+					break;
+				}
+			}
+			if (value4.Kind == NodeKind.Wrapper)
+			{
+				if (scrollGlidingVisuals.Remove(value4.Visual))
+				{
+					value4.Visual.StopAnimation("Offset");
+				}
+				SetWrapperTransform(value4, transform);
 			}
 			else
 			{
-				Visual visual = value5.Visual;
+				Visual visual = value4.Visual;
 				Matrix4x4 transformMatrix;
 				if (transform.HasValue)
 				{
-					Matrix3x2 valueOrDefault5 = transform.GetValueOrDefault();
-					transformMatrix = SvgValues.To4x4(valueOrDefault5);
+					Matrix3x2 valueOrDefault4 = transform.GetValueOrDefault();
+					transformMatrix = SvgValues.To4x4(valueOrDefault4);
 				}
 				else
 				{
@@ -1425,15 +1554,48 @@ internal sealed class ScreenPainter
 				}
 				visual.TransformMatrix = transformMatrix;
 			}
-			Node node2 = GlowNode(valueOrDefault4);
-			if (node2 != null)
+			goto IL_034c;
+		}
+		case "dash":
 			{
-				Visual visual2 = node2.Visual;
+				string text = Str(operation, "mask");
+				if (text == null || !num.HasValue)
+				{
+					break;
+				}
+				double valueOrDefault = num.GetValueOrDefault();
+				if (!containersByMask.TryGetValue(text, out List<Node> value3))
+				{
+					break;
+				}
+				{
+					foreach (Node item in value3)
+					{
+						PenMask penMask = EnsurePenMask(item);
+						penMask.Geometry.StopAnimation("TrimEnd");
+						ForgetRecords(penMask.Geometry, "TrimEnd");
+						ForgetRecords(penMask.Geometry, "TrimEnd");
+						penMask.ModelTrimEnd = (float)(1.0 - valueOrDefault);
+						penMask.Geometry.TrimEnd = penMask.ModelTrimEnd;
+						penMask.EditRunning = false;
+						if (penMask.ModelTrimEnd >= 0.999f)
+						{
+							ScheduleMaskRemoval(item, Now + 0.05);
+						}
+					}
+					break;
+				}
+			}
+			IL_034c:
+			node = GlowNode(valueOrDefault2);
+			if (node != null)
+			{
+				Visual visual2 = node.Visual;
 				Matrix4x4 transformMatrix2;
 				if (transform.HasValue)
 				{
-					Matrix3x2 valueOrDefault6 = transform.GetValueOrDefault();
-					transformMatrix2 = SvgValues.To4x4(valueOrDefault6);
+					Matrix3x2 valueOrDefault5 = transform.GetValueOrDefault();
+					transformMatrix2 = SvgValues.To4x4(valueOrDefault5);
 				}
 				else
 				{
@@ -1443,37 +1605,109 @@ internal sealed class ScreenPainter
 			}
 			break;
 		}
-		case "dash":
+	}
+
+	private void ForgetScrollMotion(Visual visual)
+	{
+		scrollGlidingVisuals.Remove(visual);
+		scrollFades.Remove(visual);
+	}
+
+	private bool GlideWrapper(Node wrapper, Matrix3x2? transform, ScrollGlide glide)
+	{
+		Matrix3x2 matrix3x = transform ?? Matrix3x2.Identity;
+		if (glide.Path.Count < 2 || matrix3x.M12 != 0f || matrix3x.M21 != 0f || Math.Abs(matrix3x.M11 - matrix3x.M22) >= 1E-06f)
 		{
-			string text = Str(operation, "mask");
-			if (text == null || !num.HasValue)
+			return false;
+		}
+		IReadOnlyList<(double Seconds, Vector2 Offset)> path = glide.Path;
+		double item = path[path.Count - 1].Seconds;
+		if (item <= 0.0)
+		{
+			return false;
+		}
+		Visual visual = wrapper.Visual;
+		Vector3 vector = new Vector3(matrix3x.M31, matrix3x.M32, 0f);
+		visual.TransformMatrix = Matrix4x4.Identity;
+		wrapper.WrapperScale = new Vector3(matrix3x.M11, matrix3x.M11, 1f);
+		wrapper.WrapperOffset = vector;
+		visual.Scale = wrapper.WrapperScale;
+		visual.Offset = vector;
+		ForgetRecords(visual, "Offset");
+		double num = ((glide.PlannedAt > 0.0) ? Math.Max(0.0, DrawingThread.RealNow - glide.PlannedAt) : 0.0);
+		if (num >= item)
+		{
+			visual.StopAnimation("Offset");
+			IReadOnlyList<(double Seconds, Vector2 Offset)> path2 = glide.Path;
+			visual.Offset = vector + new Vector3(path2[path2.Count - 1].Offset, 0f);
+			scrollGlidingVisuals.Add(visual);
+			return true;
+		}
+		if ((object)scrollLinearEasing == null)
+		{
+			scrollLinearEasing = compositor.CreateLinearEasingFunction();
+		}
+		Vector3KeyFrameAnimation vector3KeyFrameAnimation = compositor.CreateVector3KeyFrameAnimation();
+		double num2 = item - num;
+		vector3KeyFrameAnimation.InsertKeyFrame(0f, vector + new Vector3(OffsetAlong(glide.Path, num), 0f), scrollLinearEasing);
+		foreach (var (num3, value) in glide.Path)
+		{
+			if (num3 > num)
 			{
-				break;
-			}
-			double valueOrDefault = num.GetValueOrDefault();
-			if (!containersByMask.TryGetValue(text, out List<Node> value3))
-			{
-				break;
-			}
-			{
-				foreach (Node item in value3)
-				{
-					PenMask penMask = EnsurePenMask(item);
-					penMask.Geometry.StopAnimation("TrimEnd");
-					ForgetRecords(penMask.Geometry, "TrimEnd");
-					ForgetRecords(penMask.Geometry, "TrimEnd");
-					penMask.ModelTrimEnd = (float)(1.0 - valueOrDefault);
-					penMask.Geometry.TrimEnd = penMask.ModelTrimEnd;
-					penMask.EditRunning = false;
-					if (penMask.ModelTrimEnd >= 0.999f)
-					{
-						ScheduleMaskRemoval(item, Now + 0.05);
-					}
-				}
-				break;
+				vector3KeyFrameAnimation.InsertKeyFrame((float)Math.Clamp((num3 - num) / num2, 0.0, 1.0), vector + new Vector3(value, 0f), scrollLinearEasing);
 			}
 		}
+		vector3KeyFrameAnimation.Duration = TimeSpan.FromSeconds(Math.Max(0.001, num2));
+		visual.StartAnimation("Offset", vector3KeyFrameAnimation);
+		scrollGlidingVisuals.Add(visual);
+		return true;
+	}
+
+	private static Vector2 OffsetAlong(IReadOnlyList<(double Seconds, Vector2 Offset)> path, double seconds)
+	{
+		if (seconds <= path[0].Seconds)
+		{
+			return path[0].Offset;
 		}
+		for (int i = 1; i < path.Count; i++)
+		{
+			var (num, value) = path[i];
+			if (!(seconds > num))
+			{
+				(double Seconds, Vector2 Offset) tuple2 = path[i - 1];
+				double item = tuple2.Seconds;
+				Vector2 item2 = tuple2.Offset;
+				float amount = ((num > item) ? ((float)((seconds - item) / (num - item))) : 1f);
+				return Vector2.Lerp(item2, value, amount);
+			}
+		}
+		return path[path.Count - 1].Offset;
+	}
+
+	private void FadeForScroll(Visual visual, float opacity, double seconds)
+	{
+		double now = Now;
+		ScrollFade value;
+		float num = (scrollFades.TryGetValue(visual, out value) ? value.At(now) : visual.Opacity);
+		visual.Opacity = opacity;
+		ForgetRecords(visual, "Opacity");
+		if (num == opacity || seconds <= 0.0)
+		{
+			visual.StopAnimation("Opacity");
+			visual.Opacity = opacity;
+			scrollFades.Remove(visual);
+			return;
+		}
+		if ((object)scrollSettleEasing == null)
+		{
+			scrollSettleEasing = compositor.CreateCubicBezierEasingFunction(new Vector2(0f, 0f), new Vector2(0.58f, 1f));
+		}
+		ScalarKeyFrameAnimation scalarKeyFrameAnimation = compositor.CreateScalarKeyFrameAnimation();
+		scalarKeyFrameAnimation.InsertKeyFrame(0f, num);
+		scalarKeyFrameAnimation.InsertKeyFrame(1f, opacity, scrollSettleEasing);
+		scalarKeyFrameAnimation.Duration = TimeSpan.FromSeconds(Math.Max(0.001, seconds));
+		visual.StartAnimation("Opacity", scalarKeyFrameAnimation);
+		scrollFades[visual] = new ScrollFade(num, opacity, now, seconds);
 	}
 
 	private void ApplyStop(JsonElement operation)
@@ -1509,8 +1743,10 @@ internal sealed class ScreenPainter
 		{
 			return;
 		}
-		double duration = Math.Max(0.001, (operation.TryGetProperty("dur", out var value2) && value2.ValueKind == JsonValueKind.Number) ? value2.GetDouble() : 0.001);
-		double beginTime = Math.Max((operation.TryGetProperty("begin", out var value3) && value3.ValueKind == JsonValueKind.Number) ? value3.GetDouble() : Now, Now);
+		JsonElement value2;
+		double duration = Math.Max(0.001, (operation.TryGetProperty("dur", out value2) && value2.ValueKind == JsonValueKind.Number) ? value2.GetDouble() : 0.001);
+		JsonElement value3;
+		double beginTime = Math.Max((operation.TryGetProperty("begin", out value3) && value3.ValueKind == JsonValueKind.Number) ? value3.GetDouble() : Now, Now);
 		Vector4 timing = new Vector4(0.42f, 0f, 0.58f, 1f);
 		if (operation.TryGetProperty("fn", out var value4) && value4.ValueKind == JsonValueKind.Array && value4.GetArrayLength() == 4)
 		{
@@ -1521,8 +1757,10 @@ internal sealed class ScreenPainter
 		AnimationSpec spec = new AnimationSpec("motion", duration, beginTime, timing);
 		foreach (JsonElement item in value.EnumerateArray())
 		{
-			double num = ((item.TryGetProperty("from", out var value5) && value5.ValueKind == JsonValueKind.Number) ? value5.GetDouble() : 0.0);
-			double num2 = ((item.TryGetProperty("to", out var value6) && value6.ValueKind == JsonValueKind.Number) ? value6.GetDouble() : 0.0);
+			JsonElement value5;
+			double num = ((item.TryGetProperty("from", out value5) && value5.ValueKind == JsonValueKind.Number) ? value5.GetDouble() : 0.0);
+			JsonElement value6;
+			double num2 = ((item.TryGetProperty("to", out value6) && value6.ValueKind == JsonValueKind.Number) ? value6.GetDouble() : 0.0);
 			switch (Str(item, "key"))
 			{
 			case "opacity":
@@ -1576,6 +1814,7 @@ internal sealed class ScreenPainter
 					bool fillBackwards = !value8.HasTransformMotion;
 					value8.HasTransformMotion = true;
 					Visual visual = value8.Visual;
+					scrollGlidingVisuals.Remove(visual);
 					visual.TransformMatrix = Matrix4x4.Identity;
 					value8.WrapperScale = new Vector3(valueOrDefault2.Item1, valueOrDefault2.Item1, 1f);
 					value8.WrapperOffset = new Vector3(valueOrDefault2.Item2, valueOrDefault2.Item3, 0f);
@@ -1756,7 +1995,7 @@ internal sealed class ScreenPainter
 		CompositionScopedBatch compositionScopedBatch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
 		AnimateScalar(backdrop, "Opacity", backdrop.Opacity, 0f, new AnimationSpec("backdrop", 0.25, Now, AnimationSpec.CssEase));
 		compositionScopedBatch.End();
-		compositionScopedBatch.Completed += (object _, CompositionBatchCompletedEventArgs _) =>
+		compositionScopedBatch.Completed += delegate
 		{
 			try
 			{
@@ -1869,7 +2108,7 @@ internal sealed class ScreenPainter
 					session.Clear(Colors.Transparent);
 					session.DrawImage(displaced);
 				}
-				spriteContents[spriteVisual] = (CanvasDrawingSession s, Vector2 size) =>
+				spriteContents[spriteVisual] = delegate(CanvasDrawingSession s, Vector2 size)
 				{
 					Matrix3x2 transform = s.Transform;
 					s.Transform = Matrix3x2.CreateScale(1f / scale) * transform;
@@ -1970,7 +2209,7 @@ internal sealed class ScreenPainter
 					session.Clear(Colors.Transparent);
 					session.DrawImage(masked);
 				}
-				spriteContents[spriteVisual] = (CanvasDrawingSession s, Vector2 size) =>
+				spriteContents[spriteVisual] = delegate(CanvasDrawingSession s, Vector2 size)
 				{
 					Matrix3x2 transform = s.Transform;
 					s.Transform = Matrix3x2.CreateScale(1f / scale) * transform;
@@ -2001,7 +2240,7 @@ internal sealed class ScreenPainter
 		containerVisual.Offset = new Vector3((float)extent.Item1, (float)extent.Item2, 0f);
 		containerVisual.CenterPoint = new Vector3(vector / 2f, 0f);
 		containerVisual.RotationAngleInDegrees = (float)SvgValues.Number(Attr(attributes, "data-rotate"));
-		float value = (float)SvgValues.Number(Attr(attributes, "data-radius"));
+		float value = Math.Min((float)SvgValues.Number(Attr(attributes, "data-radius")), Math.Min(vector.X, vector.Y) / 2f);
 		CompositionRoundedRectangleGeometry compositionRoundedRectangleGeometry = compositor.CreateRoundedRectangleGeometry();
 		compositionRoundedRectangleGeometry.Size = vector;
 		compositionRoundedRectangleGeometry.CornerRadius = new Vector2(value);
@@ -2054,7 +2293,7 @@ internal sealed class ScreenPainter
 			}
 			using IRandomAccessStream stream = new MemoryStream(array).AsRandomAccessStream();
 			CanvasBitmap bitmap = await CanvasBitmap.LoadAsync(canvasDevice, stream).AsTask().ConfigureAwait(continueOnCapturedContext: false);
-			thread.Post(() =>
+			thread.Post(delegate
 			{
 				if (generation == generationAtStart)
 				{
@@ -2081,7 +2320,7 @@ internal sealed class ScreenPainter
 						spriteVisual.RelativeSizeAdjustment = Vector2.One;
 						spriteVisual.Brush = compositionSurfaceBrush;
 						holder.Children.InsertAtTop(spriteVisual);
-						spriteContents[spriteVisual] = (CanvasDrawingSession s, Vector2 box) =>
+						spriteContents[spriteVisual] = delegate(CanvasDrawingSession s, Vector2 box)
 						{
 							Size size2 = bitmap.Size;
 							double num3 = (isSourceIcon ? Math.Min((double)box.X / size2.Width, (double)box.Y / size2.Height) : Math.Max((double)box.X / size2.Width, (double)box.Y / size2.Height));
@@ -2099,7 +2338,7 @@ internal sealed class ScreenPainter
 							AnimateScalar(spriteVisual, "Opacity", 0f, 1f, spec);
 							AnimateVector3(spriteVisual, "Scale", new Vector3(1.03f, 1.03f, 1f), Vector3.One, spec);
 						}
-						PhotoShown?.Invoke();
+						this.PhotoShown?.Invoke();
 					}
 				}
 			});
@@ -2235,8 +2474,9 @@ internal sealed class ScreenPainter
 		}
 		Color ink = CssColor.Paint(Attr(attributes, "stroke") ?? "#3380FF", Attr(attributes, "stroke-opacity")) ?? Color.FromArgb(byte.MaxValue, 51, 128, byte.MaxValue);
 		float num2 = (float)SvgValues.Number(Attr(attributes, "stroke-width"));
+		float result;
 		float[] dashes = (from part in (Attr(attributes, "stroke-dasharray") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)
-			select (!float.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out var result)) ? float.NaN : result into n
+			select (!float.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out result)) ? float.NaN : result into n
 			where !float.IsNaN(n)
 			select n).ToArray();
 		ShapeVisual shapeVisual2 = MakeShapeVisual();
@@ -2567,7 +2807,7 @@ internal sealed class ScreenPainter
 			compositionMaskBrush.Mask = compositor.CreateSurfaceBrush(compositionVisualSurface);
 			SpriteVisual spriteVisual = compositor.CreateSpriteVisual();
 			spriteVisual.Brush = compositionMaskBrush;
-			PenMask penMask2 = new PenMask
+			PenMask obj = new PenMask
 			{
 				Geometry = geometry,
 				MaskVisual = shapeVisual,
@@ -2577,9 +2817,9 @@ internal sealed class ScreenPainter
 				Source = source,
 				Brush = compositionMaskBrush
 			};
-			PenMask penMask3 = penMask2;
-			node.Mask = penMask2;
-			penMask = penMask3;
+			PenMask penMask2 = obj;
+			node.Mask = obj;
+			penMask = penMask2;
 			maskedSprites[spriteVisual] = node;
 		}
 		penMask.PixelOrigin = vector;
@@ -2776,7 +3016,7 @@ internal sealed class ScreenPainter
 			return;
 		}
 		int generationAtStart = generation;
-		thread.ScheduleTimer(time, () =>
+		thread.ScheduleTimer(time, delegate
 		{
 			if (generation == generationAtStart)
 			{
@@ -2815,27 +3055,35 @@ internal sealed class ScreenPainter
 			where pair.Value != inside && IsInside(pair.Value)
 			select pair.Key).ToList())
 		{
-			unitNodes.Remove(item);
+			if (unitNodes.Remove(item, out Node value))
+			{
+				ForgetScrollMotion(value.Visual);
+			}
+			Node node = GlowNode(item);
+			if (node != null)
+			{
+				ForgetScrollMotion(node.Visual);
+			}
 		}
 		foreach (var (key, list2) in containersByMask.ToList())
 		{
-			list2.RemoveAll((Node container) =>
+			list2.RemoveAll(delegate(Node container)
 			{
-				bool flag = IsInside(container);
-				if (flag)
+				bool num = IsInside(container);
+				if (num)
 				{
 					DisposeMask(container);
 				}
-				return flag;
+				return num;
 			});
 			if (list2.Count == 0)
 			{
 				containersByMask.Remove(key);
 			}
 		}
-		bool IsInside(Node node)
+		bool IsInside(Node node3)
 		{
-			for (Node node2 = node; node2 != null; node2 = node2.Parent)
+			for (Node node2 = node3; node2 != null; node2 = node2.Parent)
 			{
 				if (node2 == inside)
 				{
@@ -2863,7 +3111,8 @@ internal sealed class ScreenPainter
 	{
 		Node node2 = MakeWrapper();
 		node2.Unit = unit;
-		SetWrapperTransform(node2, SvgValues.Transform(Attr(attributes, "transform")));
+		Matrix3x2? transform = SvgValues.Transform(Attr(attributes, "transform"));
+		SetWrapperTransform(node2, transform);
 		Insert(node2, groupNode, beforeUnit);
 		unitNodes[unit] = node2;
 		UnitResult result = new UnitResult
@@ -2875,17 +3124,33 @@ internal sealed class ScreenPainter
 			foreach (JsonElement item in value.EnumerateArray())
 			{
 				UnitResult unitResult = BuildUnit(item, "g" + unit, node2, null);
-				result.PenStrokes.AddRange(unitResult.PenStrokes);
-				ref PenStroke fallbackVisit = ref result.FallbackVisit;
-				if (fallbackVisit == null)
+				if (transform.HasValue)
 				{
-					fallbackVisit = unitResult.FallbackVisit;
+					Matrix3x2 valueOrDefault = transform.GetValueOrDefault();
+					foreach (PenStroke penStroke in unitResult.PenStrokes)
+					{
+						result.PenStrokes.Add(penStroke.Applying(valueOrDefault));
+					}
+					ref PenStroke fallbackVisit = ref result.FallbackVisit;
+					if (fallbackVisit == null)
+					{
+						fallbackVisit = unitResult.FallbackVisit?.Applying(valueOrDefault);
+					}
+				}
+				else
+				{
+					result.PenStrokes.AddRange(unitResult.PenStrokes);
+					ref PenStroke fallbackVisit = ref result.FallbackVisit;
+					if (fallbackVisit == null)
+					{
+						fallbackVisit = unitResult.FallbackVisit;
+					}
 				}
 				(double, double)? window = unitResult.Window;
 				if (window.HasValue)
 				{
-					(double, double) valueOrDefault = window.GetValueOrDefault();
-					result.Include(valueOrDefault.Item1, valueOrDefault.Item2);
+					(double, double) valueOrDefault2 = window.GetValueOrDefault();
+					result.Include(valueOrDefault2.Item1, valueOrDefault2.Item2);
 				}
 			}
 		}
@@ -3726,7 +3991,9 @@ internal sealed class ScreenPainter
 						list.Add((j, glyph, GlyphPlacement(glyph, array[j]), new Vector2((float)num7, (float)(line2.OriginY - textLayout.Size * 0.32)), num6 + glyph.Advance / 2.0));
 						num6 += glyph.Advance;
 					}
-					list2.Add((item, num6, line2.OriginY - textLayout.Size * 0.3, line2.OriginX, line2.OriginX + line2.Shaped.Advance));
+					double item2 = (line2.Shaped.IsRightToLeft ? (line2.OriginX + line2.Shaped.Advance) : line2.OriginX);
+					double item3 = (line2.Shaped.IsRightToLeft ? line2.OriginX : (line2.OriginX + line2.Shaped.Advance));
+					list2.Add((item, num6, line2.OriginY - textLayout.Size * 0.3, item2, item3));
 					num6 += textLayout.Size * 0.8;
 				}
 				totalAlong = Math.Max(1.0, num6 - textLayout.Size * 0.8);
@@ -3735,35 +4002,35 @@ internal sealed class ScreenPainter
 				float y = (float)(textLayout.Size * 0.06);
 				Vector4 timing = new Vector4(0.2f, 0.7f, 0.3f, 1f);
 				Color color = Color.FromArgb(0, fillColor.R, fillColor.G, fillColor.B);
-				foreach (var item3 in list)
+				foreach (var item5 in list)
 				{
-					AnimationSpec spec = new AnimationSpec("write", num8, StartTime(item3.Item5), timing);
-					if ((object)item3.Item2.Outline != null)
+					AnimationSpec spec = new AnimationSpec("write", num8, StartTime(item5.Item5), timing);
+					if ((object)item5.Item2.Outline != null)
 					{
-						(CompositionContainerShape, CompositionContainerShape, CompositionColorBrush, CompositionColorBrush) tuple = AddPiece(item3.Item2, item3.Item3, ownBrushes: true);
+						(CompositionContainerShape, CompositionContainerShape, CompositionColorBrush, CompositionColorBrush) tuple = AddPiece(item5.Item2, item5.Item3, ownBrushes: true);
 						CompositionContainerShape[] array2 = new CompositionContainerShape[2] { tuple.Item1, tuple.Item2 };
 						foreach (CompositionContainerShape compositionContainerShape2 in array2)
 						{
 							if ((object)compositionContainerShape2 != null)
 							{
-								compositionContainerShape2.CenterPoint = item3.Item4;
+								compositionContainerShape2.CenterPoint = item5.Item4;
 								AnimateVector2(compositionContainerShape2, "Scale", new Vector2(0.86f), Vector2.One, spec, fillBackwards: true, node);
 								AnimateVector2(compositionContainerShape2, "Offset", new Vector2(0f, y), Vector2.Zero, spec, fillBackwards: true, node);
 							}
 						}
 						AnimateColor(tuple.Item4, color, fillColor, spec, node);
-						CompositionColorBrush item2 = tuple.Item3;
-						if ((object)item2 != null && knockoutColor.HasValue)
+						CompositionColorBrush item4 = tuple.Item3;
+						if ((object)item4 != null && knockoutColor.HasValue)
 						{
 							Color valueOrDefault5 = knockoutColor.GetValueOrDefault();
-							AnimateColor(item2, Color.FromArgb(0, valueOrDefault5.R, valueOrDefault5.G, valueOrDefault5.B), valueOrDefault5, spec, node);
+							AnimateColor(item4, Color.FromArgb(0, valueOrDefault5.R, valueOrDefault5.G, valueOrDefault5.B), valueOrDefault5, spec, node);
 						}
 						continue;
 					}
-					TextShaper.ColorGlyph color2 = item3.Item2.Color;
+					TextShaper.ColorGlyph color2 = item5.Item2.Color;
 					if ((object)color2 != null)
 					{
-						SpriteVisual spriteVisual = MakeColorGlyphVisual(color2, item3.Item3 + new Vector2((float)item3.Item2.X, 0f), transform);
+						SpriteVisual spriteVisual = MakeColorGlyphVisual(color2, item5.Item3 + new Vector2((float)item5.Item2.X, 0f), transform);
 						if ((object)spriteVisual != null)
 						{
 							containerVisual.Children.InsertAtTop(spriteVisual);
@@ -3772,16 +4039,16 @@ internal sealed class ScreenPainter
 					}
 				}
 				List<PenStroke> list3 = new List<PenStroke>();
-				foreach (var item4 in list2)
+				foreach (var item6 in list2)
 				{
-					if (item4.Item2 <= item4.Item1)
+					if (item6.Item2 <= item6.Item1)
 					{
 						continue;
 					}
 					Vector2[] array3 = new Vector2[2]
 					{
-						new Vector2((float)item4.Item4, (float)item4.Item3),
-						new Vector2((float)item4.Item5, (float)item4.Item3)
+						new Vector2((float)item6.Item4, (float)item6.Item3),
+						new Vector2((float)item6.Item5, (float)item6.Item3)
 					};
 					if (transform.HasValue)
 					{
@@ -3791,8 +4058,8 @@ internal sealed class ScreenPainter
 							array3[l] = Vector2.Transform(array3[l], valueOrDefault6);
 						}
 					}
-					double num9 = StartTime(item4.Item1);
-					double num10 = StartTime(item4.Item2) + num8 * 0.5;
+					double num9 = StartTime(item6.Item1);
+					double num10 = StartTime(item6.Item2) + num8 * 0.5;
 					list3.Add(new PenStroke
 					{
 						Points = array3,
@@ -3938,7 +4205,7 @@ internal sealed class ScreenPainter
 			spriteVisual.Offset = new Vector3(origin.X, origin.Y - num2, 0f);
 			string text = glyph.Text;
 			float fontSize = glyph.Size;
-			spriteContents[spriteVisual] = (CanvasDrawingSession s, Vector2 box) =>
+			spriteContents[spriteVisual] = delegate(CanvasDrawingSession s, Vector2 box)
 			{
 				using CanvasTextFormat format2 = new CanvasTextFormat
 				{

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -42,9 +43,9 @@ public static class ClickyInkTodo
 				Background = Ui.Brush(PaperColor.Hex("#A6D85A").Opacity(0.55)),
 				HorizontalAlignment = HorizontalAlignment.Left
 			};
-			Children.Add(item);
-			Children.Add(done);
-			SizeChanged += (object _, SizeChangedEventArgs e) =>
+			base.Children.Add(item);
+			base.Children.Add(done);
+			base.SizeChanged += delegate(object _, SizeChangedEventArgs e)
 			{
 				done.Width = Math.Max(0.0, e.NewSize.Width * fraction);
 			};
@@ -70,7 +71,7 @@ public static class ClickyInkTodo
 	private static FrameworkElement Build(ClickyInkLiveNote.Block block, double clock, ClickyInkStyle style, ClickyInkActions actions, State state)
 	{
 		double contentWidth = ClickyInkEnvironment.Current.ContentWidth;
-		int num = Enumerable.Count(block.Items, (ClickyInkLiveNote.Item i) => i.Source.IsChecked == true);
+		int num = block.Items.Count((ClickyInkLiveNote.Item i) => i.Source.IsChecked == true);
 		double num2 = ((block.Items.Count == 0) ? 0.0 : ((double)num / (double)block.Items.Count));
 		int? shownDone = state.ShownDone;
 		if (shownDone.HasValue)
@@ -95,7 +96,7 @@ public static class ClickyInkTodo
 		{
 			fraction = num2;
 		}
-		ClickyInkHStack clickyInkHStack = new ClickyInkHStack(8.0, InkVerticalAlignment.FirstBaseline, ClickyInkHStack.Flexible(InkViews.Words(block.Words, clock, style, ClickyPaperFonts.Hand(19.0), Ink)), new ClickyInkSpacer(), InkViews.Plain($"{num} of {block.Items.Count}", ClickyPaperFonts.Hand(16.0), Ink.Opacity(0.6)))
+		ClickyInkHStack clickyInkHStack = new ClickyInkHStack(8.0, InkVerticalAlignment.FirstBaseline, ClickyInkHStack.Flexible(InkViews.Words(block.Words, clock, style, ClickyPaperFonts.Hand(19.0), Ink)), new ClickyInkSpacer(), InkViews.Plain(Strings.Common.StepOfTotal(num, block.Items.Count), ClickyPaperFonts.Hand(16.0), Ink.Opacity(0.6)))
 		{
 			Margin = new Thickness(0.0, 0.0, 0.0, 6.0)
 		};
@@ -229,7 +230,7 @@ public static class ClickyInkTodo
 				grid.Children.Add(clickyShapeView2);
 			}
 		}
-		InkTextView inkTextView = InkViews.Words(item.Words, clock, style, ClickyPaperFonts.Hand(17.0), isChecked ? Ink.Opacity(0.45) : Ink, pencil: true, (InkTextView t) =>
+		InkTextView inkTextView = InkViews.Words(item.Words, clock, style, ClickyPaperFonts.Hand(17.0), isChecked ? Ink.Opacity(0.45) : Ink, pencil: true, delegate(InkTextView t)
 		{
 			if (isChecked)
 			{
@@ -245,12 +246,12 @@ public static class ClickyInkTodo
 		Pressable pressable = InkViews.PlainButton(new ClickyInkHStack(10.0, InkVerticalAlignment.FirstBaseline, grid.BaselineFromBottom(2.0), ClickyInkHStack.Flexible(stackPanel), new ClickyInkSpacer())
 		{
 			Margin = new Thickness(0.0, 6.0, 0.0, 6.0)
-		}, () =>
+		}, delegate
 		{
 			actions.Toggle(block.Id, item.Id);
 		}, ClickyInkNoteActions.Plain(item.Source.Text));
 		pressable.HorizontalAlignment = HorizontalAlignment.Stretch;
-		AutomationProperties.SetItemStatus(pressable, isChecked ? "done" : "not done");
+		AutomationProperties.SetItemStatus(pressable, isChecked ? "done" : Strings.Notes.NotDone);
 		return pressable;
 	}
 }

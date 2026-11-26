@@ -17,7 +17,7 @@ internal sealed class StageSwapChain : IFigureSurface, IStageSurface, IDisposabl
 	{
 		public FrameLatencyHandle(nint handle)
 		{
-			SafeWaitHandle = new SafeWaitHandle(handle, ownsHandle: true);
+			base.SafeWaitHandle = new SafeWaitHandle(handle, ownsHandle: true);
 		}
 	}
 
@@ -104,7 +104,7 @@ internal sealed class StageSwapChain : IFigureSurface, IStageSurface, IDisposabl
 		Marshal.ThrowExceptionForHR(Marshal.QueryInterface(thisPtr, in iid, out var ppv));
 		try
 		{
-			nint num = default;
+			nint num = default(nint);
 			Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, nint, nint*, int>)(*(IntPtr*)((nint)(*(IntPtr*)ppv) + (nint)4 * (nint)sizeof(nint))))(ppv, swapChain, &num));
 			try
 			{

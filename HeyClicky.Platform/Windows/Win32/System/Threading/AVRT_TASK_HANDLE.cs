@@ -10,7 +10,7 @@ internal readonly struct AVRT_TASK_HANDLE : IEquatable<AVRT_TASK_HANDLE>
 {
 	internal unsafe readonly void* Value;
 
-	internal static AVRT_TASK_HANDLE Null => default;
+	internal static AVRT_TASK_HANDLE Null => default(AVRT_TASK_HANDLE);
 
 	internal unsafe bool IsNull => Value == null;
 
@@ -65,7 +65,7 @@ internal readonly struct AVRT_TASK_HANDLE : IEquatable<AVRT_TASK_HANDLE>
 
 	public unsafe override string ToString()
 	{
-		return $"0x{(nuint)Value:x}";
+		return $"0x{Value:x}";
 	}
 
 	public unsafe static implicit operator nint(AVRT_TASK_HANDLE value)

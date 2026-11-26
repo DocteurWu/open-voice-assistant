@@ -18,15 +18,23 @@ namespace HeyClicky.Core.Voice;
 
 public sealed class DeepgramTranscriber : IAsyncDisposable
 {
-	private readonly struct OutgoingFrame(byte[] buffer, int length, bool isText, bool pooled = true)
+	private readonly struct OutgoingFrame
 	{
-		public byte[] Buffer { get; } = buffer;
+		public byte[] Buffer { get; }
 
-		public int Length { get; } = length;
+		public int Length { get; }
 
-		public bool IsText { get; } = isText;
+		public bool IsText { get; }
 
-		public bool Pooled { get; } = pooled;
+		public bool Pooled { get; }
+
+		public OutgoingFrame(byte[] buffer, int length, bool isText, bool pooled = true)
+		{
+			Buffer = buffer;
+			Length = length;
+			IsText = isText;
+			Pooled = pooled;
+		}
 	}
 
 	private const string Area = "Ears";
@@ -173,16 +181,7 @@ public sealed class DeepgramTranscriber : IAsyncDisposable
 		lock (gate)
 		{
 			string text = string.Join(" ", finalSegments);
-			string result;
-			if (string.IsNullOrEmpty(latestInterim))
-			{
-				result = text;
-			}
-			else
-			{
-				result = ((text.Length == 0) ? latestInterim : (text + " " + latestInterim));
-			}
-			return result;
+			return string.IsNullOrEmpty(latestInterim) ? text : ((text.Length == 0) ? latestInterim : (text + " " + latestInterim));
 		}
 	}
 
@@ -349,7 +348,7 @@ public sealed class DeepgramTranscriber : IAsyncDisposable
 				}
 			}
 		}
-		catch (Exception ex) when ((ex is OperationCanceledException || ex is WebSocketException || ex is ObjectDisposedException) ? true : false)
+		catch (Exception ex) when (((ex is OperationCanceledException || ex is WebSocketException || ex is ObjectDisposedException) ? 1 : 0) != 0)
 		{
 			if (!ct.IsCancellationRequested && !delivered.Task.IsCompleted)
 			{
@@ -412,7 +411,7 @@ public sealed class DeepgramTranscriber : IAsyncDisposable
 				}
 			}
 		}
-		catch (Exception ex) when ((ex is OperationCanceledException || ex is WebSocketException || ex is ObjectDisposedException) ? true : false)
+		catch (Exception ex) when (((ex is OperationCanceledException || ex is WebSocketException || ex is ObjectDisposedException) ? 1 : 0) != 0)
 		{
 			if (!ct.IsCancellationRequested && !delivered.Task.IsCompleted)
 			{
@@ -439,7 +438,8 @@ public sealed class DeepgramTranscriber : IAsyncDisposable
 			{
 				text = value6.GetString() ?? "";
 			}
-			bool flag = rootElement.TryGetProperty("is_final", out var value7) && value7.ValueKind == JsonValueKind.True;
+			JsonElement value7;
+			bool flag = rootElement.TryGetProperty("is_final", out value7) && value7.ValueKind == JsonValueKind.True;
 			lock (gate)
 			{
 				if (flag)
@@ -465,7 +465,9 @@ public sealed class DeepgramTranscriber : IAsyncDisposable
 			break;
 		case "Error":
 		{
-			string message = (rootElement.TryGetProperty("description", out var value2) ? value2.GetString() : null) ?? (rootElement.TryGetProperty("message", out var value3) ? value3.GetString() : null) ?? "Deepgram error";
+			JsonElement value2;
+			JsonElement value3;
+			string message = (rootElement.TryGetProperty("description", out value2) ? value2.GetString() : null) ?? (rootElement.TryGetProperty("message", out value3) ? value3.GetString() : null) ?? "Deepgram error";
 			MarkFailed(new IOException(message));
 			break;
 		}

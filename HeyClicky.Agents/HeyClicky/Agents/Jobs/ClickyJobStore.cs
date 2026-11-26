@@ -91,6 +91,24 @@ public sealed class ClickyJobStore
 		}
 	}
 
+	public string? BuildsOnContext(IEnumerable<string> jobIds, string? excludingJobId, Func<string, (string Id, string Title, string? Folder)?>? resolveElsewhere = null)
+	{
+		HashSet<string> seen = new HashSet<string>();
+		List<(string, string, string)> list = (from work in jobIds.Select(delegate(string id)
+			{
+				ClickyJob clickyJob = Job(id) ?? JobForThread(id);
+				return ((string Id, string Title, string Folder)?)(((object)clickyJob == null) ? ((ValueType)(resolveElsewhere?.Invoke(id))) : ((ValueType)new(string, string, string)?((clickyJob.Id, clickyJob.Title, clickyJob.FolderPath))));
+			}).OfType<(string, string, string)>()
+			where work.Id != excludingJobId && seen.Add(work.Id)
+			select work).ToList();
+		if (list.Count == 0)
+		{
+			return null;
+		}
+		string text = string.Join("; ", list.Select<(string, string, string), string>(((string Id, string Title, string Folder) work) => (work.Folder == null) ? $"\"{work.Title}\" (job_id {work.Id})" : $"\"{work.Title}\" (job_id {work.Id}, folder {work.Folder})"));
+		return "This builds on earlier work: " + text + ". Before you start, read what it found with read_job (its report, and the files and rules it names), and use it: don't redo that work or ask the user for what it already has.";
+	}
+
 	public ClickyJob CreateJob(string title, string prompt, string projectsRootPath, bool startsWorking = true)
 	{
 		string text = Guid.NewGuid().ToString("N").Substring(0, 10)
@@ -112,7 +130,7 @@ public sealed class ClickyJobStore
 			}
 		}
 		string text6 = ((prompt.Length > 2000) ? prompt.Substring(0, 2000) : prompt);
-		ClickyJob clickyJob = new ClickyJob
+		ClickyJob obj = new ClickyJob
 		{
 			Id = text,
 			Title = title2,
@@ -141,21 +159,21 @@ public sealed class ClickyJobStore
 			});
 			runs = readOnlyList;
 		}
-		clickyJob.Runs = runs;
-		ClickyJob clickyJob2 = clickyJob;
+		obj.Runs = runs;
+		ClickyJob clickyJob = obj;
 		lock (gate)
 		{
-			jobs.Add(clickyJob2);
+			jobs.Add(clickyJob);
 			TrimKeptJobsLocked();
 			SaveLocked();
 		}
 		RaiseChanged();
-		return clickyJob2;
+		return clickyJob;
 	}
 
 	public void BeginRun(string jobId, string ask, string? threadId = null)
 	{
-		Update(jobId, (ClickyJob job) =>
+		Update(jobId, delegate(ClickyJob job)
 		{
 			IReadOnlyList<ClickyJobRun> readOnlyList = job.Runs;
 			if (readOnlyList == null)
@@ -228,6 +246,14 @@ public sealed class ClickyJobStore
 		});
 	}
 
+	public void SetNickname(string jobId, string nickname)
+	{
+		Update(jobId, (ClickyJob job) => job with
+		{
+			Nickname = nickname
+		});
+	}
+
 	private string LeastUsedCloudColor()
 	{
 		List<string> inUse;
@@ -249,7 +275,7 @@ public sealed class ClickyJobStore
 		return list[Random.Shared.Next(list.Count)];
 		int Uses(string color)
 		{
-			return Enumerable.Count(inUse, (string c) => c == color);
+			return inUse.Count((string c) => c == color);
 		}
 	}
 
@@ -280,6 +306,7 @@ public sealed class ClickyJobStore
 			FinishedAt = DateTimeOffset.Now,
 			IsSeen = true,
 			SuggestionCardId = suggestionCardId,
+			Nickname = title,
 			Runs = Array.Empty<ClickyJobRun>()
 		});
 		return Job(clickyJob2.Id) ?? clickyJob2;
@@ -289,7 +316,7 @@ public sealed class ClickyJobStore
 	{
 		lock (gate)
 		{
-			return jobs.FirstOrDefault((ClickyJob j) =>
+			return jobs.FirstOrDefault(delegate(ClickyJob j)
 			{
 				Guid? suggestionCardId2 = j.SuggestionCardId;
 				Guid guid = suggestionCardId;
@@ -318,7 +345,7 @@ public sealed class ClickyJobStore
 	{
 		foreach (KeyValuePair<string, Guid> item in WaitingJobRelinks(Jobs, cards))
 		{
-			var (jobId, cardId) = item;
+			var (jobId, cardId) = (KeyValuePair<string, Guid>)(ref item);
 			Update(jobId, (ClickyJob job) => job with
 			{
 				SuggestionCardId = cardId
@@ -328,7 +355,7 @@ public sealed class ClickyJobStore
 
 	public static Dictionary<string, Guid> WaitingJobRelinks(IReadOnlyList<ClickyJob> jobs, IReadOnlyList<(Guid Id, string Description)> cards)
 	{
-		HashSet<Guid> hashSet = cards.Select(((Guid Id, string Description) c) => c.Id).ToHashSet();
+		HashSet<Guid> hashSet = cards.Select<(Guid, string), Guid>(((Guid Id, string Description) c) => c.Id).ToHashSet();
 		HashSet<Guid> claimedCardIds = (from clickyJob in jobs
 			where clickyJob.IsWaitingToStart && !clickyJob.IsDismissed
 			select clickyJob.SuggestionCardId.Value).Where(hashSet.Contains).ToHashSet();
@@ -343,7 +370,7 @@ public sealed class ClickyJobStore
 			Guid valueOrDefault = suggestionCardId.GetValueOrDefault();
 			if (!hashSet.Contains(valueOrDefault))
 			{
-				List<(Guid, string)> list = cards.Where(((Guid Id, string Description) card) => !claimedCardIds.Contains(card.Id) && ((card.Description.Length > 2000) ? card.Description.Substring(0, 2000) : card.Description) == job.Prompt).ToList();
+				List<(Guid, string)> list = cards.Where<(Guid, string)>(((Guid Id, string Description) card) => !claimedCardIds.Contains(card.Id) && ((card.Description.Length > 2000) ? card.Description.Substring(0, 2000) : card.Description) == job.Prompt).ToList();
 				if (list.Count == 1)
 				{
 					claimedCardIds.Add(list[0].Item1);
@@ -373,7 +400,7 @@ public sealed class ClickyJobStore
 		DateTimeOffset now = DateTimeOffset.Now;
 		string text2 = title.Trim();
 		string text3 = ((prompt.Length > 2000) ? prompt.Substring(0, 2000) : prompt);
-		ClickyJob clickyJob = new ClickyJob
+		ClickyJob obj = new ClickyJob
 		{
 			Id = id,
 			Title = ((text2.Length == 0) ? FallbackTitle(prompt) : text2),
@@ -404,40 +431,52 @@ public sealed class ClickyJobStore
 			IReadOnlyList<ClickyJobRun> readOnlyList = Array.Empty<ClickyJobRun>();
 			runs = readOnlyList;
 		}
-		clickyJob.Runs = runs;
-		ClickyJob clickyJob2 = clickyJob;
+		obj.Runs = runs;
+		ClickyJob clickyJob = obj;
 		lock (gate)
 		{
-			jobs.Add(clickyJob2);
+			jobs.Add(clickyJob);
 			SaveLocked();
 		}
 		RaiseChanged();
-		return clickyJob2;
+		return clickyJob;
 	}
 
 	public void RecordThreadId(string threadId, string jobId)
 	{
-		Update(jobId, (ClickyJob job) =>
+		Update(jobId, delegate(ClickyJob job)
 		{
 			List<ClickyJobRun> list = job.Runs?.ToList();
 			if (list != null && list.Count > 0)
 			{
 				if (list[list.Count - 1].ThreadId == null)
 				{
-					list[list.Count - 1] = list[list.Count - 1] with
+					list[list.Count - 1] = list[list.Count - 1]with
 					{
 						ThreadId = threadId
 					};
 				}
 			}
-			ClickyJob clickyJob = job with
+			ClickyJob obj = job with
 			{
 				ThreadId = threadId
 			};
 			IReadOnlyList<ClickyJobRun> readOnlyList = list;
-			clickyJob.Runs = readOnlyList ?? job.Runs;
-			return clickyJob;
+			obj.Runs = readOnlyList ?? job.Runs;
+			return obj;
 		});
+	}
+
+	public void Retitle(string jobId, string newTitle)
+	{
+		string title = newTitle.Trim();
+		if (title.Length != 0)
+		{
+			Update(jobId, (ClickyJob job) => job with
+			{
+				Title = ((title.Length > 80) ? title.Substring(0, 80) : title)
+			});
+		}
 	}
 
 	public void MarkWorking(string jobId)
@@ -457,7 +496,7 @@ public sealed class ClickyJobStore
 
 	public void MarkEnded(string jobId, ClickyJobOutcome outcome, string? summary, string? replyText, IReadOnlyList<string> artifactEntries)
 	{
-		Update(jobId, (ClickyJob job) =>
+		Update(jobId, delegate(ClickyJob job)
 		{
 			DateTimeOffset now = DateTimeOffset.Now;
 			List<ClickyJobRun> list = job.Runs?.ToList();
@@ -466,7 +505,7 @@ public sealed class ClickyJobStore
 				if (!list[list.Count - 1].FinishedAt.HasValue)
 				{
 					int index = list.Count - 1;
-					ClickyJobRun clickyJobRun = list[list.Count - 1] with
+					ClickyJobRun obj = list[list.Count - 1]with
 					{
 						FinishedAt = now,
 						Outcome = outcome
@@ -480,11 +519,11 @@ public sealed class ClickyJobStore
 					{
 						summary2 = list[list.Count - 1].Summary;
 					}
-					clickyJobRun.Summary = (string?)summary2;
-					list[index] = clickyJobRun;
+					obj.Summary = (string?)summary2;
+					list[index] = obj;
 				}
 			}
-			ClickyJob clickyJob = job with
+			ClickyJob obj2 = job with
 			{
 				Outcome = outcome,
 				FinishedAt = now,
@@ -495,8 +534,8 @@ public sealed class ClickyJobStore
 				IsSeen = false
 			};
 			IReadOnlyList<ClickyJobRun> readOnlyList = list;
-			clickyJob.Runs = readOnlyList ?? job.Runs;
-			return clickyJob;
+			obj2.Runs = readOnlyList ?? job.Runs;
+			return obj2;
 		});
 	}
 
@@ -606,7 +645,7 @@ public sealed class ClickyJobStore
 	{
 		try
 		{
-			Changed?.Invoke(this, EventArgs.Empty);
+			this.Changed?.Invoke(this, EventArgs.Empty);
 		}
 		catch (Exception ex)
 		{
@@ -616,7 +655,7 @@ public sealed class ClickyJobStore
 
 	private static string FallbackTitle(string prompt)
 	{
-		string text = (prompt.Split('\n', '\r').FirstOrDefault((string l) => l.Length > 0) ?? prompt).Trim();
+		string text = (prompt.Split((ReadOnlySpan<char>)new char[2] { '\n', '\r' }).FirstOrDefault((string l) => l.Length > 0) ?? prompt).Trim();
 		if (text.Length <= 48)
 		{
 			if (text.Length != 0)

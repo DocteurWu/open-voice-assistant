@@ -6,7 +6,7 @@ namespace HeyClicky.Agents;
 
 public static class AgentLaunchPalette
 {
-	public static readonly IReadOnlyList<uint> SwatchRgb = new _003C_003Ez__ReadOnlyArray<uint>(new uint[4] { 3375359u, 16731212u, 13934615u, 2540161u });
+	public static readonly IReadOnlyList<uint> SwatchRgb = new global::_003C_003Ez__ReadOnlyArray<uint>(new uint[4] { 3375359u, 16731212u, 13934615u, 2540161u });
 
 	public static int SlotCount => SwatchRgb.Count;
 

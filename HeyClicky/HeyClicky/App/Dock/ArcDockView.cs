@@ -6,6 +6,7 @@ using HeyClicky.App.Design;
 using HeyClicky.App.Interop;
 using HeyClicky.App.Shell;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Platform.Win32;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Dispatching;
@@ -152,8 +153,8 @@ internal sealed class ArcDockView
 			deck.Children.Add(morePill.Host);
 			Canvas.SetZIndex(morePill.Host, 200);
 		}
-		ToolTipService.SetToolTip(bringToFront, "Bring to the front");
-		bringToFront.Click += () =>
+		ToolTipService.SetToolTip(bringToFront, Strings.Agents.BringToTheFront);
+		bringToFront.Click += delegate
 		{
 			if (arcDockView.bringToFrontIndex >= 0)
 			{
@@ -162,15 +163,15 @@ internal sealed class ArcDockView
 		};
 		deck.Children.Add(bringToFront);
 		Canvas.SetZIndex(bringToFront, 150);
-		deckWindow.Root.PointerWheelChanged += (object _, PointerRoutedEventArgs e) =>
+		deckWindow.Root.PointerWheelChanged += delegate(object _, PointerRoutedEventArgs e)
 		{
-			PointerPointProperties properties = e.GetCurrentPoint(arcDockView.deckWindow.Root).Properties;
-			if (dock.HandleDeckScroll(properties.MouseWheelDelta, properties.IsHorizontalMouseWheel))
+			PointerPoint currentPoint = e.GetCurrentPoint(arcDockView.deckWindow.Root);
+			if (dock.HandleDeckScroll(currentPoint.Properties.MouseWheelDelta, currentPoint.Properties.IsHorizontalMouseWheel, currentPoint.Timestamp))
 			{
 				e.Handled = true;
 			}
 		};
-		deckWindow.RawMessage += (uint msg, nint _, nint _) =>
+		deckWindow.RawMessage += delegate(uint msg, nint _, nint _)
 		{
 			if ((msg == 26 || msg == 126 || msg == 736) ? true : false)
 			{
@@ -282,6 +283,20 @@ internal sealed class ArcDockView
 		Layout(flag ? LayoutReason.Items : LayoutReason.Hover);
 	}
 
+	public void RebuildCards()
+	{
+		foreach (Slot value in slots.Values)
+		{
+			deck.Children.Remove(value.Holder);
+		}
+		slots.Clear();
+		foreach (DockWindowKey item in items)
+		{
+			Add(item, dock.Content(item));
+		}
+		Layout(LayoutReason.Items, animated: false);
+	}
+
 	private void Add(DockWindowKey window, ArcCardContent content)
 	{
 		if (slots.Remove(window.RailId, out Slot value))
@@ -329,7 +344,7 @@ internal sealed class ArcDockView
 				Opacity = 0.0
 			}, new SwiftSpring(0.38, 0.86));
 		}
-		DockTimer.After(0.6, () =>
+		DockTimer.After(0.6, delegate
 		{
 			deck.Children.Remove(slot.Holder);
 			if (slots.TryGetValue(slot.RailId, out Slot value) && value == slot)
@@ -352,29 +367,29 @@ internal sealed class ArcDockView
 		int count = list.Count;
 		bool isOpenNow = dock.IsOpenNow;
 		int num = DeckFocus.Clamped(dock.FocusIndex, count);
-		int? num3;
+		int? obj;
 		if (isOpenNow)
 		{
 			string key = dock.HoveredKey;
 			if (key != null)
 			{
 				int num2 = list.FindIndex((DockWindowKey w) => w.Key == key);
-				num3 = ((num2 >= 0) ? new int?(num2) : ((int?)null));
+				obj = ((num2 >= 0) ? new int?(num2) : ((int?)null));
 				goto IL_00d2;
 			}
 		}
-		num3 = null;
+		obj = null;
 		goto IL_00d2;
-		IL_0278:
+		IL_0295:
 		int index;
-		int? num4;
-		PlaceBringToFront(index, num, num4, valueOrDefault);
+		int? num3;
+		PlaceBringToFront(index, num, num3, valueOrDefault);
 		ArcRect rail;
 		Dictionary<string, ArcRect> dictionary;
 		ArcRect? card;
-		dock.FramesChanged(rail, dictionary, card, LayoutMore(valueOrDefault, count, num, num4, isOpenNow));
-		bool flag;
-		LayoutBackdrop(valueOrDefault, isOpenNow && !dock.IsTourShowcase, flag || !animated);
+		dock.FramesChanged(rail, dictionary, card, LayoutMore(valueOrDefault, count, num, num3, isOpenNow));
+		bool quick;
+		LayoutBackdrop(valueOrDefault, isOpenNow, !animated, quick);
 		if (!animated)
 		{
 			pendingJump = true;
@@ -383,48 +398,49 @@ internal sealed class ArcDockView
 		KeepZOrder();
 		return;
 		IL_00d2:
-		num4 = num3;
-		flag = !isOpenNow && dock.ClosesInstantly;
+		num3 = obj;
+		quick = !isOpenNow && dock.ClosesInstantly;
 		dictionary = new Dictionary<string, ArcRect>();
-		rail = default;
+		rail = default(ArcRect);
 		card = null;
-		for (int num5 = 0; num5 < count; num5++)
+		for (int num4 = 0; num4 < count; num4++)
 		{
-			Slot slot = slots[list[num5].RailId];
-			ArcPlacement arcPlacement = TopArcLayout.Placement(num5, num, num4, valueOrDefault, isOpenNow);
-			ArcPlacement arcPlacement2 = TopArcLayout.Placement(num5, num, num4, valueOrDefault, isOpen: true);
-			bool flag2 = num5 == num4;
-			bool flag3 = num5 == num;
+			Slot slot = slots[list[num4].RailId];
+			ArcPlacement arcPlacement = TopArcLayout.Placement(num4, num, num3, valueOrDefault, isOpenNow);
+			ArcPlacement arcPlacement2 = TopArcLayout.Placement(num4, num, num3, valueOrDefault, isOpen: true);
+			bool flag = num4 == num3;
+			bool flag2 = num4 == num;
 			if (arcPlacement2.Opacity > 0.0)
 			{
 				rail = rail.Union(arcPlacement2.Frame);
-				dictionary[slot.Key] = (flag2 ? arcPlacement2.Frame : TopArcLayout.VisibleFrame(num5, num, num4, valueOrDefault));
-				if (flag2)
+				dictionary[slot.Key] = (flag ? arcPlacement2.Frame : TopArcLayout.VisibleFrame(num4, num, num3, valueOrDefault));
+				if (flag)
 				{
 					card = arcPlacement2.Frame;
 				}
 			}
-			slot.Card.SetPresentation(!flag3 && !flag2, flag2 & flag3, reason != LayoutReason.Open);
-			slot.Card.IsHitTestVisible = flag2 & flag3;
-			Canvas.SetZIndex(slot.Holder, flag2 ? 100 : ((int)(arcPlacement.Z * 10.0)));
+			slot.Card.SetPresentation(!flag2 && !flag, flag && flag2, reason != LayoutReason.Open);
+			slot.Card.IsHitTestVisible = flag && flag2 && !dock.Host.LooksOnly();
+			Canvas.SetZIndex(slot.Holder, flag ? 100 : ((int)(arcPlacement.Z * 10.0)));
 			slot.Target = new DeckPose(arcPlacement.CenterX, arcPlacement.CenterY, arcPlacement.Scale, arcPlacement.Degrees, arcPlacement.Opacity);
 		}
-		if (num4.HasValue)
+		if (num3.HasValue)
 		{
-			int valueOrDefault2 = num4.GetValueOrDefault();
+			int valueOrDefault2 = num3.GetValueOrDefault();
 			if (valueOrDefault2 != num)
 			{
 				index = valueOrDefault2;
-				goto IL_0278;
+				goto IL_0295;
 			}
 		}
 		index = -1;
-		goto IL_0278;
+		goto IL_0295;
 	}
 
 	private List<DockWindowKey> LiveWindows()
 	{
-		return items.Where((DockWindowKey w) => slots.TryGetValue(w.RailId, out Slot value) && !value.Leaving).ToList();
+		Slot value;
+		return items.Where((DockWindowKey w) => slots.TryGetValue(w.RailId, out value) && !value.Leaving).ToList();
 	}
 
 	private void SetRaster(double scale)
@@ -495,13 +511,13 @@ internal sealed class ArcDockView
 		}
 		LayoutReason valueOrDefault = layoutReason.GetValueOrDefault();
 		pendingReason = null;
-		bool flag = pendingJump;
+		bool num = pendingJump;
 		pendingJump = false;
 		bool isOpenNow = dock.IsOpenNow;
-		bool flag2 = flag || (!isOpenNow && dock.ClosesInstantly) || Anim.ReduceMotion || Anim.Instant;
+		bool flag = num || (!isOpenNow && dock.ClosesInstantly) || Anim.ReduceMotion || Anim.Instant;
 		SwiftSpring next = SpringFor(valueOrDefault);
 		List<DockWindowKey> list = LiveWindows();
-		int num = DeckFocus.Clamped(dock.FocusIndex, list.Count);
+		int num2 = DeckFocus.Clamped(dock.FocusIndex, list.Count);
 		for (int i = 0; i < list.Count; i++)
 		{
 			Slot slot = slots[list[i].RailId];
@@ -518,7 +534,7 @@ internal sealed class ArcDockView
 				{
 					Opacity = 0.0
 				});
-				if (flag2)
+				if (flag)
 				{
 					slot.Motion.Jump(valueOrDefault2);
 				}
@@ -528,22 +544,22 @@ internal sealed class ArcDockView
 				}
 				continue;
 			}
-			if (flag2)
+			if (flag)
 			{
 				slot.Motion.Jump(valueOrDefault2);
 				continue;
 			}
-			if (((valueOrDefault == LayoutReason.Open) & isOpenNow) && !slot.Motion.IsMoving && slot.Motion.Target.Opacity == 0.0)
+			if (valueOrDefault == LayoutReason.Open && isOpenNow && !slot.Motion.IsMoving && slot.Motion.Target.Opacity == 0.0)
 			{
 				ArcScreenMetrics? metrics = dock.Metrics;
 				if (metrics.HasValue)
 				{
 					ArcScreenMetrics valueOrDefault3 = metrics.GetValueOrDefault();
-					ArcPlacement arcPlacement = TopArcLayout.Placement(i, num, null, valueOrDefault3, isOpen: false);
+					ArcPlacement arcPlacement = TopArcLayout.Placement(i, num2, null, valueOrDefault3, isOpen: false);
 					slot.Motion.Jump(new DeckPose(arcPlacement.CenterX, arcPlacement.CenterY, arcPlacement.Scale, arcPlacement.Degrees, arcPlacement.Opacity));
 				}
 			}
-			double delay = (((valueOrDefault == LayoutReason.Open) & isOpenNow) ? ((double)Math.Min(Math.Abs(i - num), 3) * 0.04) : 0.0);
+			double delay = ((valueOrDefault == LayoutReason.Open && isOpenNow) ? ((double)Math.Min(Math.Abs(i - num2), 3) * 0.04) : 0.0);
 			slot.Motion.SpringTo(valueOrDefault2, next, delay);
 		}
 		SwiftSpring next2 = new SwiftSpring(0.36, 0.86);
@@ -561,7 +577,7 @@ internal sealed class ArcDockView
 						Opacity = 0.0
 					});
 				}
-				if (flag2)
+				if (flag)
 				{
 					morePill.Motion.Jump(valueOrDefault4);
 				}
@@ -576,7 +592,7 @@ internal sealed class ArcDockView
 	private void PlaceBringToFront(int index, int focus, int? hovered, ArcScreenMetrics arc)
 	{
 		bringToFrontIndex = index;
-		if (index < 0)
+		if (index < 0 || dock.Host.LooksOnly())
 		{
 			bringToFront.Visibility = Visibility.Collapsed;
 			return;
@@ -620,18 +636,19 @@ internal sealed class ArcDockView
 			{
 				int index = i;
 				morePill.Count = num4;
-				morePill.Button = new DeckMoreButton(num4, num5 < 0, (num5 < 0) ? "Show the windows on the left" : "Show the windows on the right", () =>
+				morePill.Button = new DeckMoreButton(num4, num5 < 0, (num5 < 0) ? Strings.Agents.ShowTheWindowsOn : Strings.Agents.ShowTheWindowsOnTheRight, delegate
 				{
 					dock.ShowDeckWindow(more[index].Reveal, "more_pill");
 				});
 				morePill.Host.Children.Clear();
 				morePill.Host.Children.Add(morePill.Button);
 			}
-			(double, double) tuple = TopArcLayout.MorePillCenter(TopArcLayout.Placement(focus + num5 * num, focus, hovered, arc, isOpen), num5, arc.PanelWidth);
+			int num6 = focus + num5 * num;
+			(double, double) tuple = TopArcLayout.MorePillCenter(TopArcLayout.Placement(num6, focus, num6, arc, isOpen), num5, arc.PanelWidth);
 			morePill.Button.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-			double num6 = Math.Max(60.0, morePill.Button.DesiredSize.Width);
-			double num7 = 26.0;
-			DeckPose deckPose = new DeckPose(tuple.Item1 - num6 / 2.0, tuple.Item2 - num7 / 2.0, 1.0, 0.0, isOpen ? 1 : 0);
+			double num7 = Math.Max(60.0, morePill.Button.DesiredSize.Width);
+			double num8 = 26.0;
+			DeckPose deckPose = new DeckPose(tuple.Item1 - num7 / 2.0, tuple.Item2 - num8 / 2.0, 1.0, 0.0, isOpen ? 1 : 0);
 			if (!morePill.Shows && morePill.Motion.HasPose)
 			{
 				morePill.Motion.Jump(deckPose with
@@ -641,16 +658,16 @@ internal sealed class ArcDockView
 			}
 			morePill.Shows = true;
 			morePill.Target = deckPose;
-			morePill.Host.IsHitTestVisible = isOpen;
+			morePill.Host.IsHitTestVisible = isOpen && !dock.Host.LooksOnly();
 			if (isOpen)
 			{
-				list.Add(new ArcRect(deckPose.X, deckPose.Y, num6, num7));
+				list.Add(new ArcRect(deckPose.X, deckPose.Y, num7, num8));
 			}
 		}
 		return list;
 	}
 
-	private void LayoutBackdrop(ArcScreenMetrics arc, bool shows, bool instant)
+	private void LayoutBackdrop(ArcScreenMetrics arc, bool shows, bool instant, bool quick = false)
 	{
 		Compositor compositor = Ui.Compositor;
 		double panelWidth = arc.PanelWidth;
@@ -662,7 +679,7 @@ internal sealed class ArcDockView
 			CompositionRadialGradientBrush compositionRadialGradientBrush = compositor.CreateRadialGradientBrush();
 			compositionRadialGradientBrush.EllipseCenter = new Vector2(0.5f, 0.5f);
 			compositionRadialGradientBrush.EllipseRadius = new Vector2(0.5f, 0.5f);
-			(float, double)[] array = new (float, double)[6]
+			(float, double)[] array = new(float, double)[6]
 			{
 				(0f, 1.0),
 				(0.38f, 0.96),
@@ -681,7 +698,7 @@ internal sealed class ArcDockView
 			CompositionLinearGradientBrush compositionLinearGradientBrush = compositor.CreateLinearGradientBrush();
 			compositionLinearGradientBrush.StartPoint = new Vector2(0f, 0f);
 			compositionLinearGradientBrush.EndPoint = new Vector2(0f, 1f);
-			array = new (float, double)[3]
+			array = new(float, double)[3]
 			{
 				(0f, 1.0),
 				(0.45f, 1.0),
@@ -698,12 +715,15 @@ internal sealed class ArcDockView
 			containerVisual.Clip = compositor.CreateInsetClip();
 			ElementCompositionPreview.SetElementChildVisual(backdrop, containerVisual);
 		}
-		ElementCompositionPreview.GetElementChildVisual(backdrop).Size = new Vector2((float)panelWidth, (float)num);
-		ellipse.Size = new Vector2((float)(panelWidth * 1.5), (float)(num * 2.0));
-		ellipse.Offset = new Vector3((float)(panelWidth / 2.0 - panelWidth * 0.75), (float)(0.0 - num), 0f);
-		band.Size = new Vector2((float)panelWidth, (float)(arc.MenuBarHeight + 56.0));
-		backdrop.Width = panelWidth;
-		backdrop.Height = num;
+		if (shows || backdropShows != true || instant)
+		{
+			ElementCompositionPreview.GetElementChildVisual(backdrop).Size = new Vector2((float)panelWidth, (float)num);
+			ellipse.Size = new Vector2((float)(panelWidth * 1.5), (float)(num * 2.0));
+			ellipse.Offset = new Vector3((float)(panelWidth / 2.0 - panelWidth * 0.75), (float)(0.0 - num), 0f);
+			band.Size = new Vector2((float)panelWidth, (float)(arc.MenuBarHeight + 56.0));
+			backdrop.Width = panelWidth;
+			backdrop.Height = num;
+		}
 		backdrop.HorizontalAlignment = HorizontalAlignment.Left;
 		backdrop.VerticalAlignment = VerticalAlignment.Top;
 		if (backdropShows != shows || instant)
@@ -714,9 +734,13 @@ internal sealed class ArcDockView
 				Anim.Stop(backdrop, "Opacity");
 				backdrop.Opacity = (shows ? 1 : 0);
 			}
+			else if (!shows && quick)
+			{
+				Anim.Opacity(backdrop, 0f, 0.38, Easing.EaseInOut(Ui.Compositor));
+			}
 			else
 			{
-				Anim.Opacity(backdrop, shows ? 1 : 0, shows ? 0.32 : 0.26, Easing.EaseInOut(Ui.Compositor));
+				Anim.Opacity(backdrop, shows ? 1 : 0, shows ? 0.32 : 0.3, Easing.EaseInOut(Ui.Compositor));
 			}
 		}
 	}

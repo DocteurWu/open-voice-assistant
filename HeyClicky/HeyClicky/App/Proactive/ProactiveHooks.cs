@@ -32,7 +32,7 @@ public static class ProactiveHooks
 			return Task.FromResult<T>(null);
 		}
 		TaskCompletionSource<T?> done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-		if (!c.Dispatcher.TryEnqueue(() =>
+		if (!c.Dispatcher.TryEnqueue(delegate
 		{
 			try
 			{

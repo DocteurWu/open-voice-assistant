@@ -18,7 +18,7 @@ public sealed record AgentTaskInfo(string TaskId, string? ThreadId, string Title
 		}
 	}
 
-	public string? PendingComputerUseRequest { get; set; }
+	public string? PendingComputerUseRequest { get; init; }
 
-	public bool IsDemo { get; set; }
+	public bool IsDemo { get; init; }
 }

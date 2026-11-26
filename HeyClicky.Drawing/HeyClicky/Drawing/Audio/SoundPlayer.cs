@@ -52,7 +52,7 @@ internal sealed class SoundPlayer : IDisposable
 	{
 		public TimerWaitHandle(nint handle)
 		{
-			SafeWaitHandle = new SafeWaitHandle(handle, ownsHandle: false);
+			base.SafeWaitHandle = new SafeWaitHandle(handle, ownsHandle: false);
 		}
 	}
 
@@ -74,14 +74,18 @@ internal sealed class SoundPlayer : IDisposable
 	{
 		"pen-screen-bed", "pencil-paper-bed", "handwriting-bed", "eraser-bed", "pen-flick", "gel-pop", "badge-pop", "paper-place", "sticky-press", "tape",
 		"photo-drop", "highlighter", "slide", "page-clear", "target-ping", "type-keys", "copy-tick", "button-appear", "build-3d", "tada",
-		"ding", "nope", "stamp", "sparkle", "whoosh", "boing", "paper-unfold", "page-turn", "scissor-snip"
+		"ding", "nope", "stamp", "sparkle", "whoosh", "boing", "paper-unfold", "page-turn", "scissor-snip", "card-deal",
+		"paper-crumple", "bin-drop"
 	};
 
 	private static readonly Dictionary<string, string> FallbackSoundIds = new Dictionary<string, string>(StringComparer.Ordinal)
 	{
 		["paper-unfold"] = "page-clear",
 		["page-turn"] = "slide",
-		["scissor-snip"] = "paper-place"
+		["scissor-snip"] = "paper-place",
+		["card-deal"] = "paper-place",
+		["paper-crumple"] = "page-clear",
+		["bin-drop"] = "photo-drop"
 	};
 
 	private readonly string soundsDirectory;
@@ -158,7 +162,7 @@ internal sealed class SoundPlayer : IDisposable
 
 	public void Prepare()
 	{
-		ThreadPool.QueueUserWorkItem((object? _) =>
+		ThreadPool.QueueUserWorkItem(delegate
 		{
 			LoadClipsIfNeeded();
 			lock (gate)
@@ -274,7 +278,7 @@ internal sealed class SoundPlayer : IDisposable
 			List<float[]> list = new List<float[]>();
 			try
 			{
-				foreach (string item in Directory.GetFiles(soundsDirectory, "*.wav").OrderBy((string p) => p, StringComparer.Ordinal))
+				foreach (string item in Directory.GetFiles(soundsDirectory, "*.wav").OrderBy<string, string>((string p) => p, StringComparer.Ordinal))
 				{
 					string fileNameWithoutExtension = Path.GetFileNameWithoutExtension(item);
 					int num = fileNameWithoutExtension.LastIndexOf('-');

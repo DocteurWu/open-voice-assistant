@@ -45,7 +45,7 @@ public static class ForegroundTracker
 
 	private unsafe static bool IsOwn(HWND window)
 	{
-		uint num = default;
+		uint num = default(uint);
 		PInvoke.GetWindowThreadProcessId(window, &num);
 		return num == (uint)Environment.ProcessId;
 	}
@@ -79,7 +79,7 @@ public static class ForegroundTracker
 			if (!IsOwn(window))
 			{
 				Interlocked.Exchange(ref lastExternalWindow, (nint)window.Value);
-				ExternalWindowCameForward?.Invoke((nint)window.Value);
+				ForegroundTracker.ExternalWindowCameForward?.Invoke((nint)window.Value);
 			}
 		}
 		catch

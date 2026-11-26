@@ -12,11 +12,25 @@ public sealed class GelActionButton : Pressable
 {
 	private readonly GelSurface surface;
 
+	public bool IsEnabledGel
+	{
+		get
+		{
+			return base.Enabled;
+		}
+		set
+		{
+			base.Enabled = value;
+			surface.Enabled = value;
+			base.Children[1].Opacity = (value ? 1.0 : 0.45);
+		}
+	}
+
 	public GelActionButton(string title, string? iconGlyph, GelAppearance appearance, double height, double horizontalPadding, double minWidth = 0.0, double fontSize = 12.0, double iconSize = 10.0, double spacing = 5.0, bool iconTrailing = false)
 	{
 		surface = new GelSurface(appearance, height / 2.0);
-		Height = height;
-		MinWidth = minWidth;
+		base.Height = height;
+		base.MinWidth = minWidth;
 		Color color = DS.Black(0.85);
 		TextBlock ink = Ui.Text(title, fontSize, FontWeights.SemiBold, color);
 		StackPanel stackPanel = new StackPanel
@@ -27,19 +41,19 @@ public sealed class GelActionButton : Pressable
 			VerticalAlignment = VerticalAlignment.Center,
 			Padding = new Thickness(horizontalPadding, 0.0, horizontalPadding, 0.0)
 		};
-		UIElement uIElement = (string.IsNullOrEmpty(iconGlyph) ? null : Ui.Embossed(Icons.Glyph(iconGlyph, iconSize, color), 0.65, 1.0));
+		UIElement uIElement = (string.IsNullOrEmpty(iconGlyph) ? null : Ui.Embossed(Icons.Glyph(iconGlyph, iconSize, color), 0.65, 1.0, 0.8));
 		if ((object)uIElement != null && !iconTrailing)
 		{
 			stackPanel.Children.Add(uIElement);
 		}
-		stackPanel.Children.Add(Ui.Embossed(ink, 0.65, 1.0));
-		if (((object)uIElement != null) & iconTrailing)
+		stackPanel.Children.Add(Ui.Embossed(ink, 0.65, 1.0, 0.8));
+		if ((object)uIElement != null && iconTrailing)
 		{
 			stackPanel.Children.Add(uIElement);
 		}
-		Children.Add(surface);
-		Children.Add(stackPanel);
-		HoverChanged += (bool h) =>
+		base.Children.Add(surface);
+		base.Children.Add(stackPanel);
+		base.HoverChanged += delegate(bool h)
 		{
 			surface.Hovered = h;
 		};

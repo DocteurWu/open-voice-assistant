@@ -2,6 +2,7 @@ using HeyClicky.App.Design;
 using HeyClicky.App.Interop;
 using HeyClicky.App.UI;
 using HeyClicky.App.Wiring;
+using HeyClicky.Contracts;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -49,7 +50,7 @@ public sealed class DocumentAccessSurface : NotchSurface
 				(UIElement)item
 			}
 		});
-		StackPanel lines = CardParts.TwoLines("HeyClicky can't read this document", e.Subtitle);
+		StackPanel lines = CardParts.TwoLines(Strings.App.HeyclickyCantReadThis, e.Subtitle);
 		StackPanel stackPanel = new StackPanel
 		{
 			Orientation = Orientation.Horizontal,
@@ -57,16 +58,16 @@ public sealed class DocumentAccessSurface : NotchSurface
 		};
 		if (e.ShowsDontShowAgain)
 		{
-			GelActionButton gelActionButton = new GelActionButton("Don't show again", null, GelAppearance.SecondaryWhite, 30.0, 14.0).Tip("Never show this reminder again");
-			gelActionButton.Click += () =>
+			GelActionButton gelActionButton = new GelActionButton(Strings.Notch.DontShowAgain, null, GelAppearance.SecondaryWhite, 30.0, 14.0).Tip(Strings.Notch.NeverShowThisReminder);
+			gelActionButton.Click += delegate
 			{
 				FlowHooks.SuppressDocumentAccessNotice?.Invoke();
 				Dismiss();
 			};
 			stackPanel.Children.Add(gelActionButton);
 		}
-		GelActionButton gelActionButton2 = new GelActionButton("Give permission", null, GelAppearance.PrimaryBlue, 30.0, 14.0).Tip("Open this file's Security settings");
-		gelActionButton2.Click += () =>
+		GelActionButton gelActionButton2 = new GelActionButton(Strings.Notch.GivePermission, null, GelAppearance.PrimaryBlue, 30.0, 14.0).Tip(Strings.Notch.OpenThisFilesSecurity);
+		gelActionButton2.Click += delegate
 		{
 			string path = e.Path;
 			if (path == null || !FileSecurityProperties.Show(path))
@@ -92,7 +93,7 @@ public sealed class DocumentAccessSurface : NotchSurface
 		pressable.Children.Add(textBlock3);
 		pressable.WithIconHover(24.0);
 		pressable.Click += Dismiss;
-		pressable.Tip("Dismiss for now");
+		pressable.Tip(Strings.Notch.DismissForNow);
 		view = CardParts.HeadsUpRow(tile, lines, stackPanel, pressable);
 		void Dismiss()
 		{

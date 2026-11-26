@@ -801,7 +801,7 @@ internal sealed class FigureRenderer : IDisposable
 				int num3 = (int)MathF.Round(MathF.Sin(x) * num, MidpointRounding.AwayFromZero);
 				if ((num2 != 0 || num3 != 0) && hashSet.Add((num2, num3)))
 				{
-					list.AddRange(new _003C_003Ez__ReadOnlyArray<float>(new float[4] { num2, num3, num, 0f }));
+					list.AddRange(new global::_003C_003Ez__ReadOnlyArray<float>(new float[4] { num2, num3, num, 0f }));
 				}
 			}
 		}

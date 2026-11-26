@@ -70,7 +70,7 @@ public static class ClickyJobKinds
 			}
 		}
 		string text2 = (title + " " + ((prompt.Length > 200) ? prompt.Substring(0, 200) : prompt)).ToLowerInvariant();
-		(string[], ClickyJobKind)[] array = new (string[], ClickyJobKind)[9]
+		(string[], ClickyJobKind)[] array = new(string[], ClickyJobKind)[9]
 		{
 			(new string[1] { "pdf" }, ClickyJobKind.Pdf),
 			(new string[4] { "spreadsheet", "sheet", "csv", "table" }, ClickyJobKind.Sheet),

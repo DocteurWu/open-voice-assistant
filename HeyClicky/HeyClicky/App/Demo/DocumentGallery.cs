@@ -70,14 +70,14 @@ public static class DocumentGallery
 	private static void AddSpreadsheetScenes(List<Scene> list)
 	{
 		Color sidebarFill = HomeTheme.SidebarFill;
-		list.Add(new Scene("sheet-csv", 900.0, 560.0, () =>
+		list.Add(new Scene("sheet-csv", 900.0, 560.0, delegate
 		{
-			SpreadsheetDocumentView spreadsheetDocumentView = (SpreadsheetDocumentView)DocumentViewers.CreateViewer(SpreadsheetSampleFiles.WriteCsv(Sample("orders.csv")));
-			spreadsheetDocumentView.PreviewReady += (SpreadsheetPreview preview) =>
+			SpreadsheetDocumentView obj = (SpreadsheetDocumentView)DocumentViewers.CreateViewer(SpreadsheetSampleFiles.WriteCsv(Sample("orders.csv")));
+			obj.PreviewReady += delegate(SpreadsheetPreview preview)
 			{
 				preview.GridView.Select(new SpreadsheetCellRange(1, 1, 3, 3));
 			};
-			return spreadsheetDocumentView;
+			return obj;
 		}, sidebarFill));
 		list.Add(new Scene("sheet-semicolon", 700.0, 360.0, () => Preview(SpreadsheetSampleFiles.WriteSemicolonCsv(Sample("städte.csv")), 0, new SpreadsheetCellRange(1, 0, 1, 0)), sidebarFill));
 		list.Add(new Scene("sheet-tsv", 700.0, 360.0, () => Preview(SpreadsheetSampleFiles.WriteTsv(Sample("scores.tsv")), 0, new SpreadsheetCellRange(1, 2, 3, 2)), sidebarFill));
@@ -104,23 +104,23 @@ public static class DocumentGallery
 		File.WriteAllText(blocks, "# Heading one\n## Heading two\n### Heading three\n#### Heading four\n##### Heading five\n###### Heading six\n\nSetext heading\n==============\n\nA paragraph with **bold**, *italic*, ***both***, `inline code`, ~~struck~~ and a [link](https://heyclicky.com).\nLines of one paragraph join into one.\n\n> A quote to lift out: a draft reply.\n>\n> - with a list\n> - and a second item\n>\n> ```\n> let x = 1\n> ```\n\n> **Note** · A callout has no copy button.\n\n```swift\nfunc greet(name: String) -> String {\n    return \"Hello, \\(name)! This line is long enough that it has to wrap inside the code block's plate on a narrow page.\"\n}\n```\n\n1. First\n2. Second\n    - nested bullet\n        - deeper\n3. Third\n\n***\n\nDone.");
 		string tables = Path.Combine(dir, "tables.md");
 		File.WriteAllText(tables, "# Tables\n\nBefore the table.\n\n| Customer | Plan | Revenue | Next step |\n| --- | --- | --- | --- |\n| North Star Studio | Professional annual | $12,450.00 | Contact the billing owner to update their payment details. |\n| Other studio | Enterprise | $145,000.00 | Review the cancellation request with the team. |\n\nAfter the table.\n\n| Option | Price | Verdict |\n|:--|--:|:-:|\n| ✓ Breville Bambino | $299 | **best** |\n| Gaggia Classic | $449 | `good` |\n\n| a | b | c | d | e | f |\n|---|---|---|---|---|---|\n| one | two | three | four | five | six |");
-		list.Add(new Scene("md-report", 520.0, 900.0, () => OnSidebar(new MarkdownViewerContent(report)), MarkdownViewerPalette.PageBackground, 3.5));
-		list.Add(new Scene("md-blocks", 520.0, 1100.0, () => OnSidebar(new MarkdownViewerContent(blocks)), MarkdownViewerPalette.PageBackground, 3.5));
-		list.Add(new Scene("md-tables", 520.0, 760.0, () =>
+		list.Add(new Scene("md-report", 520.0, 900.0, () => OnSidebar(new MarkdownViewerContent(report)), MarkdownViewerPalette.Dark.PageBackground, 3.5));
+		list.Add(new Scene("md-blocks", 520.0, 1100.0, () => OnSidebar(new MarkdownViewerContent(blocks)), MarkdownViewerPalette.Dark.PageBackground, 3.5));
+		list.Add(new Scene("md-tables", 520.0, 760.0, delegate
 		{
 			MarkdownViewerContent content = new MarkdownViewerContent(tables);
-			Once.After(2.5, () =>
+			Once.After(2.5, delegate
 			{
 				content.TextView.SelectAllText();
 				string text = content.TextView.SelectedPlainText();
 				Log.Info("markdown", $"gallery copy check: tables={text.Contains("$145,000.00") && text.Contains("Customer\tPlan")} before={text.Contains("Before the table.")} after={text.Contains("After the table.")} placeholder={text.Contains('￼')}");
 			}, DispatcherQueue.GetForCurrentThread());
 			return OnSidebar(content);
-		}, MarkdownViewerPalette.PageBackground, 3.5));
+		}, MarkdownViewerPalette.Dark.PageBackground, 3.5));
 		string remote = Path.Combine(dir, "remote.md");
 		File.WriteAllText(remote, "# A picture from the web\n\n![](https://upload.wikimedia.org/wikipedia/commons/4/47/PNG_transparency_demonstration_1.png)\n\nAfter the picture.\n");
-		list.Add(new Scene("md-remote", 520.0, 700.0, () => OnSidebar(new MarkdownViewerContent(remote)), MarkdownViewerPalette.PageBackground, 6.0));
-		list.Add(new Scene("md-wide", 980.0, 900.0, () => OnSidebar(new MarkdownViewerContent(report)), MarkdownViewerPalette.PageBackground, 3.5));
+		list.Add(new Scene("md-remote", 520.0, 700.0, () => OnSidebar(new MarkdownViewerContent(remote)), MarkdownViewerPalette.Dark.PageBackground, 6.0));
+		list.Add(new Scene("md-wide", 980.0, 900.0, () => OnSidebar(new MarkdownViewerContent(report)), MarkdownViewerPalette.Dark.PageBackground, 3.5));
 		list.Add(new Scene("md-inline", 520.0, 1000.0, () => OnSidebar(new ScrollViewer
 		{
 			Content = new MarkdownViewerInlineDocument("# Heading one\n## Heading two\n### Heading three\n#### Heading four\n##### Heading five\n###### Heading six\n\nSetext heading\n==============\n\nA paragraph with **bold**, *italic*, ***both***, `inline code`, ~~struck~~ and a [link](https://heyclicky.com).\nLines of one paragraph join into one.\n\n> A quote to lift out: a draft reply.\n>\n> - with a list\n> - and a second item\n>\n> ```\n> let x = 1\n> ```\n\n> **Note** · A callout has no copy button.\n\n```swift\nfunc greet(name: String) -> String {\n    return \"Hello, \\(name)! This line is long enough that it has to wrap inside the code block's plate on a narrow page.\"\n}\n```\n\n1. First\n2. Second\n    - nested bullet\n        - deeper\n3. Third\n\n***\n\nDone.", dir)
@@ -144,7 +144,7 @@ public static class DocumentGallery
 		foreach (Scene item in Scenes())
 		{
 			Scene s = item;
-			add("documents-" + s.Name, () =>
+			add("documents-" + s.Name, delegate
 			{
 				host.HideAuxWindows();
 				window?.HideWindow();
@@ -161,7 +161,7 @@ public static class DocumentGallery
 				window.ShowCentered();
 			}, s.Seconds, () => window?.Panel);
 		}
-		add("documents-end", () =>
+		add("documents-end", delegate
 		{
 			window?.HideWindow();
 		}, 0.3, () => (UIElement?)null);
@@ -298,9 +298,9 @@ public static class DocumentGallery
 
 	private static void AddInkEdgeScenes(List<Scene> list)
 	{
-		AddInkScene(list, "ink-edge-rest", 1500.0, 330.0, () =>
+		AddInkScene(list, "ink-edge-rest", 1500.0, 330.0, delegate
 		{
-			StackPanel stackPanel = new StackPanel
+			StackPanel obj = new StackPanel
 			{
 				Orientation = Orientation.Horizontal,
 				Spacing = 24.0,
@@ -309,16 +309,16 @@ public static class DocumentGallery
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Espresso pick\n\n## In short\n> Bambino Plus; budget $120 more for a grinder {big=\"$399\" note=\"best milk under $500\"}\n- Auto milk frothing that actually works\n- Heats up in 3 seconds\n::sticky[It needs a grinder: no beans pre-ground]{color=pink}\n::photo[Breville Bambino Plus]{query=\"Breville Bambino Plus espresso machine\"}\n\n## Compare\n| Machine | Price | Milk |\n|---|---|---|\n| **Bambino Plus** | $399 | auto |\n| Gaggia Classic Pro | $449 | manual |\n- De'Longhi Dedica {out}\n  steam wand too weak in 3 reviews\n:::chart[Reviewer scores]{unit=/10}\nBambino Plus: 9.1 {pick}\nGaggia Classic Pro: 8.4\n:::\n\n## Next\n::ask[Find a grinder to match]{say=\"Find the best grinder under $150 to pair with the Bambino Plus\"}\n::question[Mostly milk drinks?]{yes=\"Mostly lattes, keep the Bambino\" no=\"Mostly espresso, reconsider the Gaggia\"}\n::link[Wirecutter: espresso machines]{url=https://www.nytimes.com/wirecutter/reviews/best-espresso-machine/}");
 			ClickyInkLiveNote clickyInkLiveNote2 = ClickyInkSamples.LiveNote("# Short clip editor\n## In short\n> Start with CapCut. {big=\"CapCut\"}\n- Auto captions speed up short edits.\n::question[What is the clip for?]{yes=\"Vertical social\" no=\"A polished Mac edit\" yes_label=\"Social\" no_label=\"Polished\"}");
 			double clock = clickyInkLiveNote.FinishedClock * 0.45;
-			stackPanel.Children.Add(EdgeLabelled("writing (job running)", new ClickyEdgeStackInkCard(EdgeThing("job-a", ClickyInkCardSubject.SubjectKind.Job, ClickyInkCardSubject.SubjectPhase.Working), ClickyInkSamples.HomeInkNote(clickyInkLiveNote, clock), ClickyEdgeStackInkPresentation.AtRest, "reading rtings.com")));
-			stackPanel.Children.Add(EdgeLabelled("needs you (a question)", new ClickyEdgeStackInkCard(EdgeThing("job-b", ClickyInkCardSubject.SubjectKind.Job, ClickyInkCardSubject.SubjectPhase.Done), ClickyInkSamples.HomeInkNote(clickyInkLiveNote2, clickyInkLiveNote2.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.AtRest)));
+			obj.Children.Add(EdgeLabelled("writing (job running)", new ClickyEdgeStackInkCard(EdgeThing("job-a", SubjectKind.Job, SubjectPhase.Working), ClickyInkSamples.HomeInkNote(clickyInkLiveNote, clock), ClickyEdgeStackInkPresentation.AtRest, "reading rtings.com")));
+			obj.Children.Add(EdgeLabelled("needs you (a question)", new ClickyEdgeStackInkCard(EdgeThing("job-b", SubjectKind.Job, SubjectPhase.Done), ClickyInkSamples.HomeInkNote(clickyInkLiveNote2, clickyInkLiveNote2.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.AtRest)));
 			ClickyInkLiveNote clickyInkLiveNote3 = ClickyInkSamples.LiveNote(ClickyInkSamples.DeskPickVersions);
-			stackPanel.Children.Add(EdgeLabelled("ready (kept, sky)", new ClickyEdgeStackInkCard(EdgeThing("kept-c", ClickyInkCardSubject.SubjectKind.Kept, ClickyInkCardSubject.SubjectPhase.Done, ClickyThingStatus.Ready, ClickyPaperStock.Sky), ClickyInkSamples.HomeInkNote(clickyInkLiveNote3, clickyInkLiveNote3.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.AtRest)));
-			stackPanel.Children.Add(EdgeLabelled("done (kept, mint): no tape", new ClickyEdgeStackInkCard(EdgeThing("kept-d", ClickyInkCardSubject.SubjectKind.Kept, ClickyInkCardSubject.SubjectPhase.Done, ClickyThingStatus.Done, ClickyPaperStock.Mint), ClickyInkSamples.HomeInkNote(clickyInkLiveNote3, clickyInkLiveNote3.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.AtRest)));
-			return stackPanel;
+			obj.Children.Add(EdgeLabelled("ready (kept, sky)", new ClickyEdgeStackInkCard(EdgeThing("kept-c", SubjectKind.Kept, SubjectPhase.Done, ClickyThingStatus.Ready, ClickyPaperStock.Sky), ClickyInkSamples.HomeInkNote(clickyInkLiveNote3, clickyInkLiveNote3.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.AtRest)));
+			obj.Children.Add(EdgeLabelled("done (kept, mint): no tape", new ClickyEdgeStackInkCard(EdgeThing("kept-d", SubjectKind.Kept, SubjectPhase.Done, ClickyThingStatus.Done, ClickyPaperStock.Mint), ClickyInkSamples.HomeInkNote(clickyInkLiveNote3, clickyInkLiveNote3.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.AtRest)));
+			return obj;
 		});
-		AddInkScene(list, "ink-edge-fanned", 1150.0, 330.0, () =>
+		AddInkScene(list, "ink-edge-fanned", 1150.0, 330.0, delegate
 		{
-			StackPanel stackPanel = new StackPanel
+			StackPanel obj = new StackPanel
 			{
 				Orientation = Orientation.Horizontal,
 				Spacing = 24.0,
@@ -327,14 +327,14 @@ public static class DocumentGallery
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Espresso pick\n\n## In short\n> Bambino Plus; budget $120 more for a grinder {big=\"$399\" note=\"best milk under $500\"}\n- Auto milk frothing that actually works\n- Heats up in 3 seconds\n::sticky[It needs a grinder: no beans pre-ground]{color=pink}\n::photo[Breville Bambino Plus]{query=\"Breville Bambino Plus espresso machine\"}\n\n## Compare\n| Machine | Price | Milk |\n|---|---|---|\n| **Bambino Plus** | $399 | auto |\n| Gaggia Classic Pro | $449 | manual |\n- De'Longhi Dedica {out}\n  steam wand too weak in 3 reviews\n:::chart[Reviewer scores]{unit=/10}\nBambino Plus: 9.1 {pick}\nGaggia Classic Pro: 8.4\n:::\n\n## Next\n::ask[Find a grinder to match]{say=\"Find the best grinder under $150 to pair with the Bambino Plus\"}\n::question[Mostly milk drinks?]{yes=\"Mostly lattes, keep the Bambino\" no=\"Mostly espresso, reconsider the Gaggia\"}\n::link[Wirecutter: espresso machines]{url=https://www.nytimes.com/wirecutter/reviews/best-espresso-machine/}");
 			ClickyInkLiveNote clickyInkLiveNote2 = ClickyInkSamples.LiveNote(ClickyInkSamples.DeskPickVersions);
 			ClickyHomeInkNote clickyHomeInkNote = ClickyInkSamples.HomeInkNote(clickyInkLiveNote2, clickyInkLiveNote2.FinishedClock + 5.0);
-			stackPanel.Children.Add(EdgeLabelled("front, writing", new ClickyEdgeStackInkCard(EdgeThing("job-a", ClickyInkCardSubject.SubjectKind.Job, ClickyInkCardSubject.SubjectPhase.Working), ClickyInkSamples.HomeInkNote(clickyInkLiveNote, clickyInkLiveNote.FinishedClock * 0.3), ClickyEdgeStackInkPresentation.InFan(isFront: true), "comparing milk frothers")));
-			stackPanel.Children.Add(EdgeLabelled("behind: changed since you looked (looked at clock 20)", new ClickyEdgeStackInkCard(EdgeThing("job-e", ClickyInkCardSubject.SubjectKind.Job, ClickyInkCardSubject.SubjectPhase.Done, ClickyThingStatus.Ready), clickyHomeInkNote, ClickyEdgeStackInkPresentation.InFan(isFront: false), null, clickyHomeInkNote.StartedAt.AddSeconds(20.0))));
-			stackPanel.Children.Add(EdgeLabelled("behind: kept, periwinkle", new ClickyEdgeStackInkCard(EdgeThing("kept-f", ClickyInkCardSubject.SubjectKind.Kept, ClickyInkCardSubject.SubjectPhase.Done, ClickyThingStatus.Done, ClickyPaperStock.Periwinkle), ClickyInkSamples.HomeInkNote(clickyInkLiveNote2, clickyInkLiveNote2.FinishedClock + 60.0), ClickyEdgeStackInkPresentation.InFan(isFront: false))));
-			return stackPanel;
+			obj.Children.Add(EdgeLabelled("front, writing", new ClickyEdgeStackInkCard(EdgeThing("job-a", SubjectKind.Job, SubjectPhase.Working), ClickyInkSamples.HomeInkNote(clickyInkLiveNote, clickyInkLiveNote.FinishedClock * 0.3), ClickyEdgeStackInkPresentation.InFan(isFront: true), "comparing milk frothers")));
+			obj.Children.Add(EdgeLabelled("behind: changed since you looked (looked at clock 20)", new ClickyEdgeStackInkCard(EdgeThing("job-e", SubjectKind.Job, SubjectPhase.Done, ClickyThingStatus.Ready), clickyHomeInkNote, ClickyEdgeStackInkPresentation.InFan(isFront: false), null, clickyHomeInkNote.StartedAt.AddSeconds(20.0))));
+			obj.Children.Add(EdgeLabelled("behind: kept, periwinkle", new ClickyEdgeStackInkCard(EdgeThing("kept-f", SubjectKind.Kept, SubjectPhase.Done, ClickyThingStatus.Done, ClickyPaperStock.Periwinkle), ClickyInkSamples.HomeInkNote(clickyInkLiveNote2, clickyInkLiveNote2.FinishedClock + 60.0), ClickyEdgeStackInkPresentation.InFan(isFront: false))));
+			return obj;
 		});
-		AddInkScene(list, "ink-edge-pulled", 1060.0, 800.0, () =>
+		AddInkScene(list, "ink-edge-pulled", 1060.0, 800.0, delegate
 		{
-			StackPanel stackPanel = new StackPanel
+			StackPanel obj = new StackPanel
 			{
 				Orientation = Orientation.Horizontal,
 				Spacing = 60.0,
@@ -342,11 +342,11 @@ public static class DocumentGallery
 			};
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Short clip editor\n## In short\n> Start with CapCut. {big=\"CapCut\"}\n- Auto captions speed up short edits.\n::question[What is the clip for?]{yes=\"Vertical social\" no=\"A polished Mac edit\" yes_label=\"Social\" no_label=\"Polished\"}");
 			ClickyInkLiveNote clickyInkLiveNote2 = ClickyInkSamples.LiveNote("# Clean up Downloads\n## In short\n> Nine old installers take 3.1 GB. {big=\"3.1 GB\"}\n:::review[Move these to the Trash?]{go=\"Move these to the Trash\" skip=\"Keep them\"}\n- [x] Figma-124.dmg — an old installer\n- [ ] Zoom.pkg — installed in 2023\n- [x] Xcode_15.xip — replaced by Xcode 16\n:::\n## Kept\n- Your photo exports");
-			stackPanel.Children.Add(EdgeLabelled("pulled: a question", new ClickyEdgeStackInkCard(EdgeThing("job-b", ClickyInkCardSubject.SubjectKind.Job, ClickyInkCardSubject.SubjectPhase.Done), ClickyInkSamples.HomeInkNote(clickyInkLiveNote, clickyInkLiveNote.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.PulledOut)));
-			stackPanel.Children.Add(EdgeLabelled("pulled: a review (kept, butter)", new ClickyEdgeStackInkCard(EdgeThing("kept-g", ClickyInkCardSubject.SubjectKind.Kept, ClickyInkCardSubject.SubjectPhase.Done, ClickyThingStatus.Done, ClickyPaperStock.Butter), ClickyInkSamples.HomeInkNote(clickyInkLiveNote2, clickyInkLiveNote2.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.PulledOut)));
-			return stackPanel;
+			obj.Children.Add(EdgeLabelled("pulled: a question", new ClickyEdgeStackInkCard(EdgeThing("job-b", SubjectKind.Job, SubjectPhase.Done), ClickyInkSamples.HomeInkNote(clickyInkLiveNote, clickyInkLiveNote.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.PulledOut)));
+			obj.Children.Add(EdgeLabelled("pulled: a review (kept, butter)", new ClickyEdgeStackInkCard(EdgeThing("kept-g", SubjectKind.Kept, SubjectPhase.Done, ClickyThingStatus.Done, ClickyPaperStock.Butter), ClickyInkSamples.HomeInkNote(clickyInkLiveNote2, clickyInkLiveNote2.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.PulledOut)));
+			return obj;
 		});
-		AddInkScene(list, "ink-edge-screen", 560.0, 380.0, () =>
+		AddInkScene(list, "ink-edge-screen", 560.0, 380.0, delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Espresso pick\n\n## In short\n> Bambino Plus; budget $120 more for a grinder {big=\"$399\" note=\"best milk under $500\"}\n- Auto milk frothing that actually works\n- Heats up in 3 seconds\n::sticky[It needs a grinder: no beans pre-ground]{color=pink}\n::photo[Breville Bambino Plus]{query=\"Breville Bambino Plus espresso machine\"}\n\n## Compare\n| Machine | Price | Milk |\n|---|---|---|\n| **Bambino Plus** | $399 | auto |\n| Gaggia Classic Pro | $449 | manual |\n- De'Longhi Dedica {out}\n  steam wand too weak in 3 reviews\n:::chart[Reviewer scores]{unit=/10}\nBambino Plus: 9.1 {pick}\nGaggia Classic Pro: 8.4\n:::\n\n## Next\n::ask[Find a grinder to match]{say=\"Find the best grinder under $150 to pair with the Bambino Plus\"}\n::question[Mostly milk drinks?]{yes=\"Mostly lattes, keep the Bambino\" no=\"Mostly espresso, reconsider the Gaggia\"}\n::link[Wirecutter: espresso machines]{url=https://www.nytimes.com/wirecutter/reviews/best-espresso-machine/}");
 			return new Grid
@@ -357,13 +357,13 @@ public static class DocumentGallery
 				Children = 
 				{
 					(UIElement)new ClickyEdgeStackInkScreenPaper(ClickyHomeSpreadPaper.Of(ClickyPaperStock.Sky)),
-					(UIElement)new ClickyEdgeStackInkCard(EdgeThing("kept-c", ClickyInkCardSubject.SubjectKind.Kept, ClickyInkCardSubject.SubjectPhase.Done, ClickyThingStatus.Ready, ClickyPaperStock.Sky), ClickyInkSamples.HomeInkNote(clickyInkLiveNote, clickyInkLiveNote.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.InFan(isFront: true), null, null, null, null, null, null, 640.0, fillsScreen: true)
+					(UIElement)new ClickyEdgeStackInkCard(EdgeThing("kept-c", SubjectKind.Kept, SubjectPhase.Done, ClickyThingStatus.Ready, ClickyPaperStock.Sky), ClickyInkSamples.HomeInkNote(clickyInkLiveNote, clickyInkLiveNote.FinishedClock + 20.0), ClickyEdgeStackInkPresentation.InFan(isFront: true), null, null, null, null, null, null, 640.0, fillsScreen: true)
 				}
 			};
 		});
-		AddInkScene(list, "ink-edge-face", 860.0, 320.0, () =>
+		AddInkScene(list, "ink-edge-face", 860.0, 320.0, delegate
 		{
-			StackPanel stackPanel = new StackPanel
+			StackPanel obj = new StackPanel
 			{
 				Orientation = Orientation.Horizontal,
 				Spacing = 40.0,
@@ -371,11 +371,11 @@ public static class DocumentGallery
 			};
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Espresso pick\n\n## In short\n> Bambino Plus; budget $120 more for a grinder {big=\"$399\" note=\"best milk under $500\"}\n- Auto milk frothing that actually works\n- Heats up in 3 seconds\n::sticky[It needs a grinder: no beans pre-ground]{color=pink}\n::photo[Breville Bambino Plus]{query=\"Breville Bambino Plus espresso machine\"}\n\n## Compare\n| Machine | Price | Milk |\n|---|---|---|\n| **Bambino Plus** | $399 | auto |\n| Gaggia Classic Pro | $449 | manual |\n- De'Longhi Dedica {out}\n  steam wand too weak in 3 reviews\n:::chart[Reviewer scores]{unit=/10}\nBambino Plus: 9.1 {pick}\nGaggia Classic Pro: 8.4\n:::\n\n## Next\n::ask[Find a grinder to match]{say=\"Find the best grinder under $150 to pair with the Bambino Plus\"}\n::question[Mostly milk drinks?]{yes=\"Mostly lattes, keep the Bambino\" no=\"Mostly espresso, reconsider the Gaggia\"}\n::link[Wirecutter: espresso machines]{url=https://www.nytimes.com/wirecutter/reviews/best-espresso-machine/}");
 			ClickyInkLiveNote clickyInkLiveNote2 = ClickyInkSamples.LiveNote("# Espresso pick\n\n## In short\n> Checking which machine under $500 makes the best milk\n- [x] Find the machines people recommend\n- [ ] Compare prices and milk {now}\n- [ ] Pick one and the catch\n\n## Compare\n| Machine | Price | Milk |\n|---|---|---|\n| Bambino Plus | $399 | auto |");
-			stackPanel.Children.Add(EdgeLabelled("face: finished", new ClickyInkFaceView(clickyInkLiveNote, clickyInkLiveNote.FinishedClock + 5.0, null, isWorking: false)));
-			stackPanel.Children.Add(EdgeLabelled("face: working, sky", new ClickyInkFaceView(clickyInkLiveNote2, clickyInkLiveNote2.FinishedClock + 5.0, new _003C_003Ez__ReadOnlySingleElementList<ClickyInkActivity>(new ClickyInkActivity(0.0, "search", "searching “best espresso under $500”")), isWorking: true, ClickyHomeSpreadPaper.Of(ClickyPaperStock.Sky))));
-			return stackPanel;
+			obj.Children.Add(EdgeLabelled("face: finished", new ClickyInkFaceView(clickyInkLiveNote, clickyInkLiveNote.FinishedClock + 5.0, null, isWorking: false)));
+			obj.Children.Add(EdgeLabelled("face: working, sky", new ClickyInkFaceView(clickyInkLiveNote2, clickyInkLiveNote2.FinishedClock + 5.0, new global::_003C_003Ez__ReadOnlySingleElementList<ClickyInkActivity>(new ClickyInkActivity(0.0, "search", "searching “best espresso under $500”")), isWorking: true, ClickyHomeSpreadPaper.Of(ClickyPaperStock.Sky))));
+			return obj;
 		});
-		AddInkScene(list, "ink-edge-edition", 960.0, 1100.0, () =>
+		AddInkScene(list, "ink-edge-edition", 960.0, 1100.0, delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Pocketlog daily\n\n## Today\n::run{n=12 at=\"Sat Oct 10 · 7:00\" next=\"Sun 7:00\" note=\"App Store, Play Console, Stripe\"}\n> Crashes jumped on Android 2.14; signups held. {big=\"98.1%\" note=\"crash-free, down\"}\n:::tiles\n::spark[Signups]{values=\"118, 121, 133, 129, 142, 138\"}\n::figure[Revenue]{value=\"$1,319\" delta=\"+3%\"}\n::status[Crash-free]{state=bad note=\"98.1%: 2.14 crashes at login\"}\n::countdown[2.15 review]{to=\"2026-10-12 09:00\"}\n:::\n::sticky[Pause the 2.14 rollout: 212 crashes, all at login]{color=pink}\n\n## Your move\n::question[Pause the 2.14 rollout?]{yes=\"Pause the Android 2.14 rollout in the Play Console\" no=\"Keep it going and watch it\" yes_label=\"Pause it\" no_label=\"Keep going\" since=\"Oct 10\"}\n\n## Worth a look\n- Android 2.14 crashes at login on Pixel 8 {new}\n  212 crashes, 97% on 2.14\n- Onboarding step 3 drop-off is down to 38%\n\n## Funnel\n:::pipeline[Yesterday]\nVisited: 4,050\nSigned up: 138\nStarted trial: 64\nPaid: 11\n:::");
 			return new Grid
@@ -384,16 +384,16 @@ public static class DocumentGallery
 				Children = { (UIElement)new ClickyInkEditionView(clickyInkLiveNote, clickyInkLiveNote.FinishedClock + 5.0, 12, "Tuesday, October 21") }
 			};
 		});
-		AddInkScene(list, "ink-edge-desk", 1440.0, 1100.0, () =>
+		AddInkScene(list, "ink-edge-desk", 1440.0, 1100.0, delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Espresso pick\n\n## In short\n> Bambino Plus; budget $120 more for a grinder {big=\"$399\" note=\"best milk under $500\"}\n- Auto milk frothing that actually works\n- Heats up in 3 seconds\n::sticky[It needs a grinder: no beans pre-ground]{color=pink}\n::photo[Breville Bambino Plus]{query=\"Breville Bambino Plus espresso machine\"}\n\n## Compare\n| Machine | Price | Milk |\n|---|---|---|\n| **Bambino Plus** | $399 | auto |\n| Gaggia Classic Pro | $449 | manual |\n- De'Longhi Dedica {out}\n  steam wand too weak in 3 reviews\n:::chart[Reviewer scores]{unit=/10}\nBambino Plus: 9.1 {pick}\nGaggia Classic Pro: 8.4\n:::\n\n## Next\n::ask[Find a grinder to match]{say=\"Find the best grinder under $150 to pair with the Bambino Plus\"}\n::question[Mostly milk drinks?]{yes=\"Mostly lattes, keep the Bambino\" no=\"Mostly espresso, reconsider the Gaggia\"}\n::link[Wirecutter: espresso machines]{url=https://www.nytimes.com/wirecutter/reviews/best-espresso-machine/}");
 			return new ClickyInkDeskView(clickyInkLiveNote, clickyInkLiveNote.FinishedClock + 5.0);
 		});
 	}
 
-	private static ClickyInkCardSubject EdgeThing(string id, ClickyInkCardSubject.SubjectKind kind, ClickyInkCardSubject.SubjectPhase phase, ClickyThingStatus status = ClickyThingStatus.Done, ClickyPaperStock stock = ClickyPaperStock.Cream)
+	private static ClickyInkCardSubject EdgeThing(string id, SubjectKind kind, SubjectPhase phase, ClickyThingStatus status = ClickyThingStatus.Done, ClickyPaperStock stock = ClickyPaperStock.Cream)
 	{
-		return new ClickyInkCardSubject(id, kind, phase == ClickyInkCardSubject.SubjectPhase.Working, phase, status, stock);
+		return new ClickyInkCardSubject(id, kind, phase == SubjectPhase.Working, phase, status, stock);
 	}
 
 	private static FrameworkElement EdgeLabelled(string label, FrameworkElement content)
@@ -450,7 +450,7 @@ public static class DocumentGallery
 
 	private static void AddInkFrontPageScenes(List<Scene> list)
 	{
-		AddInkScene(list, "ink-dashform-board", 960.0, 640.0, () =>
+		AddInkScene(list, "ink-dashform-board", 960.0, 640.0, delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = Runs();
 			FrameworkElement view = ClickyInkDashboardView.Make(clickyInkLiveNote, clickyInkLiveNote.FinishedClock + 30.0);
@@ -460,7 +460,7 @@ public static class DocumentGallery
 				Children = { (UIElement)Captioned(view, "dashboard, run 13 at rest (two columns, 864 wide)") }
 			};
 		});
-		AddInkScene(list, "ink-dashform-run", 960.0, 600.0, () =>
+		AddInkScene(list, "ink-dashform-run", 960.0, 600.0, delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Pocketlog daily\n\n## Today\n::run{n=12 at=\"Sat Oct 10 · 7:00\" next=\"Sun 7:00\" note=\"App Store, Play Console, Stripe\"}\n> Crashes jumped on Android 2.14; signups held. {big=\"98.1%\" note=\"crash-free, down\"}\n:::tiles\n::spark[Signups]{values=\"118, 121, 133, 129, 142, 138\"}\n::figure[Revenue]{value=\"$1,319\" delta=\"+3%\"}\n::status[Crash-free]{state=bad note=\"98.1%: 2.14 crashes at login\"}\n::countdown[2.15 review]{to=\"2026-10-12 09:00\"}\n:::\n::sticky[Pause the 2.14 rollout: 212 crashes, all at login]{color=pink}\n\n## Your move\n::question[Pause the 2.14 rollout?]{yes=\"Pause the Android 2.14 rollout in the Play Console\" no=\"Keep it going and watch it\" yes_label=\"Pause it\" no_label=\"Keep going\" since=\"Oct 10\"}\n\n## Worth a look\n- Android 2.14 crashes at login on Pixel 8 {new}\n  212 crashes, 97% on 2.14\n- Onboarding step 3 drop-off is down to 38%\n\n## Funnel\n:::pipeline[Yesterday]\nVisited: 4,050\nSigned up: 138\nStarted trial: 64\nPaid: 11\n:::");
 			double clock = clickyInkLiveNote.FinishedClock + 30.0;
@@ -473,43 +473,43 @@ public static class DocumentGallery
 				Children = { (UIElement)Captioned(view, "dashboard, run 12 on sky paper (your move on the right)") }
 			};
 		});
-		AddInkScene(list, "ink-dashform-narrow", 1160.0, 960.0, () =>
+		AddInkScene(list, "ink-dashform-narrow", 1160.0, 960.0, delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = Runs();
-			StackPanel stackPanel = new StackPanel
+			StackPanel obj = new StackPanel
 			{
 				Orientation = Orientation.Horizontal,
 				Spacing = 40.0,
 				Margin = new Thickness(40.0, 30.0, 24.0, 24.0)
 			};
-			UIElementCollection children = stackPanel.Children;
+			UIElementCollection children = obj.Children;
 			double clock = clickyInkLiveNote.FinishedClock + 30.0;
 			double? width = 520.0;
 			children.Add(Captioned(ClickyInkDashboardView.Make(clickyInkLiveNote, clock, null, null, width), "one column (520 wide)"));
 			ClickyInkLiveNote clickyInkLiveNote2 = ClickyInkSamples.LiveNote("# Espresso pick\n\n## In short\n> Bambino Plus; budget $120 more for a grinder {big=\"$399\" note=\"best milk under $500\"}\n- Auto milk frothing that actually works\n- Heats up in 3 seconds\n::sticky[It needs a grinder: no beans pre-ground]{color=pink}\n::photo[Breville Bambino Plus]{query=\"Breville Bambino Plus espresso machine\"}\n\n## Compare\n| Machine | Price | Milk |\n|---|---|---|\n| **Bambino Plus** | $399 | auto |\n| Gaggia Classic Pro | $449 | manual |\n- De'Longhi Dedica {out}\n  steam wand too weak in 3 reviews\n:::chart[Reviewer scores]{unit=/10}\nBambino Plus: 9.1 {pick}\nGaggia Classic Pro: 8.4\n:::\n\n## Next\n::ask[Find a grinder to match]{say=\"Find the best grinder under $150 to pair with the Bambino Plus\"}\n::question[Mostly milk drinks?]{yes=\"Mostly lattes, keep the Bambino\" no=\"Mostly espresso, reconsider the Gaggia\"}\n::link[Wirecutter: espresso machines]{url=https://www.nytimes.com/wirecutter/reviews/best-espresso-machine/}");
-			UIElementCollection children2 = stackPanel.Children;
+			UIElementCollection children2 = obj.Children;
 			double clock2 = clickyInkLiveNote2.FinishedClock + 30.0;
 			width = 520.0;
 			ClickyInkDashboardView.Job job = new ClickyInkDashboardView.Job("Made by Clicky · espresso", ClickyThingStatus.Ready);
 			children2.Add(Captioned(ClickyInkDashboardView.Make(clickyInkLiveNote2, clock2, null, null, width, null, null, job), "a job's board"));
-			return stackPanel;
+			return obj;
 		});
-		AddInkScene(list, "ink-dashform-face", 1180.0, 300.0, () =>
+		AddInkScene(list, "ink-dashform-face", 1180.0, 300.0, delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = Runs();
-			StackPanel stackPanel = new StackPanel
+			StackPanel obj = new StackPanel
 			{
 				Orientation = Orientation.Horizontal,
 				Spacing = 34.0,
 				Margin = new Thickness(36.0, 40.0, 24.0, 24.0)
 			};
 			ClickyInkLiveNote clickyInkLiveNote2 = ClickyInkSamples.LiveNote("# Pocketlog daily\n\n## Today\n::run{n=12 at=\"Sat Oct 10 · 7:00\" next=\"Sun 7:00\" note=\"App Store, Play Console, Stripe\"}\n> Crashes jumped on Android 2.14; signups held. {big=\"98.1%\" note=\"crash-free, down\"}\n:::tiles\n::spark[Signups]{values=\"118, 121, 133, 129, 142, 138\"}\n::figure[Revenue]{value=\"$1,319\" delta=\"+3%\"}\n::status[Crash-free]{state=bad note=\"98.1%: 2.14 crashes at login\"}\n::countdown[2.15 review]{to=\"2026-10-12 09:00\"}\n:::\n::sticky[Pause the 2.14 rollout: 212 crashes, all at login]{color=pink}\n\n## Your move\n::question[Pause the 2.14 rollout?]{yes=\"Pause the Android 2.14 rollout in the Play Console\" no=\"Keep it going and watch it\" yes_label=\"Pause it\" no_label=\"Keep going\" since=\"Oct 10\"}\n\n## Worth a look\n- Android 2.14 crashes at login on Pixel 8 {new}\n  212 crashes, 97% on 2.14\n- Onboarding step 3 drop-off is down to 38%\n\n## Funnel\n:::pipeline[Yesterday]\nVisited: 4,050\nSigned up: 138\nStarted trial: 64\nPaid: 11\n:::");
-			stackPanel.Children.Add(Captioned(ClickyInkDashboardFaceView.Make(clickyInkLiveNote2, clickyInkLiveNote2.FinishedClock + 30.0), "face, run 12"));
-			stackPanel.Children.Add(Captioned(ClickyInkDashboardFaceView.Make(clickyInkLiveNote, 41.2), "face, run 13 landing (clock 41.2)"));
-			stackPanel.Children.Add(Captioned(ClickyInkDashboardFaceView.Make(clickyInkLiveNote, clickyInkLiveNote.FinishedClock + 30.0, ClickyHomeSpreadPaper.Of(ClickyPaperStock.Mint)), "face, run 13 at rest, mint"));
-			return stackPanel;
+			obj.Children.Add(Captioned(ClickyInkDashboardFaceView.Make(clickyInkLiveNote2, clickyInkLiveNote2.FinishedClock + 30.0), "face, run 12"));
+			obj.Children.Add(Captioned(ClickyInkDashboardFaceView.Make(clickyInkLiveNote, 41.2), "face, run 13 landing (clock 41.2)"));
+			obj.Children.Add(Captioned(ClickyInkDashboardFaceView.Make(clickyInkLiveNote, clickyInkLiveNote.FinishedClock + 30.0, ClickyHomeSpreadPaper.Of(ClickyPaperStock.Mint)), "face, run 13 at rest, mint"));
+			return obj;
 		});
-		(ClickyInkFrontPageVariant, string)[] array = new (ClickyInkFrontPageVariant, string)[2]
+		(ClickyInkFrontPageVariant, string)[] array = new(ClickyInkFrontPageVariant, string)[2]
 		{
 			(ClickyInkFrontPageVariant.Broadsheet, "broadsheet"),
 			(ClickyInkFrontPageVariant.MissionControl, "mission")
@@ -520,7 +520,7 @@ public static class DocumentGallery
 			ClickyInkFrontPageVariant item = tuple.Item1;
 			string name = tuple.Item2;
 			ClickyInkFrontPageVariant v = item;
-			AddInkScene(list, "ink-front-" + name, 1000.0, 1240.0, () =>
+			AddInkScene(list, "ink-front-" + name, 1000.0, 1240.0, delegate
 			{
 				ClickyInkLiveNote clickyInkLiveNote = Runs();
 				ClickyInkLiveNote clickyInkLiveNote2 = ClickyInkSamples.LiveNote("# Espresso pick\n\n## In short\n> Bambino Plus; budget $120 more for a grinder {big=\"$399\" note=\"best milk under $500\"}\n- Auto milk frothing that actually works\n- Heats up in 3 seconds\n::sticky[It needs a grinder: no beans pre-ground]{color=pink}\n::photo[Breville Bambino Plus]{query=\"Breville Bambino Plus espresso machine\"}\n\n## Compare\n| Machine | Price | Milk |\n|---|---|---|\n| **Bambino Plus** | $399 | auto |\n| Gaggia Classic Pro | $449 | manual |\n- De'Longhi Dedica {out}\n  steam wand too weak in 3 reviews\n:::chart[Reviewer scores]{unit=/10}\nBambino Plus: 9.1 {pick}\nGaggia Classic Pro: 8.4\n:::\n\n## Next\n::ask[Find a grinder to match]{say=\"Find the best grinder under $150 to pair with the Bambino Plus\"}\n::question[Mostly milk drinks?]{yes=\"Mostly lattes, keep the Bambino\" no=\"Mostly espresso, reconsider the Gaggia\"}\n::link[Wirecutter: espresso machines]{url=https://www.nytimes.com/wirecutter/reviews/best-espresso-machine/}");
@@ -536,7 +536,7 @@ public static class DocumentGallery
 				};
 			});
 		}
-		AddInkScene(list, "ink-front-writing", 1000.0, 640.0, () =>
+		AddInkScene(list, "ink-front-writing", 1000.0, 640.0, delegate
 		{
 			ClickyInkLiveNote note = Runs();
 			return new StackPanel
@@ -675,7 +675,7 @@ public static class DocumentGallery
 					{
 						goto IL_00d2;
 					}
-					enumerable = new _003C_003Ez__ReadOnlySingleElementList<DependencyObject>(content);
+					enumerable = new global::_003C_003Ez__ReadOnlySingleElementList<DependencyObject>(content);
 				}
 				else
 				{
@@ -683,7 +683,7 @@ public static class DocumentGallery
 					{
 						goto IL_00d2;
 					}
-					enumerable = new _003C_003Ez__ReadOnlySingleElementList<DependencyObject>(border.Child);
+					enumerable = new global::_003C_003Ez__ReadOnlySingleElementList<DependencyObject>(border.Child);
 				}
 			}
 			else
@@ -1160,7 +1160,7 @@ public static class DocumentGallery
 			Margin = new Thickness(20.0),
 			VerticalAlignment = VerticalAlignment.Center
 		};
-		(ClickyThingStatus, string)[] array = new (ClickyThingStatus, string)[6]
+		(ClickyThingStatus, string)[] array = new(ClickyThingStatus, string)[6]
 		{
 			(ClickyThingStatus.NeedsYou, "Needs you"),
 			(ClickyThingStatus.Ready, "Ready"),
@@ -1269,7 +1269,7 @@ public static class DocumentGallery
 			Height = 230.0,
 			VerticalAlignment = VerticalAlignment.Top
 		};
-		clickySketchCard.With(new ClickyHandText("Cedar", 30.0, 1.1).WithForeground(ClickySketchInk.BigWords), new ClickySketchTip("say something, the bars move"), new ClickySketchMeter(new _003C_003Ez__ReadOnlyArray<double>(new double[10] { 0.1, 0.3, 0.6, 0.9, 0.4, 0.2, 0.05, 0.7, 0.5, 0.1 }), 15L)
+		clickySketchCard.With(new ClickyHandText("Cedar", 30.0, 1.1).WithForeground(ClickySketchInk.BigWords), new ClickySketchTip("say something, the bars move"), new ClickySketchMeter(new global::_003C_003Ez__ReadOnlyArray<double>(new double[10] { 0.1, 0.3, 0.6, 0.9, 0.4, 0.2, 0.05, 0.7, 0.5, 0.1 }), 15L)
 		{
 			Margin = new Thickness(0.0, 8.0, 0.0, 0.0)
 		}, new ClickySketchBar(0.62, 10.0, null, null, 8L)
@@ -1281,16 +1281,16 @@ public static class DocumentGallery
 		{
 			Spacing = 14.0
 		};
-		stackPanel.Children.Add(Ui.H(10.0, new ClickySketchButton("Upgrade", () =>
+		stackPanel.Children.Add(Ui.H(10.0, new ClickySketchButton("Upgrade", delegate
 		{
-		}, ClickySketchButtonKind.Teal, 34.0, 16.0, 18.0, 4L), new ClickySketchButton("Change", () =>
+		}, ClickySketchButtonKind.Teal, 34.0, 16.0, 18.0, 4L), new ClickySketchButton("Change", delegate
 		{
-		}, ClickySketchButtonKind.Plain, 34.0, 16.0, 18.0, 4L), new ClickySketchButton("Not now", () =>
+		}, ClickySketchButtonKind.Plain, 34.0, 16.0, 18.0, 4L), new ClickySketchButton("Not now", delegate
 		{
-		}, ClickySketchButtonKind.Quiet, 34.0, 16.0, 18.0, 4L), new ClickySketchButton("Refresh", () =>
+		}, ClickySketchButtonKind.Quiet, 34.0, 16.0, 18.0, 4L), new ClickySketchButton("Refresh", delegate
 		{
 		}, ClickySketchButtonKind.Plain, 34.0, 16.0, 18.0, 4L, "arrow.clockwise")));
-		stackPanel.Children.Add(Ui.H(18.0, new ClickySketchLink("delete account", () =>
+		stackPanel.Children.Add(Ui.H(18.0, new ClickySketchLink("delete account", delegate
 		{
 		}), new ClickySketchCheck(), new ClickySketchCheck(null, 1.5)));
 		stackPanel.Children.Add(Ui.H(12.0, new ClickySketchToggle(isOn: true, 6L), new ClickySketchToggle(isOn: false, 7L)));
@@ -1299,16 +1299,16 @@ public static class DocumentGallery
 			Width = 300.0,
 			HorizontalAlignment = HorizontalAlignment.Left
 		});
-		stackPanel.Children.Add(new ClickySketchSegmented<string>(new _003C_003Ez__ReadOnlyArray<string>(new string[3] { "Calm", "Bright", "Bold" }), "Bright", (string s) => s, (string _) =>
+		stackPanel.Children.Add(new ClickySketchSegmented<string>(new global::_003C_003Ez__ReadOnlyArray<string>(new string[3] { "Calm", "Bright", "Bold" }), "Bright", (string s) => s, delegate
 		{
 		}, 17.0, 9L));
-		stackPanel.Children.Add(new ClickySketchSlider(new _003C_003Ez__ReadOnlyArray<string>(new string[4] { "0.75×", "1×", "1.25×", "1.5×" }), 1, (int _) =>
+		stackPanel.Children.Add(new ClickySketchSlider(new global::_003C_003Ez__ReadOnlyArray<string>(new string[4] { "0.75×", "1×", "1.25×", "1.5×" }), 1, delegate
 		{
 		}, 262.0, 11L));
 		StackPanel stackPanel2 = Ui.H(6.0);
 		foreach (var (hex, num) in new string[5] { "#3380FF", "#FF4C4C", "#D4A017", "#26C281", "#9B59F5" }.Select((string h, int i) => (h: h, i: i)))
 		{
-			stackPanel2.Children.Add(new ClickySketchSwatch(PaperColor.Hex(hex), num == 0, () =>
+			stackPanel2.Children.Add(new ClickySketchSwatch(PaperColor.Hex(hex), num == 0, delegate
 			{
 			}, 24.0, 13 + num));
 		}
@@ -1327,7 +1327,7 @@ public static class DocumentGallery
 			Spacing = 26.0,
 			Margin = new Thickness(24.0)
 		};
-		(double, double)[] array = new (double, double)[3]
+		(double, double)[] array = new(double, double)[3]
 		{
 			(16.0, 1.25),
 			(19.0, 1.2),
@@ -1473,12 +1473,11 @@ public static class DocumentGallery
 			Footer = new ClickyNoteFace.NoteFooter.Progress(2, 3, 0.66),
 			Stamp = ClickyThingStatus.Working
 		}), 0, 0);
-		Add(new ClickyNoteView(new ClickyNoteFace("Q3 revenue", ClickyPaperGlyph.Chart, new ClickyNoteFace.NoteBody.Chart(new double[7] { 12.0, 14.0, 13.0, 17.0, 19.0, 18.0, 22.0 }, ShowsTrend: true))
-		{
-			Footer = new ClickyNoteFace.NoteFooter.Files(new string[5] { "Q3 deck.key", "numbers.xlsx", "summary.pdf", "chart.png", "notes.md" }),
-			Stamp = ClickyThingStatus.Ready
-		}), 0, 1);
-		Add(new ClickyNoteView(new ClickyNoteFace("Weekend in Big Sur", ClickyPaperGlyph.Pin, new ClickyNoteFace.NoteBody.Lines(new ClickyNoteFace.NoteLine[3]
+		ClickyNoteFace clickyNoteFace = new ClickyNoteFace("Q3 revenue", ClickyPaperGlyph.Chart, new ClickyNoteFace.NoteBody.Chart(new double[7] { 12.0, 14.0, 13.0, 17.0, 19.0, 18.0, 22.0 }, ShowsTrend: true));
+		clickyNoteFace.Footer = new ClickyNoteFace.NoteFooter.Files(new string[5] { "Q3 deck.key", "numbers.xlsx", "summary.pdf", "chart.png", "notes.md" });
+		clickyNoteFace.Stamp = ClickyThingStatus.Ready;
+		Add(new ClickyNoteView(clickyNoteFace), 0, 1);
+		clickyNoteFace = new ClickyNoteFace("Weekend in Big Sur", ClickyPaperGlyph.Pin, new ClickyNoteFace.NoteBody.Lines(new ClickyNoteFace.NoteLine[3]
 		{
 			new ClickyNoteFace.NoteLine("")
 			{
@@ -1499,19 +1498,18 @@ public static class DocumentGallery
 			{
 				Value = "$1,250"
 			}
-		}))
+		}));
+		clickyNoteFace.Meta = "from your calendar";
+		clickyNoteFace.MetaLogo = ClickyPaperGlyph.Calendar;
+		clickyNoteFace.MetaIsClicky = true;
+		clickyNoteFace.IsIdea = true;
+		clickyNoteFace.Footer = new ClickyNoteFace.NoteFooter.Actions(new ClickyNoteFace.NoteAction[2]
 		{
-			Meta = "from your calendar",
-			MetaLogo = ClickyPaperGlyph.Calendar,
-			MetaIsClicky = true,
-			IsIdea = true,
-			Footer = new ClickyNoteFace.NoteFooter.Actions(new ClickyNoteFace.NoteAction[2]
-			{
-				new ClickyNoteFace.NoteAction("yes", "Yes, plan it"),
-				new ClickyNoteFace.NoteAction("no", "Not now", ClickyPaperGel.White)
-			})
-		}), 0, 2);
-		Add(new ClickyNoteView(new ClickyNoteFace("Reply to Omar", ClickyPaperGlyph.Bubble, new ClickyNoteFace.NoteBody.Lines(new ClickyNoteFace.NoteLine[2]
+			new ClickyNoteFace.NoteAction("yes", "Yes, plan it"),
+			new ClickyNoteFace.NoteAction("no", "Not now", ClickyPaperGel.White)
+		});
+		Add(new ClickyNoteView(clickyNoteFace), 0, 2);
+		clickyNoteFace = new ClickyNoteFace("Reply to Omar", ClickyPaperGlyph.Bubble, new ClickyNoteFace.NoteBody.Lines(new ClickyNoteFace.NoteLine[2]
 		{
 			new ClickyNoteFace.NoteLine("Friday works, same time?")
 			{
@@ -1521,16 +1519,15 @@ public static class DocumentGallery
 			{
 				Tone = ClickyNoteFace.LineTone.Quiet
 			}
-		}))
+		}));
+		clickyNoteFace.Meta = "to Omar Ruiz · about Thursday";
+		clickyNoteFace.Footer = new ClickyNoteFace.NoteFooter.Actions(new ClickyNoteFace.NoteAction[2]
 		{
-			Meta = "to Omar Ruiz · about Thursday",
-			Footer = new ClickyNoteFace.NoteFooter.Actions(new ClickyNoteFace.NoteAction[2]
-			{
-				new ClickyNoteFace.NoteAction("send", "Allow once"),
-				new ClickyNoteFace.NoteAction("not", "Not now", ClickyPaperGel.White)
-			}),
-			Stamp = ClickyThingStatus.NeedsYou
-		}), 1, 0);
+			new ClickyNoteFace.NoteAction("send", "Allow once"),
+			new ClickyNoteFace.NoteAction("not", "Not now", ClickyPaperGel.White)
+		});
+		clickyNoteFace.Stamp = ClickyThingStatus.NeedsYou;
+		Add(new ClickyNoteView(clickyNoteFace), 1, 0);
 		Add(new ClickyNoteView(new ClickyNoteFace("Groceries", ClickyPaperGlyph.Cart, new ClickyNoteFace.NoteBody.Lines(new ClickyNoteFace.NoteLine[3]
 		{
 			new ClickyNoteFace.NoteLine("oat milk")
@@ -1596,7 +1593,7 @@ public static class DocumentGallery
 
 	private static void AddInkObjectScenes(List<Scene> list)
 	{
-		AddInkScene(list, "ink-obj-pick", 1060.0, 900.0, () =>
+		AddInkScene(list, "ink-obj-pick", 1060.0, 900.0, delegate
 		{
 			ClickyInkLiveNote note = ClickyInkSamples.LiveNote("# Headphones\n\n## In short\n> Sony for flights; Bose if comfort comes first {big=\"$449.99\"}\n::figure[Battery]{value=\"30 h\" delta=\"+6 h\"}\n::figure[Noise cut]{value=\"-38 dB\" delta=\"down 2 dB\"}\n::figure[Weight]{value=\"250 g\" delta=\"lightest\"}\n| Headphones | Price | ANC battery | Best for |\n|---|---|---|---|\n| **Sony WH-1000XM6** {pick} | $449.99 | 30 h | Flights and the office, the best noise cancelling we tried |\n| Bose QuietComfort Ultra | $299.95 | 24 h | Comfort on long days |\n| Sennheiser Momentum 4 {out} | $379.95 | 60 h | Battery above everything |\n::sticky[Buy from the airline store: 10% off]{color=pink}\n::sticky[Return window is 30 days]\n::sticky[Case is sold apart]{color=blue}\n:::chart[Reviewer scores]{unit=/10}\nSony WH-1000XM6: 9.1 {pick}\nBose QuietComfort Ultra: 8.4\nSennheiser Momentum 4: 7.9\n:::");
 			ClickyInkImages.LoadAsync("https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/PNG_transparency_demonstration_1.png/330px-PNG_transparency_demonstration_1.png");
@@ -1615,7 +1612,7 @@ public static class DocumentGallery
 			stackPanel2.Children.Add(InkGroupScene(note, (ClickyInkGroup g) => Kind(g, ClickyInkDocument.Kind.Table), null, 0, null, 300.0));
 			return ObjectsRow(stackPanel, stackPanel2);
 		});
-		AddInkScene(list, "ink-obj-trip", 1060.0, 980.0, () =>
+		AddInkScene(list, "ink-obj-trip", 1060.0, 980.0, delegate
 		{
 			ClickyInkLiveNote note = ClickyInkSamples.LiveNote(TravelNote());
 			StackPanel stackPanel = new StackPanel
@@ -1634,7 +1631,7 @@ public static class DocumentGallery
 			stackPanel2.Children.Add(InkGroupScene(note, (ClickyInkGroup g) => Kind(g, ClickyInkDocument.Kind.Photo)));
 			return ObjectsRow(stackPanel, stackPanel2);
 		}, 4.0);
-		AddInkScene(list, "ink-obj-links", 1060.0, 1080.0, () =>
+		AddInkScene(list, "ink-obj-links", 1060.0, 1080.0, delegate
 		{
 			ClickyInkLiveNote note = ClickyInkSamples.LiveNote(LinksNote());
 			StackPanel stackPanel = new StackPanel
@@ -1656,7 +1653,7 @@ public static class DocumentGallery
 			stackPanel2.Children.Add(InkGroupScene(note, (ClickyInkGroup g) => Kind(g, ClickyInkDocument.Kind.Link) && !g.IsMadeLink));
 			return ObjectsRow(stackPanel, stackPanel2);
 		}, 3.0);
-		AddInkScene(list, "ink-obj-landing", 1060.0, 900.0, () =>
+		AddInkScene(list, "ink-obj-landing", 1060.0, 900.0, delegate
 		{
 			ClickyInkLiveNote note = ClickyInkSamples.LiveNote("# Headphones\n\n## In short\n> Sony for flights; Bose if comfort comes first {big=\"$449.99\"}\n::figure[Battery]{value=\"30 h\" delta=\"+6 h\"}\n::figure[Noise cut]{value=\"-38 dB\" delta=\"down 2 dB\"}\n::figure[Weight]{value=\"250 g\" delta=\"lightest\"}\n| Headphones | Price | ANC battery | Best for |\n|---|---|---|---|\n| **Sony WH-1000XM6** {pick} | $449.99 | 30 h | Flights and the office, the best noise cancelling we tried |\n| Bose QuietComfort Ultra | $299.95 | 24 h | Comfort on long days |\n| Sennheiser Momentum 4 {out} | $379.95 | 60 h | Battery above everything |\n::sticky[Buy from the airline store: 10% off]{color=pink}\n::sticky[Return window is 30 days]\n::sticky[Case is sold apart]{color=blue}\n:::chart[Reviewer scores]{unit=/10}\nSony WH-1000XM6: 9.1 {pick}\nBose QuietComfort Ultra: 8.4\nSennheiser Momentum 4: 7.9\n:::");
 			ClickyInkLiveNote note2 = ClickyInkSamples.LiveNote(TravelNote());
@@ -1676,7 +1673,7 @@ public static class DocumentGallery
 			stackPanel2.Children.Add(ObjectsCaptioned(InkGroupScene(note2, (ClickyInkGroup g) => Kind(g, ClickyInkDocument.Kind.Photo), At(note2, ClickyInkDocument.Kind.Photo, 0.8)), "polaroids developing"));
 			return ObjectsRow(stackPanel, stackPanel2);
 		}, 4.0);
-		AddInkScene(list, "ink-obj-struck", 1060.0, 760.0, () =>
+		AddInkScene(list, "ink-obj-struck", 1060.0, 760.0, delegate
 		{
 			string item = "# Headphones\n\n## In short\n> Sony for flights; Bose if comfort comes first {big=\"$449.99\"}\n::figure[Battery]{value=\"30 h\" delta=\"+6 h\"}\n::figure[Noise cut]{value=\"-38 dB\" delta=\"down 2 dB\"}\n::figure[Weight]{value=\"250 g\" delta=\"lightest\"}\n| Headphones | Price | ANC battery | Best for |\n|---|---|---|---|\n| **Sony WH-1000XM6** {pick} | $449.99 | 30 h | Flights and the office, the best noise cancelling we tried |\n| Bose QuietComfort Ultra | $299.95 | 24 h | Comfort on long days |\n| Sennheiser Momentum 4 {out} | $379.95 | 60 h | Battery above everything |\n::sticky[Buy from the airline store: 10% off]{color=pink}\n::sticky[Return window is 30 days]\n::sticky[Case is sold apart]{color=blue}\n:::chart[Reviewer scores]{unit=/10}\nSony WH-1000XM6: 9.1 {pick}\nBose QuietComfort Ultra: 8.4\nSennheiser Momentum 4: 7.9\n:::";
 			string item2 = "# Headphones\n\n## In short\n> Sony for flights; Bose if comfort comes first {big=\"$449.99\"}\n::figure[Battery]{value=\"30 h\" delta=\"+6 h\"}\n::figure[Noise cut]{value=\"-38 dB\" delta=\"down 2 dB\"}\n::figure[Weight]{value=\"250 g\" delta=\"lightest\"}\n| Headphones | Price | ANC battery | Best for |\n|---|---|---|---|\n| **Sony WH-1000XM6** {pick} | $449.99 | 30 h | Flights and the office, the best noise cancelling we tried |\n| Bose QuietComfort Ultra | $299.95 | 24 h | Comfort on long days |\n| Sennheiser Momentum 4 {out} | $379.95 | 60 h | Battery above everything |\n::sticky[Buy from the airline store: 10% off]{color=pink}\n::sticky[Return window is 30 days]\n::sticky[Case is sold apart]{color=blue}\n:::chart[Reviewer scores]{unit=/10}\nSony WH-1000XM6: 9.1 {pick}\nBose QuietComfort Ultra: 8.4\nSennheiser Momentum 4: 7.9\n:::".Replace("::sticky[Case is sold apart]{color=blue}\n", "").Replace("| Sennheiser Momentum 4 {out} | $379.95 | 60 h | Battery above everything |\n", "").Replace(":::chart[Reviewer scores]{unit=/10}\nSony WH-1000XM6: 9.1 {pick}\nBose QuietComfort Ultra: 8.4\nSennheiser Momentum 4: 7.9\n:::", "");
@@ -1707,7 +1704,7 @@ public static class DocumentGallery
 
 	private static void AddInkInteractiveScenes(List<Scene> list)
 	{
-		AddInkScene(list, "ink-int-question", 1000.0, 330.0, () => InteractiveRow(InkObjectScene(() => ClickyInkQuestionAnswers.Make(Block("# Studio launch\n## In short\n> Three things need you before the pitches go out {big=\"3\"}\n::question[Which offer should I lead with?]{options=\"Free audit | $299 site | Monthly SEO\" other=\"Something else…\" file=\"Attach a brief…\"}\n:::form[Before I write the pitches]{submit=\"Here are my details\"}\nYour studio name\nPrice: e.g. $299\nTone: Friendly | Formal | Playful\nPortfolio: folder\n:::\n:::items[Dentists to pitch]{actions=\"Draft pitch | Skip\"}\n- [Smile Studio](https://example.com) — 4.9★, no website\n- Bright Dental — 4.7★, site from 2014 {pick}\n- Harbor Family Dentistry — 4.8★, slow site\n- Old Town Dentistry {out}\n  closed for renovation\n- Riverside Smiles {done}\n:::\n:::gallery[Three logo directions]{pick=\"Use this logo\"}\noutput/logo-a.png — bold and round\noutput/logo-b.png — thin serif {pick}\noutput/jingle.mp3 — the jingle\nhttps://example.com/brand — the brand page\noutput/logo-c.png — retro {out}\n:::\n::event[Studio open day]{when=\"2026-11-14\" end=\"2026-11-15\" where=\"12 Main St, Lisbon\"}\n:::criteria[What I look for]\nRoles: designer, editor, illustrator\nArea: Lisbon | Porto\nPay: from €40/hour\n:::", ClickyInkDocument.Kind.Question), new ClickyInkActions()), "a question's extra answers"), InkObjectScene(() =>
+		AddInkScene(list, "ink-int-question", 1000.0, 330.0, () => InteractiveRow(InkObjectScene(() => ClickyInkQuestionAnswers.Make(Block("# Studio launch\n## In short\n> Three things need you before the pitches go out {big=\"3\"}\n::question[Which offer should I lead with?]{options=\"Free audit | $299 site | Monthly SEO\" other=\"Something else…\" file=\"Attach a brief…\"}\n:::form[Before I write the pitches]{submit=\"Here are my details\"}\nYour studio name\nPrice: e.g. $299\nTone: Friendly | Formal | Playful\nPortfolio: folder\n:::\n:::items[Dentists to pitch]{actions=\"Draft pitch | Skip\"}\n- [Smile Studio](https://example.com) — 4.9★, no website\n- Bright Dental — 4.7★, site from 2014 {pick}\n- Harbor Family Dentistry — 4.8★, slow site\n- Old Town Dentistry {out}\n  closed for renovation\n- Riverside Smiles {done}\n:::\n:::gallery[Three logo directions]{pick=\"Use this logo\"}\noutput/logo-a.png — bold and round\noutput/logo-b.png — thin serif {pick}\noutput/jingle.mp3 — the jingle\nhttps://example.com/brand — the brand page\noutput/logo-c.png — retro {out}\n:::\n::event[Studio open day]{when=\"2026-11-14\" end=\"2026-11-15\" where=\"12 Main St, Lisbon\"}\n:::criteria[What I look for]\nRoles: designer, editor, illustrator\nArea: Lisbon | Porto\nPay: from €40/hour\n:::", ClickyInkDocument.Kind.Question), new ClickyInkActions()), "a question's extra answers"), InkObjectScene(delegate
 		{
 			FrameworkElement frameworkElement = ClickyInkQuestionAnswers.Make(Block("# Studio launch\n## In short\n> Three things need you before the pitches go out {big=\"3\"}\n::question[Which offer should I lead with?]{options=\"Free audit | $299 site | Monthly SEO\" other=\"Something else…\" file=\"Attach a brief…\"}\n:::form[Before I write the pitches]{submit=\"Here are my details\"}\nYour studio name\nPrice: e.g. $299\nTone: Friendly | Formal | Playful\nPortfolio: folder\n:::\n:::items[Dentists to pitch]{actions=\"Draft pitch | Skip\"}\n- [Smile Studio](https://example.com) — 4.9★, no website\n- Bright Dental — 4.7★, site from 2014 {pick}\n- Harbor Family Dentistry — 4.8★, slow site\n- Old Town Dentistry {out}\n  closed for renovation\n- Riverside Smiles {done}\n:::\n:::gallery[Three logo directions]{pick=\"Use this logo\"}\noutput/logo-a.png — bold and round\noutput/logo-b.png — thin serif {pick}\noutput/jingle.mp3 — the jingle\nhttps://example.com/brand — the brand page\noutput/logo-c.png — retro {out}\n:::\n::event[Studio open day]{when=\"2026-11-14\" end=\"2026-11-15\" where=\"12 Main St, Lisbon\"}\n:::criteria[What I look for]\nRoles: designer, editor, illustrator\nArea: Lisbon | Porto\nPay: from €40/hour\n:::", ClickyInkDocument.Kind.Question), new ClickyInkActions());
 			ClickyInkInlineAnswerField? clickyInkInlineAnswerField = FindField(frameworkElement);
@@ -1718,14 +1715,14 @@ public static class DocumentGallery
 			}
 			return frameworkElement;
 		}, "typing an answer")));
-		AddInkScene(list, "ink-int-form", 1480.0, 600.0, () =>
+		AddInkScene(list, "ink-int-form", 1480.0, 600.0, delegate
 		{
 			InkObjectState.ResetAll();
 			ClickyInkLiveNote note = Note();
 			ClickyInkLiveNote note2 = Note();
 			ClickyInkLiveNote note3 = Note();
-			ClickyInkNoteAction answered = ClickyInkNoteActions.Form(FindBlock(note3, ClickyInkDocument.Kind.Form).Source, new _003C_003Ez__ReadOnlySingleElementList<(string, string)>(("Your studio name", "Bright Pixel")), usedDefaults: false);
-			FrameworkElement[] array = new FrameworkElement[3]
+			ClickyInkNoteAction answered = ClickyInkNoteActions.Form(FindBlock(note3, ClickyInkDocument.Kind.Form).Source, new global::_003C_003Ez__ReadOnlySingleElementList<(string, string)>(("Your studio name", "Bright Pixel")), usedDefaults: false);
+			FrameworkElement[] obj = new FrameworkElement[3]
 			{
 				InteractiveCaptioned(InkGroupScene(note, IsForm), "empty: Send rests until something's filled in"),
 				InteractiveCaptioned(FillForm(note2, FindBlock(note2, ClickyInkDocument.Kind.Form)), "filled in, Friendly circled"),
@@ -1733,14 +1730,14 @@ public static class DocumentGallery
 			};
 			Func<ClickyInkGroup, bool> pick = IsForm;
 			ClickyInkActions actions = WithFeedback(null, answered);
-			array[2] = InteractiveCaptioned(InkGroupScene(note3, pick, null, 0, null, 378.0, actions), "sent: done, with what was said");
-			return InteractiveRow(array);
+			obj[2] = InteractiveCaptioned(InkGroupScene(note3, pick, null, 0, null, 378.0, actions), "sent: done, with what was said");
+			return InteractiveRow(obj);
 		});
-		AddInkScene(list, "ink-int-connect", 1400.0, 900.0, () =>
+		AddInkScene(list, "ink-int-connect", 1400.0, 900.0, delegate
 		{
 			InkObjectState.ResetAll();
 			ClickyInkConnections shared = ClickyInkConnections.Shared;
-			shared.SetApps(new _003C_003Ez__ReadOnlyArray<ClickyInkConnections.App>(new ClickyInkConnections.App[7]
+			shared.SetApps(new global::_003C_003Ez__ReadOnlyArray<ClickyInkConnections.App>(new ClickyInkConnections.App[7]
 			{
 				new ClickyInkConnections.App("gmail", "Gmail", null, IsConnected: false, NeedsReconnect: false),
 				new ClickyInkConnections.App("slack", "Slack", null, IsConnected: false, NeedsReconnect: false),
@@ -1779,7 +1776,7 @@ public static class DocumentGallery
 			};
 			return InteractiveRow(stackPanel, stackPanel2);
 		});
-		AddInkScene(list, "ink-int-items", 1480.0, 470.0, () =>
+		AddInkScene(list, "ink-int-items", 1480.0, 470.0, delegate
 		{
 			ClickyInkLiveNote note = ClickyInkSamples.LiveNote("# Studio launch\n## In short\n> Three things need you before the pitches go out {big=\"3\"}\n::question[Which offer should I lead with?]{options=\"Free audit | $299 site | Monthly SEO\" other=\"Something else…\" file=\"Attach a brief…\"}\n:::form[Before I write the pitches]{submit=\"Here are my details\"}\nYour studio name\nPrice: e.g. $299\nTone: Friendly | Formal | Playful\nPortfolio: folder\n:::\n:::items[Dentists to pitch]{actions=\"Draft pitch | Skip\"}\n- [Smile Studio](https://example.com) — 4.9★, no website\n- Bright Dental — 4.7★, site from 2014 {pick}\n- Harbor Family Dentistry — 4.8★, slow site\n- Old Town Dentistry {out}\n  closed for renovation\n- Riverside Smiles {done}\n:::\n:::gallery[Three logo directions]{pick=\"Use this logo\"}\noutput/logo-a.png — bold and round\noutput/logo-b.png — thin serif {pick}\noutput/jingle.mp3 — the jingle\nhttps://example.com/brand — the brand page\noutput/logo-c.png — retro {out}\n:::\n::event[Studio open day]{when=\"2026-11-14\" end=\"2026-11-15\" where=\"12 Main St, Lisbon\"}\n:::criteria[What I look for]\nRoles: designer, editor, illustrator\nArea: Lisbon | Porto\nPay: from €40/hour\n:::");
 			ClickyInkLiveNote.Block block = FindBlock(note, ClickyInkDocument.Kind.Items);
@@ -1787,7 +1784,7 @@ public static class DocumentGallery
 			ClickyInkNoteAction pending = ClickyInkNoteActions.ItemAction(block.Source, block.Items[2].Source.Text, "Skip");
 			ClickyInkLiveNote.Words words = block.Items[2].Words;
 			double value = words.StartsAt.GetValueOrDefault() + (words.FinishedAt - words.StartsAt.GetValueOrDefault()) * 0.5;
-			FrameworkElement[] array = new FrameworkElement[3]
+			FrameworkElement[] obj = new FrameworkElement[3]
 			{
 				InteractiveCaptioned(InkGroupScene(note, IsItems), "every row with its buttons"),
 				null,
@@ -1795,22 +1792,22 @@ public static class DocumentGallery
 			};
 			Func<ClickyInkGroup, bool> pick = IsItems;
 			ClickyInkActions actions = WithFeedback(pending, answered);
-			array[1] = InteractiveCaptioned(InkGroupScene(note, pick, null, 0, null, 378.0, actions), "one asked, one on its way");
-			array[2] = InteractiveCaptioned(InkGroupScene(note, IsItems, value), $"being written (clock {value:0.00})");
-			return InteractiveRow(array);
+			obj[1] = InteractiveCaptioned(InkGroupScene(note, pick, null, 0, null, 378.0, actions), "one asked, one on its way");
+			obj[2] = InteractiveCaptioned(InkGroupScene(note, IsItems, value), $"being written (clock {value:0.00})");
+			return InteractiveRow(obj);
 		});
-		AddInkScene(list, "ink-int-quiz", 1480.0, 520.0, () =>
+		AddInkScene(list, "ink-int-quiz", 1480.0, 520.0, delegate
 		{
 			ClickyInkLiveNote note = ClickyInkSamples.LiveNote("# Dentist outreach\n## In short\n> 6 dentists without a website {big=\"6\"}\n::question[Which offer should I lead with?]{options=\"Free audit | $299 site | Monthly SEO\" other=\"Something else…\"}\n:::form[Before I write the pitches]{submit=\"Here are my details\"}\nYour studio name\nPrice: e.g. $299\nTone: Friendly | Formal\nPortfolio: file\n:::\n::connect[Gmail]{why=\"to save the drafts\"}\n:::items[Dentists to pitch]{actions=\"Draft pitch | Skip\"}\n- [Smile Studio](https://example.com) — 4.9★, no website\n- Old Town Dentistry {out}\n  closed for renovation\n:::\n:::quiz[Drill]\nQ: They have a website guy.\nA: Offer a free audit.\nWhich call first? | The warmest lead\n:::\n:::todo[Plan]\n- [x] Day 1: send 5 pitches\nDay 2: follow up\n:::\n:::gallery[Logos]{pick=\"Use this logo\"}\noutput/logo-a.png — bold and round\noutput/logo-b.png\n:::\n::event[Call]{when=\"2026-10-20 15:00\" end=\"15:30\"}\n:::criteria[What I look for]\nArea: Lisbon, Porto\n:::");
 			ClickyInkLiveNote.Block quiz = FindBlock(note, ClickyInkDocument.Kind.Quiz);
-			return InteractiveRow(InteractiveCaptioned(Quiz(() =>
+			return InteractiveRow(InteractiveCaptioned(Quiz(delegate
 			{
-			}), "fresh: tap to turn it over"), InteractiveCaptioned(Quiz(() =>
+			}), "fresh: tap to turn it over"), InteractiveCaptioned(Quiz(delegate
 			{
-				ClickyInkQuiz.SetForGallery(quiz, new _003C_003Ez__ReadOnlySingleElementList<string>(quiz.Items[0].Id), new Dictionary<string, bool>());
-			}), "the first turned over: Got it / Missed it"), InteractiveCaptioned(Quiz(() =>
+				ClickyInkQuiz.SetForGallery(quiz, new global::_003C_003Ez__ReadOnlySingleElementList<string>(quiz.Items[0].Id), new Dictionary<string, bool>());
+			}), "the first turned over: Got it / Missed it"), InteractiveCaptioned(Quiz(delegate
 			{
-				ClickyInkQuiz.SetForGallery(quiz, new _003C_003Ez__ReadOnlyArray<string>(new string[2]
+				ClickyInkQuiz.SetForGallery(quiz, new global::_003C_003Ez__ReadOnlyArray<string>(new string[2]
 				{
 					quiz.Items[0].Id,
 					quiz.Items[1].Id
@@ -1827,13 +1824,13 @@ public static class DocumentGallery
 				return InkGroupScene(note, IsQuiz);
 			}
 		});
-		AddInkScene(list, "ink-int-todo", 960.0, 420.0, () =>
+		AddInkScene(list, "ink-int-todo", 960.0, 420.0, delegate
 		{
 			ClickyInkLiveNote note = ClickyInkSamples.LiveNote("# Guitar\n## Plan\n:::todo[14-day guitar plan]\n- [x] Day 1: tune and learn E minor\n- [x] Day 2: G and C\n- [ ] Day 3: switch G → C in time\n  slow, 60 bpm\n- [ ] Day 4: first song\n:::\n");
 			ClickyInkLiveNote note2 = ClickyInkSamples.LiveNote("# Dentist outreach\n## In short\n> 6 dentists without a website {big=\"6\"}\n::question[Which offer should I lead with?]{options=\"Free audit | $299 site | Monthly SEO\" other=\"Something else…\"}\n:::form[Before I write the pitches]{submit=\"Here are my details\"}\nYour studio name\nPrice: e.g. $299\nTone: Friendly | Formal\nPortfolio: file\n:::\n::connect[Gmail]{why=\"to save the drafts\"}\n:::items[Dentists to pitch]{actions=\"Draft pitch | Skip\"}\n- [Smile Studio](https://example.com) — 4.9★, no website\n- Old Town Dentistry {out}\n  closed for renovation\n:::\n:::quiz[Drill]\nQ: They have a website guy.\nA: Offer a free audit.\nWhich call first? | The warmest lead\n:::\n:::todo[Plan]\n- [x] Day 1: send 5 pitches\nDay 2: follow up\n:::\n:::gallery[Logos]{pick=\"Use this logo\"}\noutput/logo-a.png — bold and round\noutput/logo-b.png\n:::\n::event[Call]{when=\"2026-10-20 15:00\" end=\"15:30\"}\n:::criteria[What I look for]\nArea: Lisbon, Porto\n:::");
 			return InteractiveRow(InteractiveCaptioned(InkGroupScene(note2, (ClickyInkGroup g) => g.Kind == ClickyInkDocument.Kind.Todo), "the Mac tests' plan"), InteractiveCaptioned(InkGroupScene(note, (ClickyInkGroup g) => g.Kind == ClickyInkDocument.Kind.Todo), "two of four done, a detail line"));
 		});
-		AddInkScene(list, "ink-int-gallery", 960.0, 560.0, () =>
+		AddInkScene(list, "ink-int-gallery", 960.0, 560.0, delegate
 		{
 			InkObjectState.ResetAll();
 			ClickyInkLiveNote note = ClickyInkSamples.LiveNote("# Studio launch\n## In short\n> Three things need you before the pitches go out {big=\"3\"}\n::question[Which offer should I lead with?]{options=\"Free audit | $299 site | Monthly SEO\" other=\"Something else…\" file=\"Attach a brief…\"}\n:::form[Before I write the pitches]{submit=\"Here are my details\"}\nYour studio name\nPrice: e.g. $299\nTone: Friendly | Formal | Playful\nPortfolio: folder\n:::\n:::items[Dentists to pitch]{actions=\"Draft pitch | Skip\"}\n- [Smile Studio](https://example.com) — 4.9★, no website\n- Bright Dental — 4.7★, site from 2014 {pick}\n- Harbor Family Dentistry — 4.8★, slow site\n- Old Town Dentistry {out}\n  closed for renovation\n- Riverside Smiles {done}\n:::\n:::gallery[Three logo directions]{pick=\"Use this logo\"}\noutput/logo-a.png — bold and round\noutput/logo-b.png — thin serif {pick}\noutput/jingle.mp3 — the jingle\nhttps://example.com/brand — the brand page\noutput/logo-c.png — retro {out}\n:::\n::event[Studio open day]{when=\"2026-11-14\" end=\"2026-11-15\" where=\"12 Main St, Lisbon\"}\n:::criteria[What I look for]\nRoles: designer, editor, illustrator\nArea: Lisbon | Porto\nPay: from €40/hour\n:::");
@@ -1862,7 +1859,7 @@ public static class DocumentGallery
 			}
 		});
 		AddInkScene(list, "ink-int-event", 960.0, 300.0, () => InteractiveRow(InteractiveCaptioned(InkGroupScene(ClickyInkSamples.LiveNote("# Dentist outreach\n## In short\n> 6 dentists without a website {big=\"6\"}\n::question[Which offer should I lead with?]{options=\"Free audit | $299 site | Monthly SEO\" other=\"Something else…\"}\n:::form[Before I write the pitches]{submit=\"Here are my details\"}\nYour studio name\nPrice: e.g. $299\nTone: Friendly | Formal\nPortfolio: file\n:::\n::connect[Gmail]{why=\"to save the drafts\"}\n:::items[Dentists to pitch]{actions=\"Draft pitch | Skip\"}\n- [Smile Studio](https://example.com) — 4.9★, no website\n- Old Town Dentistry {out}\n  closed for renovation\n:::\n:::quiz[Drill]\nQ: They have a website guy.\nA: Offer a free audit.\nWhich call first? | The warmest lead\n:::\n:::todo[Plan]\n- [x] Day 1: send 5 pitches\nDay 2: follow up\n:::\n:::gallery[Logos]{pick=\"Use this logo\"}\noutput/logo-a.png — bold and round\noutput/logo-b.png\n:::\n::event[Call]{when=\"2026-10-20 15:00\" end=\"15:30\"}\n:::criteria[What I look for]\nArea: Lisbon, Porto\n:::"), (ClickyInkGroup g) => g.Kind == ClickyInkDocument.Kind.Event), "a call, its times"), InteractiveCaptioned(InkGroupScene(ClickyInkSamples.LiveNote("# Studio launch\n## In short\n> Three things need you before the pitches go out {big=\"3\"}\n::question[Which offer should I lead with?]{options=\"Free audit | $299 site | Monthly SEO\" other=\"Something else…\" file=\"Attach a brief…\"}\n:::form[Before I write the pitches]{submit=\"Here are my details\"}\nYour studio name\nPrice: e.g. $299\nTone: Friendly | Formal | Playful\nPortfolio: folder\n:::\n:::items[Dentists to pitch]{actions=\"Draft pitch | Skip\"}\n- [Smile Studio](https://example.com) — 4.9★, no website\n- Bright Dental — 4.7★, site from 2014 {pick}\n- Harbor Family Dentistry — 4.8★, slow site\n- Old Town Dentistry {out}\n  closed for renovation\n- Riverside Smiles {done}\n:::\n:::gallery[Three logo directions]{pick=\"Use this logo\"}\noutput/logo-a.png — bold and round\noutput/logo-b.png — thin serif {pick}\noutput/jingle.mp3 — the jingle\nhttps://example.com/brand — the brand page\noutput/logo-c.png — retro {out}\n:::\n::event[Studio open day]{when=\"2026-11-14\" end=\"2026-11-15\" where=\"12 Main St, Lisbon\"}\n:::criteria[What I look for]\nRoles: designer, editor, illustrator\nArea: Lisbon | Porto\nPay: from €40/hour\n:::"), (ClickyInkGroup g) => g.Kind == ClickyInkDocument.Kind.Event), "all day, two days, a place")));
-		AddInkScene(list, "ink-int-criteria", 960.0, 340.0, () =>
+		AddInkScene(list, "ink-int-criteria", 960.0, 340.0, delegate
 		{
 			InkObjectState.ResetAll();
 			FrameworkElement view = InkGroupScene(ClickyInkSamples.LiveNote("# Studio launch\n## In short\n> Three things need you before the pitches go out {big=\"3\"}\n::question[Which offer should I lead with?]{options=\"Free audit | $299 site | Monthly SEO\" other=\"Something else…\" file=\"Attach a brief…\"}\n:::form[Before I write the pitches]{submit=\"Here are my details\"}\nYour studio name\nPrice: e.g. $299\nTone: Friendly | Formal | Playful\nPortfolio: folder\n:::\n:::items[Dentists to pitch]{actions=\"Draft pitch | Skip\"}\n- [Smile Studio](https://example.com) — 4.9★, no website\n- Bright Dental — 4.7★, site from 2014 {pick}\n- Harbor Family Dentistry — 4.8★, slow site\n- Old Town Dentistry {out}\n  closed for renovation\n- Riverside Smiles {done}\n:::\n:::gallery[Three logo directions]{pick=\"Use this logo\"}\noutput/logo-a.png — bold and round\noutput/logo-b.png — thin serif {pick}\noutput/jingle.mp3 — the jingle\nhttps://example.com/brand — the brand page\noutput/logo-c.png — retro {out}\n:::\n::event[Studio open day]{when=\"2026-11-14\" end=\"2026-11-15\" where=\"12 Main St, Lisbon\"}\n:::criteria[What I look for]\nRoles: designer, editor, illustrator\nArea: Lisbon | Porto\nPay: from €40/hour\n:::"), IsCriteria);
@@ -1870,30 +1867,30 @@ public static class DocumentGallery
 			ClickyInkCriteria.SetEditingForGallery(FindBlock(note, ClickyInkDocument.Kind.Criteria));
 			return InteractiveRow(InteractiveCaptioned(view, "read: values stamped"), InteractiveCaptioned(InkGroupScene(note, IsCriteria), "Edit: a blank for each"));
 		});
-		AddInkScene(list, "ink-int-review", 1400.0, 1500.0, () =>
+		AddInkScene(list, "ink-int-review", 1400.0, 1500.0, delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Cleanup\n## Your move\n:::review[Delete these 8 old installers?]{go=\"Delete the ticked installers\" go_label=\"Delete\" skip=\"Keep them all\" skip_label=\"Keep all\"}\n- [x] /tmp/clicky-review-test/Zoom-6.2.4.dmg — 212 MB, from 2023\n- [x] ~/Downloads/old installers/Figma-116.5.dmg — 180 MB\n- [ ] ~/Downloads/IMG_2041 (1).HEIC — a duplicate photo\n- [x] Slack-4.33.dmg — superseded\n- [ ] Notion-2.1.exe — 90 MB {new}\n- [x] Docker.dmg — 640 MB {done}\n- [ ] Spotify.dmg {out}\n  in use: it couldn't be moved\n- [ ] Arc-1.2.dmg — 210 MB\n:::\n:::review[Unfollow these?]{go=\"Unfollow these on Instagram\" go_label=\"Unfollow\" skip=\"Keep them all for now\"}\n- [ ] @old_brand_account — hasn't posted since 2023\n- [x] @spam_giveaways — a giveaway bot\n- [x] @deals_daily — 40 posts a day\n:::");
 			List<ClickyInkLiveNote.Block> reviews = clickyInkLiveNote.Pages[0].Blocks.Where((ClickyInkLiveNote.Block b) => b.Source.Kind == ClickyInkDocument.Kind.Review).ToList();
 			ClickyInkDocument.Block source = reviews[1].Source;
-			ClickyInkNoteAction pending = ClickyInkNoteActions.Review(source, ClickyInkReviewRules.ItemsToSend(source, Array.Empty<string>()), Enumerable.Count(source.Items, ClickyInkReviewRules.IsOpen));
+			ClickyInkNoteAction pending = ClickyInkNoteActions.Review(source, ClickyInkReviewRules.ItemsToSend(source, Array.Empty<string>()), source.Items.Count(ClickyInkReviewRules.IsOpen));
 			ClickyInkNoteAction answered = ClickyInkNoteActions.SkipReview(source);
 			ClickyInkLiveNote note = ClickyInkSamples.LiveNote("# Cleanup\n## Your move\n:::review[Unfollow these?]{go=\"Unfollow\"}\n- [x] @spam_giveaways {done}\n- [x] @deals_daily {done}\n:::\n");
-			StackPanel stackPanel = new StackPanel
+			StackPanel obj = new StackPanel
 			{
 				Spacing = 16.0,
 				Children = { (UIElement)InteractiveCaptioned(InkGroupScene(clickyInkLiveNote, IsShort), "waiting on you: the go-ahead and Not now") }
 			};
-			UIElementCollection children = stackPanel.Children;
+			UIElementCollection children = obj.Children;
 			Func<ClickyInkGroup, bool> pick = IsShort;
 			ClickyInkActions actions = WithFeedback(pending);
 			children.Add(InteractiveCaptioned(InkGroupScene(clickyInkLiveNote, pick, null, 0, null, 378.0, actions), "on its way: boxes rest, the slip in the margin"));
-			UIElementCollection children2 = stackPanel.Children;
+			UIElementCollection children2 = obj.Children;
 			Func<ClickyInkGroup, bool> pick2 = IsShort;
 			actions = WithFeedback(null, answered);
 			children2.Add(InteractiveCaptioned(InkGroupScene(clickyInkLiveNote, pick2, null, 0, null, 378.0, actions), "Keep them all: skipped"));
-			stackPanel.Children.Add(InteractiveCaptioned(InkGroupScene(note, (ClickyInkGroup g) => g.Kind == ClickyInkDocument.Kind.Review), "all done"));
-			StackPanel stackPanel2 = stackPanel;
-			return InteractiveRow(InteractiveCaptioned(InkGroupScene(clickyInkLiveNote, IsLong), "a long review: one ruled line each, paths cut in the middle"), stackPanel2);
+			obj.Children.Add(InteractiveCaptioned(InkGroupScene(note, (ClickyInkGroup g) => g.Kind == ClickyInkDocument.Kind.Review), "all done"));
+			StackPanel stackPanel = obj;
+			return InteractiveRow(InteractiveCaptioned(InkGroupScene(clickyInkLiveNote, IsLong), "a long review: one ruled line each, paths cut in the middle"), stackPanel);
 			bool IsLong(ClickyInkGroup g)
 			{
 				if (g.Kind == ClickyInkDocument.Kind.Review)
@@ -1943,34 +1940,34 @@ public static class DocumentGallery
 
 	private static void AddInkDashboardScenes(List<Scene> list)
 	{
-		AddInkScene(list, "ink-dash-rest", 1500.0, 900.0, () => DashPinned(() =>
+		AddInkScene(list, "ink-dash-rest", 1500.0, 900.0, () => DashPinned(delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.DashboardRuns();
 			return DashColumns(clickyInkLiveNote, clickyInkLiveNote.FinishedClock + 30.0, "after run 6, at rest");
 		}));
-		AddInkScene(list, "ink-dash-before", 1500.0, 900.0, () => DashPinned(() =>
+		AddInkScene(list, "ink-dash-before", 1500.0, 900.0, () => DashPinned(delegate
 		{
 			ClickyInkLiveNote note = ClickyInkSamples.DashboardRuns();
 			return DashColumns(note, DashChangeClock(note) - 2.0, "run 5, before run 6 lands");
 		}));
-		AddInkScene(list, "ink-dash-change", 1500.0, 900.0, () => DashPinned(() =>
+		AddInkScene(list, "ink-dash-change", 1500.0, 900.0, () => DashPinned(delegate
 		{
 			ClickyInkLiveNote note = ClickyInkSamples.DashboardRuns();
 			double num = DashChangeClock(note) + 0.55;
 			return DashColumns(note, num, $"run 6 landing (clock {num:0.00}): numbers ticking, new point drawing in, light recolouring");
 		}));
-		AddInkScene(list, "ink-dash-change-late", 1500.0, 900.0, () => DashPinned(() =>
+		AddInkScene(list, "ink-dash-change-late", 1500.0, 900.0, () => DashPinned(delegate
 		{
 			ClickyInkLiveNote note = ClickyInkSamples.DashboardRuns();
 			double num = DashChangeClock(note) + 1.25;
 			return DashColumns(note, num, $"run 6 just landed (clock {num:0.00}): highlighter under the new numbers, the old ones struck");
 		}));
-		AddInkScene(list, "ink-dash-missing", 1500.0, 900.0, () => DashPinned(() =>
+		AddInkScene(list, "ink-dash-missing", 1500.0, 900.0, () => DashPinned(delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Broken board\n## Today\n::spark[Unreadable series]{values=\"a, b, c\"}\n::spark[No series]\n::status[Mystery light]{state=purple}\n::progress[Unknown progress]{value=soon}\n::tally[Nothing counted]\n::streak[No days]\n::countdown[Someday]{to=\"whenever\"}\n::countdown[Agent's own words]{left=\"3 days\"}\n:::pipeline[Empty pipeline]\n:::\n::run\n:::tiles\n::figure[Blank]{value=}\n::spark[Empty]{values=\"\"}\n::progress[Odd]{value=\"?\"}\n:::");
 			return DashColumns(clickyInkLiveNote, clickyInkLiveNote.FinishedClock + 30.0, "values that can't be read: labels and empty lines, never markup");
 		}));
-		AddInkScene(list, "ink-dash-quiet-run", 1500.0, 900.0, () => DashPinned(() =>
+		AddInkScene(list, "ink-dash-quiet-run", 1500.0, 900.0, () => DashPinned(delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Competitor watch\n## Today\n::run[Morning scan]{n=8 at=\"Tue Oct 13, 7:02\"}\n::quiet[Nothing new since yesterday]{checked=14 at=\"7:02\" runs=3}\n::delta[MRR]{value=\"$18.4k\" was=\"$17.9k\"}\n::spark[Price of Competitor C]{values=\"49, 49, 52, 55\" unit=$ delta=\"+3\" good=down}\n::figure[Load time]{value=\"1.8s\" delta=\"-0.3s\" good=down}\n::figure[Visa]{value=\"$6\" delta=\"Indian passport\"}");
 			double num = clickyInkLiveNote.FinishedClock + 30.0;
@@ -2027,7 +2024,7 @@ public static class DocumentGallery
 				}
 			};
 		}));
-		AddInkScene(list, "ink-dash-tiles", 1500.0, 900.0, () => DashPinned(() =>
+		AddInkScene(list, "ink-dash-tiles", 1500.0, 900.0, () => DashPinned(delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.DashboardRuns();
 			double at = clickyInkLiveNote.FinishedClock + 30.0;
@@ -2064,7 +2061,7 @@ public static class DocumentGallery
 			}
 			ClickyInkLiveNote clickyInkLiveNote2 = ClickyInkSamples.LiveNote("# Competitor watch\n## Today\n::run[Morning scan]{n=8 at=\"Tue Oct 13, 7:02\"}\n::quiet[Nothing new since yesterday]{checked=14 at=\"7:02\" runs=3}\n::delta[MRR]{value=\"$18.4k\" was=\"$17.9k\"}\n::spark[Price of Competitor C]{values=\"49, 49, 52, 55\" unit=$ delta=\"+3\" good=down}\n::figure[Load time]{value=\"1.8s\" delta=\"-0.3s\" good=down}\n::figure[Visa]{value=\"$6\" delta=\"Indian passport\"}");
 			double quietAt = clickyInkLiveNote2.FinishedClock + 30.0;
-			List<ClickyInkLiveNote.Block> source2 = (from b in clickyInkLiveNote2.Pages[0].Blocks.Where((ClickyInkLiveNote.Block b) =>
+			List<ClickyInkLiveNote.Block> source2 = (from b in clickyInkLiveNote2.Pages[0].Blocks.Where(delegate(ClickyInkLiveNote.Block b)
 				{
 					ClickyInkDocument.Kind kind = b.Source.Kind;
 					return (kind == ClickyInkDocument.Kind.Figure || kind == ClickyInkDocument.Kind.Spark) ? true : false;
@@ -2101,7 +2098,7 @@ public static class DocumentGallery
 
 	private static void AddInkFormScenes(List<Scene> list)
 	{
-		AddInkScene(list, "ink-sheet-espresso", 1460.0, 900.0, () =>
+		AddInkScene(list, "ink-sheet-espresso", 1460.0, 900.0, delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Espresso pick\n\n## In short\n> Bambino Plus; budget $120 more for a grinder {big=\"$399\" note=\"best milk under $500\"}\n- Auto milk frothing that actually works\n- Heats up in 3 seconds\n::sticky[It needs a grinder: no beans pre-ground]{color=pink}\n::photo[Breville Bambino Plus]{query=\"Breville Bambino Plus espresso machine\"}\n\n## Compare\n| Machine | Price | Milk |\n|---|---|---|\n| **Bambino Plus** | $399 | auto |\n| Gaggia Classic Pro | $449 | manual |\n- De'Longhi Dedica {out}\n  steam wand too weak in 3 reviews\n:::chart[Reviewer scores]{unit=/10}\nBambino Plus: 9.1 {pick}\nGaggia Classic Pro: 8.4\n:::\n\n## Next\n::ask[Find a grinder to match]{say=\"Find the best grinder under $150 to pair with the Bambino Plus\"}\n::question[Mostly milk drinks?]{yes=\"Mostly lattes, keep the Bambino\" no=\"Mostly espresso, reconsider the Gaggia\"}\n::link[Wirecutter: espresso machines]{url=https://www.nytimes.com/wirecutter/reviews/best-espresso-machine/}");
 			ClickyInkLiveNote.Words words = clickyInkLiveNote.Pages[0].Blocks.First((ClickyInkLiveNote.Block b) => b.Source.Kind == ClickyInkDocument.Kind.List).Items[0].Words;
@@ -2119,7 +2116,7 @@ public static class DocumentGallery
 				}
 			};
 		});
-		AddInkScene(list, "ink-sheet-edit", 1460.0, 760.0, () =>
+		AddInkScene(list, "ink-sheet-edit", 1460.0, 760.0, delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote(ClickyInkSamples.DeskPickVersions);
 			double editStart = ((clickyInkLiveNote.EditStarts.Count > 0) ? clickyInkLiveNote.EditStarts[0] : 30.0);
@@ -2138,24 +2135,24 @@ public static class DocumentGallery
 				}
 			};
 		});
-		AddInkScene(list, "ink-sheet-working", 1000.0, 900.0, () =>
+		AddInkScene(list, "ink-sheet-working", 1000.0, 900.0, delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Espresso pick\n\n## In short\n> Checking which machine under $500 makes the best milk\n- [x] Find the machines people recommend\n- [ ] Compare prices and milk {now}\n- [ ] Pick one and the catch\n\n## Compare\n| Machine | Price | Milk |\n|---|---|---|\n| Bambino Plus | $399 | auto |");
 			ClickyInkLiveNote clickyInkLiveNote2 = ClickyInkSamples.LiveNote(ClickyInkSamples.DeskPickVersions);
-			StackPanel stackPanel = new StackPanel
+			StackPanel obj = new StackPanel
 			{
 				Orientation = Orientation.Horizontal,
 				Spacing = 30.0,
 				Margin = new Thickness(30.0)
 			};
-			UIElementCollection children = stackPanel.Children;
+			UIElementCollection children = obj.Children;
 			double clock = clickyInkLiveNote.FinishedClock + 3.2;
 			bool? isWorking = true;
 			children.Add(Sheet(clickyInkLiveNote, clock, "working: resting on {now}", null, isWorking));
-			stackPanel.Children.Add(Sheet(clickyInkLiveNote2, clickyInkLiveNote2.FinishedClock + 3.2, "working, no {now}: the pencil at the end", ClickyHomeSpreadPaper.Of(ClickyPaperStock.Mint), true));
-			return stackPanel;
+			obj.Children.Add(Sheet(clickyInkLiveNote2, clickyInkLiveNote2.FinishedClock + 3.2, "working, no {now}: the pencil at the end", ClickyHomeSpreadPaper.Of(ClickyPaperStock.Mint), true));
+			return obj;
 		});
-		AddInkScene(list, "ink-sheet-window", 1460.0, 520.0, () =>
+		AddInkScene(list, "ink-sheet-window", 1460.0, 520.0, delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Lisbon in May\n\n## In short\n> Fly ANA on the 12th, stay in Alfama. {big=\"$842\" note=\"nonstop, cheapest\"}\n::ticket[ANA NH7, nonstop]{from=\"Boston (BOS)\" to=\"Lisbon (LIS)\" when=\"May 12, 9:40 pm\" price=\"$842\" seat=\"32K\" kind=flight}\n:::receipt[Trip budget]{total=\"$3,380\"}\nFlights: $1,684\nHotel: $900\nFood: $520\nTrams and trains: $276\n:::\n::sticky[Book before Friday: the fare goes up $120]{color=yellow}\n\n## Saturday\n:::day[Saturday May 13]\n9:30 Pastéis de Belém — before the line\nLunch: Time Out Market\n18:00 Miradouro da Graça — sunset\n:::\n::place[Time Out Market]{note=\"go hungry, 8 stalls\" rating=4.6 hours=\"10am–midnight\"}\n::clip[The best custard tart in the city, still warm.]{by=Eater source=https://www.eater.com/lisbon}\n\n## Your move\n:::letter{to=\"Dana Reyes\" subject=\"Re: Lisbon dates\" send=\"Send this reply to Dana from my Gmail\"}\nHi Dana,\n\nThe 12th to the 19th works. I'll book the ANA flight tonight.\n\nBest,\nSam\n:::\n:::review[Cancel these holds?]{go=\"Cancel the ticked hotel holds\" go_label=\"Cancel\"}\n- [x] Hotel Avenida hold — the Alfama one is cheaper\n- [ ] TAP flight hold — keep as a backup\n:::\n:::sketch[How the trams run]{h=120}\nbox 10 40 100 40 \"Baixa\" blue fill\narrow 110 60 170 60 \"28\" curve\nbox 170 40 100 40 \"Alfama\" green\ncircle 330 60 26 \"Graça\" orange\n:::");
 			StackPanel stackPanel = new StackPanel
@@ -2176,7 +2173,7 @@ public static class DocumentGallery
 			}
 			return stackPanel;
 		});
-		AddInkScene(list, "ink-top-windows", 1620.0, 640.0, () =>
+		AddInkScene(list, "ink-top-windows", 1620.0, 640.0, delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Espresso pick\n\n## In short\n> Bambino Plus; budget $120 more for a grinder {big=\"$399\" note=\"best milk under $500\"}\n- Auto milk frothing that actually works\n- Heats up in 3 seconds\n::sticky[It needs a grinder: no beans pre-ground]{color=pink}\n::photo[Breville Bambino Plus]{query=\"Breville Bambino Plus espresso machine\"}\n\n## Compare\n| Machine | Price | Milk |\n|---|---|---|\n| **Bambino Plus** | $399 | auto |\n| Gaggia Classic Pro | $449 | manual |\n- De'Longhi Dedica {out}\n  steam wand too weak in 3 reviews\n:::chart[Reviewer scores]{unit=/10}\nBambino Plus: 9.1 {pick}\nGaggia Classic Pro: 8.4\n:::\n\n## Next\n::ask[Find a grinder to match]{say=\"Find the best grinder under $150 to pair with the Bambino Plus\"}\n::question[Mostly milk drinks?]{yes=\"Mostly lattes, keep the Bambino\" no=\"Mostly espresso, reconsider the Gaggia\"}\n::link[Wirecutter: espresso machines]{url=https://www.nytimes.com/wirecutter/reviews/best-espresso-machine/}");
 			ClickyInkLiveNote clickyInkLiveNote2 = ClickyInkSamples.LiveNote("# Espresso pick\n\n## In short\n> Checking which machine under $500 makes the best milk\n- [x] Find the machines people recommend\n- [ ] Compare prices and milk {now}\n- [ ] Pick one and the catch\n\n## Compare\n| Machine | Price | Milk |\n|---|---|---|\n| Bambino Plus | $399 | auto |");
@@ -2299,7 +2296,7 @@ public static class DocumentGallery
 
 	private static void AddInkPageScenes(List<Scene> list)
 	{
-		AddInkScene(list, "ink-page-words", 1460.0, 640.0, () =>
+		AddInkScene(list, "ink-page-words", 1460.0, 640.0, delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Standing desk notes\n\n## What I read\n### The short version\nThree desks held steady at standing height; one wobbled.\n::note[The wobble only shows above 115 cm]\n> Reviewers keep coming back to the motor noise and the crossbar, not the price.\nA long paragraph is typed rather than handwritten so the page stays legible: the Uplift V2 and the Flexispot E7 Pro both passed the wobble test at full height, the Fully Jarvis wobbled a little, and the IKEA Trotten never got close. Noise ranged from forty to fifty decibels.\n- Flexispot E7 Pro is the quietest {new}\n- Uplift V2 has the steadiest frame {pick}\n- Check the return window {needs}\n- Order the cable tray {done}\n- IKEA Trotten {out}\n  a crank, not a motor\n- [The Wirecutter test](https://www.nytimes.com/wirecutter/reviews/best-standing-desk/) — the longest one\n1. Measure the room\n2. Pick the top size\n3. Order\n```\nheight_cm = 72 + 0.4 * (user_cm - 170)\n```\n---\n:::sketch[Where the desk goes]{h=110}\nbox 20 20 140 70 \"Desk\" blue fill\narrow 170 55 250 55 \"window\" curve\ncircle 300 55 30 \"Lamp\" orange\ndot 80 100 \"outlet\" small\n:::");
 			StackPanel stackPanel = new StackPanel
@@ -2316,18 +2313,18 @@ public static class DocumentGallery
 				UIElementCollection children = stackPanel.Children;
 				int pageIndex = page;
 				double clock = clickyInkLiveNote.FinishedClock + 30.0;
-				string caption = $"note page {page + 1}, sheet {item + 1} of {Enumerable.Count(source, ((int Page, int Part) s) => s.Page == page)}";
+				string caption = $"note page {page + 1}, sheet {item + 1} of {source.Count<(int, int)>(((int Page, int Part) s) => s.Page == page)}";
 				int part = item;
 				children.Add(InkPageScene(clickyInkLiveNote, pageIndex, clock, null, caption, null, part));
 			}
 			return stackPanel;
 		});
-		AddInkScene(list, "ink-page-espresso", 1460.0, 640.0, () =>
+		AddInkScene(list, "ink-page-espresso", 1460.0, 640.0, delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Espresso pick\n\n## In short\n> Bambino Plus; budget $120 more for a grinder {big=\"$399\" note=\"best milk under $500\"}\n- Auto milk frothing that actually works\n- Heats up in 3 seconds\n::sticky[It needs a grinder: no beans pre-ground]{color=pink}\n::photo[Breville Bambino Plus]{query=\"Breville Bambino Plus espresso machine\"}\n\n## Compare\n| Machine | Price | Milk |\n|---|---|---|\n| **Bambino Plus** | $399 | auto |\n| Gaggia Classic Pro | $449 | manual |\n- De'Longhi Dedica {out}\n  steam wand too weak in 3 reviews\n:::chart[Reviewer scores]{unit=/10}\nBambino Plus: 9.1 {pick}\nGaggia Classic Pro: 8.4\n:::\n\n## Next\n::ask[Find a grinder to match]{say=\"Find the best grinder under $150 to pair with the Bambino Plus\"}\n::question[Mostly milk drinks?]{yes=\"Mostly lattes, keep the Bambino\" no=\"Mostly espresso, reconsider the Gaggia\"}\n::link[Wirecutter: espresso machines]{url=https://www.nytimes.com/wirecutter/reviews/best-espresso-machine/}");
 			ClickyInkLiveNote.Words words = clickyInkLiveNote.Pages[0].Blocks.First((ClickyInkLiveNote.Block b) => b.Source.Kind == ClickyInkDocument.Kind.List).Items[0].Words;
 			double num = words.StartsAt.GetValueOrDefault() + (words.FinishedAt - words.StartsAt.GetValueOrDefault()) * 0.55;
-			StackPanel stackPanel = new StackPanel
+			StackPanel obj = new StackPanel
 			{
 				Orientation = Orientation.Horizontal,
 				Spacing = 22.0,
@@ -2338,31 +2335,31 @@ public static class DocumentGallery
 					(UIElement)InkPageScene(clickyInkLiveNote, 0, clickyInkLiveNote.FinishedClock + 30.0, ClickyHomeSpreadPaper.Of(ClickyPaperStock.Sky), "finished, sky")
 				}
 			};
-			UIElementCollection children = stackPanel.Children;
+			UIElementCollection children = obj.Children;
 			string caption = $"writing the list (clock {num:0.00})";
 			children.Add(InkPageScene(clickyInkLiveNote, 0, num, null, caption));
-			return stackPanel;
+			return obj;
 		});
-		AddInkScene(list, "ink-page-edit", 1460.0, 640.0, () =>
+		AddInkScene(list, "ink-page-edit", 1460.0, 640.0, delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote(ClickyInkSamples.DeskPickVersions);
 			double editStart = ((clickyInkLiveNote.EditStarts.Count > 0) ? clickyInkLiveNote.EditStarts[0] : 30.0);
 			ClickyInkLiveNote.Block answer = clickyInkLiveNote.Pages[0].Blocks[0];
 			double num = MidWriting(clickyInkLiveNote, (ClickyInkLiveNote.PenFocus f) => f.PlaceID == answer.Id && f.At >= editStart, 0.6);
-			StackPanel stackPanel = new StackPanel
+			StackPanel obj = new StackPanel
 			{
 				Orientation = Orientation.Horizontal,
 				Spacing = 22.0,
 				Margin = new Thickness(24.0),
 				Children = { (UIElement)InkPageScene(clickyInkLiveNote, 0, editStart - 1.0, null, "before the edit") }
 			};
-			UIElementCollection children = stackPanel.Children;
+			UIElementCollection children = obj.Children;
 			string caption = $"the edit being written (clock {num:0.00})";
 			children.Add(InkPageScene(clickyInkLiveNote, 0, num, null, caption));
-			stackPanel.Children.Add(InkPageScene(clickyInkLiveNote, 0, clickyInkLiveNote.FinishedClock + 0.4, null, "just written: highlighter sweeping"));
-			return stackPanel;
+			obj.Children.Add(InkPageScene(clickyInkLiveNote, 0, clickyInkLiveNote.FinishedClock + 0.4, null, "just written: highlighter sweeping"));
+			return obj;
 		});
-		AddInkScene(list, "ink-page-working", 1000.0, 640.0, () =>
+		AddInkScene(list, "ink-page-working", 1000.0, 640.0, delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Espresso pick\n\n## In short\n> Checking which machine under $500 makes the best milk\n- [x] Find the machines people recommend\n- [ ] Compare prices and milk {now}\n- [ ] Pick one and the catch\n\n## Compare\n| Machine | Price | Milk |\n|---|---|---|\n| Bambino Plus | $399 | auto |");
 			return new StackPanel
@@ -2377,7 +2374,7 @@ public static class DocumentGallery
 				}
 			};
 		});
-		AddInkScene(list, "ink-page-groups", 900.0, 560.0, () =>
+		AddInkScene(list, "ink-page-groups", 900.0, 560.0, delegate
 		{
 			ClickyInkLiveNote clickyInkLiveNote = ClickyInkSamples.LiveNote("# Standing desk notes\n\n## What I read\n### The short version\nThree desks held steady at standing height; one wobbled.\n::note[The wobble only shows above 115 cm]\n> Reviewers keep coming back to the motor noise and the crossbar, not the price.\nA long paragraph is typed rather than handwritten so the page stays legible: the Uplift V2 and the Flexispot E7 Pro both passed the wobble test at full height, the Fully Jarvis wobbled a little, and the IKEA Trotten never got close. Noise ranged from forty to fifty decibels.\n- Flexispot E7 Pro is the quietest {new}\n- Uplift V2 has the steadiest frame {pick}\n- Check the return window {needs}\n- Order the cable tray {done}\n- IKEA Trotten {out}\n  a crank, not a motor\n- [The Wirecutter test](https://www.nytimes.com/wirecutter/reviews/best-standing-desk/) — the longest one\n1. Measure the room\n2. Pick the top size\n3. Order\n```\nheight_cm = 72 + 0.4 * (user_cm - 170)\n```\n---\n:::sketch[Where the desk goes]{h=110}\nbox 20 20 140 70 \"Desk\" blue fill\narrow 170 55 250 55 \"window\" curve\ncircle 300 55 30 \"Lamp\" orange\ndot 80 100 \"outlet\" small\n:::");
 			return new StackPanel
@@ -2439,12 +2436,12 @@ public static class DocumentGallery
 			}
 		}
 		using FileStream fileStream = File.Create(path);
-		Task<byte[]> task = Task.Run(async () =>
+		Task<byte[]> task = Task.Run(async delegate
 		{
 			using InMemoryRandomAccessStream stream = new InMemoryRandomAccessStream();
-			BitmapEncoder bitmapEncoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
-			bitmapEncoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, 480u, 220u, 72.0, 72.0, pixels);
-			await bitmapEncoder.FlushAsync();
+			BitmapEncoder obj = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
+			obj.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, 480u, 220u, 72.0, 72.0, pixels);
+			await obj.FlushAsync();
 			stream.Seek(0uL);
 			byte[] bytes = new byte[stream.Size];
 			await stream.AsStreamForRead().ReadExactlyAsync(bytes);

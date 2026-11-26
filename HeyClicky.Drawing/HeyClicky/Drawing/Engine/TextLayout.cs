@@ -8,23 +8,28 @@ internal sealed class TextLayout
 {
 	public readonly record struct Line(double OriginX, double OriginY, TextShaper.ShapedLine Shaped);
 
-	public required List<Line> Lines { get; set; }
+	public required List<Line> Lines { get; init; }
 
-	public required (double X, double Y, double Width, double Height) Box { get; set; }
+	public required (double X, double Y, double Width, double Height) Box { get; init; }
 
-	public required TextShaper.Font Font { get; set; }
+	public required TextShaper.Font Font { get; init; }
 
-	public required double Size { get; set; }
+	public required double Size { get; init; }
 
-	public required double SyntheticBoldStrokeWidth { get; set; }
+	public required double SyntheticBoldStrokeWidth { get; init; }
 
 	public static TextLayout Make(TextShaper shaper, JsonElement description)
 	{
-		string cssFamilyList = ((description.TryGetProperty("family", out var value) && value.ValueKind == JsonValueKind.String) ? value.GetString() : "sans-serif");
-		double size = ((description.TryGetProperty("size", out var value2) && value2.ValueKind == JsonValueKind.Number) ? value2.GetDouble() : 16.0);
-		int weight = ((description.TryGetProperty("weight", out var value3) && value3.ValueKind == JsonValueKind.Number) ? ((int)value3.GetDouble()) : 400);
-		string text = ((description.TryGetProperty("anchor", out var value4) && value4.ValueKind == JsonValueKind.String) ? value4.GetString() : "start");
-		string text2 = ((description.TryGetProperty("baseline", out var value5) && value5.ValueKind == JsonValueKind.String) ? value5.GetString() : "auto");
+		JsonElement value;
+		string cssFamilyList = ((description.TryGetProperty("family", out value) && value.ValueKind == JsonValueKind.String) ? value.GetString() : "sans-serif");
+		JsonElement value2;
+		double size = ((description.TryGetProperty("size", out value2) && value2.ValueKind == JsonValueKind.Number) ? value2.GetDouble() : 16.0);
+		JsonElement value3;
+		int weight = ((description.TryGetProperty("weight", out value3) && value3.ValueKind == JsonValueKind.Number) ? ((int)value3.GetDouble()) : 400);
+		JsonElement value4;
+		string text = ((description.TryGetProperty("anchor", out value4) && value4.ValueKind == JsonValueKind.String) ? value4.GetString() : "start");
+		JsonElement value5;
+		string text2 = ((description.TryGetProperty("baseline", out value5) && value5.ValueKind == JsonValueKind.String) ? value5.GetString() : "auto");
 		TextShaper.Font font = shaper.GetFont(cssFamilyList, size, weight);
 		TextShaper.FontMetrics metrics = font.Metrics;
 		double num;
@@ -58,8 +63,10 @@ internal sealed class TextLayout
 			break;
 		}
 		double num2 = num;
-		double num3 = ((description.TryGetProperty("x", out var value6) && value6.ValueKind == JsonValueKind.Number) ? value6.GetDouble() : 0.0);
-		double num4 = ((description.TryGetProperty("y", out var value7) && value7.ValueKind == JsonValueKind.Number) ? value7.GetDouble() : 0.0);
+		JsonElement value6;
+		double num3 = ((description.TryGetProperty("x", out value6) && value6.ValueKind == JsonValueKind.Number) ? value6.GetDouble() : 0.0);
+		JsonElement value7;
+		double num4 = ((description.TryGetProperty("y", out value7) && value7.ValueKind == JsonValueKind.Number) ? value7.GetDouble() : 0.0);
 		List<Line> list = new List<Line>();
 		double num5 = double.PositiveInfinity;
 		double num6 = double.PositiveInfinity;
@@ -77,24 +84,10 @@ internal sealed class TextLayout
 				{
 					num4 += value10.GetDouble();
 				}
-				string text3;
-				if (item.TryGetProperty("text", out var value11))
-				{
-					text3 = ((value11.ValueKind == JsonValueKind.String) ? value11.GetString() : value11.ToString());
-				}
-				else
-				{
-					text3 = "";
-				}
+				JsonElement value11;
+				string text3 = (item.TryGetProperty("text", out value11) ? ((value11.ValueKind == JsonValueKind.String) ? value11.GetString() : value11.ToString()) : "");
 				TextShaper.ShapedLine shapedLine = shaper.Shape(text3, font);
-				if (text == "middle")
-				{
-					num = num3 - shapedLine.LayoutAdvance / 2.0;
-				}
-				else
-				{
-					num = ((!(text == "end")) ? num3 : (num3 - shapedLine.LayoutAdvance));
-				}
+				num = ((text == "middle") ? (num3 - shapedLine.LayoutAdvance / 2.0) : ((!(text == "end")) ? num3 : (num3 - shapedLine.LayoutAdvance)));
 				double num9 = num;
 				double num10 = num4 + num2;
 				list.Add(new Line(num9, num10, shapedLine));

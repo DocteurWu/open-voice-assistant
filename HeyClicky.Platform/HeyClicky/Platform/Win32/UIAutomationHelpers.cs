@@ -14,7 +14,7 @@ public static class UIAutomationHelpers
 {
 	private static readonly BlockingCollection<Action> Work = new BlockingCollection<Action>();
 
-	private static readonly Lazy<Thread> WorkerThread = new Lazy<Thread>(() =>
+	private static readonly Lazy<Thread> WorkerThread = new Lazy<Thread>(delegate
 	{
 		Thread thread = new Thread(WorkerMain);
 		thread.IsBackground = true;
@@ -98,7 +98,7 @@ public static class UIAutomationHelpers
 	{
 		_ = WorkerThread.Value;
 		TaskCompletionSource<T?> completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-		Work.Add(() =>
+		Work.Add(delegate
 		{
 			if (ct.IsCancellationRequested)
 			{
@@ -112,12 +112,12 @@ public static class UIAutomationHelpers
 			catch (COMException ex)
 			{
 				Log.Warn("UIA", $"query failed (0x{ex.HResult:X8})");
-				completion.TrySetResult(default);
+				completion.TrySetResult(default(T));
 			}
 			catch (Exception ex2)
 			{
 				Log.Warn("UIA", "query failed: " + ex2.Message);
-				completion.TrySetResult(default);
+				completion.TrySetResult(default(T));
 			}
 		});
 		return completion.Task;
@@ -165,7 +165,7 @@ public static class UIAutomationHelpers
 
 	public static Task<RectD?> ControlFrameNearAsync(RectD modelFramePx, RectD displayBoundsPx, double displayScale, CancellationToken ct = default(CancellationToken))
 	{
-		return RunAsync((IUIAutomation automation) =>
+		return RunAsync(delegate(IUIAutomation automation)
 		{
 			long num = Environment.TickCount64 + 300;
 			Point pt = new Point((int)(modelFramePx.X + modelFramePx.Width / 2.0), (int)(modelFramePx.Y + modelFramePx.Height / 2.0));
@@ -201,51 +201,6 @@ public static class UIAutomationHelpers
 				iUIAutomationElement = controlViewWalker.GetParentElementBuildCache(iUIAutomationElement, elementCache);
 			}
 			return (RectD?)null;
-		}, ct);
-	}
-
-	public static Task<bool?> HasControlsUnderBandAsync(nint hwnd, RectD bandPx, CancellationToken ct = default(CancellationToken))
-	{
-		return RunAsync((IUIAutomation automation) =>
-		{
-			long num = Environment.TickCount64 + 600;
-			IUIAutomationElement iUIAutomationElement = automation.ElementFromHandleBuildCache(new HWND(hwnd), elementCache);
-			if (iUIAutomationElement == null)
-			{
-				return (bool?)null;
-			}
-			IUIAutomationTreeWalker controlViewWalker = automation.ControlViewWalker;
-			Queue<(IUIAutomationElement, int)> queue = new Queue<(IUIAutomationElement, int)>();
-			queue.Enqueue((iUIAutomationElement, 0));
-			int num2 = 0;
-			while (queue.Count > 0)
-			{
-				if (Environment.TickCount64 > num || ++num2 > 400)
-				{
-					return (bool?)null;
-				}
-				var (element, num3) = queue.Dequeue();
-				if (num3 > 0 && IsControl(element))
-				{
-					return true;
-				}
-				if (num3 < 14)
-				{
-					for (IUIAutomationElement iUIAutomationElement2 = controlViewWalker.GetFirstChildElementBuildCache(element, elementCache); iUIAutomationElement2 != null; iUIAutomationElement2 = controlViewWalker.GetNextSiblingElementBuildCache(iUIAutomationElement2, elementCache))
-					{
-						RectD? rectD = CachedRect(iUIAutomationElement2);
-						if (rectD.HasValue)
-						{
-							RectD valueOrDefault = rectD.GetValueOrDefault();
-							if (valueOrDefault.Width > 0.0 && valueOrDefault.Height > 0.0 && valueOrDefault.X < bandPx.Right && valueOrDefault.Right > bandPx.X && valueOrDefault.Y < bandPx.Bottom && valueOrDefault.Bottom > bandPx.Y)
-							{
-								queue.Enqueue((iUIAutomationElement2, num3 + 1));
-							}
-						}
-					}
-				}
-			}
-			return false;
 		}, ct);
 	}
 

@@ -14,6 +14,8 @@ public sealed class DictationTextTarget : IDictationTextTarget
 {
 	private sealed record Anchor(IUIAutomationElement Element, int ControlType, RectD? Frame, string Name, string ProcessName);
 
+	public sealed record EarlierTextSelection(string Outcome, string? EarlierText, string? FieldTextBefore = null);
+
 	private const string Area = "DictationTarget";
 
 	private const int SurroundingTextCap = 2000;
@@ -116,31 +118,31 @@ public sealed class DictationTextTarget : IDictationTextTarget
 	{
 		UIA_CONTROLTYPE_ID uIA_CONTROLTYPE_ID = (UIA_CONTROLTYPE_ID)Int(element, UIA_PROPERTY_ID.UIA_ControlTypePropertyId);
 		object currentPropertyValue = element.GetCurrentPropertyValue(UIA_PROPERTY_ID.UIA_IsValuePatternAvailablePropertyId);
-		bool? flag;
+		bool? obj;
 		if (!(currentPropertyValue is bool) || !(bool)currentPropertyValue)
 		{
-			flag = null;
+			obj = null;
 		}
 		else
 		{
 			currentPropertyValue = element.GetCurrentPropertyValue(UIA_PROPERTY_ID.UIA_ValueIsReadOnlyPropertyId);
-			flag = currentPropertyValue is bool && (bool)currentPropertyValue;
+			obj = currentPropertyValue is bool && (bool)currentPropertyValue;
 		}
-		bool? flag2 = flag;
+		bool? flag = obj;
 		currentPropertyValue = element.GetCurrentPropertyValue(UIA_PROPERTY_ID.UIA_IsKeyboardFocusablePropertyId);
-		bool flag3 = currentPropertyValue is bool && (bool)currentPropertyValue;
+		bool flag2 = currentPropertyValue is bool && (bool)currentPropertyValue;
 		switch (uIA_CONTROLTYPE_ID)
 		{
 		case UIA_CONTROLTYPE_ID.UIA_ComboBoxControlTypeId:
 		case UIA_CONTROLTYPE_ID.UIA_EditControlTypeId:
-			return flag2 != true;
+			return flag != true;
 		case UIA_CONTROLTYPE_ID.UIA_DocumentControlTypeId:
-			if (flag2.HasValue)
+			if (flag.HasValue)
 			{
-				bool valueOrDefault = flag2 == true;
-				return !valueOrDefault & flag3;
+				bool valueOrDefault = flag == true;
+				return !valueOrDefault && flag2;
 			}
-			if (flag3)
+			if (flag2)
 			{
 				currentPropertyValue = element.GetCurrentPropertyValue(UIA_PROPERTY_ID.UIA_IsTextPatternAvailablePropertyId);
 				if (currentPropertyValue is bool && (bool)currentPropertyValue)
@@ -150,7 +152,7 @@ public sealed class DictationTextTarget : IDictationTextTarget
 			}
 			return false;
 		default:
-			return (flag2 == false) & flag3;
+			return flag == false && flag2;
 		}
 	}
 
@@ -386,7 +388,17 @@ public sealed class DictationTextTarget : IDictationTextTarget
 		return new DictationWorkApp(foregroundApp.ProcessId, foregroundApp.WindowHandle, foregroundApp.AppName, null, BlindPasteProcesses.Contains(foregroundApp.ProcessName));
 	}
 
-	public async Task<DictationInsertOutcome> InsertAsync(string text, DictationFocus focus, Action<string, int>? onPasteVerification = null)
+	public Task<DictationInsertOutcome> InsertAsync(string text, DictationFocus focus, Action<string, int>? onPasteVerification = null)
+	{
+		return InsertAsync(text, focus, appendTrailingSpace: true, onPasteVerification);
+	}
+
+	public Task<DictationInsertOutcome> InsertAsync(string text, DictationFocus focus, bool appendTrailingSpace, Action<string, int>? onPasteVerification)
+	{
+		return InsertAsync(text, focus, appendTrailingSpace, onPasteVerification, null);
+	}
+
+	public async Task<DictationInsertOutcome> InsertAsync(string text, DictationFocus focus, bool appendTrailingSpace, Action<string, int>? onPasteVerification, Func<Task<bool>>? prepareFieldBeforePaste)
 	{
 		if (focus.IsSecure)
 		{
@@ -404,7 +416,7 @@ public sealed class DictationTextTarget : IDictationTextTarget
 			return DictationInsertOutcome.EmptyTranscript;
 		}
 		string normalized = ((focus.IsSingleLine || (text2.Contains('\n') && (TerminalProcesses.Contains(anchor2.ProcessName) || anchor2.Name.Contains("terminal", StringComparison.OrdinalIgnoreCase)))) ? text2.Replace("\r\n", " ").Replace('\n', ' ').Replace("  ", " ") : text2.Replace("\r\n", "\n").Replace("\n", "\r\n"));
-		string toInsert = (EndsInScriptWrittenWithoutSpaces(normalized) ? normalized : (normalized + " "));
+		string toInsert = ((!appendTrailingSpace || EndsInScriptWrittenWithoutSpaces(normalized)) ? normalized : (normalized + " "));
 		if (!(await WaitForShortcutModifiersReleasedAsync().ConfigureAwait(continueOnCapturedContext: false)))
 		{
 			return DictationInsertOutcome.ModifiersHeld;
@@ -413,7 +425,7 @@ public sealed class DictationTextTarget : IDictationTextTarget
 		bool flag = await UIAutomationHelpers.RunAsync((IUIAutomation automation) => IsStillFocused(automation, anchor2)).ConfigureAwait(continueOnCapturedContext: false);
 		if (!flag)
 		{
-			await UIAutomationHelpers.RunAsync((IUIAutomation automation) =>
+			await UIAutomationHelpers.RunAsync(delegate
 			{
 				try
 				{
@@ -432,6 +444,15 @@ public sealed class DictationTextTarget : IDictationTextTarget
 			Log.Info("DictationTarget", "insert refused: the captured field is no longer focused");
 			return DictationInsertOutcome.FocusLost;
 		}
+		bool flag2 = prepareFieldBeforePaste != null;
+		if (flag2)
+		{
+			flag2 = !(await prepareFieldBeforePaste().ConfigureAwait(continueOnCapturedContext: false));
+		}
+		if (flag2)
+		{
+			return DictationInsertOutcome.FocusLost;
+		}
 		string text3 = Normalize(normalized);
 		string text4;
 		if (text3.Length <= 24)
@@ -445,7 +466,7 @@ public sealed class DictationTextTarget : IDictationTextTarget
 			text4 = text3.Substring(num, length - num);
 		}
 		string marker = text4;
-		int? num2 = await UIAutomationHelpers.RunAsync((IUIAutomation _) =>
+		int? num2 = await UIAutomationHelpers.RunAsync(delegate
 		{
 			string text5 = ReadValue(anchor2.Element, 200000);
 			return (text5 == null) ? ((int?)null) : new int?(Occurrences(text5, marker));
@@ -454,7 +475,7 @@ public sealed class DictationTextTarget : IDictationTextTarget
 		if (num2.HasValue)
 		{
 			int before = num2.GetValueOrDefault();
-			obj = (Func<Task<bool?>>)(async () => await UIAutomationHelpers.RunAsync((IUIAutomation _) =>
+			obj = (Func<Task<bool?>>)(async () => await UIAutomationHelpers.RunAsync(delegate
 			{
 				string text5 = ReadValue(anchor2.Element, 200000);
 				return (text5 == null) ? ((bool?)null) : new bool?(Occurrences(text5, marker) > before);
@@ -471,6 +492,106 @@ public sealed class DictationTextTarget : IDictationTextTarget
 		}
 		Log.Info("DictationTarget", $"pasted {toInsert.Length} chars into {focus.AppName} ({focus.Role})");
 		return DictationInsertOutcome.Inserted;
+	}
+
+	public async Task<EarlierTextSelection> SelectEarlierTextAsync(DictationFocus focus, IReadOnlyList<string> earlierTexts)
+	{
+		object anchor = focus.Anchor;
+		Anchor anchor2 = anchor as Anchor;
+		if ((object)anchor2 == null)
+		{
+			return new EarlierTextSelection("cannot_select", null);
+		}
+		EarlierTextSelection found = (await UIAutomationHelpers.RunAsync((IUIAutomation _) => FindAndSelectEarlierText(anchor2.Element, earlierTexts)).ConfigureAwait(continueOnCapturedContext: false)) ?? new EarlierTextSelection("cannot_select", null);
+		if (found.Outcome != "select_all")
+		{
+			return found;
+		}
+		if (!(await UIAutomationHelpers.RunAsync((IUIAutomation automation) => IsStillFocused(automation, anchor2)).ConfigureAwait(continueOnCapturedContext: false)))
+		{
+			return new EarlierTextSelection("cannot_select", found.EarlierText);
+		}
+		TextInsertion.SendSelectAll();
+		await Task.Delay(80).ConfigureAwait(continueOnCapturedContext: false);
+		return new EarlierTextSelection("selected", found.EarlierText, found.FieldTextBefore);
+	}
+
+	public Task<string?> ReadFieldTextAsync(DictationFocus focus)
+	{
+		object anchor = focus.Anchor;
+		Anchor anchor2 = anchor as Anchor;
+		if ((object)anchor2 == null)
+		{
+			return Task.FromResult<string>(null);
+		}
+		return UIAutomationHelpers.RunAsync((IUIAutomation _) => ReadValue(anchor2.Element, 200000));
+	}
+
+	private static EarlierTextSelection FindAndSelectEarlierText(IUIAutomationElement element, IReadOnlyList<string> earlierTexts)
+	{
+		try
+		{
+			IUIAutomationTextPattern iUIAutomationTextPattern = null;
+			object currentPropertyValue = element.GetCurrentPropertyValue(UIA_PROPERTY_ID.UIA_IsTextPatternAvailablePropertyId);
+			if (currentPropertyValue is bool && (bool)currentPropertyValue && element.GetCurrentPattern(UIA_PATTERN_ID.UIA_TextPatternId) is IUIAutomationTextPattern iUIAutomationTextPattern2)
+			{
+				iUIAutomationTextPattern = iUIAutomationTextPattern2;
+			}
+			string text = ((iUIAutomationTextPattern != null) ? Text(iUIAutomationTextPattern.DocumentRange.GetText(200000)) : ReadValue(element, 200000));
+			if (string.IsNullOrEmpty(text) || text.Length >= 200000)
+			{
+				return new EarlierTextSelection("cannot_select", null);
+			}
+			int? caret = ((iUIAutomationTextPattern != null) ? CaretOffset(iUIAutomationTextPattern) : ((int?)null));
+			foreach (string earlierText in earlierTexts)
+			{
+				(int, int)? tuple = InsertedTextMatch.Range(earlierText, text, caret);
+				if (!tuple.HasValue)
+				{
+					continue;
+				}
+				(int, int) valueOrDefault = tuple.GetValueOrDefault();
+				if (iUIAutomationTextPattern != null)
+				{
+					IUIAutomationTextRange iUIAutomationTextRange = iUIAutomationTextPattern.DocumentRange.Clone();
+					iUIAutomationTextRange.MoveEndpointByUnit(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, TextUnit.TextUnit_Character, valueOrDefault.Item1);
+					IUIAutomationTextRange range = iUIAutomationTextRange.Clone();
+					iUIAutomationTextRange.MoveEndpointByRange(TextPatternRangeEndpoint.TextPatternRangeEndpoint_End, range, TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start);
+					iUIAutomationTextRange.MoveEndpointByUnit(TextPatternRangeEndpoint.TextPatternRangeEndpoint_End, TextUnit.TextUnit_Character, valueOrDefault.Item2);
+					if (InsertedTextMatch.IsWholeField(earlierText, Text(iUIAutomationTextRange.GetText(valueOrDefault.Item2 + 64))))
+					{
+						iUIAutomationTextRange.Select();
+						return new EarlierTextSelection("selected", earlierText, text);
+					}
+				}
+				return new EarlierTextSelection(InsertedTextMatch.IsWholeField(valueOrDefault, text) ? "select_all" : "cannot_select", earlierText, text);
+			}
+			return new EarlierTextSelection("not_found", null);
+		}
+		catch (COMException)
+		{
+			return new EarlierTextSelection("cannot_select", null);
+		}
+	}
+
+	private static int? CaretOffset(IUIAutomationTextPattern text)
+	{
+		try
+		{
+			IUIAutomationTextRangeArray selection = text.GetSelection();
+			if (selection == null || selection.Length == 0)
+			{
+				return null;
+			}
+			IUIAutomationTextRange element = selection.GetElement(0);
+			IUIAutomationTextRange iUIAutomationTextRange = text.DocumentRange.Clone();
+			iUIAutomationTextRange.MoveEndpointByRange(TextPatternRangeEndpoint.TextPatternRangeEndpoint_End, element, TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start);
+			return Text(iUIAutomationTextRange.GetText(200000)).Length;
+		}
+		catch (COMException)
+		{
+			return null;
+		}
 	}
 
 	private static bool IsStillFocused(IUIAutomation automation, Anchor anchor)
@@ -553,7 +674,7 @@ public sealed class DictationTextTarget : IDictationTextTarget
 		}
 		BringToFront(app.WindowHandle);
 		await Task.Delay(50).ConfigureAwait(continueOnCapturedContext: false);
-		if (await UIAutomationHelpers.RunAsync((IUIAutomation automation) =>
+		if (await UIAutomationHelpers.RunAsync(delegate(IUIAutomation automation)
 		{
 			object obj = automation.GetFocusedElement()?.GetCurrentPropertyValue(UIA_PROPERTY_ID.UIA_IsPasswordPropertyId);
 			return obj is bool && (bool)obj;
@@ -577,7 +698,7 @@ public sealed class DictationTextTarget : IDictationTextTarget
 		{
 			return Task.FromResult<string>(null);
 		}
-		return UIAutomationHelpers.RunAsync((IUIAutomation _) =>
+		return UIAutomationHelpers.RunAsync(delegate
 		{
 			string text = ReadValue(anchor2.Element, 20001);
 			return (text == null) ? null : Normalize(text);

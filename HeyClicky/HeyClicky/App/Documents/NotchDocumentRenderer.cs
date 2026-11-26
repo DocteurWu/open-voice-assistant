@@ -49,15 +49,15 @@ public sealed class NotchDocumentRenderer : INotchDocumentRenderer
 				NotifyFilter = (NotifyFilters.FileName | NotifyFilters.Size | NotifyFilters.LastWrite),
 				EnableRaisingEvents = true
 			};
-			watcher.Changed += (object _, FileSystemEventArgs _) =>
+			watcher.Changed += delegate
 			{
 				Changed();
 			};
-			watcher.Renamed += (object _, RenamedEventArgs _) =>
+			watcher.Renamed += delegate
 			{
 				Changed();
 			};
-			watcher.Created += (object _, FileSystemEventArgs _) =>
+			watcher.Created += delegate
 			{
 				Changed();
 			};
@@ -66,7 +66,7 @@ public sealed class NotchDocumentRenderer : INotchDocumentRenderer
 		{
 			Log.Warn("notch-doc", "watch " + Path.GetFileName(path) + ": " + ex.Message);
 		}
-		viewer.Unloaded += (object _, RoutedEventArgs _) =>
+		viewer.Unloaded += delegate
 		{
 			watcher?.Dispose();
 			watcher = null;
@@ -74,7 +74,7 @@ public sealed class NotchDocumentRenderer : INotchDocumentRenderer
 		};
 		void Changed()
 		{
-			dq.TryEnqueue(() =>
+			dq.TryEnqueue(delegate
 			{
 				if ((object)timer == null)
 				{

@@ -23,6 +23,11 @@ public static class AppWindowLocator
 
 	public static RectD? FrontWindowFrame(string processName)
 	{
+		if (processName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+		{
+			string text = processName;
+			processName = text.Substring(0, text.Length - 4);
+		}
 		HashSet<int> hashSet = new HashSet<int>();
 		Process[] processesByName = Process.GetProcessesByName(processName);
 		foreach (Process process in processesByName)
@@ -40,7 +45,7 @@ public static class AppWindowLocator
 			return null;
 		}
 		RectD? found = null;
-		EnumWindows((nint window, nint _) =>
+		EnumWindows(delegate(nint window, nint _)
 		{
 			GetWindowThreadProcessId(window, out var processId);
 			if (!processIds.Contains((int)processId) || !IsNormalVisibleWindow(window))

@@ -4,12 +4,12 @@ namespace HeyClicky.Agents.Runtime;
 
 internal static class WindowsInstructionAdapter
 {
-	private static readonly (string Mac, string Windows)[] Replacements = new (string, string)[4]
+	private static readonly (string Mac, string Windows)[] Replacements = new(string, string)[4]
 	{
-		("working in the background on their Mac.", "working in the background on their Windows PC."),
-		("- Never operate their apps with `open`, AppleScript, `osascript` or other scripted GUI automation; acting on their screen goes through the `computer-use` tools and their yes.", "- Never operate their apps with `Start-Process`, `start`, SendKeys, UI Automation or other scripted GUI automation. You have no screen control on this PC: when something can only be done by clicking in an app, say exactly what they need to click."),
-		("- Desktop, Documents, Downloads and their other personal folders each trigger a macOS permission prompt the first time you touch them. Touch only the one folder the task needs, and never scan several to find a file; ask where it is instead.", "- Desktop, Documents, Downloads and their other personal folders are private. Touch only the one folder the task needs, and never scan several to find a file; ask where it is instead."),
-		("(for Python: `uv pip install --target tmp/pylib <package>`, then run with `PYTHONPATH=tmp/pylib`)", "(for Python: `uv pip install --target tmp\\pylib <package>`, then run with `$env:PYTHONPATH = \"tmp\\pylib\"`)")
+		("You're a helper HeyClicky started on this person's Mac", "You're a helper HeyClicky started on this person's Windows PC"),
+		("- To find a file of theirs, `mdfind -name invoice` (or `mdfind 'kMDItemTextContent == \"*lease*\"cd'`) searches the whole Mac without opening folders, and `rg` searches inside a folder you know. Don't walk Desktop, Documents or Downloads hunting for something (each asks macOS for permission the first time); when the ask is about one of those folders itself (tidy my Downloads, what's on my Desktop), work in it.", "- To find a file of theirs in a folder you know, `Get-ChildItem <folder> -Recurse -Filter '*invoice*'` finds it by name and `Select-String` searches inside files. Don't walk Desktop, Documents or Downloads hunting for something (they're private); ask where it is instead. When the ask is about one of those folders itself (tidy my Downloads, what's on my Desktop), work in it."),
+		("- Never script clicks or keystrokes in their apps (System Events, `cliclick`) or drive them with `open`; an app's own scripting commands (AppleScript, Shortcuts) are fine.", "- Never script clicks or keystrokes in their apps (SendKeys, UI Automation) or drive them with `Start-Process`; an app's own command line or scripting interface is fine."),
+		("(Python: `uv pip install --target tmp/pylib <package>`, then run with `PYTHONPATH=tmp/pylib`)", "(Python: `uv pip install --target tmp\\pylib <package>`, then run with `$env:PYTHONPATH = \"tmp\\pylib\"`)")
 	};
 
 	private const string ShellNote = "\nThis PC runs Windows: your shell is PowerShell, paths use backslashes (C:\\Users\\...), and `~` is $env:USERPROFILE.\n";

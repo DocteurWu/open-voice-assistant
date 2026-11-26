@@ -23,7 +23,7 @@ internal static class GpuPriority
 				try
 				{
 					Guid iID_IDXGIDevice = IID_IDXGIDevice;
-					nint num = default;
+					nint num = default(nint);
 					Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, Guid*, nint*, int>)(*(IntPtr*)((nint)(*(IntPtr*)ppv) + (nint)3 * (nint)sizeof(nint))))(ppv, &iID_IDXGIDevice, &num));
 					try
 					{

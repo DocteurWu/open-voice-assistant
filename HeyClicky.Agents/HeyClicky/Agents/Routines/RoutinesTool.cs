@@ -20,27 +20,25 @@ public sealed class RoutinesTool(RoutineScheduler routines, ClickyJobStore jobs,
 		{
 			return "[Your routines] none yet.";
 		}
-		IEnumerable<string> values = list.Select((ClickyRoutine routine) =>
+		IEnumerable<string> values = list.Select(delegate(ClickyRoutine routine)
 		{
 			string jobId = routine.JobId;
 			string value;
 			if (jobId != null)
 			{
 				ClickyJob clickyJob = jobs.Job(jobId);
-				string obj = clickyJob?.Title ?? routine.Title;
-				string text = clickyJob?.ThreadId;
-				value = "job \"" + obj + "\"" + ((text != null) ? (" (codexThreadId: " + text + ")") : "");
+				value = "job \"" + (clickyJob?.Title ?? routine.Title) + "\"" + (((object)clickyJob != null) ? (" (job_id: " + clickyJob.Id + ")") : "");
 			}
 			else
 			{
 				value = "Clicky \"" + (clickyName(routine.ClickySlug) ?? routine.ClickySlug) + "\"";
 			}
 			string value2 = (routine.IsPaused ? "PAUSED" : ("next run " + RunTime(routine.NextRunAt)));
-			string text2 = string.Join(' ', from l in routine.TaskPrompt.Split('\n', '\r')
+			string text = string.Join(' ', from l in routine.TaskPrompt.Split((ReadOnlySpan<char>)new char[2] { '\n', '\r' })
 				select l.Trim() into l
 				where l.Length > 0
 				select l);
-			return $"- routine_id {routine.Id}: \"{routine.Title}\" — {routine.ScheduleLabel.ToLowerInvariant()}, {value2}, ran {routine.RunCount}×, runs as {value}. Each run: {Prefix(text2, 400)}";
+			return $"- routine_id {routine.Id}: \"{routine.Title}\" — {routine.ScheduleLabel.ToLowerInvariant()}, {value2}, ran {routine.RunCount}×, runs as {value}. Each run: {Prefix(text, 400)}";
 		});
 		return "[Your routines] Work that repeats on a schedule (the routines tool changes them; this list is all of them):\n" + string.Join("\n", values);
 	}
@@ -48,12 +46,13 @@ public sealed class RoutinesTool(RoutineScheduler routines, ClickyJobStore jobs,
 	public async Task<JsonObject> RunAsync(string argumentsJson)
 	{
 		JsonObject arguments;
+		string value3;
 		try
 		{
 			arguments = (JsonNode.Parse(argumentsJson) as JsonObject) ?? new JsonObject();
 			string? Text(string key)
 			{
-				if (arguments[key] is JsonValue jsonValue2 && jsonValue2.TryGetValue<string>(out string value3))
+				if (arguments[key] is JsonValue jsonValue2 && jsonValue2.TryGetValue<string>(out value3))
 				{
 					string text7 = value3.Trim();
 					if (text7 != null && text7.Length > 0)
@@ -68,29 +67,16 @@ public sealed class RoutinesTool(RoutineScheduler routines, ClickyJobStore jobs,
 		{
 			arguments = new JsonObject();
 		}
-		int? num;
-		if (arguments["every_minutes"] is JsonValue jsonValue)
-		{
-			if (jsonValue.TryGetValue<int>(out var value))
-			{
-				num = value;
-			}
-			else
-			{
-				num = (jsonValue.TryGetValue<double>(out var value2) ? new int?((int)value2) : ((int?)null));
-			}
-		}
-		else
-		{
-			num = null;
-		}
+		int value;
+		double value2;
+		int? num = ((!(arguments["every_minutes"] is JsonValue jsonValue)) ? ((int?)null) : (jsonValue.TryGetValue<int>(out value) ? new int?(value) : (jsonValue.TryGetValue<double>(out value2) ? new int?((int)value2) : ((int?)null))));
 		string text = Text("at");
 		int? num2 = ((text != null) ? MinuteOfDay(text) : ((int?)null));
 		if (Text("at") != null && !num2.HasValue)
 		{
 			return Error("at must be a time like \"09:00\".");
 		}
-		List<string> list = ((arguments["days"] is JsonArray source && source.All((JsonNode e) => e is JsonValue jsonValue2 && jsonValue2.TryGetValue<string>(out string _))) ? source.Select((JsonNode e) => e.GetValue<string>()).ToList() : null);
+		List<string> list = ((arguments["days"] is JsonArray source && source.All((JsonNode e) => e is JsonValue jsonValue2 && jsonValue2.TryGetValue<string>(out value3))) ? source.Select((JsonNode e) => e.GetValue<string>()).ToList() : null);
 		object obj = list;
 		if (obj == null)
 		{
@@ -98,7 +84,7 @@ public sealed class RoutinesTool(RoutineScheduler routines, ClickyJobStore jobs,
 			obj = ((text2 != null) ? new List<string>(1) { text2 } : null);
 		}
 		List<string> list2 = (List<string>)obj;
-		List<int> list3 = ((list2 != null) ? list2.Select(Weekday).OfType<int>().ToList() : null);
+		List<int> list3 = list2?.Select(Weekday).OfType<int>().ToList();
 		List<int> list4 = ((list3 != null && list3.Count > 0) ? list3 : null);
 		bool flag = list != null && list.Count == 0;
 		if (list2 != null && list2.Count > 0 && list4 == null)
@@ -126,7 +112,7 @@ public sealed class RoutinesTool(RoutineScheduler routines, ClickyJobStore jobs,
 			{
 				routines.UpdateDetails(clickyRoutine.Id, text4 ?? clickyRoutine.Title, text6 ?? clickyRoutine.TaskPrompt, "one_brain");
 			}
-			if ((num.HasValue || num2.HasValue || list4 != null) | flag)
+			if (num.HasValue || num2.HasValue || list4 != null || flag)
 			{
 				object obj2;
 				if (num.HasValue || flag)
@@ -286,8 +272,8 @@ public sealed class RoutinesTool(RoutineScheduler routines, ClickyJobStore jobs,
 		{
 			return null;
 		}
-		IReadOnlyList<ClickyRoutine> source = routines.Routines;
-		return source.FirstOrDefault((ClickyRoutine r) => r.Id == reference) ?? source.FirstOrDefault((ClickyRoutine r) => string.Equals(r.Title, reference, StringComparison.OrdinalIgnoreCase));
+		IReadOnlyList<ClickyRoutine> routines = routines.Routines;
+		return routines.FirstOrDefault((ClickyRoutine r) => r.Id == reference) ?? routines.FirstOrDefault((ClickyRoutine r) => string.Equals(r.Title, reference, StringComparison.OrdinalIgnoreCase));
 	}
 
 	private string Summary(string routineId)
@@ -333,7 +319,7 @@ public sealed class RoutinesTool(RoutineScheduler routines, ClickyJobStore jobs,
 		bool flag = text2.EndsWith("pm", StringComparison.Ordinal);
 		bool flag2 = text2.EndsWith("am", StringComparison.Ordinal);
 		string text3;
-		if (!(flag | flag2))
+		if (!(flag || flag2))
 		{
 			text3 = text2;
 		}
@@ -358,7 +344,7 @@ public sealed class RoutinesTool(RoutineScheduler routines, ClickyJobStore jobs,
 		{
 			return null;
 		}
-		if (flag | flag2)
+		if (flag || flag2)
 		{
 			if ((value < 1 || value > 12) ? true : false)
 			{

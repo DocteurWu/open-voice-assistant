@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using Windows.Foundation;
 
 namespace HeyClicky.App.Ink;
@@ -13,11 +14,11 @@ public sealed record ClickyInkEdgeCardEnvironment
 		}
 	}
 
-	public double? NoteWindowTitleBarHeight { get; set; }
+	public double? NoteWindowTitleBarHeight { get; init; }
 
-	public double FooterHeight { get; set; } = 46.0;
+	public double FooterHeight { get; init; } = 46.0;
 
-	public Size? SheetSize { get; set; }
+	public Size? SheetSize { get; init; }
 
 	public static ClickyInkEdgeCardEnvironment Current => current ?? Default;
 
@@ -31,5 +32,17 @@ public sealed record ClickyInkEdgeCardEnvironment
 		ClickyInkEdgeCardEnvironment? previous = current;
 		current = environment;
 		return new Restore(previous);
+	}
+
+	[CompilerGenerated]
+	private ClickyInkEdgeCardEnvironment(ClickyInkEdgeCardEnvironment original)
+	{
+		NoteWindowTitleBarHeight = original.NoteWindowTitleBarHeight;
+		FooterHeight = original.FooterHeight;
+		SheetSize = original.SheetSize;
+	}
+
+	public ClickyInkEdgeCardEnvironment()
+	{
 	}
 }

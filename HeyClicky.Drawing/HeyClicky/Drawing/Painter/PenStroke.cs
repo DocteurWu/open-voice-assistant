@@ -30,4 +30,17 @@ internal sealed class PenStroke
 			Timing = Timing
 		};
 	}
+
+	public PenStroke Applying(Matrix3x2 transform)
+	{
+		Func<Vector2[]> resolver = LateResolver;
+		return new PenStroke
+		{
+			Points = Array.ConvertAll(Points, (Vector2 point) => Vector2.Transform(point, transform)),
+			BeginTime = BeginTime,
+			Duration = Duration,
+			Timing = Timing,
+			LateResolver = ((resolver == null) ? null : ((Func<Vector2[]>)(() => Array.ConvertAll(resolver(), (Vector2 point) => Vector2.Transform(point, transform)))))
+		};
+	}
 }

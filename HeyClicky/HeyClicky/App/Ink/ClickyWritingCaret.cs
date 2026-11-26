@@ -9,18 +9,18 @@ namespace HeyClicky.App.Ink;
 
 public sealed class ClickyWritingCaret : Grid
 {
-	public double Baseline => Height - Height * 0.18;
+	public double Baseline => base.Height - base.Height * 0.18;
 
 	public ClickyWritingCaret(double height = 18.0)
 	{
-		Width = Math.Max(1.6, height / 10.0);
-		Height = height;
-		Children.Add(new Border
+		base.Width = Math.Max(1.6, height / 10.0);
+		base.Height = height;
+		base.Children.Add(new Border
 		{
-			CornerRadius = new CornerRadius(Width / 2.0),
+			CornerRadius = new CornerRadius(base.Width / 2.0),
 			Background = Ui.Brush(ClickyPaperInk.ClickyBlue)
 		});
-		IsHitTestVisible = false;
+		base.IsHitTestVisible = false;
 		AutomationProperties.SetAccessibilityView(this, AccessibilityView.Raw);
 	}
 }

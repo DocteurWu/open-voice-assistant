@@ -1,14 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using HeyClicky.Contracts;
 
 namespace HeyClicky.Agents.Jobs;
 
-public sealed record ClickyArcPlan(IReadOnlyList<ClickyArcPlan.Step> Steps)
+public sealed record ClickyArcPlan(IReadOnlyList<Step> Steps)
 {
 	public sealed record Step(string Text, bool IsDone, bool IsNow = false);
 
-	public int DoneCount => Enumerable.Count(Steps, (Step s) => s.IsDone);
+	public int DoneCount => Steps.Count((Step s) => s.IsDone);
 
 	public int? CurrentIndex
 	{
@@ -34,9 +35,9 @@ public sealed record ClickyArcPlan(IReadOnlyList<ClickyArcPlan.Step> Steps)
 
 	public bool IsEmpty => Steps.Count == 0;
 
-	public ClickyArcPlan Finalizing => new ClickyArcPlan(Steps.Select((Step s) => new Step(s.Text, IsDone: true)).Append(new Step("Finalizing", IsDone: false, IsNow: true)).ToList());
+	public static string FinalizingStepText => Strings.Agents.Finalizing;
 
-	public const string FinalizingStepText = "Finalizing";
+	public ClickyArcPlan Finalizing => new ClickyArcPlan(Steps.Select((Step s) => new Step(s.Text, IsDone: true)).Append(new Step(FinalizingStepText, IsDone: false, IsNow: true)).ToList());
 
 	public static ClickyArcPlan FromPlanTool(IEnumerable<AgentPlanStep> steps)
 	{

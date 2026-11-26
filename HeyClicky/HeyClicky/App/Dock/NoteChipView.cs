@@ -14,12 +14,12 @@ internal sealed class NoteChipView : Grid
 {
 	private static readonly Dictionary<string, WriteableBitmap> Pictures = new Dictionary<string, WriteableBitmap>();
 
-	public NoteChipView(string paperKey, string symbol, int chipSeed, int tapeSeed, double size)
+	public NoteChipView(string paperKey, string symbol, int chipSeed, int tapeSeed, double size, bool showsTape = true)
 	{
 		NoteChipView noteChipView = this;
-		Width = (Height = size);
-		IsHitTestVisible = false;
-		VerticalAlignment = VerticalAlignment.Top;
+		base.Width = (base.Height = size);
+		base.IsHitTestVisible = false;
+		base.VerticalAlignment = VerticalAlignment.Top;
 		ArcPaper paper = new ArcPaper(NotePaperColors.Stock(paperKey));
 		double frame = size * 1.5;
 		double angle = tapeSeed % 7 - 3;
@@ -42,16 +42,16 @@ internal sealed class NoteChipView : Grid
 			Angle = angle
 		};
 		bool painted = false;
-		Loaded += (object _, RoutedEventArgs _) =>
+		base.Loaded += delegate
 		{
 			if (!painted)
 			{
 				painted = true;
 				double num2 = noteChipView.XamlRoot?.RasterizationScale ?? 1.0;
-				string key = $"{paper.TitleWash}|{paper.Deep}|{size}|{num2}|{chipSeed}|{tapeSeed}";
+				string key = $"{paper.TitleWash}|{paper.Deep}|{size}|{num2}|{chipSeed}|{tapeSeed}|{showsTape}";
 				if (!Pictures.TryGetValue(key, out WriteableBitmap value))
 				{
-					value = DriveArt.HandoffChip(null, paper.TitleWash, paper.Deep, size, frame, num2 * 2.0, chipSeed, tapeSeed);
+					value = DriveArt.HandoffChip(null, paper.TitleWash, paper.Deep, size, frame, num2 * 2.0, chipSeed, tapeSeed, showsTape);
 					if ((object)value != null)
 					{
 						Pictures[key] = value;
@@ -70,6 +70,6 @@ internal sealed class NoteChipView : Grid
 				}
 			}
 		};
-		Children.Add(frameworkElement);
+		base.Children.Add(frameworkElement);
 	}
 }

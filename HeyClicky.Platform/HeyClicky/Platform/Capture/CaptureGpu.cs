@@ -31,6 +31,10 @@ internal sealed class CaptureGpu : IDisposable
 
 	private readonly Dictionary<(int, int), (ID3D11Texture2D Target, ID2D1Bitmap1 TargetBitmap, ID3D11Texture2D Staging)> scaledTargets = new Dictionary<(int, int), (ID3D11Texture2D, ID2D1Bitmap1, ID3D11Texture2D)>();
 
+	private readonly Dictionary<(int, int), ID3D11Texture2D> fullStaging = new Dictionary<(int, int), ID3D11Texture2D>();
+
+	public bool IsDisposed { get; private set; }
+
 	public CaptureGpu(IDXGIAdapter1 adapter)
 	{
 		Adapter = adapter;
@@ -60,7 +64,15 @@ internal sealed class CaptureGpu : IDisposable
 		{
 			return value;
 		}
-		ID3D11Texture2D iD3D11Texture2D = Device.CreateTexture2D(new Texture2DDescription
+		ID3D11Texture2D iD3D11Texture2D = CreateSourceCopyTexture(width, height);
+		sourceCopies[(width, height)] = iD3D11Texture2D;
+		return iD3D11Texture2D;
+	}
+
+	public ID3D11Texture2D CreateSourceCopyTexture(int width, int height)
+	{
+		ID3D11Device device = Device;
+		Texture2DDescription description = new Texture2DDescription
 		{
 			Width = (uint)width,
 			Height = (uint)height,
@@ -70,9 +82,8 @@ internal sealed class CaptureGpu : IDisposable
 			SampleDescription = new SampleDescription(1u, 0u),
 			Usage = ResourceUsage.Default,
 			BindFlags = BindFlags.ShaderResource
-		});
-		sourceCopies[(width, height)] = iD3D11Texture2D;
-		return iD3D11Texture2D;
+		};
+		return device.CreateTexture2D(in description);
 	}
 
 	public ID3D11Texture2D ScaleToStaging(ID3D11Texture2D source, int width, int height, ModeRotation rotation)
@@ -125,7 +136,7 @@ internal sealed class CaptureGpu : IDisposable
 		return value.Item3;
 	}
 
-	private static Matrix3x2 RotationTransform(ModeRotation rotation, int width, int height)
+	internal static Matrix3x2 RotationTransform(ModeRotation rotation, int width, int height)
 	{
 		return rotation switch
 		{
@@ -153,17 +164,102 @@ internal sealed class CaptureGpu : IDisposable
 		}
 	}
 
-	public void Dispose()
+	public void ReleaseFollowerStaging()
 	{
-		foreach (ID3D11Texture2D value in sourceCopies.Values)
+		foreach (ID3D11Texture2D value in fullStaging.Values)
 		{
 			value.Dispose();
 		}
-		foreach (var value2 in scaledTargets.Values)
+		fullStaging.Clear();
+	}
+
+	public unsafe void ReadLuma(ID3D11Texture2D source, int width, int height, int x0, int y0, int x1, int y1, byte[] destination, ModeRotation rotation = ModeRotation.Identity)
+	{
+		x0 = Math.Clamp(x0, 0, width);
+		x1 = Math.Clamp(x1, 0, width);
+		y0 = Math.Clamp(y0, 0, height);
+		y1 = Math.Clamp(y1, 0, height);
+		if (x1 <= x0 || y1 <= y0 || destination.Length < (long)width * (long)height)
 		{
-			value2.TargetBitmap.Dispose();
-			value2.Target.Dispose();
-			value2.Staging.Dispose();
+			return;
+		}
+		(int Width, int Height) tuple = ScanOut.Size(rotation, width, height);
+		int item = tuple.Width;
+		int item2 = tuple.Height;
+		Texture2DDescription description = source.Description;
+		if (description.Width != (uint)item || description.Height != (uint)item2)
+		{
+			return;
+		}
+		if (!fullStaging.TryGetValue((item, item2), out ID3D11Texture2D value))
+		{
+			ID3D11Device device = Device;
+			Texture2DDescription description2 = new Texture2DDescription
+			{
+				Width = (uint)item,
+				Height = (uint)item2,
+				MipLevels = 1u,
+				ArraySize = 1u,
+				Format = Format.B8G8R8A8_UNorm,
+				SampleDescription = new SampleDescription(1u, 0u),
+				Usage = ResourceUsage.Staging,
+				CPUAccessFlags = CpuAccessFlags.Read
+			};
+			value = device.CreateTexture2D(in description2);
+			fullStaging[(item, item2)] = value;
+		}
+		ScrollRegion scrollRegion = ScanOut.Box(rotation, width, height, new ScrollRegion(x0, y0, x1, y1));
+		Context.CopySubresourceRegion(value, 0u, (uint)scrollRegion.X0, (uint)scrollRegion.Y0, 0u, source, 0u, new Box(scrollRegion.X0, scrollRegion.Y0, 0, scrollRegion.X1, scrollRegion.Y1, 1));
+		MappedSubresource mappedSubresource = Context.Map(value, 0u);
+		try
+		{
+			int count = x1 - x0;
+			fixed (byte* ptr = destination)
+			{
+				if ((uint)(rotation - 2) <= 2u)
+				{
+					long step = ScanOut.Step(rotation, mappedSubresource.RowPitch);
+					for (int i = y0; i < y1; i++)
+					{
+						var (num, num2) = ScanOut.Pixel(rotation, width, height, x0, i);
+						BgraPixels.LumaStepping((byte*)(mappedSubresource.DataPointer + (nint)(num2 * mappedSubresource.RowPitch) + (nint)((long)num * 4L)), step, ptr + (long)i * (long)width + x0, count);
+					}
+				}
+				else
+				{
+					for (int j = y0; j < y1; j++)
+					{
+						BgraPixels.Luma((byte*)(mappedSubresource.DataPointer + (nint)(j * mappedSubresource.RowPitch) + (nint)((long)x0 * 4L)), ptr + (long)j * (long)width + x0, count);
+					}
+				}
+			}
+		}
+		finally
+		{
+			Context.Unmap(value, 0u);
+		}
+	}
+
+	public void Dispose()
+	{
+		if (IsDisposed)
+		{
+			return;
+		}
+		IsDisposed = true;
+		foreach (ID3D11Texture2D value in fullStaging.Values)
+		{
+			value.Dispose();
+		}
+		foreach (ID3D11Texture2D value2 in sourceCopies.Values)
+		{
+			value2.Dispose();
+		}
+		foreach (var value3 in scaledTargets.Values)
+		{
+			value3.TargetBitmap.Dispose();
+			value3.Target.Dispose();
+			value3.Staging.Dispose();
 		}
 		d2dContext.Dispose();
 		d2dDevice.Dispose();

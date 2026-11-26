@@ -17,7 +17,7 @@ public static class MemoryMonitor
 	{
 		if (timer == null)
 		{
-			timer = new Timer((object? _) =>
+			timer = new Timer(delegate
 			{
 				Sample();
 			}, null, Interval, Interval);

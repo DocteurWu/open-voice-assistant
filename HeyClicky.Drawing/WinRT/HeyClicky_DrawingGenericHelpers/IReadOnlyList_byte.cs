@@ -13,7 +13,7 @@ internal static class IReadOnlyList_byte
 
 	private unsafe static bool Init()
 	{
-		return IReadOnlyListMethods<byte, byte>.InitCcw((delegate* unmanaged[Stdcall]<nint, uint, byte*, int>)(&Do_Abi_GetAt_0), (delegate* unmanaged[Stdcall]<nint, uint*, int>)(&Do_Abi_get_Size_1), (delegate* unmanaged[Stdcall]<nint, byte, uint*, byte*, int>)(&Do_Abi_IndexOf_2), (delegate* unmanaged[Stdcall]<nint, uint, int, nint, uint*, int>)(&Do_Abi_GetMany_3));
+		return IReadOnlyListMethods<byte, byte>.InitCcw((delegate* unmanaged[Stdcall]<nint, uint, byte*, int>)(delegate*<nint, uint, byte*, int>)(&Do_Abi_GetAt_0), (delegate* unmanaged[Stdcall]<nint, uint*, int>)(delegate*<nint, uint*, int>)(&Do_Abi_get_Size_1), (delegate* unmanaged[Stdcall]<nint, byte, uint*, byte*, int>)(delegate*<nint, byte, uint*, byte*, int>)(&Do_Abi_IndexOf_2), (delegate* unmanaged[Stdcall]<nint, uint, int, nint, uint*, int>)(delegate*<nint, uint, int, nint, uint*, int>)(&Do_Abi_GetMany_3));
 	}
 
 	[UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvStdcall) })]

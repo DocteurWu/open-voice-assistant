@@ -82,7 +82,7 @@ public static class ForegroundAppInfo
 
 	private unsafe static bool IsOwnWindow(HWND window)
 	{
-		uint num = default;
+		uint num = default(uint);
 		PInvoke.GetWindowThreadProcessId(window, &num);
 		return num == (uint)Environment.ProcessId;
 	}
@@ -108,7 +108,7 @@ public static class ForegroundAppInfo
 		{
 			window = ancestor;
 		}
-		uint num = default;
+		uint num = default(uint);
 		PInvoke.GetWindowThreadProcessId(window, &num);
 		string windowTitle = WindowTitle(window);
 		string text = ProcessImagePath(num);
@@ -180,14 +180,7 @@ public static class ForegroundAppInfo
 			try
 			{
 				FileVersionInfo versionInfo = FileVersionInfo.GetVersionInfo(path);
-				if (string.IsNullOrWhiteSpace(versionInfo.FileDescription))
-				{
-					text = ((!string.IsNullOrWhiteSpace(versionInfo.ProductName)) ? versionInfo.ProductName.Trim() : processName);
-				}
-				else
-				{
-					text = versionInfo.FileDescription.Trim();
-				}
+				text = ((!string.IsNullOrWhiteSpace(versionInfo.FileDescription)) ? versionInfo.FileDescription.Trim() : ((!string.IsNullOrWhiteSpace(versionInfo.ProductName)) ? versionInfo.ProductName.Trim() : processName));
 			}
 			catch
 			{

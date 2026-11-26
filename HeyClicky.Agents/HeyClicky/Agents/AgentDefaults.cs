@@ -81,8 +81,8 @@ public static class AgentDefaults
 	{
 		lock (Gate)
 		{
-			bool value = default;
-			return (values[key] is JsonValue jsonValue && jsonValue.TryGetValue<bool>(out value)) & value;
+			bool value = default(bool);
+			return values[key] is JsonValue jsonValue && jsonValue.TryGetValue<bool>(out value) && value;
 		}
 	}
 
@@ -93,7 +93,7 @@ public static class AgentDefaults
 			JsonNode jsonNode = values[key];
 			if (jsonNode == null)
 			{
-				return default;
+				return default(T);
 			}
 			try
 			{
@@ -101,7 +101,7 @@ public static class AgentDefaults
 			}
 			catch (JsonException)
 			{
-				return default;
+				return default(T);
 			}
 		}
 	}

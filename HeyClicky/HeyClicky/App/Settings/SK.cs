@@ -6,12 +6,21 @@ using HeyClicky.App.Design;
 using HeyClicky.App.Home;
 using HeyClicky.App.Onboarding;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
+using HeyClicky.Core.Billing;
+using HeyClicky.Core.Notch;
+using HeyClicky.Core.Settings;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
+using Windows.Foundation;
 using Windows.UI;
 using Windows.UI.Text;
 
@@ -19,15 +28,29 @@ namespace HeyClicky.App.Settings;
 
 public static class SK
 {
-	public static readonly Color Ink = Colors.White;
+	public readonly struct PageScope : IDisposable
+	{
+		public PageScope(SettingsWindow.Page? before)
+		{
+			_003Cbefore_003EP = before;
+		}
+
+		public void Dispose()
+		{
+			currentPage = _003Cbefore_003EP;
+		}
+	}
+
+	[ThreadStatic]
+	private static SettingsWindow.Page? currentPage;
+
+	public const double HeaderTitleFontSize = 23.0;
 
 	public static readonly Color Destructive = DS.Rgb(1.0, 0.47, 0.44);
 
 	public static readonly Color Positive = DS.Rgb(0.3, 0.83, 0.55);
 
 	public static readonly Color Warning = DS.Rgb(1.0, 0.75, 0.35);
-
-	public static readonly Color WindowBackground = Colors.Black;
 
 	public const string Chevron = "chevron";
 
@@ -37,28 +60,362 @@ public static class SK
 
 	public const string PlayFill = "play.fill";
 
-	public static Color TextPrimary => HomeTheme.ThemeTextPrimary;
+	public static SettingsWindow.Page? CurrentPage => currentPage;
 
-	public static Color TextSecondary => HomeTheme.ThemeTextSecondary;
+	public static Thickness RowPadding => new Thickness(14.0, 13.0, 14.0, 13.0);
 
-	public static Color TextTertiary => HomeTheme.ThemeTextTertiary;
+	public static Color Ink => MessagesPalette.Current.Ink;
 
-	public static Grid Scaffold(string title, string description, IEnumerable<FrameworkElement?> sections)
+	public static Color TextPrimary => MessagesPalette.Current.ThemeTextPrimary;
+
+	public static Color TextSecondary => MessagesPalette.Current.ThemeTextSecondary;
+
+	public static Color TextTertiary => MessagesPalette.Current.ThemeTextTertiary;
+
+	public static Color WindowBackground => MessagesPalette.Current.WindowBackground;
+
+	public static PageScope UsePage(SettingsWindow.Page page)
 	{
-		StackPanel item = new StackPanel
+		SettingsWindow.Page? before = currentPage;
+		currentPage = page;
+		return new PageScope(before);
+	}
+
+	public static NotchSettingsSection Section(SettingsWindow.Page page)
+	{
+		return Enum.Parse<NotchSettingsSection>(page.ToString());
+	}
+
+	public static T AsSettingsRow<T>(this T row) where T : FrameworkElement
+	{
+		row.MinHeight = 56.0;
+		if (!(row is Grid grid))
 		{
-			Spacing = 5.0,
-			Children = 
+			if (!(row is StackPanel stackPanel))
 			{
-				(UIElement)Ui.Text(title, 22.0, FontWeights.SemiBold, TextPrimary),
-				(UIElement)Ui.Text(description, 12.0, FontWeights.Medium, TextTertiary, TextAlignment.Left, 0, wrap: true)
+				if (row is Border border)
+				{
+					border.Padding = RowPadding;
+				}
+				else
+				{
+					row.Margin = RowPadding;
+				}
 			}
-		};
+			else
+			{
+				stackPanel.Padding = RowPadding;
+			}
+		}
+		else
+		{
+			grid.Padding = RowPadding;
+		}
+		return row;
+	}
+
+	private static FrameworkElement PageHeader(string title, string description, SettingsWindow.Page? page)
+	{
 		StackPanel stackPanel = new StackPanel
 		{
-			Spacing = 20.0,
-			Margin = new Thickness(32.0, 10.0, 32.0, 32.0),
-			Children = { (UIElement)item }
+			Spacing = 3.0,
+			VerticalAlignment = VerticalAlignment.Center,
+			Children = 
+			{
+				(UIElement)Ui.Text(title, 23.0, FontWeights.Bold, TextPrimary, TextAlignment.Left, 0, wrap: true),
+				(UIElement)Ui.Text(description, 12.0, FontWeights.Medium, TextSecondary, TextAlignment.Left, 0, wrap: true)
+			}
+		};
+		if (page.HasValue)
+		{
+			SettingsWindow.Page valueOrDefault = page.GetValueOrDefault();
+			Grid obj = new Grid
+			{
+				ColumnSpacing = 12.0,
+				ColumnDefinitions = 
+				{
+					new ColumnDefinition
+					{
+						Width = GridLength.Auto
+					},
+					new ColumnDefinition()
+				}
+			};
+			FrameworkElement frameworkElement = PageChip(valueOrDefault, 40.0);
+			frameworkElement.VerticalAlignment = VerticalAlignment.Center;
+			obj.Children.Add(frameworkElement);
+			Grid.SetColumn(stackPanel, 1);
+			obj.Children.Add(stackPanel);
+			return obj;
+		}
+		return stackPanel;
+	}
+
+	private static Geometry ParseGeometry(string data)
+	{
+		return (Geometry)XamlBindingHelper.ConvertValue(typeof(Geometry), data);
+	}
+
+	public static FrameworkElement PageChip(SettingsWindow.Page page, double size)
+	{
+		NotchSettingsSection page2 = Section(page);
+		(string Path, PaywallPaperStock Stock) tuple = SettingsPageLook.Chip(page2);
+		string item = tuple.Path;
+		(uint Wash, uint Deep) tuple2 = PaywallDesign.StockColors(tuple.Stock);
+		uint item2 = tuple2.Wash;
+		uint item3 = tuple2.Deep;
+		Grid grid = new Grid
+		{
+			Width = 24.0,
+			Height = 24.0,
+			RenderTransformOrigin = new Point(0.5, 0.5),
+			RenderTransform = new RotateTransform
+			{
+				Angle = SettingsPageLook.ChipTilt(page2)
+			}
+		};
+		grid.Children.Add(new Path
+		{
+			Data = ParseGeometry(PaywallDesign.ChipOutlinePath),
+			Fill = Ui.Brush(DS.Hex(item2)),
+			Stroke = Ui.Brush(DS.Hex(item3, 0.55)),
+			StrokeThickness = 1.1,
+			StrokeLineJoin = PenLineJoin.Round
+		});
+		grid.Children.Add(new Path
+		{
+			Data = ParseGeometry(item),
+			Stroke = Ui.Brush(DS.Hex(item3)),
+			StrokeThickness = SettingsPageLook.GlyphLineWidth(size),
+			StrokeStartLineCap = PenLineCap.Round,
+			StrokeEndLineCap = PenLineCap.Round,
+			StrokeLineJoin = PenLineJoin.Round,
+			RenderTransform = new CompositeTransform
+			{
+				ScaleX = 0.475,
+				ScaleY = 0.475,
+				TranslateX = 6.3,
+				TranslateY = 6.3
+			}
+		});
+		Viewbox obj = new Viewbox
+		{
+			Width = size,
+			Height = size,
+			Child = grid,
+			Stretch = Stretch.Uniform,
+			IsHitTestVisible = false,
+			FlowDirection = FlowDirection.LeftToRight
+		};
+		AutomationProperties.SetAccessibilityView(obj, AccessibilityView.Raw);
+		return obj;
+	}
+
+	public static FrameworkElement PageChipPhoto(SettingsWindow.Page page, ImageSource photo)
+	{
+		NotchSettingsSection page2 = Section(page);
+		(uint Wash, uint Deep) tuple = PaywallDesign.StockColors(SettingsPageLook.Chip(page2).Stock);
+		uint item = tuple.Wash;
+		uint item2 = tuple.Deep;
+		double num = 21.0;
+		double uniformRadius = 3.5;
+		return new Grid
+		{
+			Width = num,
+			Height = num,
+			IsHitTestVisible = false,
+			FlowDirection = FlowDirection.LeftToRight,
+			RenderTransformOrigin = new Point(0.5, 0.5),
+			RenderTransform = new RotateTransform
+			{
+				Angle = SettingsPageLook.ChipTilt(page2)
+			},
+			Children = 
+			{
+				(UIElement)new Border
+				{
+					CornerRadius = new CornerRadius(uniformRadius),
+					Background = Ui.Brush(DS.Hex(item))
+				},
+				(UIElement)new Border
+				{
+					CornerRadius = new CornerRadius(uniformRadius),
+					Background = new ImageBrush
+					{
+						ImageSource = photo,
+						Stretch = Stretch.UniformToFill
+					}
+				},
+				(UIElement)new Border
+				{
+					CornerRadius = new CornerRadius(uniformRadius),
+					BorderBrush = Ui.Brush(DS.Hex(item2, 0.55)),
+					BorderThickness = new Thickness(1.2)
+				}
+			}
+		};
+	}
+
+	public static Border DottedCardBorder(double cornerRadius = 16.0)
+	{
+		return MarkDottedCard(new Border
+		{
+			CornerRadius = new CornerRadius(cornerRadius),
+			Background = Ui.Brush(Ink.WithAlpha(0.045)),
+			BorderBrush = Ui.Brush(Ink.WithAlpha(0.08)),
+			BorderThickness = new Thickness(1.0)
+		});
+	}
+
+	public static T MarkDottedCard<T>(T element) where T : FrameworkElement
+	{
+		SettingsDotGround.SetIsCard(element, value: true);
+		return element;
+	}
+
+	public static StackPanel SkeletonGroup(double? headingWidth, params FrameworkElement[] content)
+	{
+		StackPanel stackPanel = new StackPanel
+		{
+			Spacing = 8.0,
+			IsHitTestVisible = false
+		};
+		if (headingWidth.HasValue)
+		{
+			double valueOrDefault = headingWidth.GetValueOrDefault();
+			Border border = SkeletonBar(valueOrDefault);
+			border.VerticalAlignment = VerticalAlignment.Center;
+			stackPanel.Children.Add(new Grid
+			{
+				Height = 15.0,
+				Padding = new Thickness(4.0, 0.0, 4.0, 0.0),
+				Children = { (UIElement)border }
+			});
+		}
+		StackPanel stackPanel2 = new StackPanel();
+		foreach (FrameworkElement item in content)
+		{
+			stackPanel2.Children.Add(item);
+		}
+		Grid grid = new Grid
+		{
+			CornerRadius = new CornerRadius(16.0)
+		};
+		grid.Children.Add(DottedCardBorder());
+		grid.Children.Add(stackPanel2);
+		AddShimmerSweep(grid, 16.0, Ink.WithAlpha(0.05));
+		stackPanel.Children.Add(MarkDottedCard(grid));
+		AutomationProperties.SetAccessibilityView(stackPanel, AccessibilityView.Raw);
+		return stackPanel;
+	}
+
+	public static Border SkeletonBar(double? width, double height = 9.0)
+	{
+		Border border = new Border
+		{
+			Height = height,
+			CornerRadius = new CornerRadius(height / 2.0),
+			Background = Ui.Brush(Ink.WithAlpha(0.09)),
+			HorizontalAlignment = ((!width.HasValue) ? HorizontalAlignment.Stretch : HorizontalAlignment.Left)
+		};
+		if (width.HasValue)
+		{
+			double valueOrDefault = width.GetValueOrDefault();
+			border.Width = valueOrDefault;
+		}
+		return border;
+	}
+
+	public static Grid SkeletonRow(bool showsAvatar = false, double titleWidth = 120.0, double? subtitleWidth = 80.0, double? trailingWidth = null)
+	{
+		Grid grid = new Grid
+		{
+			ColumnSpacing = 12.0
+		}.AsSettingsRow();
+		int num = 0;
+		if (showsAvatar)
+		{
+			grid.ColumnDefinitions.Add(new ColumnDefinition
+			{
+				Width = GridLength.Auto
+			});
+			grid.Children.Add(new Ellipse
+			{
+				Width = 30.0,
+				Height = 30.0,
+				Fill = Ui.Brush(Ink.WithAlpha(0.09)),
+				VerticalAlignment = VerticalAlignment.Center
+			});
+			num++;
+		}
+		grid.ColumnDefinitions.Add(new ColumnDefinition());
+		StackPanel stackPanel = new StackPanel
+		{
+			Spacing = 7.0,
+			VerticalAlignment = VerticalAlignment.Center,
+			Children = { (UIElement)SkeletonBar(titleWidth, 10.0) }
+		};
+		if (subtitleWidth.HasValue)
+		{
+			double valueOrDefault = subtitleWidth.GetValueOrDefault();
+			stackPanel.Children.Add(SkeletonBar(valueOrDefault, 7.0));
+		}
+		Grid.SetColumn(stackPanel, num++);
+		grid.Children.Add(stackPanel);
+		if (trailingWidth.HasValue)
+		{
+			double valueOrDefault2 = trailingWidth.GetValueOrDefault();
+			grid.ColumnDefinitions.Add(new ColumnDefinition
+			{
+				Width = GridLength.Auto
+			});
+			Border border = new Border
+			{
+				Width = valueOrDefault2,
+				Height = 24.0,
+				CornerRadius = new CornerRadius(12.0),
+				Background = Ui.Brush(Ink.WithAlpha(0.08)),
+				VerticalAlignment = VerticalAlignment.Center
+			};
+			Grid.SetColumn(border, num);
+			grid.Children.Add(border);
+		}
+		return grid;
+	}
+
+	public static void AddShimmerSweep(Grid block, double cornerRadius, Color color)
+	{
+		Border band = new Border
+		{
+			HorizontalAlignment = HorizontalAlignment.Left,
+			IsHitTestVisible = false,
+			Background = Ui.Horizontal((0.0, color.WithAlpha(0.0)), (0.5, color), (1.0, color.WithAlpha(0.0)))
+		};
+		block.Children.Add(band);
+		double loopedWidth = -1.0;
+		block.SizeChanged += delegate(object _, SizeChangedEventArgs e)
+		{
+			double width = e.NewSize.Width;
+			if (!(width <= 0.0))
+			{
+				band.Width = width * 0.7;
+				band.Height = e.NewSize.Height;
+				band.Translation = new Vector3((float)(0.0 - width), 0f, 0f);
+				if (!Anim.Instant && !Anim.ReduceMotion && !(Math.Abs(width - loopedWidth) < 0.5))
+				{
+					loopedWidth = width;
+					Anim.LoopVector3(band, "Translation", 1.4, (double t) => new Vector3((float)(width * (-1.0 + 2.3 * (t / 1.4))), 0f, 0f));
+				}
+			}
+		};
+		Ui.ClipRounded(block, cornerRadius);
+	}
+
+	public static Grid Scaffold(string title, string description, IEnumerable<FrameworkElement?> sections, double sectionSpacing = 24.0, SettingsWindow.Page? page = null)
+	{
+		StackPanel stackPanel = new StackPanel
+		{
+			Spacing = sectionSpacing
 		};
 		foreach (FrameworkElement section in sections)
 		{
@@ -67,26 +424,43 @@ public static class SK
 				stackPanel.Children.Add(section);
 			}
 		}
+		StackPanel stackPanel2 = new StackPanel
+		{
+			Spacing = 26.0,
+			Margin = new Thickness(32.0, 10.0, 32.0, 32.0),
+			Children = 
+			{
+				(UIElement)PageHeader(title, description, page ?? CurrentPage),
+				(UIElement)stackPanel
+			}
+		};
+		Grid grid = new Grid
+		{
+			HorizontalAlignment = HorizontalAlignment.Stretch
+		};
+		grid.ColumnDefinitions.Add(new ColumnDefinition
+		{
+			Width = new GridLength(1.0, GridUnitType.Star),
+			MaxWidth = 684.0
+		});
+		grid.ColumnDefinitions.Add(new ColumnDefinition
+		{
+			Width = new GridLength(0.0, GridUnitType.Pixel)
+		});
+		grid.Children.Add(stackPanel2);
 		return new Grid
 		{
 			HorizontalAlignment = HorizontalAlignment.Stretch,
-			ColumnDefinitions = 
+			VerticalAlignment = VerticalAlignment.Stretch,
+			Children = 
 			{
-				new ColumnDefinition
-				{
-					Width = new GridLength(1.0, GridUnitType.Star),
-					MaxWidth = 684.0
-				},
-				new ColumnDefinition
-				{
-					Width = new GridLength(0.0, GridUnitType.Pixel)
-				}
-			},
-			Children = { (UIElement)stackPanel }
+				(UIElement)new SettingsDotGround(stackPanel2),
+				(UIElement)grid
+			}
 		};
 	}
 
-	public static StackPanel Group(string? label, string? footnote, IEnumerable<FrameworkElement?> rows, double dividerInset = 14.0)
+	public static StackPanel Group(string? label, string? footnote, IEnumerable<FrameworkElement?> rows, double dividerInset = 14.0, string? caption = null)
 	{
 		StackPanel stackPanel = new StackPanel();
 		bool flag = true;
@@ -102,31 +476,43 @@ public static class SK
 				flag = false;
 			}
 		}
-		Border item = new Border
-		{
-			CornerRadius = new CornerRadius(14.0),
-			Background = Ui.Brush(Ink.WithAlpha(0.05)),
-			BorderBrush = Ui.Brush(Ink.WithAlpha(0.06)),
-			BorderThickness = new Thickness(1.0),
-			Child = stackPanel,
-			HorizontalAlignment = HorizontalAlignment.Stretch
-		};
+		Border border = DottedCardBorder();
+		border.Child = stackPanel;
+		border.HorizontalAlignment = HorizontalAlignment.Stretch;
 		StackPanel stackPanel2 = new StackPanel
 		{
-			Spacing = 7.0
+			Spacing = 8.0
 		};
 		if (label != null)
 		{
-			stackPanel2.Children.Add(MicroLabel(label, 10.0, FontWeights.Bold, 100));
+			stackPanel2.Children.Add(GroupHeading(label, caption));
 		}
-		stackPanel2.Children.Add(item);
+		stackPanel2.Children.Add(border);
 		if (footnote != null)
 		{
-			TextBlock textBlock = Ui.Text(footnote, 10.5, FontWeights.Medium, TextTertiary, TextAlignment.Left, 0, wrap: true);
-			textBlock.Margin = new Thickness(4.0, 0.0, 4.0, 0.0);
+			TextBlock textBlock = Ui.Text(footnote, 11.0, FontWeights.Normal, TextTertiary, TextAlignment.Left, 0, wrap: true);
+			textBlock.LineHeight = 16.130000000000003;
+			textBlock.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+			textBlock.Margin = new Thickness(4.0, 2.0, 4.0, 0.0);
 			stackPanel2.Children.Add(textBlock);
 		}
 		return stackPanel2;
+	}
+
+	public static FrameworkElement GroupHeading(string label, string? caption = null)
+	{
+		TextBlock textBlock = Ui.Text(label, 12.5, FontWeights.SemiBold, TextSecondary);
+		if (caption == null)
+		{
+			textBlock.Margin = new Thickness(4.0, 0.0, 4.0, 0.0);
+			return textBlock;
+		}
+		TextBlock textBlock2 = Ui.Text(caption, 11.0, FontWeights.Normal, TextSecondary);
+		textBlock2.VerticalAlignment = VerticalAlignment.Bottom;
+		textBlock2.Margin = new Thickness(0.0, 0.0, 0.0, 1.0);
+		StackPanel stackPanel = Ui.H(8.0, textBlock, textBlock2);
+		stackPanel.Margin = new Thickness(4.0, 0.0, 4.0, 0.0);
+		return stackPanel;
 	}
 
 	public static StackPanel Group(string? label, params FrameworkElement?[] rows)
@@ -148,7 +534,7 @@ public static class SK
 		{
 			Height = 1.0,
 			Background = Ui.Brush(Ink.WithAlpha(0.06)),
-			Margin = new Thickness(leadingInset, 0.0, 0.0, 0.0)
+			Margin = new Thickness(leadingInset, 0.0, 14.0, 0.0)
 		};
 	}
 
@@ -162,11 +548,12 @@ public static class SK
 		};
 		if (!string.IsNullOrEmpty(subtitle))
 		{
-			stackPanel.Children.Add(Ui.Text(subtitle, 11.0, FontWeights.Normal, TextTertiary, TextAlignment.Left, 0, wrap: true));
+			stackPanel.Children.Add(Ui.Text(subtitle, 11.5, FontWeights.Normal, TextSecondary, TextAlignment.Left, 0, wrap: true));
 		}
 		Grid grid = new Grid
 		{
-			Padding = new Thickness(14.0, 11.0, 14.0, 11.0),
+			Padding = RowPadding,
+			MinHeight = 56.0,
 			ColumnSpacing = 12.0
 		};
 		grid.ColumnDefinitions.Add(new ColumnDefinition
@@ -209,7 +596,7 @@ public static class SK
 			glyph2 = glyph;
 			break;
 		case "chevron":
-			glyph2 = "\ue76c";
+			glyph2 = Icons.ChevronForward;
 			break;
 		}
 		TextBlock textBlock = Icons.Glyph(glyph2, 10.0, TextTertiary);
@@ -233,11 +620,12 @@ public static class SK
 			stackPanel.Children.Add(TrailingSymbol(trailingGlyph));
 		}
 		p.Children.Add(Row(title, subtitle, (stackPanel.Children.Count > 0) ? stackPanel : null, destructive ? new Color?(Destructive) : ((Color?)null)));
-		p.HoverChanged += (bool h) =>
+		Color ink = Ink;
+		p.HoverChanged += delegate(bool h)
 		{
 			if (p.Enabled)
 			{
-				p.Background = Ui.Brush(Ink.WithAlpha(h ? 0.05 : 0.0));
+				p.Background = Ui.Brush(ink.WithAlpha(h ? 0.05 : 0.0));
 			}
 		};
 		p.Click += onClick;
@@ -252,28 +640,31 @@ public static class SK
 			Height = 24.0,
 			AccessibleToggleState = on
 		};
-		ShadowLayer glow = new ShadowLayer(12.0, Ink.WithAlpha(0.25), 5.0, 0.0)
+		Color ink = Ink;
+		Color windowBackground = WindowBackground;
+		ShadowLayer glow = new ShadowLayer(12.0, ink.WithAlpha(0.25), 5.0, 0.0)
 		{
 			Opacity = 0.0
 		};
 		Border track = new Border
 		{
-			Background = Ui.Brush(on ? Ink : Ink.WithAlpha(0.16))
+			Background = Ui.Brush(on ? ink : ink.WithAlpha(0.16))
 		}.Capsule();
 		GelSurface gel = new GelSurface(GelAppearance.PrimaryBlue, 12.0)
 		{
-			Opacity = (on ? 1.0 : 0.16)
+			Opacity = (on ? 1.0 : 0.16),
+			ShowsHoverSheen = false
 		};
 		Border rim = new Border
 		{
 			BorderThickness = new Thickness(1.0),
-			BorderBrush = Ui.Brush(Ink.WithAlpha(on ? 0.0 : 0.1)),
+			BorderBrush = Ui.Brush(ink.WithAlpha(on ? 0.0 : 0.1)),
 			IsHitTestVisible = false
 		}.Capsule();
 		ShadowLayer item = new ShadowLayer(9.0, DS.Black(on ? 0.18 : 0.08), 1.5, 0.5);
 		Border knob = new Border
 		{
-			Background = Ui.Brush(on ? WindowBackground : Ink.WithAlpha(0.65))
+			Background = Ui.Brush(on ? windowBackground : ink.WithAlpha(0.65))
 		}.Capsule();
 		Grid knobHost = new Grid
 		{
@@ -293,24 +684,24 @@ public static class SK
 		p.Children.Add(gel);
 		p.Children.Add(rim);
 		p.Children.Add(knobHost);
-		p.HoverChanged += (bool h) =>
+		p.HoverChanged += delegate(bool h)
 		{
 			gel.Hovered = h;
-			glow.Opacity = ((on & h) ? 1 : 0);
+			glow.Opacity = ((on && h) ? 1 : 0);
 		};
-		p.PressedChanged += (bool pressed) =>
+		p.PressedChanged += delegate(bool pressed)
 		{
 			knobHost.Width = (pressed ? 23.0 : 18.0);
 			Slide(0.18);
 		};
-		p.Click += () =>
+		p.Click += delegate
 		{
 			on = !on;
 			p.AccessibleToggleState = on;
-			track.Background = Ui.Brush(on ? Ink : Ink.WithAlpha(0.16));
+			track.Background = Ui.Brush(on ? ink : ink.WithAlpha(0.16));
 			gel.Opacity = (on ? 1.0 : 0.16);
-			rim.BorderBrush = Ui.Brush(Ink.WithAlpha(on ? 0.0 : 0.1));
-			knob.Background = Ui.Brush(on ? WindowBackground : Ink.WithAlpha(0.65));
+			rim.BorderBrush = Ui.Brush(ink.WithAlpha(on ? 0.0 : 0.1));
+			knob.Background = Ui.Brush(on ? windowBackground : ink.WithAlpha(0.65));
 			glow.Opacity = ((on && p.IsHovered) ? 1 : 0);
 			Slide(0.28);
 			changed(on);
@@ -332,8 +723,9 @@ public static class SK
 		{
 			CornerRadius = new CornerRadius(100.0)
 		};
+		Color ink = Ink;
 		GelSurface gel = null;
-		if (selected & gelSelection)
+		if (selected && gelSelection)
 		{
 			gel = new GelSurface(GelAppearance.PrimaryBlue, 100.0);
 			p.Children.Add(gel);
@@ -342,21 +734,10 @@ public static class SK
 		{
 			p.Background = Ui.Brush(selected ? Ink : Ink.WithAlpha(0.07));
 		}
-		string text = label;
-		FontWeight semiBold = FontWeights.SemiBold;
-		Color color;
-		if (selected)
-		{
-			color = (gelSelection ? Colors.Black : WindowBackground);
-		}
-		else
-		{
-			color = TextSecondary;
-		}
-		TextBlock textBlock = Ui.Text(text, 11.5, semiBold, color);
+		TextBlock textBlock = Ui.Text(label, 11.5, FontWeights.SemiBold, (!selected) ? TextSecondary : (gelSelection ? Colors.Black : WindowBackground));
 		textBlock.Margin = new Thickness(13.0, 6.0, 13.0, 6.0);
 		p.Children.Add(textBlock);
-		p.HoverChanged += (bool h) =>
+		p.HoverChanged += delegate(bool h)
 		{
 			if ((object)gel != null)
 			{
@@ -364,37 +745,44 @@ public static class SK
 			}
 			else if (!selected)
 			{
-				p.Background = Ui.Brush(Ink.WithAlpha(h ? 0.13 : 0.07));
+				p.Background = Ui.Brush(ink.WithAlpha(h ? 0.13 : 0.07));
 			}
 		};
 		p.Click += onClick;
 		return p;
 	}
 
-	public static Pressable PillButton(string label, Action onClick, bool prominent = false, bool destructive = false, bool warning = false)
+	public static Pressable PillButton(string label, Action onClick, bool prominent = false, bool destructive = false, bool warning = false, IReadOnlyList<string>? sizedToFit = null)
 	{
 		Pressable p = new Pressable
 		{
 			CornerRadius = new CornerRadius(100.0)
 		};
-		Color color;
-		if (prominent)
-		{
-			color = WindowBackground;
-		}
-		else if (destructive)
-		{
-			color = Destructive;
-		}
-		else
-		{
-			color = (warning ? Warning : TextPrimary);
-		}
+		Color color = (prominent ? WindowBackground : (destructive ? Destructive : (warning ? Warning : TextPrimary)));
+		Color ink = Ink;
 		p.Background = Ui.Brush(Bg(hover: false));
 		TextBlock textBlock = Ui.Text(label, 11.0, FontWeights.SemiBold, color);
-		textBlock.Margin = new Thickness(12.0, 5.5, 12.0, 5.5);
-		p.Children.Add(textBlock);
-		p.HoverChanged += (bool h) =>
+		textBlock.HorizontalAlignment = HorizontalAlignment.Center;
+		Grid grid = new Grid
+		{
+			Margin = new Thickness(12.0, 5.5, 12.0, 5.5)
+		};
+		foreach (string item in sizedToFit ?? Array.Empty<string>())
+		{
+			grid.Children.Add(new TextBlock
+			{
+				Text = item,
+				FontSize = 11.0,
+				FontWeight = FontWeights.SemiBold,
+				FontFamily = textBlock.FontFamily,
+				Opacity = 0.0,
+				IsHitTestVisible = false,
+				IsTextScaleFactorEnabled = false
+			});
+		}
+		grid.Children.Add(textBlock);
+		p.Children.Add(grid);
+		p.HoverChanged += delegate(bool h)
 		{
 			p.Background = Ui.Brush(Bg(h));
 		};
@@ -404,11 +792,9 @@ public static class SK
 		{
 			if (!prominent)
 			{
-				Color c = (warning ? Warning : Ink);
-				double alpha = (hover ? 0.18 : (warning ? 0.12 : 0.08));
-				return c.WithAlpha(alpha);
+				return (warning ? Warning : ink).WithAlpha(hover ? 0.18 : (warning ? 0.12 : 0.08));
 			}
-			return Ink;
+			return ink;
 		}
 	}
 
@@ -438,7 +824,7 @@ public static class SK
 				Text = options[i],
 				IsChecked = (i == selected)
 			};
-			item.Click += (object _, RoutedEventArgs _) =>
+			item.Click += delegate
 			{
 				label.Text = labels[index];
 				foreach (ToggleMenuFlyoutItem item2 in menu.Items.OfType<ToggleMenuFlyoutItem>())
@@ -449,12 +835,14 @@ public static class SK
 			};
 			menu.Items.Add(item);
 		}
-		p.HoverChanged += (bool h) =>
+		Color primary = TextPrimary;
+		Color secondary = TextSecondary;
+		p.HoverChanged += delegate(bool h)
 		{
-			label.Foreground = Ui.Brush(h ? TextPrimary : TextSecondary);
+			label.Foreground = Ui.Brush(h ? primary : secondary);
 			chevron.Foreground = label.Foreground;
 		};
-		p.Click += () =>
+		p.Click += delegate
 		{
 			menu.ShowAt(p);
 		};
@@ -465,6 +853,7 @@ public static class SK
 	{
 		TextBox input = new TextBox
 		{
+			TextReadingOrder = TextReadingOrder.DetectFromContent,
 			PlaceholderText = placeholder,
 			Text = text,
 			FontSize = fontSize,
@@ -498,7 +887,7 @@ public static class SK
 		object value = (resources["TextControlPlaceholderForegroundPointerOver"] = obj);
 		resources["TextControlPlaceholderForeground"] = value;
 		resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0.0);
-		input.TextChanged += (object _, TextChangedEventArgs _) =>
+		input.TextChanged += delegate
 		{
 			changed(input.Text);
 		};
@@ -515,37 +904,64 @@ public static class SK
 		return (Box: grid, Input: input);
 	}
 
-	public static StackPanel KeyCaps(HotkeyBinding binding, bool rendersDoubleTapAsPair = true)
+	public static StackPanel KeyCaps(HotkeyBinding binding, bool rendersDoubleTapAsPair = true, bool settingsStyle = false)
 	{
-		StackPanel stackPanel = Ui.H(4.0);
+		StackPanel stackPanel = Ui.H(4.0).StaysLeftToRight();
 		IReadOnlyList<string> keyNames = binding.KeyNames;
-		foreach (string item in ((binding.Trigger == HotkeyTrigger.DoubleTap) & rendersDoubleTapAsPair) ? keyNames.Concat(keyNames).ToList() : keyNames.ToList())
+		bool flag = binding.Trigger == HotkeyTrigger.DoubleTap && rendersDoubleTapAsPair;
+		bool flag2 = flag && settingsStyle;
+		List<string> obj = ((flag && !flag2) ? keyNames.Concat(keyNames).ToList() : keyNames.ToList());
+		Color ink = Ink;
+		Color textPrimary = TextPrimary;
+		foreach (string item in obj)
 		{
-			stackPanel.Children.Add(new Border
+			TextBlock textBlock = Ui.Text(item, 11.0, FontWeights.SemiBold, settingsStyle ? textPrimary : DS.Colors.TextPrimary, TextAlignment.Left, 1);
+			stackPanel.Children.Add(settingsStyle ? new Border
+			{
+				CornerRadius = new CornerRadius(5.0),
+				Padding = new Thickness(7.0, 3.5, 7.0, 3.5),
+				MinWidth = 24.0,
+				MinHeight = 22.0,
+				Background = Ui.Brush(ink.WithAlpha(0.07)),
+				BorderBrush = Ui.Brush(ink.WithAlpha(0.12)),
+				BorderThickness = new Thickness(1.0),
+				Child = textBlock.Align(HorizontalAlignment.Center, VerticalAlignment.Center)
+			} : new Border
 			{
 				CornerRadius = new CornerRadius(5.0),
 				Padding = new Thickness(6.0, 3.0, 6.0, 3.0),
 				Background = Ui.Brush(DS.Hex(4210752u)),
-				Child = Ui.Text(item, 11.0, FontWeights.SemiBold, DS.Colors.TextPrimary)
+				Child = textBlock
 			});
 		}
-		ToolTipService.SetToolTip(stackPanel, binding.DisplayText);
+		if (flag2)
+		{
+			TextBlock textBlock2 = Ui.Text(Strings.App.KeysTappedTwice, 11.0, FontWeights.SemiBold, TextSecondary);
+			textBlock2.VerticalAlignment = VerticalAlignment.Center;
+			textBlock2.Margin = new Thickness(2.0, 0.0, 0.0, 0.0);
+			stackPanel.Children.Add(textBlock2);
+		}
+		string text = string.Join(" + ", keyNames);
+		string value = (flag ? Strings.App.PressedTwice(text) : text);
+		ToolTipService.SetToolTip(stackPanel, value);
+		AutomationProperties.SetName(stackPanel, value);
 		return stackPanel;
 	}
 
 	public static Pressable Tile(FrameworkElement content, bool selected, double radius, Action onClick, double checkSize = 20.0, bool topRightCheck = true)
 	{
+		Color ink = Ink;
 		Pressable tile = new Pressable
 		{
 			CornerRadius = new CornerRadius(radius),
-			Background = Ui.Brush(DS.White(selected ? 0.09 : 0.04))
+			Background = Ui.Brush(ink.WithAlpha(selected ? 0.09 : 0.04))
 		};
 		if (!selected)
 		{
 			tile.Children.Add(new Border
 			{
 				CornerRadius = new CornerRadius(radius),
-				BorderBrush = Ui.Brush(DS.White(0.12)),
+				BorderBrush = Ui.Brush(ink.WithAlpha(0.12)),
 				BorderThickness = new Thickness(1.0),
 				IsHitTestVisible = false
 			});
@@ -566,22 +982,22 @@ public static class SK
 				tile.Children.Add(frameworkElement);
 			}
 		}
-		tile.HoverChanged += (bool h) =>
+		tile.HoverChanged += delegate(bool h)
 		{
 			if (!selected)
 			{
-				tile.Background = Ui.Brush(DS.White(h ? 0.07 : 0.04));
+				tile.Background = Ui.Brush(ink.WithAlpha(h ? 0.07 : 0.04));
 			}
 		};
 		tile.Click += onClick;
-		return tile;
+		return MarkDottedCard(tile);
 	}
 
 	public static FrameworkElement Alert(string text, Color color)
 	{
 		TextBlock textBlock = Icons.Glyph("\ue7ba", 10.0, color);
 		TextBlock textBlock2 = Ui.Text(text, 11.0, FontWeights.SemiBold, color, TextAlignment.Left, 0, wrap: true);
-		Grid grid = new Grid
+		Grid obj = new Grid
 		{
 			ColumnSpacing = 6.0,
 			ColumnDefinitions = 
@@ -596,9 +1012,9 @@ public static class SK
 		textBlock.VerticalAlignment = VerticalAlignment.Top;
 		textBlock.Margin = new Thickness(0.0, 2.0, 0.0, 0.0);
 		Grid.SetColumn(textBlock2, 1);
-		grid.Children.Add(textBlock);
-		grid.Children.Add(textBlock2);
-		return grid;
+		obj.Children.Add(textBlock);
+		obj.Children.Add(textBlock2);
+		return obj;
 	}
 
 	public static WrapPanel Wrap(double spacing)

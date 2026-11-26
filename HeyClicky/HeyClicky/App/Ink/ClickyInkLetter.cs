@@ -4,6 +4,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Text;
@@ -71,11 +72,11 @@ public static class ClickyInkLetter
 			CollectionsMarshal.SetCount(list2, num3);
 			Span<string> span = CollectionsMarshal.AsSpan(list2);
 			int num4 = 0;
-			span[num4] = "Shorter";
+			span[num4] = Strings.Notes.Shorter;
 			num4++;
-			span[num4] = "Warmer";
+			span[num4] = Strings.Common.Warmer;
 			num4++;
-			span[num4] = "More formal";
+			span[num4] = Strings.Notes.MoreFormal;
 		}
 		List<string> list3 = list2;
 		Grid grid = new Grid
@@ -93,12 +94,12 @@ public static class ClickyInkLetter
 		string text = block.Source["to"];
 		if (text != null)
 		{
-			stackPanel.Children.Add(Header("To", text, style));
+			stackPanel.Children.Add(Header(Strings.Notes.To, text, style));
 		}
 		string text2 = block.Source["subject"];
 		if (text2 != null)
 		{
-			stackPanel.Children.Add(Header("Subject", text2, style));
+			stackPanel.Children.Add(Header(Strings.Notes.Subject, text2, style));
 		}
 		stackPanel.Children.Add(new Border
 		{
@@ -107,7 +108,7 @@ public static class ClickyInkLetter
 			Background = Ui.Brush(style.Ink.Opacity(0.1))
 		});
 		bool isLong = block.Words.Current.CharacterCount() > 1100;
-		stackPanel.Children.Add(ClickyInkWordsView.Make(block.Words, clock, style, ClickyInkObjectFonts.SerifFont(isLong ? 11.5 : 12.5), pencil: true, LetterInk).With((InkTextView t) =>
+		stackPanel.Children.Add(ClickyInkWordsView.Make(block.Words, clock, style, ClickyInkObjectFonts.SerifFont(isLong ? 11.5 : 12.5), pencil: true, LetterInk).With(delegate(InkTextView t)
 		{
 			t.LineSpacing = (isLong ? 2 : 3);
 		}));
@@ -125,7 +126,7 @@ public static class ClickyInkLetter
 					Children = { (UIElement)item }
 				};
 				pressable.Enabled = !flag3 && !flag;
-				pressable.Click += () =>
+				pressable.Click += delegate
 				{
 					actions.Perform(ClickyInkNoteActions.Retone(block.Source, tone));
 				};
@@ -138,7 +139,7 @@ public static class ClickyInkLetter
 		string send = block.Source["send"] ?? block.Source["ask"];
 		if (send != null)
 		{
-			ClickyPaperGelButton clickyPaperGelButton = new ClickyPaperGelButton(flag ? "Sending…" : "Send", () =>
+			ClickyPaperGelButton clickyPaperGelButton = new ClickyPaperGelButton(flag ? Strings.Notes.Sending : Strings.Common.Send, delegate
 			{
 				actions.Send(send);
 			});
@@ -164,9 +165,10 @@ public static class ClickyInkLetter
 
 	private static FrameworkElement CopyButton(ClickyInkLiveNote.Block block, ClickyInkActions actions)
 	{
-		bool flag = CopiedAt.TryGetValue(block.Id, out var value) && (DateTimeOffset.Now - value).TotalSeconds < 1.6;
-		ClickyPaperGelButton button = new ClickyPaperGelButton(flag ? "Copied" : "Copy", null, ClickyPaperGel.White, 26.0, 13.0, 12.0, flag ? "checkmark" : null);
-		button.Click += () =>
+		DateTimeOffset value;
+		bool flag = CopiedAt.TryGetValue(block.Id, out value) && (DateTimeOffset.Now - value).TotalSeconds < 1.6;
+		ClickyPaperGelButton button = new ClickyPaperGelButton(flag ? Strings.Common.Copied : Strings.Common.Copy, null, ClickyPaperGel.White, 26.0, 13.0, 12.0, flag ? "checkmark" : null);
+		button.Click += delegate
 		{
 			DataPackage dataPackage = new DataPackage();
 			dataPackage.SetText(block.Words.Current);
@@ -174,13 +176,13 @@ public static class ClickyInkLetter
 			actions.Track("letter_copied", ClickyInkDocument.Kind.Letter, new JsonObject());
 			DateTimeOffset pressedAt = DateTimeOffset.Now;
 			CopiedAt[block.Id] = pressedAt;
-			button.AnimateTitle("Copied", "checkmark", spring: true);
-			Once.After(1.6, () =>
+			button.AnimateTitle(Strings.Common.Copied, "checkmark", spring: true);
+			Once.After(1.6, delegate
 			{
 				if (CopiedAt.TryGetValue(block.Id, out var value2) && !(value2 != pressedAt))
 				{
 					CopiedAt.Remove(block.Id);
-					button.AnimateTitle("Copy", null, spring: false);
+					button.AnimateTitle(Strings.Common.Copy, null, spring: false);
 				}
 			}, DispatcherQueue.GetForCurrentThread());
 		};
@@ -189,12 +191,12 @@ public static class ClickyInkLetter
 
 	private static FrameworkElement Header(string label, string value, ClickyInkStyle style)
 	{
-		InkTextView inkTextView = InkTextView.Plain(label, ClickyPaperFonts.Typed(10.5, FontWeights.SemiBold), style.Quiet).With((InkTextView t) =>
+		InkTextView inkTextView = InkTextView.Plain(label, ClickyPaperFonts.Typed(10.5, FontWeights.SemiBold), style.Quiet).With(delegate(InkTextView t)
 		{
 			t.LineLimit = 1;
 		});
 		inkTextView.Width = 52.0;
-		return new ClickyInkHStack(8.0, InkVerticalAlignment.Center, inkTextView, InkTextView.Plain(value, ClickyPaperFonts.Typed(12.5, FontWeights.Medium), style.Ink).With((InkTextView t) =>
+		return new ClickyInkHStack(8.0, InkVerticalAlignment.Center, inkTextView, InkTextView.Plain(value, ClickyPaperFonts.Typed(12.5, FontWeights.Medium), style.Ink).With(delegate(InkTextView t)
 		{
 			t.LineLimit = 1;
 		}));

@@ -46,7 +46,7 @@ public sealed class ClickyInkTopOfNote : Panel
 		this.isWorking = isWorking;
 		this.animates = animates;
 		this.isGlancePreview = isGlancePreview;
-		IsHitTestVisible = true;
+		base.IsHitTestVisible = true;
 	}
 
 	private double ColumnWidthFor(double width)
@@ -66,7 +66,7 @@ public sealed class ClickyInkTopOfNote : Panel
 	private void Build(double width)
 	{
 		columnWidth = ColumnWidthFor(width);
-		Children.Clear();
+		base.Children.Clear();
 		timeline = null;
 		ClickyInkEnvironment environment = ClickyInkEnvironment.Default with
 		{
@@ -87,13 +87,13 @@ public sealed class ClickyInkTopOfNote : Panel
 				ClickyHomeSpreadPaper? clickyHomeSpreadPaper = paper;
 				ClickyInkActions clickyInkActions = actions;
 				bool? flag2 = isWorking;
-				sheetView = new ClickyInkSheetView(note, totalSeconds, clickyHomeSpreadPaper, clickyInkActions, isEmbedded: false, null, null, flag2, null, drawsCard: false, (DateTimeOffset at) =>
+				sheetView = new ClickyInkSheetView(note, totalSeconds, clickyHomeSpreadPaper, clickyInkActions, isEmbedded: false, null, null, flag2, null, drawsCard: false, delegate(DateTimeOffset at)
 				{
 					bool stillWriting = IsWriting(at);
 					if (stillWriting != wasWriting)
 					{
 						wasWriting = stillWriting;
-						DispatcherQueue.TryEnqueue(() =>
+						base.DispatcherQueue.TryEnqueue(delegate
 						{
 							ClickyInkTimeline clickyInkTimeline = timeline;
 							if ((object)clickyInkTimeline != null)
@@ -119,7 +119,7 @@ public sealed class ClickyInkTopOfNote : Panel
 			}
 		}
 		sheet.RenderTransform = scale;
-		Children.Add(sheet);
+		base.Children.Add(sheet);
 	}
 
 	protected override Size MeasureOverride(Size availableSize)
@@ -147,7 +147,7 @@ public sealed class ClickyInkTopOfNote : Panel
 		double scaleX = (scale.ScaleY = num2);
 		scaleTransform.ScaleX = scaleX;
 		sheet.Arrange(new Rect(0.0, 0.0, num, sheet.DesiredSize.Height));
-		Clip = new RectangleGeometry
+		base.Clip = new RectangleGeometry
 		{
 			Rect = new Rect(0.0, 0.0, finalSize.Width, finalSize.Height)
 		};

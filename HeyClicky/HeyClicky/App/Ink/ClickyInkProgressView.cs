@@ -12,7 +12,7 @@ public static class ClickyInkProgressView
 		ClickyInkProgress clickyInkProgress = new ClickyInkProgress(source.Attributes);
 		double? previous = (ClickyInkChange.IsLatest(source, style.LatestEdit) ? PreviousFraction(source) : ((double?)null));
 		double num = ClickyInkClock.Progress(clock, block.LandsAt + 0.1, block.LandsAt + 0.8);
-		ClickyInkHStack clickyInkHStack = InkDashboardLayout.HStack(8.0, InkVerticalAlignment.FirstBaseline, ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(19.0)).With((InkTextView t) =>
+		ClickyInkHStack clickyInkHStack = InkDashboardLayout.HStack(8.0, InkVerticalAlignment.FirstBaseline, ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(19.0)).With(delegate(InkTextView t)
 		{
 			t.LineLimit = 1;
 		}), new ClickyInkSpacer(), InkDashboardLayout.Fixed(ClickyInkTickingNumber.Create(source, ValueKey(source), clock, style, 18.0, 0.2, clickyInkProgress.Shown, previous.HasValue ? PreviousShown(source) : null, showsWas: false)));
@@ -26,7 +26,7 @@ public static class ClickyInkProgressView
 		string text = source["note"];
 		if (text != null && text.Length > 0)
 		{
-			InkTextView inkTextView = InkTextView.Plain(text, ClickyPaperFonts.Hand(15.0), style.Quiet).With((InkTextView t) =>
+			InkTextView inkTextView = InkTextView.Plain(text, ClickyPaperFonts.Hand(15.0), style.Quiet).With(delegate(InkTextView t)
 			{
 				t.LineLimit = 1;
 			});

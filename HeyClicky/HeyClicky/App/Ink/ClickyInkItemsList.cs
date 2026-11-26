@@ -70,7 +70,7 @@ public static class ClickyInkItemsList
 		string text = ClickyInkNoteActions.ItemKey(block.Source, source.Text);
 		ClickyInkSentAction valueOrDefault = actions.Feedback.Answered.GetValueOrDefault(text);
 		bool flag2 = actions.Feedback.Pending?.ObjectKey == text;
-		InkTextView inkTextView = InkViews.Words(item.Words, clock, style, ClickyPaperFonts.Typed(13.0, (source.Mark == ClickyInkDocument.Mark.Pick) ? FontWeights.SemiBold : FontWeights.Normal), isOut ? new Color?(style.Quiet) : ((Color?)null), pencil: true, (InkTextView t) =>
+		InkTextView inkTextView = InkViews.Words(item.Words, clock, style, ClickyPaperFonts.Typed(13.0, (source.Mark == ClickyInkDocument.Mark.Pick) ? FontWeights.SemiBold : FontWeights.Normal), isOut ? new Color?(style.Quiet) : ((Color?)null), pencil: true, delegate(InkTextView t)
 		{
 			t.LineLimit = 2;
 			if (isOut)
@@ -82,7 +82,7 @@ public static class ClickyInkItemsList
 		ClickyInkLiveNote.Words detail = item.Detail;
 		if ((object)detail != null && ClickyInkWords.IsStarted(detail, clock))
 		{
-			stackPanel.Children.Add(InkViews.Words(detail, clock, style, ClickyPaperFonts.Typed(11.0), style.Quiet, pencil: false, (InkTextView t) =>
+			stackPanel.Children.Add(InkViews.Words(detail, clock, style, ClickyPaperFonts.Typed(11.0), style.Quiet, pencil: false, delegate(InkTextView t)
 			{
 				t.LineLimit = 2;
 			}));
@@ -91,7 +91,7 @@ public static class ClickyInkItemsList
 		string url = source.Url;
 		if (url != null)
 		{
-			Pressable pressable = InkViews.PlainButton(stackPanel, () =>
+			Pressable pressable = InkViews.PlainButton(stackPanel, delegate
 			{
 				actions.Open(url);
 			});
@@ -118,7 +118,7 @@ public static class ClickyInkItemsList
 			{
 				clickyInkHStack.Children.Add(InkViews.Spinner(12.0));
 			}
-			clickyInkHStack.Children.Add(InkViews.Plain(valueOrDefault.MarginWords, ClickyPaperFonts.Hand(14.0), style.Fresh, (InkTextView t) =>
+			clickyInkHStack.Children.Add(InkViews.Plain(valueOrDefault.MarginWords, ClickyPaperFonts.Hand(14.0), style.Fresh, delegate(InkTextView t)
 			{
 				t.LineLimit = 1;
 			}));
@@ -135,7 +135,7 @@ public static class ClickyInkItemsList
 			for (int num = 0; num < buttons.Count; num++)
 			{
 				string title = buttons[num];
-				stackPanel2.Children.Add(new ClickyPaperGelButton(title, () =>
+				stackPanel2.Children.Add(new ClickyPaperGelButton(title, delegate
 				{
 					ClickyInkNoteAction clickyInkNoteAction = ClickyInkNoteActions.ItemAction(block.Source, source.Text, title);
 					if ((object)clickyInkNoteAction != null)

@@ -10,6 +10,7 @@ using HeyClicky.App.Notch.Surfaces;
 using HeyClicky.App.Services;
 using HeyClicky.App.Shell;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Notch;
 using HeyClicky.Core.Telemetry;
 using HeyClicky.Drawing;
@@ -17,6 +18,7 @@ using Microsoft.UI.Composition;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -41,6 +43,8 @@ public sealed class NotchView : INotchHost
 		public double W;
 
 		public double H;
+
+		public required Microsoft.UI.Composition.CompositionPropertySet Size;
 
 		public DispatcherQueueTimer? Removal;
 	}
@@ -95,6 +99,8 @@ public sealed class NotchView : INotchHost
 
 	private bool ambientHidden;
 
+	private Border? looksOnlyCover;
+
 	private readonly List<string> pendingFiles = new List<string>();
 
 	private bool composerOpenedByDrag;
@@ -102,6 +108,16 @@ public sealed class NotchView : INotchHost
 	private (double W, double H)? regionHold;
 
 	private DateTimeOffset regionHoldUntil = DateTimeOffset.MinValue;
+
+	private const double KeepOpenMarginDip = 24.0;
+
+	private static readonly TimeSpan HoverExitCloseDelay = TimeSpan.FromSeconds(0.35);
+
+	private DispatcherQueueTimer? hoverExitTimer;
+
+	private DateTimeOffset? hoverExitOutsideSince;
+
+	private (int X, int Y, int W, int H)? stickyRectPx;
 
 	private (string? ExpandedReplyEntryId, double? FullReplyContentHeight) lastFullReply;
 
@@ -155,6 +171,8 @@ public sealed class NotchView : INotchHost
 
 	public bool HasKeyboard => hasKeyboard;
 
+	public Func<nint, bool> IsNonTypingWindow { get; set; } = (nint _) => false;
+
 	public event Action<bool>? HoverChanged;
 
 	public event Action? HoverDwellCompleted;
@@ -199,7 +217,7 @@ public sealed class NotchView : INotchHost
 			ClickyAnalytics.ReportInternalError("notch", "corner_glow", ex);
 		}
 		workingSweep = new NotchWorkingSweep(systemCompositor, notchSystemShape);
-		systemLayer = NotchSystemLayer.Create(Window.Hwnd);
+		systemLayer = ((Environment.GetEnvironmentVariable("HEYCLICKY_NOTCH_SHAPE_IN_WINUI") == "1") ? null : NotchSystemLayer.Create(Window.Hwnd));
 		if (systemLayer != null)
 		{
 			systemLayer.SetScale(monitor.Scale, envW, envH);
@@ -230,94 +248,102 @@ public sealed class NotchView : INotchHost
 		};
 		root.Children.Add(contentLayer);
 		ElementCompositionPreview.GetElementVisual(contentLayer).Clip = c.CreateGeometricClip(silhouette.ClipGeometry);
-		contentLayer.PointerEntered += (object _, PointerRoutedEventArgs _) =>
+		contentLayer.PointerEntered += delegate
 		{
+			StopHoverExitWatch();
 			SetHover(hovering: true);
 		};
-		contentLayer.PointerExited += (object _, PointerRoutedEventArgs e) =>
+		contentLayer.PointerExited += delegate(object _, PointerRoutedEventArgs e)
 		{
 			if (!PointerFrames.IsStale(e))
 			{
-				SetHover(hovering: false);
+				BeginHoverExit();
 			}
 		};
-		contentLayer.PointerPressed += (object _, PointerRoutedEventArgs e) =>
+		contentLayer.PointerPressed += delegate
 		{
 			if (NotchGeometry.IsFloatingSliver(current))
 			{
-				IdleClicked?.Invoke();
+				this.IdleClicked?.Invoke();
 			}
 		};
 		contentLayer.AllowDrop = true;
 		contentLayer.DragEnter += OnDragEnter;
 		contentLayer.DragOver += OnDragOver;
-		contentLayer.DragLeave += (object _, DragEventArgs _) =>
+		contentLayer.DragLeave += delegate
 		{
 			active?.Surface.SetDropTargeting(on: false);
 		};
 		contentLayer.Drop += OnDrop;
 		if (services.Presenter is NotchPresenter notchPresenter)
 		{
-			notchPresenter.HoverDwellCompleted += () =>
+			notchPresenter.HoverDwellCompleted += delegate
 			{
-				dq.TryEnqueue(() =>
+				dq.TryEnqueue(delegate
 				{
 					if (IsHovering)
 					{
-						HoverDwellCompleted?.Invoke();
+						this.HoverDwellCompleted?.Invoke();
 					}
 				});
 			};
 		}
 		rotationTimer = dq.CreateTimer();
 		rotationTimer.IsRepeating = false;
-		rotationTimer.Tick += (DispatcherQueueTimer _, object _) =>
+		rotationTimer.Tick += delegate
 		{
 			RotateMultiAgentStrip();
 		};
 		regionTimer = dq.CreateTimer();
 		regionTimer.IsRepeating = false;
-		regionTimer.Tick += (DispatcherQueueTimer _, object _) =>
+		regionTimer.Tick += delegate
 		{
 			ApplyHeldRegion();
 		};
 		glowQuiesceTimer = dq.CreateTimer();
 		glowQuiesceTimer.IsRepeating = false;
 		glowQuiesceTimer.Interval = TimeSpan.FromSeconds(0.5);
-		glowQuiesceTimer.Tick += (DispatcherQueueTimer _, object _) =>
+		glowQuiesceTimer.Tick += delegate
 		{
 			glow?.Quiesce();
 		};
 		zOrderTimer = dq.CreateTimer();
 		zOrderTimer.Interval = TimeSpan.FromSeconds(0.5);
-		zOrderTimer.Tick += (DispatcherQueueTimer _, object _) =>
+		zOrderTimer.Tick += delegate
 		{
 			KeepOnTop("while shown");
 		};
-		HoverChanged += (bool hovering) =>
+		HoverChanged += delegate(bool hovering)
 		{
 			if (hovering)
 			{
 				KeepOnTop("pointer in");
 			}
 		};
-		Window.RawMessage += (uint msg, nint w, nint l) =>
+		Window.RawMessage += delegate(uint msg, nint w, nint l)
 		{
 			if (msg == 126 || msg == 736 || msg == 26)
 			{
-				dq.TryEnqueue(Reposition);
+				dq.TryEnqueue(delegate
+				{
+					Reposition();
+				});
 			}
 			if (msg == 6)
 			{
-				dq.TryEnqueue(() =>
+				bool activated = (((IntPtr)w).ToInt64() & 0xFFFF) != 0;
+				dq.TryEnqueue(delegate
 				{
-					SetHasKeyboard((((IntPtr)w).ToInt64() & 0xFFFF) != 0);
+					if (activated || !TakeKeyboardBackFrom(l))
+					{
+						SetHasKeyboard(activated);
+					}
 				});
 			}
 		};
-		Services.Presenter.PresentationChanged += (object? _, EventArgs _) =>
+		Services.Presenter.PresentationChanged += delegate
 		{
-			dq.TryEnqueue(() =>
+			dq.TryEnqueue(delegate
 			{
 				Apply(Services.Presenter.Presentation);
 			});
@@ -327,9 +353,9 @@ public sealed class NotchView : INotchHost
 		if (tabbed != null)
 		{
 			SizeContext.PeekSize = () => NotchPeekLayout.PanelSize(tabbed.Tabs, NotchChat.HandOffs, NotchExtensions.HomeDock?.FrontCardSize);
-			tabbed.Tabs.SelectionChanged += (NotchTab tab) =>
+			tabbed.Tabs.SelectionChanged += delegate(NotchTab tab)
 			{
-				dq.TryEnqueue(() =>
+				dq.TryEnqueue(delegate
 				{
 					if (tab != NotchTab.Chat || tabbed.Tabs.ExpandedReplyEntryId == null || tabbed.Tabs.FullReplyContentHeight.HasValue)
 					{
@@ -340,7 +366,7 @@ public sealed class NotchView : INotchHost
 						DispatcherQueueTimer fallback = dq.CreateTimer().Rooted();
 						fallback.Interval = TimeSpan.FromSeconds(0.2);
 						fallback.IsRepeating = false;
-						fallback.Tick += (DispatcherQueueTimer _, object _) =>
+						fallback.Tick += delegate
 						{
 							fallback.Stop();
 							if (!tabbed.Tabs.FullReplyContentHeight.HasValue)
@@ -352,9 +378,9 @@ public sealed class NotchView : INotchHost
 					}
 				});
 			};
-			tabbed.Tabs.Changed += () =>
+			tabbed.Tabs.Changed += delegate
 			{
-				dq.TryEnqueue(() =>
+				dq.TryEnqueue(delegate
 				{
 					(string, double?) tuple = (tabbed.Tabs.ExpandedReplyEntryId, tabbed.Tabs.FullReplyContentHeight);
 					(string, double?) tuple2 = tuple;
@@ -375,7 +401,7 @@ public sealed class NotchView : INotchHost
 				});
 			};
 		}
-		root.Loaded += (object _, RoutedEventArgs _) =>
+		root.Loaded += delegate
 		{
 			_ = shown;
 		};
@@ -387,7 +413,7 @@ public sealed class NotchView : INotchHost
 		if (shown)
 		{
 			Microsoft.UI.Xaml.Media.CompositionTarget.Rendered -= OnFirstRender;
-			FirstFrameShown?.Invoke();
+			this.FirstFrameShown?.Invoke();
 		}
 	}
 
@@ -395,10 +421,9 @@ public sealed class NotchView : INotchHost
 	{
 		if (active != null)
 		{
-			Microsoft.UI.Composition.ExpressionAnimation expressionAnimation = c.CreateExpressionAnimation(FormattableString.Invariant($"Vector3({ax:0.###} * (p.Width - Wf) * 0.5, {ay:0.###} * (p.Height - Hf), 0)"));
+			Microsoft.UI.Composition.ExpressionAnimation expressionAnimation = c.CreateExpressionAnimation(FormattableString.Invariant($"Vector3({ax:0.###} * (p.Width - f.W) * 0.5, {ay:0.###} * (p.Height - f.H), 0)"));
 			expressionAnimation.SetReferenceParameter("p", silhouette.Props);
-			expressionAnimation.SetScalarParameter("Wf", (float)active.W);
-			expressionAnimation.SetScalarParameter("Hf", (float)active.H);
+			expressionAnimation.SetReferenceParameter("f", active.Size);
 			expressionAnimation.Target = "Translation";
 			element.StartAnimation(expressionAnimation);
 		}
@@ -442,7 +467,7 @@ public sealed class NotchView : INotchHost
 			Log.Info("notch", $"back on top of {ZOrder.Describe(num3)} ({why})");
 		}
 		lastCoveringWindow = num3;
-		RaisedToTop?.Invoke();
+		this.RaisedToTop?.Invoke();
 	}
 
 	private void SyncWorkingSweep()
@@ -450,9 +475,9 @@ public sealed class NotchView : INotchHost
 		workingSweep.Show(shown && NotchGeometry.IsWorkingBar(current) && !ambientHidden);
 	}
 
-	private void Reposition()
+	private void Reposition(Displays.Monitor? moveTo = null)
 	{
-		monitor = (shown ? Displays.ForWindow(Window.Hwnd) : monitor);
+		monitor = moveTo ?? (shown ? Displays.ForWindow(Window.Hwnd) : monitor);
 		contentScale = NotchGeometry.ContentScale(streamMode);
 		double screenHeightDip = (double)monitor.Bounds.Height / monitor.Scale;
 		SizeContext.ScreenHeightDip = screenHeightDip;
@@ -488,28 +513,37 @@ public sealed class NotchView : INotchHost
 
 	public void FollowCursorDisplay()
 	{
-		Displays.Monitor monitor = Displays.UnderCursor();
-		if (monitor.Handle != this.monitor.Handle)
+		Displays.Monitor value = Displays.UnderCursor();
+		if (value.Handle != monitor.Handle)
 		{
-			this.monitor = monitor;
-			Log.Info("notch", $"moved to the display under the cursor ({monitor.Bounds.Width}x{monitor.Bounds.Height} at {monitor.Bounds.Left},{monitor.Bounds.Top})");
-			Reposition();
+			Log.Info("notch", $"moved to the display under the cursor ({value.Bounds.Width}x{value.Bounds.Height} at {value.Bounds.Left},{value.Bounds.Top})");
+			Reposition(value);
 		}
 	}
 
-	public PointD DockAnchorPx()
+	public bool MoveOpenNotchToHoveredDisplay()
 	{
-		Displays.Monitor monitor = (shown ? Displays.ForWindow(Window.Hwnd) : this.monitor);
-		var (num, num2) = NotchGeometry.PanelSize(new NotchPresentation.LiveEvent(new NotchLiveEvent.DockedIdle()), SizeContext);
-		return new PointD((double)monitor.Bounds.Left + (double)monitor.Bounds.Width / 2.0 + (num / 2.0 - 26.0) * monitor.Scale, (double)monitor.Bounds.Top + num2 / 2.0 * monitor.Scale);
-	}
-
-	public RectD DockedStripRectPx()
-	{
-		Displays.Monitor monitor = this.monitor;
-		double item = NotchGeometry.PanelSize(new NotchPresentation.LiveEvent(new NotchLiveEvent.DockedIdle()), SizeContext).H;
-		double num = Math.Max(240.0, 172.0);
-		return new RectD((double)monitor.Bounds.Left + (double)monitor.Bounds.Width / 2.0 - num / 2.0 * monitor.Scale, monitor.Bounds.Top, num * monitor.Scale, item * monitor.Scale);
+		Displays.Monitor value = Displays.UnderCursor();
+		if (!shown || value.Handle == monitor.Handle)
+		{
+			return false;
+		}
+		Native.GetCursorPos(out var p);
+		double num = value.Scale * contentScale;
+		double num2 = (double)value.Bounds.Left + (double)value.Bounds.Width / 2.0;
+		if (Math.Abs((double)p.X - num2) > 110.0 * num)
+		{
+			return false;
+		}
+		if ((double)(p.Y - value.Bounds.Top) > 36.0 * num)
+		{
+			return false;
+		}
+		Log.Info("notch", $"open notch moved to the hovered display ({value.Bounds.Width}x{value.Bounds.Height} at {value.Bounds.Left},{value.Bounds.Top})");
+		Reposition(value);
+		PublishVisibleSurface();
+		KeepOnTop("moved to the hovered display");
+		return true;
 	}
 
 	public void SetAmbientHidden(bool hidden)
@@ -534,7 +568,7 @@ public sealed class NotchView : INotchHost
 		DispatcherQueueTimer t = dq.CreateTimer().Rooted();
 		t.Interval = TimeSpan.FromSeconds(0.24);
 		t.IsRepeating = false;
-		t.Tick += (DispatcherQueueTimer _, object _) =>
+		t.Tick += delegate
 		{
 			t.Stop();
 			if (IsAmbientHidden)
@@ -543,6 +577,29 @@ public sealed class NotchView : INotchHost
 			}
 		};
 		t.Start();
+	}
+
+	public void SetLooksOnly(bool looksOnly)
+	{
+		if (looksOnly != ((object)looksOnlyCover != null))
+		{
+			if (looksOnly)
+			{
+				looksOnlyCover = new Border
+				{
+					Background = Ui.Transparent,
+					Width = contentLayer.Width,
+					Height = contentLayer.Height
+				};
+				Canvas.SetZIndex(looksOnlyCover, 1000000);
+				contentLayer.Children.Add(looksOnlyCover);
+			}
+			else
+			{
+				contentLayer.Children.Remove(looksOnlyCover);
+				looksOnlyCover = null;
+			}
+		}
 	}
 
 	public IReadOnlyList<string> TakePendingFiles()
@@ -564,7 +621,7 @@ public sealed class NotchView : INotchHost
 			return;
 		}
 		e.AcceptedOperation = DataPackageOperation.Copy;
-		e.DragUIOverride.Caption = "Attach";
+		e.DragUIOverride.Caption = Strings.Notch.Attach;
 		NotchPresentation notchPresentation = current;
 		if ((!(notchPresentation is NotchPresentation.TextInput) && !(notchPresentation is NotchPresentation.TextResponse)) || 1 == 0)
 		{
@@ -576,7 +633,7 @@ public sealed class NotchView : INotchHost
 			}
 			composerOpenedByDrag = true;
 		}
-		dq.TryEnqueue(() =>
+		dq.TryEnqueue(delegate
 		{
 			active?.Surface.SetDropTargeting(on: true);
 		});
@@ -604,15 +661,7 @@ public sealed class NotchView : INotchHost
 				where !string.IsNullOrEmpty(p)
 				select p).ToList();
 			Log.Info("notch", $"{list.Count} file(s) dropped on the notch");
-			string composerOpenSource;
-			if (composerOpenedByDrag && current is NotchPresentation.TextInput)
-			{
-				composerOpenSource = "drag_opened";
-			}
-			else
-			{
-				composerOpenSource = ((current is NotchPresentation.TextInput) ? "user_opened" : "drop_opened");
-			}
+			string composerOpenSource = ((composerOpenedByDrag && current is NotchPresentation.TextInput) ? "drag_opened" : ((current is NotchPresentation.TextInput) ? "user_opened" : "drop_opened"));
 			composerOpenedByDrag = false;
 			if (list.Count > 0)
 			{
@@ -634,15 +683,6 @@ public sealed class NotchView : INotchHost
 		{
 			deferral.Complete();
 		}
-	}
-
-	private double Gap(NotchPresentation p)
-	{
-		if (!NotchGeometry.IsFloatingSliver(p))
-		{
-			return 0.0;
-		}
-		return 4.0;
 	}
 
 	private void ApplyHeldRegion()
@@ -679,7 +719,7 @@ public sealed class NotchView : INotchHost
 			num = Math.Max(num, valueOrDefault.Item1);
 			num2 = Math.Max(num2, valueOrDefault.Item2);
 		}
-		double num3 = Gap(current);
+		double num3 = 4.0;
 		double num4 = 0.0;
 		double num5 = num2 + num3;
 		double drawnScale = DrawnScale;
@@ -696,7 +736,7 @@ public sealed class NotchView : INotchHost
 		}
 		Displays.Monitor monitor = Displays.ForWindow(Window.Hwnd);
 		double num = monitor.Scale * contentScale;
-		return (X: monitor.Bounds.Left + (monitor.Bounds.Width - (int)Math.Round(envW * num)) / 2 + (int)Math.Floor((envW - currentSize.W) / 2.0 * num), Y: monitor.Bounds.Top, W: (int)Math.Ceiling(currentSize.W * num), H: (int)Math.Ceiling((currentSize.H + Gap(current)) * num));
+		return (X: monitor.Bounds.Left + (monitor.Bounds.Width - (int)Math.Round(envW * num)) / 2 + (int)Math.Floor((envW - currentSize.W) / 2.0 * num), Y: monitor.Bounds.Top, W: (int)Math.Ceiling(currentSize.W * num), H: (int)Math.Ceiling((currentSize.H + 4.0) * num));
 	}
 
 	private void PublishVisibleSurface()
@@ -746,13 +786,116 @@ public sealed class NotchView : INotchHost
 		return false;
 	}
 
+	private void BeginHoverExit()
+	{
+		if (!IsHovering || IsAmbient(current))
+		{
+			SetHover(hovering: false);
+			return;
+		}
+		hoverExitOutsideSince = null;
+		if ((object)hoverExitTimer == null)
+		{
+			hoverExitTimer = dq.CreateTimer();
+			hoverExitTimer.Interval = TimeSpan.FromMilliseconds(50L, 0L);
+			hoverExitTimer.Tick += delegate
+			{
+				TickHoverExit();
+			};
+		}
+		hoverExitTimer.Start();
+		TickHoverExit();
+	}
+
+	private void NoteStickyRect()
+	{
+		if (!IsHovering || IsAmbient(current))
+		{
+			return;
+		}
+		var (num, num2, num3, num4) = SurfaceRectPx();
+		if (num3 > 0 && num4 > 0)
+		{
+			(int, int, int, int)? tuple2 = stickyRectPx;
+			if (tuple2.HasValue)
+			{
+				(int, int, int, int) valueOrDefault = tuple2.GetValueOrDefault();
+				int num5 = Math.Min(valueOrDefault.Item1, num);
+				int num6 = Math.Min(valueOrDefault.Item2, num2);
+				int num7 = Math.Max(valueOrDefault.Item1 + valueOrDefault.Item3, num + num3);
+				int num8 = Math.Max(valueOrDefault.Item2 + valueOrDefault.Item4, num2 + num4);
+				stickyRectPx = (num5, num6, num7 - num5, num8 - num6);
+			}
+			else
+			{
+				stickyRectPx = (num, num2, num3, num4);
+			}
+		}
+	}
+
+	private void TickHoverExit()
+	{
+		if (!IsHovering || IsAmbient(current))
+		{
+			StopHoverExitWatch();
+			SetHover(hovering: false);
+			return;
+		}
+		if ((Native.GetAsyncKeyState(1) & 0x8000) != 0 || (Native.GetAsyncKeyState(2) & 0x8000) != 0)
+		{
+			hoverExitOutsideSince = null;
+			return;
+		}
+		XamlRoot xamlRoot = contentLayer.XamlRoot;
+		if ((object)xamlRoot != null && VisualTreeHelper.GetOpenPopupsForXamlRoot(xamlRoot).Any((Popup popup) => popup.Child is MenuFlyoutPresenter))
+		{
+			hoverExitOutsideSince = null;
+			return;
+		}
+		Native.GetCursorPos(out var p);
+		NoteStickyRect();
+		(int X, int Y, int W, int H) obj = stickyRectPx ?? SurfaceRectPx();
+		int item = obj.X;
+		int item2 = obj.Y;
+		int item3 = obj.W;
+		int item4 = obj.H;
+		double num = 24.0 * Displays.ForWindow(Window.Hwnd).Scale * contentScale;
+		if (item3 > 0 && (double)p.X >= (double)item - num && (double)p.X <= (double)(item + item3) + num && p.Y >= item2 && (double)p.Y <= (double)(item2 + item4) + num)
+		{
+			hoverExitOutsideSince = null;
+			return;
+		}
+		DateTimeOffset now = DateTimeOffset.Now;
+		DateTimeOffset valueOrDefault = hoverExitOutsideSince.GetValueOrDefault();
+		if (!hoverExitOutsideSince.HasValue)
+		{
+			valueOrDefault = now;
+			hoverExitOutsideSince = valueOrDefault;
+		}
+		if (!(now - hoverExitOutsideSince.Value < HoverExitCloseDelay))
+		{
+			StopHoverExitWatch();
+			SetHover(hovering: false);
+		}
+	}
+
+	private void StopHoverExitWatch()
+	{
+		hoverExitTimer?.Stop();
+		hoverExitOutsideSince = null;
+	}
+
 	private void SetHover(bool hovering)
 	{
 		if (IsHovering != hovering)
 		{
 			IsHovering = hovering;
+			if (!hovering)
+			{
+				stickyRectPx = null;
+			}
 			Log.Info("notch", hovering ? "pointer in" : "pointer out");
-			HoverChanged?.Invoke(hovering);
+			this.HoverChanged?.Invoke(hovering);
 		}
 	}
 
@@ -775,8 +918,27 @@ public sealed class NotchView : INotchHost
 		if (has != hasKeyboard)
 		{
 			hasKeyboard = has;
-			KeyboardChanged?.Invoke(has);
+			this.KeyboardChanged?.Invoke(has);
 		}
+	}
+
+	public void RebuildAfterLayoutCycle()
+	{
+		foreach (Frame item in new Frame[2] { active, peekFrame }.OfType<Frame>().Distinct())
+		{
+			item.Removal?.Stop();
+			item.Removal = null;
+			item.Surface.Detached();
+			contentLayer.Children.Remove(item.Root);
+		}
+		active = null;
+		peekFrame = null;
+		Apply(Services.Presenter.Presentation, force: true);
+	}
+
+	public void SetPaneBackdrop(bool shows, bool animated)
+	{
+		silhouette.SetPane(shows, animated ? 0.18 : 0.0);
 	}
 
 	public void ReleaseKeyboardIfUnheld()
@@ -791,6 +953,7 @@ public sealed class NotchView : INotchHost
 	public void Apply(NotchPresentation next, bool force = false, bool relayoutOnly = false)
 	{
 		Stopwatch stopwatch = Stopwatch.StartNew();
+		NoteStickyRect();
 		NotchPresentation notchPresentation = current;
 		bool flag = SameKind(notchPresentation, next);
 		if (!relayoutOnly && IsAmbient(notchPresentation) && !IsAmbient(next) && shown && !IsHovering)
@@ -808,11 +971,16 @@ public sealed class NotchView : INotchHost
 		IAgentService agents = Services.Agents;
 		sizeContext.AgentDriving = agents != null && AgentColors.RunningTasks(agents).Count > 0;
 		(double, double) tuple = NotchGeometry.PanelSize(next, SizeContext);
-		SwiftSpring? swiftSpring = NotchGeometry.SpringFor(next);
+		SwiftSpring? spring = NotchGeometry.SpringFor(next);
+		if (NotchChatSize.IsResizing && next is NotchPresentation.LiveEvent liveEvent && liveEvent.Event is NotchLiveEvent.AgentPeek)
+		{
+			spring = null;
+		}
 		bool flag2 = NotchGeometry.IsFloatingSliver(next);
 		if (!relayoutOnly)
 		{
-			if (((active != null) & flag) && active.Surface.CanUpdate(next) && !force)
+			bool flag3 = NotchGeometry.IsVoiceStrip(notchPresentation) && NotchGeometry.IsVoiceStrip(next);
+			if (active != null && (flag || flag3) && active.Surface.CanUpdate(next) && !force)
 			{
 				active.Surface.Update(next);
 				tuple = NotchGeometry.PanelSize(next, SizeContext);
@@ -821,35 +989,34 @@ public sealed class NotchView : INotchHost
 			{
 				if (active != null)
 				{
-					Retire(active, swiftSpring ?? NotchSprings.Content);
+					Retire(active, spring);
 				}
 				active = null;
 				if (!(next is NotchPresentation.Idle))
 				{
-					Frame frame = ((next is NotchPresentation.LiveEvent liveEvent && liveEvent.Event is NotchLiveEvent.AgentPeek) ? peekFrame : null);
+					Frame frame = ((next is NotchPresentation.LiveEvent liveEvent2 && liveEvent2.Event is NotchLiveEvent.AgentPeek) ? peekFrame : null);
 					NotchSurface notchSurface = frame?.Surface ?? NotchSurfaces.Create(next, this);
 					if (notchSurface != null)
 					{
-						bool flag3 = (object)frame?.Removal != null;
+						bool flag4 = (object)frame?.Removal != null;
 						active = ((frame != null) ? Remount(frame, next, tuple) : Mount(notchSurface, next, tuple));
 						if (notchSurface is NotchPeekSurface)
 						{
 							peekFrame = active;
 						}
-						notchSurface.Attach(this, flag3);
+						notchSurface.Attach(this, flag4);
 						tuple = NotchGeometry.PanelSize(next, SizeContext);
-						SwiftSpring spring = ((next is NotchPresentation.TextInput) ? NotchSprings.TextInputOpen : NotchSprings.Content);
-						if (!swiftSpring.HasValue)
+						if (!spring.HasValue)
 						{
 							active.Root.Opacity = 1.0;
 						}
-						else if (flag3)
+						else if (flag4)
 						{
-							Anim.ContentBack(active.Root, spring);
+							Anim.ContentBack(active.Root, NotchSprings.IslandContent);
 						}
 						else
 						{
-							Anim.ContentIn(active.Root, spring);
+							Anim.IslandContentIn(active.Root);
 						}
 					}
 				}
@@ -859,11 +1026,29 @@ public sealed class NotchView : INotchHost
 		{
 			Resize(active, tuple);
 		}
-		silhouette.AnimateTo(tuple.Item1, tuple.Item2, NotchGeometry.BottomCornerRadius(next), Gap(next), (!flag2) ? 1 : 0, flag2 ? 1.0 : 1.0, flag2 ? 1 : 0, swiftSpring);
+		if (!(next is NotchPresentation.LiveEvent liveEvent3) || !(liveEvent3.Event is NotchLiveEvent.AgentPeek))
+		{
+			double seconds = ((currentSize.H > 36.0) ? 0.15 : 0.0);
+			if (NotchPane.Wears(next))
+			{
+				silhouette.SetPaneBlackHeight(NotchPane.BlackHeight(next));
+				silhouette.SetPane(shows: true, seconds);
+			}
+			else if (tuple.Item2 > 36.0)
+			{
+				silhouette.SetPane(shows: false, seconds);
+			}
+		}
+		else
+		{
+			silhouette.SetPaneBlackHeight(NotchPane.BlackHeight(next));
+		}
+		silhouette.AnimateTo(tuple.Item1, tuple.Item2, NotchGeometry.IslandCornerRadius(next, tuple), 4.0, flag2 ? 1 : 0, spring);
 		UpdateMultiAgentRotation(notchPresentation, next);
-		glow?.Update(NotchGeometry.Shown(next), AgentTint(NotchGeometry.Shown(next)));
+		NotchPresentation notchPresentation2 = (NotchPane.Wears(NotchGeometry.Shown(next)) ? new NotchPresentation.Idle() : NotchGeometry.Shown(next));
+		glow?.Update(notchPresentation2, AgentTint(notchPresentation2));
 		SyncWorkingSweep();
-		if (next is NotchPresentation.LiveEvent)
+		if (notchPresentation2 is NotchPresentation.LiveEvent)
 		{
 			glowQuiesceTimer.Stop();
 		}
@@ -873,9 +1058,9 @@ public sealed class NotchView : INotchHost
 		}
 		(double, double) tuple2 = currentSize;
 		currentSize = tuple;
-		if (swiftSpring.HasValue)
+		if (spring.HasValue)
 		{
-			SwiftSpring valueOrDefault = swiftSpring.GetValueOrDefault();
+			SwiftSpring valueOrDefault = spring.GetValueOrDefault();
 			(double, double) tuple3 = tuple;
 			(double, double) tuple4 = tuple2;
 			if ((tuple3.Item1 != tuple4.Item1 || tuple3.Item2 != tuple4.Item2) && !Anim.Instant && !Anim.ReduceMotion)
@@ -963,7 +1148,7 @@ public sealed class NotchView : INotchHost
 			MultiAgentRotation.Clamp(count);
 			if (MultiAgentRotation.AdvanceIfHoldElapsed(DateTimeOffset.UtcNow, count))
 			{
-				MultiAgentRotated?.Invoke();
+				this.MultiAgentRotated?.Invoke();
 				glow?.Update(NotchGeometry.Shown(current), AgentTint(NotchGeometry.Shown(current)));
 			}
 			ScheduleRotation();
@@ -979,21 +1164,21 @@ public sealed class NotchView : INotchHost
 			if (p is NotchPresentation.LiveEvent liveEvent)
 			{
 				NotchLiveEvent notchLiveEvent = liveEvent.Event;
-				if (notchLiveEvent is NotchLiveEvent.DockedIdle || notchLiveEvent is NotchLiveEvent.RestingMark || notchLiveEvent is NotchLiveEvent.SkillPinned || notchLiveEvent is NotchLiveEvent.AgentMultiActivity || notchLiveEvent is NotchLiveEvent.AgentTask)
+				if (notchLiveEvent is NotchLiveEvent.RestingMark || notchLiveEvent is NotchLiveEvent.SkillPinned || notchLiveEvent is NotchLiveEvent.AgentMultiActivity || notchLiveEvent is NotchLiveEvent.AgentTask)
 				{
 					flag2 = true;
-					goto IL_004c;
+					goto IL_0044;
 				}
 			}
 			flag2 = false;
-			goto IL_004c;
+			goto IL_0044;
 		}
-		goto IL_004e;
-		IL_004e:
-		return flag;
-		IL_004c:
+		goto IL_0046;
+		IL_0044:
 		flag = flag2;
-		goto IL_004e;
+		goto IL_0046;
+		IL_0046:
+		return flag;
 	}
 
 	private static bool SameKind(NotchPresentation a, NotchPresentation b)
@@ -1031,7 +1216,11 @@ public sealed class NotchView : INotchHost
 			Child = surface.View
 		};
 		surface.View.VerticalAlignment = surface.ContentAlignment;
-		Grid grid = new Grid();
+		Grid grid = new Grid().FollowsAppLanguage();
+		if (NotchPane.Wears(p))
+		{
+			grid.Children.Add(NotchPane.Dots(NotchPane.BlackHeight(p)));
+		}
 		grid.Children.Add(border);
 		FrameworkElement overlay = surface.Overlay;
 		if ((object)overlay != null)
@@ -1043,7 +1232,8 @@ public sealed class NotchView : INotchHost
 		{
 			Surface = surface,
 			Root = grid,
-			Padded = border
+			Padded = border,
+			Size = c.CreatePropertySet()
 		};
 		Resize(frame, size);
 		return frame;
@@ -1070,22 +1260,34 @@ public sealed class NotchView : INotchHost
 	private void Resize(Frame f, (double W, double H) size)
 	{
 		(f.W, f.H) = size;
+		f.Size.InsertScalar("W", (float)size.W);
+		f.Size.InsertScalar("H", (float)size.H);
 		f.Root.Width = size.W;
 		f.Root.Height = size.H;
 		Canvas.SetLeft(f.Root, (envW - size.W) / 2.0);
-		Canvas.SetTop(f.Root, Gap(current));
+		Canvas.SetTop(f.Root, 4.0);
 	}
 
-	private void Retire(Frame f, SwiftSpring spring)
+	private void Retire(Frame f, SwiftSpring? spring = null)
 	{
 		f.Surface.Detached();
 		f.Root.IsHitTestVisible = false;
-		Anim.ContentOut(f.Root, spring);
+		double num;
+		if (f.Surface is NotchPeekSurface && spring.HasValue)
+		{
+			SwiftSpring valueOrDefault = spring.GetValueOrDefault();
+			num = Anim.NotchTabsOut(f.Root, valueOrDefault);
+		}
+		else
+		{
+			Anim.IslandContentOut(f.Root);
+			num = 0.16;
+		}
 		DispatcherQueueTimer t = dq.CreateTimer().Rooted();
-		t.Interval = TimeSpan.FromSeconds(Math.Max(0.25, spring.SettleTime.TotalSeconds * 0.6));
+		t.Interval = TimeSpan.FromSeconds(Math.Max(0.25, num + 0.1));
 		t.IsRepeating = false;
 		f.Removal = t;
-		t.Tick += (DispatcherQueueTimer _, object _) =>
+		t.Tick += delegate
 		{
 			if (!(f.Removal != t))
 			{
@@ -1098,7 +1300,20 @@ public sealed class NotchView : INotchHost
 
 	private void UpdateKeyboardOwnership(NotchPresentation previous, NotchPresentation next)
 	{
-		if (next is NotchPresentation.LiveEvent liveEvent && liveEvent.Event is NotchLiveEvent.AgentPeek)
+		bool flag;
+		if (next is NotchPresentation.LiveEvent liveEvent)
+		{
+			NotchLiveEvent notchLiveEvent = liveEvent.Event;
+			if (notchLiveEvent is NotchLiveEvent.AgentPeek || notchLiveEvent is NotchLiveEvent.SuggestionsFeedback { Step: "tell" })
+			{
+				flag = true;
+				goto IL_0040;
+			}
+		}
+		flag = false;
+		goto IL_0040;
+		IL_0040:
+		if (flag)
 		{
 			Frame? frame = active;
 			if ((frame != null && frame.Surface.HoldsKeyboard) || Environment.TickCount64 - keyboardRequestedAt < 1500)
@@ -1107,9 +1322,9 @@ public sealed class NotchView : INotchHost
 			}
 		}
 		Frame? frame2 = active;
-		bool flag = frame2 != null && frame2.Surface.WantsKeyboard && next is NotchPresentation.TextInput;
-		bool flag2 = previous is NotchPresentation.TextInput;
-		if (flag && !Window.CanActivate)
+		bool flag2 = frame2 != null && frame2.Surface.WantsKeyboard && next is NotchPresentation.TextInput;
+		bool flag3 = previous is NotchPresentation.TextInput;
+		if (flag2 && !Window.CanActivate)
 		{
 			nint foregroundWindow = Native.GetForegroundWindow();
 			if (foregroundWindow != Window.Hwnd)
@@ -1121,7 +1336,7 @@ public sealed class NotchView : INotchHost
 			Window.Activate();
 			active.Surface.FocusInput();
 		}
-		else if (!flag && Window.CanActivate)
+		else if (!flag2 && Window.CanActivate)
 		{
 			Window.CanActivate = false;
 			if (Native.GetForegroundWindow() == Window.Hwnd && previousForeground != 0 && Native.IsWindow(previousForeground))
@@ -1131,7 +1346,7 @@ public sealed class NotchView : INotchHost
 			}
 			previousForeground = 0;
 		}
-		else if (flag & flag2)
+		else if (flag2 && flag3)
 		{
 			active?.Surface.FocusInput();
 		}
@@ -1145,24 +1360,57 @@ public sealed class NotchView : INotchHost
 		{
 			if (foregroundWindow != Window.Hwnd)
 			{
-				if (foregroundWindow != 0)
+				if (foregroundWindow != 0 && !Native.IsOwnWindow(foregroundWindow))
 				{
 					previousForeground = foregroundWindow;
 				}
-				Native.ForceForeground(Window.Hwnd);
+				TakeForeground();
 			}
 			SetHasKeyboard(Native.GetForegroundWindow() == Window.Hwnd);
 		}
 		else
 		{
-			if (foregroundWindow != Window.Hwnd)
+			if (foregroundWindow != Window.Hwnd && !Native.IsOwnWindow(foregroundWindow))
 			{
 				previousForeground = foregroundWindow;
 			}
 			Window.CanActivate = true;
-			Native.ForceForeground(Window.Hwnd);
+			TakeForeground();
 			SetHasKeyboard(Native.GetForegroundWindow() == Window.Hwnd);
 		}
+	}
+
+	private void TakeForeground()
+	{
+		Native.ForceForeground(Window.Hwnd);
+		if (Native.GetForegroundWindow() != Window.Hwnd)
+		{
+			Window.Activate();
+			if (Native.GetForegroundWindow() != Window.Hwnd)
+			{
+				Log.Warn("notch", "couldn't take the keyboard (in front: " + Native.DescribeForeground(Native.GetForegroundWindow()) + ")");
+			}
+		}
+	}
+
+	private bool TakeKeyboardBackFrom(nint activated)
+	{
+		if (activated != 0 && activated != Window.Hwnd && Window.CanActivate)
+		{
+			Frame? frame = active;
+			if (frame != null && frame.Surface.HoldsKeyboard)
+			{
+				if (!IsNonTypingWindow(activated))
+				{
+					return false;
+				}
+				Log.Info("notch", $"HeyClicky's non-typing window {activated} took activation from the chat; taking the keyboard back");
+				TakeForeground();
+				SetHasKeyboard(Native.GetForegroundWindow() == Window.Hwnd);
+				return hasKeyboard;
+			}
+		}
+		return false;
 	}
 
 	public void ReleaseKeyboard()

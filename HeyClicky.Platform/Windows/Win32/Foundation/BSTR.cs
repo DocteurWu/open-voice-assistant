@@ -103,7 +103,7 @@ internal readonly struct BSTR : IEquatable<BSTR>
 	{
 		if (bstr.Value == null)
 		{
-			return default;
+			return default(ReadOnlySpan<char>);
 		}
 		return new ReadOnlySpan<char>(bstr.Value, *((int*)bstr.Value - 1) / 2);
 	}

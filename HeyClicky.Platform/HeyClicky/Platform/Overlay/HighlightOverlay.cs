@@ -20,7 +20,7 @@ public sealed class HighlightOverlay : IHighlightOverlay, IDisposable
 	public HighlightOverlay()
 	{
 		host = OverlayHost.Acquire();
-		layer = host.Invoke(() =>
+		layer = host.Invoke(delegate
 		{
 			HighlightLayer result = new HighlightLayer(host);
 			host.AddLayer(result);
@@ -33,7 +33,7 @@ public sealed class HighlightOverlay : IHighlightOverlay, IDisposable
 		if (IsEnabled)
 		{
 			Color4 color = CursorOverlay.ParseHexColor(colorHex);
-			host.Post(() =>
+			host.Post(delegate
 			{
 				layer.BeginWatching(color);
 			});
@@ -52,7 +52,7 @@ public sealed class HighlightOverlay : IHighlightOverlay, IDisposable
 
 	public void SnapshotInkPng(string path, string backgroundHex = "#F5F5F0")
 	{
-		host.Invoke(() =>
+		host.Invoke(delegate
 		{
 			layer.SnapshotPng(path, CursorOverlay.ParseHexColor(backgroundHex), (double)Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
 			return 0;
@@ -74,7 +74,7 @@ public sealed class HighlightOverlay : IHighlightOverlay, IDisposable
 		if (!disposed)
 		{
 			disposed = true;
-			host.Invoke(() =>
+			host.Invoke(delegate
 			{
 				host.RemoveLayer(layer);
 				layer.Dispose();

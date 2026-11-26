@@ -55,7 +55,7 @@ public static class SingleInstance
 				while (Pending.Count > 0)
 				{
 					string[] args = Pending.Dequeue();
-					ThreadPool.QueueUserWorkItem((object? _) =>
+					ThreadPool.QueueUserWorkItem(delegate
 					{
 						value?.Invoke(args);
 					});
@@ -80,7 +80,8 @@ public static class SingleInstance
 	public static bool TryClaim(string[] args, string appId = "HeyClicky", Func<int, bool>? endProcess = null, Action<string>? showMessage = null)
 	{
 		string text = Identity(appId);
-		Mutex mutex = new Mutex(initiallyOwned: true, "Local\\" + text, out var createdNew);
+		bool createdNew;
+		Mutex mutex = new Mutex(initiallyOwned: true, "Local\\" + text, out createdNew);
 		if (createdNew || Take(mutex, 0))
 		{
 			return BecomePrimary(text, mutex);
@@ -323,7 +324,7 @@ public static class SingleInstance
 				Log.Warn("SingleInstance", $"pid {processId} is {process.ProcessName}, not a HeyClicky: leaving it");
 				return false;
 			}
-			if (CheckRemoteDebuggerPresent(process.Handle, out var debuggerPresent) & debuggerPresent)
+			if (CheckRemoteDebuggerPresent(process.Handle, out var debuggerPresent) && debuggerPresent)
 			{
 				Log.Warn("SingleInstance", $"pid {processId} is under a debugger: leaving it");
 				return false;

@@ -13,18 +13,18 @@ public static class ClickyInkClipping
 	public static FrameworkElement Create(ClickyInkLiveNote.Block block, double clock, ClickyInkStyle style)
 	{
 		double contentWidth = ClickyInkEnvironment.Current.ContentWidth;
-		StackPanel stackPanel = new StackPanel
+		StackPanel obj = new StackPanel
 		{
 			Spacing = 8.0,
 			Padding = new Thickness(14.0),
 			Width = contentWidth - 40.0,
-			Children = { (UIElement)ClickyInkWordsView.Make(block.Words, clock, style, ClickyInkObjectFonts.SerifFont(14.5), pencil: false, Newsprint).With((InkTextView t) =>
+			Children = { (UIElement)ClickyInkWordsView.Make(block.Words, clock, style, ClickyInkObjectFonts.SerifFont(14.5), pencil: false, Newsprint).With(delegate(InkTextView t)
 			{
 				t.Italic = true;
 				t.LineSpacing = 2.0;
 			}) }
 		};
-		StackPanel stackPanel2 = new StackPanel
+		StackPanel stackPanel = new StackPanel
 		{
 			Orientation = Orientation.Horizontal,
 			Spacing = 6.0
@@ -32,15 +32,15 @@ public static class ClickyInkClipping
 		string text = block.Source["by"];
 		if (text != null)
 		{
-			stackPanel2.Children.Add(InkTextView.Plain("— " + text, ClickyInkObjectFonts.SerifFont(11.0, FontWeights.SemiBold), Newsprint));
+			stackPanel.Children.Add(InkTextView.Plain("— " + text, ClickyInkObjectFonts.SerifFont(11.0, FontWeights.SemiBold), Newsprint));
 		}
 		string text2 = block.Source["source"] ?? block.Source["url"];
 		if (text2 != null)
 		{
-			stackPanel2.Children.Add(InkTextView.Plain(Domain(text2), ClickyInkObjectFonts.SerifFont(10.5), Newsprint.Opacity(0.55)));
+			stackPanel.Children.Add(InkTextView.Plain(Domain(text2), ClickyInkObjectFonts.SerifFont(10.5), Newsprint.Opacity(0.55)));
 		}
-		stackPanel.Children.Add(stackPanel2);
-		ClickyInkOverlay clickyInkOverlay = new ClickyInkOverlay(stackPanel).Behind(new ClickyInkShadowedShape(ClickyShape.Rectangle, "rect", PaperColor.Hex("#F1ECE1"), new PaperShadow(PaperColor.Black.Opacity(0.12), 2.5, 0.0, 1.5)));
+		obj.Children.Add(stackPanel);
+		ClickyInkOverlay clickyInkOverlay = new ClickyInkOverlay(obj).Behind(new ClickyInkShadowedShape(ClickyShape.Rectangle, "rect", PaperColor.Hex("#F1ECE1"), new PaperShadow(PaperColor.Black.Opacity(0.12), 2.5, 0.0, 1.5)));
 		clickyInkOverlay.Transformed(0.0, 0.0, -1.3);
 		clickyInkOverlay.Margin = new Thickness(12.0, 0.0, 0.0, 0.0);
 		clickyInkOverlay.HorizontalAlignment = HorizontalAlignment.Left;

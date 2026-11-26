@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -60,7 +61,7 @@ public static class ClickyInkForm
 	{
 		double contentWidth = ClickyInkEnvironment.Current.ContentWidth;
 		ClickyInkDocument.Block source = block.Source;
-		ClickyInkHStack clickyInkHStack = new ClickyInkHStack(9.0, InkVerticalAlignment.Center, ClickyInkRubberStamp.Make("needs you", null, -5.0));
+		ClickyInkHStack clickyInkHStack = new ClickyInkHStack(9.0, InkVerticalAlignment.Center, ClickyInkRubberStamp.Make(Strings.Notes.NeedsYou3, null, -5.0));
 		if (block.Words.Current.Length > 0)
 		{
 			clickyInkHStack.Children.Add(InkViews.Words(block.Words, clock, style, ClickyPaperFonts.Typed(14.5, FontWeights.SemiBold), Ink));
@@ -70,13 +71,13 @@ public static class ClickyInkForm
 		{
 			stackPanel.Children.Add(Field(item3, style, state));
 		}
-		ClickyPaperGelButton clickyPaperGelButton = new ClickyPaperGelButton(ClickyInkNoteActions.Plain(source["send_label"] ?? "Send"), () =>
+		ClickyPaperGelButton clickyPaperGelButton = new ClickyPaperGelButton(ClickyInkNoteActions.Plain(source["send_label"] ?? Strings.Common.Send), delegate
 		{
 			Submit(usedDefaults: false);
 		}, ClickyPaperGel.Blue, 28.0, 13.0, 12.5);
 		state.Send = clickyPaperGelButton;
 		state.RefreshSend();
-		ClickyPaperGelButton item = new ClickyPaperGelButton(ClickyInkNoteActions.Plain(source["defaults_label"] ?? "Use your best guess"), () =>
+		ClickyPaperGelButton item = new ClickyPaperGelButton(ClickyInkNoteActions.Plain(source["defaults_label"] ?? Strings.Notes.UseYourBestGuess), delegate
 		{
 			Submit(usedDefaults: true);
 		}, ClickyPaperGel.White, 28.0, 13.0, 12.5);
@@ -148,7 +149,7 @@ public static class ClickyInkForm
 			VerticalAlignment = VerticalAlignment.Center
 		};
 		border.Transformed(0.0, -2.0);
-		Grid grid = new Grid
+		Grid obj = new Grid
 		{
 			Width = 68.0,
 			Height = 17.0,
@@ -159,8 +160,8 @@ public static class ClickyInkForm
 				(UIElement)border
 			}
 		};
-		AutomationProperties.SetAccessibilityView(grid, AccessibilityView.Raw);
-		return grid;
+		AutomationProperties.SetAccessibilityView(obj, AccessibilityView.Raw);
+		return obj;
 	}
 
 	private static FrameworkElement Field(ClickyInkLiveNote.Item item, ClickyInkStyle style, State state)
@@ -189,7 +190,7 @@ public static class ClickyInkForm
 		{
 			ClickyInkHStack clickyInkHStack = new ClickyInkHStack(8.0, InkVerticalAlignment.Center);
 			ClickyPaperGelButton choose = null;
-			choose = new ClickyPaperGelButton("Choose " + hint.Lowered() + "…", async () =>
+			choose = new ClickyPaperGelButton(Strings.Notes.Choose(hint.Lowered()), async delegate
 			{
 				string text = await ClickyInkFilePicker.ChooseAsync(choose, label, hint.Lowered() == "folder");
 				if (text != null)
@@ -203,18 +204,18 @@ public static class ClickyInkForm
 			string valueOrDefault = state.Values.GetValueOrDefault(item.Id);
 			if (valueOrDefault != null && valueOrDefault.Length > 0)
 			{
-				clickyInkHStack.Children.Add(ClickyInkHStack.Flexible(new InkMiddleTruncatedText(System.IO.Path.GetFileName(valueOrDefault.TrimEnd(new char[2] { '\\', '/' })), InkObjectFonts.Mono(12.0), Ink)));
+				clickyInkHStack.Children.Add(ClickyInkHStack.Flexible(new InkMiddleTruncatedText(System.IO.Path.GetFileName(valueOrDefault.TrimEnd('\\', '/')), InkObjectFonts.Mono(12.0), Ink)));
 			}
 			stackPanel.Children.Add(clickyInkHStack);
 			break;
 		}
 		default:
 		{
-			ClickyInkBlankLine element = state.Field(item.Id, () =>
+			ClickyInkBlankLine element = state.Field(item.Id, delegate
 			{
 				ClickyInkBlankLine clickyInkBlankLine = new ClickyInkBlankLine(hint, Ink);
 				clickyInkBlankLine.Text = state.Values.GetValueOrDefault(item.Id, "");
-				clickyInkBlankLine.TextChanged += (string text) =>
+				clickyInkBlankLine.TextChanged += delegate(string text)
 				{
 					state.Values[item.Id] = text;
 					state.RefreshSend();
@@ -265,7 +266,7 @@ public static class ClickyInkForm
 			grid.Children.Add(ellipse);
 		}
 		InkTextView inkTextView = InkViews.Plain(choice, ClickyPaperFonts.Typed(13.0, isChosen ? FontWeights.SemiBold : FontWeights.Normal), Ink);
-		Pressable pressable = InkViews.PlainButton(new ClickyInkHStack(6.0, InkVerticalAlignment.Center, grid, inkTextView), () =>
+		Pressable pressable = InkViews.PlainButton(new ClickyInkHStack(6.0, InkVerticalAlignment.Center, grid, inkTextView), delegate
 		{
 			string valueOrDefault = state.Values.GetValueOrDefault(item.Id, "");
 			state.Values[item.Id] = (isChosen ? "" : choice);

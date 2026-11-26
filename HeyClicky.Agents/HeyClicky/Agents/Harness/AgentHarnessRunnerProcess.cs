@@ -11,6 +11,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using HeyClicky.Agents.Runtime;
+using HeyClicky.Contracts;
 
 namespace HeyClicky.Agents.Harness;
 
@@ -20,9 +21,9 @@ public static class AgentHarnessRunnerProcess
 
 	private abstract record Launch
 	{
-		public sealed record Bundled(string Binary) : Launch;
+		public sealed record Bundled(string Binary) : Launch();
 
-		public sealed record Node(string NodePath, string Script) : Launch;
+		public sealed record Node(string NodePath, string Script) : Launch();
 	}
 
 	private static readonly SemaphoreSlim StartGate = new SemaphoreSlim(1, 1);
@@ -30,10 +31,6 @@ public static class AgentHarnessRunnerProcess
 	private static Process? process;
 
 	private static Endpoint? endpoint;
-
-	private static DateTimeOffset? lastStartFailureAt;
-
-	public static readonly TimeSpan StartFailureCooldown = TimeSpan.FromSeconds(300L);
 
 	private const string RunnerPathKey = "ClickyAgentHarnessRunnerPath";
 
@@ -76,7 +73,7 @@ public static class AgentHarnessRunnerProcess
 			{
 				return environmentVariable;
 			}
-			return Path.Combine(RepoRoot("C:\\Users\\niles\\Documents\\projects\\heyclicky\\windows\\src\\HeyClicky.Agents\\Harness\\AgentHarnessRunnerRuntime.cs"), "agent-harness", "runner.mjs");
+			return Path.Combine(RepoRoot("C:\\Users\\niles\\code\\clicky-pr932\\windows\\src\\HeyClicky.Agents\\Harness\\AgentHarnessRunnerRuntime.cs"), "agent-harness", "runner.mjs");
 		}
 	}
 
@@ -84,44 +81,15 @@ public static class AgentHarnessRunnerProcess
 
 	public static event Action<string, string, string, string>? InternalError;
 
-	private static void ReportInternalError(string stage, string detail, string key)
+	internal static void ReportInternalError(string stage, string detail, string key)
 	{
 		try
 		{
-			InternalError?.Invoke("agent_harness", stage, (detail.Length > 500) ? detail.Substring(0, 500) : detail, key);
+			AgentHarnessRunnerProcess.InternalError?.Invoke("agent_harness", stage, (detail.Length > 500) ? detail.Substring(0, 500) : detail, key);
 		}
 		catch (Exception ex)
 		{
 			Log.Warn("Harness", "InternalError handler threw: " + ex.Message);
-		}
-	}
-
-	public static async Task<bool> IsAvailableForNewConversationAsync(CancellationToken ct = default(CancellationToken))
-	{
-		if (IsRunning)
-		{
-			return true;
-		}
-		DateTimeOffset? dateTimeOffset = lastStartFailureAt;
-		if (dateTimeOffset.HasValue)
-		{
-			DateTimeOffset valueOrDefault = dateTimeOffset.GetValueOrDefault();
-			if (DateTimeOffset.Now - valueOrDefault < StartFailureCooldown)
-			{
-				return false;
-			}
-		}
-		try
-		{
-			await EnsureRunningAsync(ct).ConfigureAwait(continueOnCapturedContext: false);
-			return true;
-		}
-		catch (Exception ex) when (!(ex is OperationCanceledException) || !ct.IsCancellationRequested)
-		{
-			lastStartFailureAt = DateTimeOffset.Now;
-			Log.Warn("Harness", "[harness runner] couldn't start (" + ex.Message + "); new jobs run on Codex for now");
-			ReportInternalError("runner_start_failed", ex.Message, "runner_start");
-			return false;
 		}
 	}
 
@@ -149,7 +117,16 @@ public static class AgentHarnessRunnerProcess
 				}
 			}
 			AgentHarnessRunnerProcess.endpoint = null;
-			return AgentHarnessRunnerProcess.endpoint = await StartAsync(ct).ConfigureAwait(continueOnCapturedContext: false);
+			try
+			{
+				return AgentHarnessRunnerProcess.endpoint = await StartAsync(ct).ConfigureAwait(continueOnCapturedContext: false);
+			}
+			catch (Exception ex) when (!(ex is OperationCanceledException) || !ct.IsCancellationRequested)
+			{
+				Log.Warn("Harness", "[harness runner] couldn't start: " + ex.Message);
+				ReportInternalError("runner_start_failed", ex.Message, "runner_start");
+				throw new AgentHarnessException(Strings.Agents.HeyclickysAgentRunnerCouldnt(ex.Message), notAvailable: true, isRunnerStartFailure: true);
+			}
 		}
 		finally
 		{
@@ -174,7 +151,7 @@ public static class AgentHarnessRunnerProcess
 				process.Kill(entireProcessTree: true);
 			}
 		}
-		catch (Exception ex) when ((ex is InvalidOperationException || ex is Win32Exception || ex is IOException) ? true : false)
+		catch (Exception ex) when (((ex is InvalidOperationException || ex is Win32Exception || ex is IOException) ? 1 : 0) != 0)
 		{
 		}
 		finally
@@ -185,13 +162,13 @@ public static class AgentHarnessRunnerProcess
 
 	private static string RepoRoot([CallerFilePath] string sourceFile = "")
 	{
-		_003C_003Ey__InlineArray5<string> buffer = default;
-		buffer[0] = Path.GetDirectoryName(sourceFile) ?? ".";
-		buffer[1] = "..";
-		buffer[2] = "..";
-		buffer[3] = "..";
-		buffer[4] = "..";
-		return Path.GetFullPath(Path.Combine(buffer));
+		_003C_003Ey__InlineArray5<string> buffer = default(_003C_003Ey__InlineArray5<string>);
+		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<_003C_003Ey__InlineArray5<string>, string>(ref buffer, 0) = Path.GetDirectoryName(sourceFile) ?? ".";
+		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<_003C_003Ey__InlineArray5<string>, string>(ref buffer, 1) = "..";
+		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<_003C_003Ey__InlineArray5<string>, string>(ref buffer, 2) = "..";
+		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<_003C_003Ey__InlineArray5<string>, string>(ref buffer, 3) = "..";
+		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<_003C_003Ey__InlineArray5<string>, string>(ref buffer, 4) = "..";
+		return Path.GetFullPath(Path.Combine(global::_003CPrivateImplementationDetails_003E.InlineArrayAsReadOnlySpan<_003C_003Ey__InlineArray5<string>, string>(in buffer, 5)));
 	}
 
 	public static string? NodeExecutablePath()
@@ -214,7 +191,7 @@ public static class AgentHarnessRunnerProcess
 		list.AddRange(NewestVersionedNodes(Path.Combine(folderPath2, "nvm")));
 		list.AddRange(NewestVersionedNodes(Path.Combine(folderPath3, "fnm", "node-versions"), Path.Combine("installation", "node.exe")));
 		list.Add(Path.Combine(folderPath3, "Volta", "bin", "node.exe"));
-		foreach (string item in list.Distinct(StringComparer.OrdinalIgnoreCase))
+		foreach (string item in list.Distinct<string>(StringComparer.OrdinalIgnoreCase))
 		{
 			if (File.Exists(item) && NodeMajorVersion(item) >= 22)
 			{
@@ -230,8 +207,9 @@ public static class AgentHarnessRunnerProcess
 		{
 			return Array.Empty<string>();
 		}
+		Version result;
 		return from c in (from d in Directory.GetDirectories(directory)
-				select (Path: Path.Combine(d, binary), Version: Version.TryParse(Path.GetFileName(d).TrimStart('v'), out Version result) ? result : null)).Where(((string Path, Version Version) c) =>
+				select (Path: Path.Combine(d, binary), Version: Version.TryParse(Path.GetFileName(d).TrimStart('v'), out result) ? result : null)).Where<(string, Version)>(delegate((string Path, Version Version) c)
 			{
 				Version item = c.Version;
 				return (object)item != null && item.Major >= 22;
@@ -320,7 +298,8 @@ public static class AgentHarnessRunnerProcess
 		processStartInfo2.StandardErrorEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 		if (launch is Launch.Node node2)
 		{
-			string text = (processStartInfo2.Environment.TryGetValue("PATH", out string value) ? (value ?? "") : "");
+			string value;
+			string text = (processStartInfo2.Environment.TryGetValue("PATH", out value) ? (value ?? "") : "");
 			processStartInfo2.Environment["PATH"] = string.Join(';', new string[2]
 			{
 				Path.GetDirectoryName(node2.NodePath),
@@ -347,7 +326,7 @@ public static class AgentHarnessRunnerProcess
 		{
 			Log.Warn("Harness", "could not assign the runner to the job object: " + ex.Message);
 		}
-		started.ErrorDataReceived += (object _, DataReceivedEventArgs e) =>
+		started.ErrorDataReceived += delegate(object _, DataReceivedEventArgs e)
 		{
 			if (!string.IsNullOrWhiteSpace(e.Data))
 			{
@@ -355,7 +334,7 @@ public static class AgentHarnessRunnerProcess
 			}
 		};
 		started.BeginErrorReadLine();
-		started.Exited += (object? _, EventArgs _) =>
+		started.Exited += delegate
 		{
 			int value3;
 			try
@@ -413,7 +392,7 @@ public static class AgentHarnessRunnerProcess
 			}
 			throw new AgentHarnessException("The agent harness runner said: " + (text2 ?? "(nothing)").Substring(0, Math.Min(300, (text2 ?? "(nothing)").Length)));
 		}
-		Task.Run(async () =>
+		Task.Run(async delegate
 		{
 			try
 			{
@@ -426,15 +405,7 @@ public static class AgentHarnessRunnerProcess
 			}
 		});
 		process = started;
-		string message;
-		if (launch is Launch.Bundled bundled2)
-		{
-			message = $"[harness runner] up on 127.0.0.1:{value2} ({bundled2.Binary})";
-		}
-		else
-		{
-			message = ((!(launch is Launch.Node node3)) ? "" : $"[harness runner] up on 127.0.0.1:{value2} ({node3.NodePath} {Path.GetFileName(node3.Script)})");
-		}
+		string message = ((launch is Launch.Bundled bundled2) ? $"[harness runner] up on 127.0.0.1:{value2} ({bundled2.Binary})" : ((!(launch is Launch.Node node3)) ? "" : $"[harness runner] up on 127.0.0.1:{value2} ({node3.NodePath} {Path.GetFileName(node3.Script)})"));
 		Log.Info("Harness", message);
 		return new Endpoint(value2, token);
 	}

@@ -73,7 +73,7 @@ public sealed class PermissionService : IPermissionService, IDisposable
 		this.probeMicrophone = probeMicrophone;
 		this.openSettings = openSettings ?? new Action<PermissionKind>(OpenSettingsPage);
 		this.openButtonRevealDelay = openButtonRevealDelay;
-		pollTimer = new Timer((object? _) =>
+		pollTimer = new Timer(delegate
 		{
 			Poll();
 		}, null, -1, -1);
@@ -105,7 +105,7 @@ public sealed class PermissionService : IPermissionService, IDisposable
 					Log.Info("Permissions", $"microphone: no answer in {openButtonRevealDelay.TotalSeconds:0.#} s, revealing Open");
 					waitingInSettingsForMicrophone = true;
 					Update(kind, PermissionStatus.WaitingInSettings);
-					probeTask.ContinueWith((Task<bool?> t) =>
+					probeTask.ContinueWith(delegate(Task<bool?> t)
 					{
 						FinishLateProbe(t.IsCompletedSuccessfully ? t.Result : ((bool?)null));
 					}, TaskScheduler.Default);
@@ -135,16 +135,7 @@ public sealed class PermissionService : IPermissionService, IDisposable
 	{
 		microphoneProbePending = false;
 		lastProbeAllowed = allowed;
-		string text;
-		if (allowed.HasValue)
-		{
-			text = (allowed.Value ? "allowed" : "refused");
-		}
-		else
-		{
-			text = "inconclusive";
-		}
-		Log.Info("Permissions", "microphone probe answered late: " + text);
+		Log.Info("Permissions", "microphone probe answered late: " + ((!allowed.HasValue) ? "inconclusive" : (allowed.Value ? "allowed" : "refused")));
 		if (allowed != false)
 		{
 			waitingInSettingsForMicrophone = false;
@@ -236,7 +227,7 @@ public sealed class PermissionService : IPermissionService, IDisposable
 		if (flag)
 		{
 			Log.Info("Permissions", $"{kind} -> {status}");
-			Changed?.Invoke(this, EventArgs.Empty);
+			this.Changed?.Invoke(this, EventArgs.Empty);
 		}
 	}
 

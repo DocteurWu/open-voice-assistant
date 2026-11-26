@@ -8,7 +8,7 @@ public static class ClickyPaperGelStyle
 	{
 		return gel switch
 		{
-			ClickyPaperGel.Blue => new (double, Color)[5]
+			ClickyPaperGel.Blue => new(double, Color)[5]
 			{
 				(0.0, PaperColor.Hex("#EDF4FF")),
 				(0.18, PaperColor.Hex("#D6E7FF")),
@@ -16,19 +16,19 @@ public static class ClickyPaperGelStyle
 				(0.8, PaperColor.Hex("#99CBF8")),
 				(1.0, PaperColor.Hex("#A2D2F7"))
 			}, 
-			ClickyPaperGel.White => new (double, Color)[3]
+			ClickyPaperGel.White => new(double, Color)[3]
 			{
 				(0.0, PaperColor.Hex("#FBFBFB")),
 				(0.42, PaperColor.Hex("#EDEDED")),
 				(1.0, PaperColor.Hex("#E4E4E4"))
 			}, 
-			ClickyPaperGel.Butter => new (double, Color)[3]
+			ClickyPaperGel.Butter => new(double, Color)[3]
 			{
 				(0.0, PaperColor.Hex("#FFF6D2")),
 				(0.4, PaperColor.Hex("#FFE48A")),
 				(1.0, PaperColor.Hex("#F8CB4A"))
 			}, 
-			_ => new (double, Color)[3]
+			_ => new(double, Color)[3]
 			{
 				(0.0, PaperColor.Hex("#ECFBEE")),
 				(0.45, PaperColor.Hex("#C6EECB")),

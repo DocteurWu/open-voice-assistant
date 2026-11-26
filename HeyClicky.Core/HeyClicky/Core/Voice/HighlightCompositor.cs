@@ -56,9 +56,9 @@ public static class HighlightCompositor
 			PaintPass(pixels, width, height, paths, num, 0.55, item, item2, item3);
 			using InMemoryRandomAccessStream output = new InMemoryRandomAccessStream();
 			BitmapPropertySet encodingOptions = new BitmapPropertySet { ["ImageQuality"] = new BitmapTypedValue(0.8, PropertyType.Single) };
-			BitmapEncoder bitmapEncoder = await BitmapEncoder.CreateAsync(BitmapEncoder.JpegEncoderId, output, encodingOptions);
-			bitmapEncoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)width, (uint)height, 96.0, 96.0, pixels);
-			await bitmapEncoder.FlushAsync();
+			BitmapEncoder obj = await BitmapEncoder.CreateAsync(BitmapEncoder.JpegEncoderId, output, encodingOptions);
+			obj.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)width, (uint)height, 96.0, 96.0, pixels);
+			await obj.FlushAsync();
 			byte[] bytes = new byte[output.Size];
 			output.Seek(0uL);
 			await output.ReadAsync(bytes.AsBuffer(), (uint)bytes.Length, InputStreamOptions.None);
@@ -244,24 +244,8 @@ public static class HighlightCompositor
 		RectD rectD = displays.FirstOrDefault((DisplayInfo d) => d.BoundsPx.Contains(point))?.BoundsPx ?? displays.FirstOrDefault()?.BoundsPx ?? new RectD(0.0, 0.0, 1.0, 1.0);
 		double num = (point.X - rectD.X) / Math.Max(1.0, rectD.Width);
 		double num2 = (point.Y - rectD.Y) / Math.Max(1.0, rectD.Height);
-		string text;
-		if (num < 0.34)
-		{
-			text = "left";
-		}
-		else
-		{
-			text = ((num < 0.67) ? "center" : "right");
-		}
-		string text2;
-		if (num2 < 0.34)
-		{
-			text2 = "top";
-		}
-		else
-		{
-			text2 = ((num2 < 0.67) ? "middle" : "bottom");
-		}
+		string text = ((num < 0.34) ? "left" : ((num < 0.67) ? "center" : "right"));
+		string text2 = ((num2 < 0.34) ? "top" : ((num2 < 0.67) ? "middle" : "bottom"));
 		string text3 = text2;
 		string text4 = text;
 		if (text3 == "middle")

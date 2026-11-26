@@ -18,7 +18,7 @@ public sealed record PageContext(string Kind, string Reference, string? Text, bo
 				}
 				return result.Host;
 			}
-			string fileName = Path.GetFileName(Reference.TrimEnd(new char[2] { '\\', '/' }));
+			string fileName = Path.GetFileName(Reference.TrimEnd('\\', '/'));
 			if (fileName.Length <= 0)
 			{
 				return Reference;
@@ -48,7 +48,7 @@ public sealed record PageContext(string Kind, string Reference, string? Text, bo
 			int valueOrDefault = pageCount.GetValueOrDefault();
 			writer.WriteNumber("page_count", valueOrDefault);
 		}
-		if (AccessDenied & includeAccessDenied)
+		if (AccessDenied && includeAccessDenied)
 		{
 			writer.WriteBoolean("access_denied", value: true);
 		}

@@ -19,7 +19,7 @@ internal sealed class LabelWords : IDisposable
 {
 	private sealed class Face
 	{
-		public IDWriteFontFace Native;
+		public required IDWriteFontFace Native;
 
 		public float UnitsPerEm;
 
@@ -32,7 +32,7 @@ internal sealed class LabelWords : IDisposable
 
 	private sealed class ShapedGlyph
 	{
-		public Face Face;
+		public required Face Face;
 
 		public ushort Index;
 
@@ -59,7 +59,7 @@ internal sealed class LabelWords : IDisposable
 
 	private sealed class ShapedLine
 	{
-		public ShapedGlyph[] Glyphs;
+		public required ShapedGlyph[] Glyphs;
 
 		public float Advance;
 
@@ -165,11 +165,11 @@ internal sealed class LabelWords : IDisposable
 
 	private sealed class LayerRun
 	{
-		public Face Face;
+		public required Face Face;
 
-		public ushort[] Glyph;
+		public required ushort[] Glyph;
 
-		public float[] Advance;
+		public required float[] Advance;
 
 		public Vector2 Origin;
 
@@ -178,7 +178,7 @@ internal sealed class LabelWords : IDisposable
 
 	private sealed class Letter
 	{
-		public ShapedGlyph Glyph;
+		public required ShapedGlyph Glyph;
 
 		public float X;
 
@@ -341,7 +341,13 @@ internal sealed class LabelWords : IDisposable
 					Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts", "ClickyDraw-PatrickHand.ttf"),
 					null
 				};
-				obj2[1] = Path.Combine(AppContext.BaseDirectory, "HeyClicky.Drawing", "Assets", "Fonts", "ClickyDraw-PatrickHand.ttf");
+				global::_003C_003Ey__InlineArray5<string> buffer = default(global::_003C_003Ey__InlineArray5<string>);
+				global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray5<string>, string>(ref buffer, 0) = AppContext.BaseDirectory;
+				global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray5<string>, string>(ref buffer, 1) = "HeyClicky.Drawing";
+				global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray5<string>, string>(ref buffer, 2) = "Assets";
+				global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray5<string>, string>(ref buffer, 3) = "Fonts";
+				global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray5<string>, string>(ref buffer, 4) = "ClickyDraw-PatrickHand.ttf";
+				obj2[1] = Path.Combine(global::_003CPrivateImplementationDetails_003E.InlineArrayAsReadOnlySpan<global::_003C_003Ey__InlineArray5<string>, string>(in buffer, 5));
 				obj = obj2.FirstOrDefault(File.Exists) ?? Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts", "ClickyDraw-PatrickHand.ttf");
 			}
 			string filePath = (string)obj;

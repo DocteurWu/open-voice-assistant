@@ -10,7 +10,7 @@ internal readonly struct HMODULE : IEquatable<HMODULE>
 {
 	internal unsafe readonly void* Value;
 
-	internal static HMODULE Null => default;
+	internal static HMODULE Null => default(HMODULE);
 
 	internal unsafe bool IsNull => Value == null;
 
@@ -65,7 +65,7 @@ internal readonly struct HMODULE : IEquatable<HMODULE>
 
 	public unsafe override string ToString()
 	{
-		return $"0x{(nuint)Value:x}";
+		return $"0x{Value:x}";
 	}
 
 	public unsafe static implicit operator nint(HMODULE value)

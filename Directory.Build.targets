@@ -8,7 +8,7 @@
       would only add duplicates or complain about the expanded stubs.
   -->
   <PropertyGroup>
-    <LangVersion>13.0</LangVersion>
+    <LangVersion>14.0</LangVersion>
     <CsWinRTAotOptimizerEnabled>false</CsWinRTAotOptimizerEnabled>
     <NoWarn>$(NoWarn);SYSLIB1043;SYSLIB1050;SYSLIB1051;SYSLIB1052;SYSLIB1053;SYSLIB1054;SYSLIB1055;SYSLIB1056;SYSLIB1057</NoWarn>
   </PropertyGroup>

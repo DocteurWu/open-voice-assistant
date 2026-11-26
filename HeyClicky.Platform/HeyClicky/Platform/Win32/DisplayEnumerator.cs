@@ -14,7 +14,7 @@ public static class DisplayEnumerator
 		using (DpiAwarenessScope.PerMonitorV2())
 		{
 			List<(string DeviceName, RECT Bounds, RECT WorkArea, double Scale, bool IsPrimary)> rawMonitors = new List<(string, RECT, RECT, double, bool)>(4);
-			PInvoke.EnumDisplayMonitors(HDC.Null, (RECT?)null, (MONITORENUMPROC)((HMONITOR hMonitor, HDC _, RECT* _, LPARAM _) =>
+			PInvoke.EnumDisplayMonitors(HDC.Null, (RECT?)null, (MONITORENUMPROC)delegate(HMONITOR hMonitor, HDC _, RECT* _, LPARAM _)
 			{
 				MONITORINFOEXW mONITORINFOEXW = new MONITORINFOEXW
 				{
@@ -36,8 +36,8 @@ public static class DisplayEnumerator
 				bool item3 = (mONITORINFOEXW.monitorInfo.dwFlags & 1) != 0;
 				rawMonitors.Add((item2, mONITORINFOEXW.monitorInfo.rcMonitor, mONITORINFOEXW.monitorInfo.rcWork, item, item3));
 				return true;
-			}), default(LPARAM));
-			rawMonitors.Sort(((string DeviceName, RECT Bounds, RECT WorkArea, double Scale, bool IsPrimary) a, (string DeviceName, RECT Bounds, RECT WorkArea, double Scale, bool IsPrimary) b) =>
+			}, default(LPARAM));
+			rawMonitors.Sort(delegate((string DeviceName, RECT Bounds, RECT WorkArea, double Scale, bool IsPrimary) a, (string DeviceName, RECT Bounds, RECT WorkArea, double Scale, bool IsPrimary) b)
 			{
 				if (a.IsPrimary != b.IsPrimary)
 				{

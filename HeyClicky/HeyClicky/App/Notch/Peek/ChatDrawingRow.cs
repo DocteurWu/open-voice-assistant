@@ -5,6 +5,7 @@ using HeyClicky.App.Home;
 using HeyClicky.App.Ink;
 using HeyClicky.App.Services;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Notch;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -18,7 +19,8 @@ public sealed class ChatDrawingRow : StackPanel
 {
 	public ChatDrawingRow(INotchHost host, ChatHandOff entry)
 	{
-		Spacing = 6.0;
+		MessagesPalette current = MessagesPalette.Current;
+		base.Spacing = 6.0;
 		StoredLesson stored = NotchChat.Lessons?.Store.List().FirstOrDefault((StoredLesson l) => l.Data.Id == entry.LessonId);
 		if (stored != null)
 		{
@@ -56,28 +58,18 @@ public sealed class ChatDrawingRow : StackPanel
 				VerticalAlignment = VerticalAlignment.Center,
 				MaxLines = 1
 			};
-			textBlock2.Inlines.Add(new Run
-			{
-				Text = "Drew ",
-				Foreground = Ui.Brush(HomeTheme.SecondaryText)
-			});
-			textBlock2.Inlines.Add(new Run
-			{
-				Text = stored.Data.Title,
-				Foreground = Ui.Brush(HomeTheme.PrimaryText),
-				FontWeight = FontWeights.Bold
-			});
+			ChatBubbles.AddLineBoldingValue(textBlock2, Strings.Common.Drew(stored.Data.Title), stored.Data.Title, current);
 			textBlock2.Inlines.Add(new Run
 			{
 				Text = "  ·  " + ChatBubbles.ShortTime(entry.CreatedAt),
-				Foreground = Ui.Brush(HomeTheme.TertiaryText)
+				Foreground = Ui.Brush(current.TertiaryText)
 			});
 			Grid.SetColumn(textBlock2, 1);
 			grid.Children.Add(textBlock2);
-			Children.Add(grid);
+			base.Children.Add(grid);
 			double num = 0.19433198380566802;
-			ClickyDrawingLaptopScreen child = new ClickyDrawingLaptopScreen(stored, (Action<bool>)Play, ((string Help, string Label, Action Perform)?)("Remove from the chat (it stays in Drawings)", "Remove from chat", RemoveFromChat), false, (double?)(6.0 / num));
-			Children.Add(new Viewbox
+			ClickyDrawingLaptopScreen child = new ClickyDrawingLaptopScreen(stored, (Action<bool>)Play, ((string Help, string Label, Action Perform)?)(Strings.Drawing.RemoveFromTheChat, Strings.Drawing.RemoveFromChat, RemoveFromChat), showsCaptionButtons: false, (double?)(6.0 / num));
+			base.Children.Add(new Viewbox
 			{
 				Width = 96.0,
 				Height = ChatRowLayout.CardHeight,

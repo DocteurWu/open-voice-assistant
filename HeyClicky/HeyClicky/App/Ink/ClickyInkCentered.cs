@@ -8,7 +8,7 @@ public sealed class ClickyInkCentered : Panel, IInkBaseline
 {
 	private readonly UIElement content;
 
-	private double Top => (Height - content.DesiredSize.Height) / 2.0;
+	private double Top => (base.Height - content.DesiredSize.Height) / 2.0;
 
 	public double? FirstBaseline
 	{
@@ -27,15 +27,15 @@ public sealed class ClickyInkCentered : Panel, IInkBaseline
 	public ClickyInkCentered(UIElement content, double width, double height)
 	{
 		this.content = content;
-		Width = width;
-		Height = height;
-		Children.Add(content);
+		base.Width = width;
+		base.Height = height;
+		base.Children.Add(content);
 	}
 
 	protected override Size MeasureOverride(Size availableSize)
 	{
 		content.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-		return new Size(Width, Height);
+		return new Size(base.Width, base.Height);
 	}
 
 	protected override Size ArrangeOverride(Size finalSize)

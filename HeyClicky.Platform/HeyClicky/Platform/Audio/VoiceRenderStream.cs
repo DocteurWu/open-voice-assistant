@@ -283,7 +283,7 @@ internal sealed class VoiceRenderStream : WasapiRenderStream
 		if (flag)
 		{
 			Volatile.Write(ref smoothedLevel, 0f);
-			Drained?.Invoke();
+			this.Drained?.Invoke();
 		}
 	}
 

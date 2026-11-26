@@ -16,12 +16,12 @@ public sealed class ClickySketchButton : Pressable
 	{
 		get
 		{
-			return Enabled;
+			return base.Enabled;
 		}
 		set
 		{
-			Enabled = value;
-			Opacity = (value ? 1.0 : 0.5);
+			base.Enabled = value;
+			base.Opacity = (value ? 1.0 : 0.5);
 		}
 	}
 
@@ -34,17 +34,17 @@ public sealed class ClickySketchButton : Pressable
 
 	public ClickySketchButton(string title, Action action, ClickySketchButtonKind kind = ClickySketchButtonKind.Plain, double height = 34.0, double horizontalPadding = 16.0, double fontSize = 18.0, long seed = 4L, string? systemImage = null)
 	{
-		Width = ButtonWidth(title, fontSize, horizontalPadding, systemImage != null);
-		Height = height;
-		HorizontalAlignment = HorizontalAlignment.Left;
-		VerticalAlignment = VerticalAlignment.Top;
+		base.Width = ButtonWidth(title, fontSize, horizontalPadding, systemImage != null);
+		base.Height = height;
+		base.HorizontalAlignment = HorizontalAlignment.Left;
+		base.VerticalAlignment = VerticalAlignment.Top;
 		normalPlate = new ClickySketchShapeView(kind.Fill(), kind.Pencil(), 2.0, seed, 1.2, kind == ClickySketchButtonKind.Teal);
 		hoverPlate = new ClickySketchShapeView(kind.Fill().Opacity(0.75), kind.Pencil(), 2.0, seed, 1.2, kind == ClickySketchButtonKind.Teal)
 		{
 			Opacity = 0.0
 		};
-		Children.Add(normalPlate);
-		Children.Add(hoverPlate);
+		base.Children.Add(normalPlate);
+		base.Children.Add(hoverPlate);
 		StackPanel stackPanel = new StackPanel
 		{
 			Orientation = Orientation.Horizontal,
@@ -64,13 +64,13 @@ public sealed class ClickySketchButton : Pressable
 		{
 			Margin = new Thickness(0.0, 2.0, 0.0, 0.0)
 		}.WithForeground(kind.Words()));
-		Children.Add(stackPanel);
-		HoverChanged += (bool h) =>
+		base.Children.Add(stackPanel);
+		base.HoverChanged += delegate(bool h)
 		{
 			normalPlate.Opacity = ((!h) ? 1 : 0);
 			hoverPlate.Opacity = (h ? 1 : 0);
 		};
-		Click += action;
+		base.Click += action;
 		ClickySketchPressStyle.Apply(this);
 		AutomationProperties.SetName(this, title);
 	}

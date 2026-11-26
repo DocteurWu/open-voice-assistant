@@ -68,6 +68,19 @@ internal sealed class DriveJob(AgentService agents, string taskId) : IAgentDrive
 		}
 	}
 
+	public bool FoundChromeNotConnectedThisTurn
+	{
+		get
+		{
+			string threadId = ThreadId;
+			if (threadId != null)
+			{
+				return agents.FoundChromeNotConnectedThisTurn(threadId);
+			}
+			return false;
+		}
+	}
+
 	public string? PendingComputerUseRequest
 	{
 		get

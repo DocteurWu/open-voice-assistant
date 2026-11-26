@@ -1,4 +1,5 @@
 using HeyClicky.App.Design;
+using HeyClicky.Contracts;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
@@ -113,6 +114,30 @@ public static class Icons
 	public const string SparklesPath = "M10,3 C10.6,7.6 12.4,9.4 17,10 C12.4,10.6 10.6,12.4 10,17 C9.4,12.4 7.6,10.6 3,10 C7.6,9.4 9.4,7.6 10,3 Z M18,13 C18.3,15.2 18.8,15.7 21,16 C18.8,16.3 18.3,16.8 18,19 C17.7,16.8 17.2,16.3 15,16 C17.2,15.7 17.7,15.2 18,13 Z M17,2 C17.2,3.4 17.6,3.8 19,4 C17.6,4.2 17.2,4.6 17,6 C16.8,4.6 16.4,4.2 15,4 C16.4,3.8 16.8,3.4 17,2 Z";
 
 	public const string WaveformPath = "M3,10 h2 v4 h-2 z M7,7 h2 v10 h-2 z M11,3 h2 v18 h-2 z M15,6 h2 v12 h-2 z M19,9 h2 v6 h-2 z";
+
+	public static string ChevronBack
+	{
+		get
+		{
+			if (!Loc.IsRightToLeft)
+			{
+				return "\ue76b";
+			}
+			return "\ue76c";
+		}
+	}
+
+	public static string ChevronForward
+	{
+		get
+		{
+			if (!Loc.IsRightToLeft)
+			{
+				return "\ue76c";
+			}
+			return "\ue76b";
+		}
+	}
 
 	public static Path PathIcon(string data, double size, Color color)
 	{

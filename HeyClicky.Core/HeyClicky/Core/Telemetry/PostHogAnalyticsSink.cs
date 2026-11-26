@@ -37,7 +37,7 @@ public sealed class PostHogAnalyticsSink : IAnalyticsSink, IDisposable
 		this.http = http;
 		this.apiKey = apiKey;
 		batchUrl = new Uri(host.TrimEnd('/') + "/batch/");
-		timer = new Timer((object? _) =>
+		timer = new Timer(delegate(object? _)
 		{
 			_ = FlushAsync();
 		}, null, TimeSpan.FromSeconds(30L), TimeSpan.FromSeconds(30L));
@@ -100,7 +100,7 @@ public sealed class PostHogAnalyticsSink : IAnalyticsSink, IDisposable
 				using HttpResponseMessage httpResponseMessage = await http.SendAsync(request, cts.Token).ConfigureAwait(continueOnCapturedContext: false);
 				if (!httpResponseMessage.IsSuccessStatusCode)
 				{
-					Log.Warn("analytics", $"PostHog batch of {batch.Length} answered HTTP {(int)httpResponseMessage.StatusCode}");
+					Log.Warn("analytics", $"PostHog batch of {batch.Length} answered HTTP {httpResponseMessage.StatusCode}");
 					if (httpResponseMessage.StatusCode >= HttpStatusCode.InternalServerError)
 					{
 						Requeue(batch);

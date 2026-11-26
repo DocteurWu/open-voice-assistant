@@ -65,7 +65,7 @@ internal sealed class StageSurface : IFigureSurface, IStageSurface, IDisposable
 		Marshal.ThrowExceptionForHR(Marshal.QueryInterface(thisPtr, in iid, out var ppv));
 		try
 		{
-			nint num = default;
+			nint num = default(nint);
 			Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, nint, nint*, int>)(*(IntPtr*)((nint)(*(IntPtr*)ppv) + (nint)5 * (nint)sizeof(nint))))(ppv, GpuDevice.Shared.Device.NativePointer, &num));
 			try
 			{
@@ -99,12 +99,12 @@ internal sealed class StageSurface : IFigureSurface, IStageSurface, IDisposable
 			width = frameWidth;
 			height = frameHeight;
 		}
-		delegate* unmanaged[Stdcall]<nint, nint, Guid*, nint*, Point32*, int> obj = (delegate* unmanaged[Stdcall]<nint, nint, Guid*, nint*, Point32*, int>)ptr[3];
-		delegate* unmanaged[Stdcall]<nint, int> obj2 = (delegate* unmanaged[Stdcall]<nint, int>)ptr[4];
+		delegate* unmanaged[Stdcall]<nint, nint, Guid*, nint*, Point32*, int> delegate_002A = (delegate* unmanaged[Stdcall]<nint, nint, Guid*, nint*, Point32*, int>)ptr[3];
+		delegate* unmanaged[Stdcall]<nint, int> delegate_002A2 = (delegate* unmanaged[Stdcall]<nint, int>)ptr[4];
 		Guid iD3D11Texture2D = ID3D11Texture2D;
-		nint nativePtr = default;
-		Point32 point = default;
-		int num = obj(interop, IntPtr.Zero, &iD3D11Texture2D, &nativePtr, &point);
+		nint nativePtr = default(nint);
+		Point32 point = default(Point32);
+		int num = delegate_002A(interop, IntPtr.Zero, &iD3D11Texture2D, &nativePtr, &point);
 		if (num < 0)
 		{
 			Log.Warn("Drawing", $"3D surface BeginDraw failed (0x{num:X8})");
@@ -117,7 +117,7 @@ internal sealed class StageSurface : IFigureSurface, IStageSurface, IDisposable
 		}
 		finally
 		{
-			obj2(interop);
+			delegate_002A2(interop);
 		}
 	}
 

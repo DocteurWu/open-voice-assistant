@@ -5,6 +5,8 @@ namespace HeyClicky.App.Dock;
 
 public static class ArcDockAnalytics
 {
+	public const double MinimumTrackedOpenSeconds = 3.0;
+
 	public static string StateName(ArcCardState state)
 	{
 		return state switch
@@ -112,23 +114,20 @@ public static class ArcDockAnalytics
 		}
 	}
 
-	public static JsonObject OpenedOrClosed(bool isOpening, string reason, int windowCount, double? openSeconds)
+	public static JsonObject? Closed(string reason, string openedReason, int windowCount, double openSeconds)
 	{
-		JsonObject jsonObject = new JsonObject
+		if (openSeconds < 3.0)
 		{
-			["action"] = (isOpening ? "opened" : "closed"),
-			["reason"] = Reason(reason)
+			return null;
+		}
+		return new JsonObject
+		{
+			["action"] = "closed",
+			["reason"] = Reason(reason),
+			["opened_reason"] = Reason(openedReason),
+			["window_count"] = windowCount,
+			["open_seconds"] = Math.Round(openSeconds * 10.0, MidpointRounding.AwayFromZero) / 10.0
 		};
-		if (isOpening)
-		{
-			jsonObject["window_count"] = windowCount;
-		}
-		else if (openSeconds.HasValue)
-		{
-			double valueOrDefault = openSeconds.GetValueOrDefault();
-			jsonObject["open_seconds"] = Math.Round(Math.Max(0.0, valueOrDefault) * 10.0, MidpointRounding.AwayFromZero) / 10.0;
-		}
-		return jsonObject;
 	}
 
 	public static JsonObject DeckTurned(string via, int previous, int next, int windowCount, string windowKind)

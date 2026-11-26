@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
+using HeyClicky.Contracts;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Media.Audio;
@@ -85,13 +86,15 @@ public sealed class WasapiMicrophoneCapture : IMicrophoneCapture, IDisposable
 
 	private bool reportedDeadThisStart;
 
+	private bool announcedStreamStarted;
+
 	public int SampleRate => 24000;
 
 	public float Level => Volatile.Read(in smoothedLevel);
 
 	public bool IsRunning => wantRunning;
 
-	public bool UseCommunicationsDevice { get; set; }
+	public bool UseCommunicationsDevice { get; init; }
 
 	private ERole DeviceRole
 	{
@@ -131,6 +134,8 @@ public sealed class WasapiMicrophoneCapture : IMicrophoneCapture, IDisposable
 	public event Action<string?>? Trouble;
 
 	public event Action<string>? DeviceProvedDead;
+
+	public event Action? StreamStarted;
 
 	public WasapiMicrophoneCapture()
 	{
@@ -343,7 +348,7 @@ public sealed class WasapiMicrophoneCapture : IMicrophoneCapture, IDisposable
 			catch (Exception ex2)
 			{
 				Log.Error("Mic", "capture thread failed", ex2);
-				Trouble?.Invoke("Microphone capture failed");
+				this.Trouble?.Invoke(Strings.Voice.MicrophoneCaptureFailed);
 			}
 			finally
 			{
@@ -365,14 +370,15 @@ public sealed class WasapiMicrophoneCapture : IMicrophoneCapture, IDisposable
 
 	private unsafe SessionOutcome RunOneDeviceSession(IMMDeviceEnumerator deviceEnumerator, ref bool reportedTrouble)
 	{
-		IMMDevice iMMDevice = AudioDevices.Resolve(deviceEnumerator, EDataFlow.eCapture, DeviceRole, out var usedPreferred, CurrentFailoverDeviceId());
+		bool usedPreferred;
+		IMMDevice iMMDevice = AudioDevices.Resolve(deviceEnumerator, EDataFlow.eCapture, DeviceRole, out usedPreferred, CurrentFailoverDeviceId());
 		if (iMMDevice == null)
 		{
 			if (!reportedTrouble)
 			{
 				reportedTrouble = true;
 				Log.Warn("Mic", "no capture device");
-				Trouble?.Invoke("No microphone found");
+				this.Trouble?.Invoke(Strings.Voice.NoMicrophoneFound);
 			}
 			return SessionOutcome.DeviceLost;
 		}
@@ -394,7 +400,7 @@ public sealed class WasapiMicrophoneCapture : IMicrophoneCapture, IDisposable
 			if (reportedTrouble)
 			{
 				reportedTrouble = false;
-				Trouble?.Invoke(null);
+				this.Trouble?.Invoke(null);
 			}
 			AudioEndpointInfo audioEndpointInfo = CurrentDevice;
 			Log.Info("Mic", $"opened {(usedPreferred ? "picked" : "default")} '{audioEndpointInfo?.Name ?? id}' ({audioEndpointInfo?.TransportCategory ?? "unknown"}) at {24000} Hz mono in {stopwatch.ElapsedMilliseconds} ms");
@@ -419,7 +425,7 @@ public sealed class WasapiMicrophoneCapture : IMicrophoneCapture, IDisposable
 					lastPacketTicks = Environment.TickCount64;
 					packetSinceStreamStart = false;
 				}
-				else if (!flag2 & flag)
+				else if (!flag2 && flag)
 				{
 					audioClient.Stop();
 					audioClient.Reset();
@@ -434,6 +440,22 @@ public sealed class WasapiMicrophoneCapture : IMicrophoneCapture, IDisposable
 				else if (flag)
 				{
 					stoppedEvent.Reset();
+				}
+				if (wantRunning && flag && !announcedStreamStarted)
+				{
+					announcedStreamStarted = true;
+					try
+					{
+						this.StreamStarted?.Invoke();
+					}
+					catch (Exception ex)
+					{
+						Log.Warn("Mic", "stream-started handler: " + ex.Message);
+					}
+				}
+				else if (!wantRunning)
+				{
+					announcedStreamStarted = false;
 				}
 				switch (WaitHandle.WaitAny(flag ? array2 : array, flag ? 500 : (-1)))
 				{
@@ -452,7 +474,7 @@ public sealed class WasapiMicrophoneCapture : IMicrophoneCapture, IDisposable
 				case 258:
 					break;
 				}
-				if ((wantRunning & flag) && Environment.TickCount64 - lastPacketTicks > 1000)
+				if (wantRunning && flag && Environment.TickCount64 - lastPacketTicks > 1000)
 				{
 					if (TryRebuildAfterStall())
 					{
@@ -467,13 +489,13 @@ public sealed class WasapiMicrophoneCapture : IMicrophoneCapture, IDisposable
 			audioClient.Stop();
 			return SessionOutcome.DeviceChanged;
 		}
-		catch (Exception ex) when (CoreAudio.IsDeviceGone(ex))
+		catch (Exception ex2) when (CoreAudio.IsDeviceGone(ex2))
 		{
-			Log.Warn("Mic", $"capture device lost (0x{ex.HResult:X8}); waiting for a device");
+			Log.Warn("Mic", $"capture device lost (0x{ex2.HResult:X8}); waiting for a device");
 			if (!reportedTrouble)
 			{
 				reportedTrouble = true;
-				Trouble?.Invoke("Microphone disconnected");
+				this.Trouble?.Invoke(Strings.Voice.MicrophoneDisconnected);
 			}
 			return SessionOutcome.DeviceLost;
 		}
@@ -483,17 +505,17 @@ public sealed class WasapiMicrophoneCapture : IMicrophoneCapture, IDisposable
 			{
 				reportedTrouble = true;
 				Log.Warn("Mic", "microphone access is off in Windows; retrying until it's on");
-				Trouble?.Invoke("Microphone access is off");
+				this.Trouble?.Invoke(Strings.Voice.MicrophoneAccessIsOff);
 			}
 			return SessionOutcome.DeviceLost;
 		}
-		catch (COMException ex3)
+		catch (COMException ex4)
 		{
-			Log.Error("Mic", $"could not open capture device (0x{ex3.HResult:X8})", ex3);
+			Log.Error("Mic", $"could not open capture device (0x{ex4.HResult:X8})", ex4);
 			if (!reportedTrouble)
 			{
 				reportedTrouble = true;
-				Trouble?.Invoke("Couldn't open the microphone");
+				this.Trouble?.Invoke(Strings.Voice.CouldntOpenTheMicrophone);
 			}
 			return SessionOutcome.DeviceLost;
 		}
@@ -527,7 +549,7 @@ public sealed class WasapiMicrophoneCapture : IMicrophoneCapture, IDisposable
 				Log.Warn("Mic", $"capture gave up after {stallRebuilds} rebuilds: '{text}' delivers no audio");
 				try
 				{
-					DeviceProvedDead?.Invoke(text);
+					this.DeviceProvedDead?.Invoke(text);
 				}
 				catch (Exception ex)
 				{
@@ -544,7 +566,7 @@ public sealed class WasapiMicrophoneCapture : IMicrophoneCapture, IDisposable
 
 	private unsafe void DrainCapturePackets(IAudioCaptureClient captureClient)
 	{
-		byte* source = default;
+		byte* source = default(byte*);
 		while (true)
 		{
 			captureClient.GetNextPacketSize(out var pNumFramesInNextPacket);
@@ -596,7 +618,7 @@ public sealed class WasapiMicrophoneCapture : IMicrophoneCapture, IDisposable
 				{
 					try
 					{
-						Frame?.Invoke(array);
+						this.Frame?.Invoke(array);
 					}
 					catch (Exception ex)
 					{

@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Identity;
 
 namespace HeyClicky.App.Services.Updates;
@@ -16,11 +17,11 @@ public sealed class NullUpdateService : IUpdateService
 
 	public int DownloadPercent => 0;
 
-	public string RowTitle => "App updates";
+	public string RowTitle => Strings.Common.AppUpdates;
 
-	public string RowSubtitle => "You're on version " + CurrentVersion + ".";
+	public string RowSubtitle => Strings.Settings.YoureOnVersion(CurrentVersion);
 
-	public string ButtonTitle => "Check for updates";
+	public string ButtonTitle => Strings.Settings.CheckForUpdates;
 
 	public bool ButtonIsPrimary => false;
 

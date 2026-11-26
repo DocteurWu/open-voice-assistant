@@ -16,9 +16,9 @@ public sealed class ClickySketchSegmented<TOption> : StackPanel where TOption : 
 
 	public ClickySketchSegmented(IReadOnlyList<TOption> options, TOption? selection, Func<TOption, string> title, Action<TOption> onSelect, double fontSize = 17.0, long seed = 9L)
 	{
-		Orientation = Orientation.Horizontal;
-		Spacing = 6.0;
-		HorizontalAlignment = HorizontalAlignment.Left;
+		base.Orientation = Orientation.Horizontal;
+		base.Spacing = 6.0;
+		base.HorizontalAlignment = HorizontalAlignment.Left;
 		for (int i = 0; i < options.Count; i++)
 		{
 			TOption option = options[i];
@@ -35,13 +35,13 @@ public sealed class ClickySketchSegmented<TOption> : StackPanel where TOption : 
 				HorizontalAlignment = HorizontalAlignment.Center,
 				VerticalAlignment = VerticalAlignment.Center
 			}.WithForeground(flag ? ClickySketchInk.TealWords : PaperColor.Hex("#4A6488")));
-			pressable.Click += () =>
+			pressable.Click += delegate
 			{
 				onSelect(option);
 			};
 			ClickySketchPressStyle.Apply(pressable);
 			AutomationProperties.SetName(pressable, title(option));
-			Children.Add(pressable);
+			base.Children.Add(pressable);
 		}
 	}
 }

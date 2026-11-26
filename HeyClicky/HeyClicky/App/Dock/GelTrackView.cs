@@ -16,7 +16,7 @@ public sealed class GelTrackView : Grid
 	{
 		public Shadow(double radius, Color color, double blur)
 		{
-			Children.Add(new ShadowLayer(radius, color, blur, 0.0));
+			base.Children.Add(new ShadowLayer(radius, color, blur, 0.0));
 		}
 	}
 
@@ -57,22 +57,22 @@ public sealed class GelTrackView : Grid
 		done = doneCount;
 		current = currentIndex;
 		indeterminate = isIndeterminate;
-		Height = height;
-		Children.Add(new Border
+		base.Height = height;
+		base.Children.Add(new Border
 		{
 			CornerRadius = new CornerRadius(height / 2.0),
 			Background = Ui.Brush(DS.White(0.8)),
 			Margin = new Thickness(0.0, 1.0, 0.0, -1.0)
 		});
-		Children.Add(new Border
+		base.Children.Add(new Border
 		{
 			CornerRadius = new CornerRadius(height / 2.0),
 			Background = Ui.Brush(BlendOver(ink, 0.07)),
 			BorderBrush = Ui.Vertical((0.0, ink.WithAlpha(0.12)), (1.0, ink.WithAlpha(0.04))),
 			BorderThickness = new Thickness(1.0)
 		});
-		Children.Add(layer);
-		SizeChanged += (object _, SizeChangedEventArgs _) =>
+		base.Children.Add(layer);
+		base.SizeChanged += delegate
 		{
 			Layout();
 		};
@@ -124,7 +124,7 @@ public sealed class GelTrackView : Grid
 
 	private void Layout(bool animated = false)
 	{
-		double actualWidth = ActualWidth;
+		double actualWidth = base.ActualWidth;
 		if (actualWidth <= 0.0)
 		{
 			return;
@@ -176,7 +176,7 @@ public sealed class GelTrackView : Grid
 				}
 				else
 				{
-					Anim.LoopScalar(currentGel, "Opacity", 2.2, (double t) =>
+					Anim.LoopScalar(currentGel, "Opacity", 2.2, delegate(double t)
 					{
 						double num9 = t % 2.2 / 1.1;
 						double num10 = ((num9 <= 1.0) ? num9 : (2.0 - num9));

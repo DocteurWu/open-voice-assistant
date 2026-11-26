@@ -48,7 +48,15 @@ internal sealed class EarconPlayer : WasapiRenderStream
 
 	private readonly float[] voiceVolume = new float[8];
 
+	private volatile bool deviceCold = true;
+
+	private const int ColdLeadMilliseconds = 20;
+
+	private const int BluetoothColdLeadMilliseconds = 150;
+
 	public static IReadOnlyCollection<string> KnownNames => ChimeTable.Keys;
+
+	protected override double IdleStopSeconds => 8.0;
 
 	private static string EarconDirectory => Path.Combine(AppContext.BaseDirectory, "Assets", "Earcons");
 
@@ -72,8 +80,13 @@ internal sealed class EarconPlayer : WasapiRenderStream
 	}
 
 	public EarconPlayer()
-		: base("earcon", 48000, 8, 30)
+		: base("earcon", 48000, 8, 60)
 	{
+	}
+
+	protected override void OnStreamReset(bool causedByFlush)
+	{
+		deviceCold = true;
 	}
 
 	public void PreloadAll()
@@ -103,13 +116,34 @@ internal sealed class EarconPlayer : WasapiRenderStream
 			int num2 = Array.IndexOf(voiceSamples, null);
 			if (num2 < 0)
 			{
-				num2 = 0;
+				num2 = NearestToItsEnd();
 			}
 			voiceSamples[num2] = decoded;
 			voicePosition[num2] = 0;
 			voiceVolume[num2] = num;
 		}
 		Wake();
+	}
+
+	private int NearestToItsEnd()
+	{
+		int result = 0;
+		int num = int.MaxValue;
+		for (int i = 0; i < 8; i++)
+		{
+			float[] array = voiceSamples[i];
+			if (array == null)
+			{
+				return i;
+			}
+			int num2 = array.Length - voicePosition[i];
+			if (num2 < num)
+			{
+				num = num2;
+				result = i;
+			}
+		}
+		return result;
 	}
 
 	private static bool TryResolve(string name, out string fileStem, out float defaultVolume)
@@ -163,6 +197,7 @@ internal sealed class EarconPlayer : WasapiRenderStream
 
 	protected unsafe override void InitializeClient(IAudioClient client, long bufferDurationHns)
 	{
+		deviceCold = true;
 		WAVEFORMATEXTENSIBLE wAVEFORMATEXTENSIBLE = CoreAudio.Float32(48000, 2);
 		client.Initialize(AUDCLNT_SHAREMODE.AUDCLNT_SHAREMODE_SHARED, 2281963520u, bufferDurationHns, 0L, (WAVEFORMATEX*)(&wAVEFORMATEXTENSIBLE), null);
 	}
@@ -174,36 +209,69 @@ internal sealed class EarconPlayer : WasapiRenderStream
 		int num = 0;
 		lock (voicesGate)
 		{
-			for (int i = 0; i < 8; i++)
+			if (deviceCold)
 			{
-				float[] array = voiceSamples[i];
+				deviceCold = false;
+				int num2 = ((base.OpenDeviceTransport == "bluetooth") ? 150 : 20);
+				int num3 = 48000 * num2 / 1000 * 2;
+				for (int i = 0; i < 8; i++)
+				{
+					if (voiceSamples[i] != null && voicePosition[i] == 0)
+					{
+						voicePosition[i] = -num3;
+					}
+				}
+			}
+			for (int j = 0; j < 8; j++)
+			{
+				float[] array = voiceSamples[j];
 				if (array != null)
 				{
-					int num2 = voicePosition[i];
-					int num3 = Math.Min(span.Length, array.Length - num2);
-					float num4 = voiceVolume[i];
-					for (int j = 0; j < num3; j++)
+					int num4 = voicePosition[j];
+					int num5 = 0;
+					if (num4 < 0)
 					{
-						span[j] += array[num2 + j] * num4;
+						num5 = Math.Min(span.Length, -num4);
+						num4 += num5;
 					}
-					num = Math.Max(num, num3 / 2);
-					num2 += num3;
-					if (num2 >= array.Length)
+					int num6 = Math.Max(0, Math.Min(span.Length - num5, array.Length - num4));
+					float num7 = voiceVolume[j];
+					for (int k = 0; k < num6; k++)
 					{
-						voiceSamples[i] = null;
+						span[num5 + k] += array[num4 + k] * num7;
+					}
+					num = Math.Max(num, (num5 + num6) / 2);
+					num4 += num6;
+					if (num4 >= array.Length)
+					{
+						voiceSamples[j] = null;
 					}
 					else
 					{
-						voicePosition[i] = num2;
+						voicePosition[j] = num4;
 					}
 				}
 			}
 		}
-		if (num != 0)
+		if (num == 0)
 		{
-			return frameCount;
+			return 0;
 		}
-		return 0;
+		SoftLimit(span.Slice(0, num * 2));
+		return frameCount;
+	}
+
+	internal static void SoftLimit(Span<float> mix)
+	{
+		for (int i = 0; i < mix.Length; i++)
+		{
+			float num = mix[i];
+			float num2 = MathF.Abs(num);
+			if (!(num2 <= 0.9f))
+			{
+				mix[i] = MathF.CopySign(0.9f + 0.100000024f * MathF.Tanh((num2 - 0.9f) / 0.100000024f), num);
+			}
+		}
 	}
 
 	internal static float[] DecodeWavToStereo48k(byte[] wav)

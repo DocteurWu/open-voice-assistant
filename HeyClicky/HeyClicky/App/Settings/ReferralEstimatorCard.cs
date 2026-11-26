@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using HeyClicky.App.Design;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Billing;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -24,7 +25,7 @@ public sealed class ReferralEstimatorCard : StackPanel
 		public double? MonthsRetained { get; set; }
 	}
 
-	private static readonly (GelAppearance Gel, Color Glow)[] PlanGels = new (GelAppearance, Color)[2]
+	private static readonly (GelAppearance Gel, Color Glow)[] PlanGels = new(GelAppearance, Color)[2]
 	{
 		(GelAppearance.PrimaryBlue, DS.Hex(10336511u)),
 		(GelAppearance.Peach, DS.Hex(16763289u))
@@ -75,9 +76,9 @@ public sealed class ReferralEstimatorCard : StackPanel
 			double? monthsRetained2 = valueOrDefault;
 			state2.MonthsRetained = monthsRetained2;
 		}
-		Spacing = 18.0;
-		Padding = new Thickness(16.0);
-		TextBlock item = SK.MicroLabel("IN YOUR FIRST YEAR", 9.5, FontWeights.Bold, 80);
+		base.Spacing = 18.0;
+		base.Padding = new Thickness(16.0);
+		TextBlock item = SK.MicroLabel(Strings.Referral.InYourFirstYear, 9.5, FontWeights.Bold, 80);
 		total = new TextBlock
 		{
 			FontSize = 38.0,
@@ -86,7 +87,7 @@ public sealed class ReferralEstimatorCard : StackPanel
 			Foreground = Ui.Vertical((0.0, DS.Hex(15594751u)), (0.5, DS.Hex(10668031u)), (1.0, DS.Hex(10079224u)))
 		};
 		Typography.SetNumeralAlignment(total, FontNumeralAlignment.Tabular);
-		Children.Add(new StackPanel
+		base.Children.Add(new StackPanel
 		{
 			Spacing = 2.0,
 			Children = 
@@ -97,20 +98,20 @@ public sealed class ReferralEstimatorCard : StackPanel
 		});
 		ReferralEarningsMixEstimate referralEarningsMixEstimate = Estimate();
 		chart = new MoneyBarChart(referralEarningsMixEstimate.FirstYearMonthlyUsdCents, (from m in Enumerable.Range(1, 12)
-			select ((m == 1 || m == 12) ? true : false) ? $"Month {m}" : m.ToString()).ToList(), new _003C_003Ez__ReadOnlySingleElementList<int>(11), wholeDollars: true, 84.0);
-		Children.Add(chart);
+			select ((m != 1 && m != 12) || 1 == 0) ? m.ToString() : Strings.Referral.MonthValue(m)).ToList(), new global::_003C_003Ez__ReadOnlySingleElementList<int>(11), wholeDollars: true, 84.0);
+		base.Children.Add(chart);
 		for (int num = 0; num < plans.Count; num++)
 		{
 			Plan plan = plans[num];
 			var (gel, glow) = PlanGels[num % PlanGels.Length];
-			Children.Add(SliderRow("New " + plan.Name + " referrals per month", ReferralFormatting.CompactDollars(plan.MonthlyPriceUsdCents) + "/mo plan", "/ month", state.ReferralsByPlan[plan.Key], 0.0, Math.Max(1, maxReferralsPerMonth), gel, glow, out Run valueRun, (double v) =>
+			base.Children.Add(SliderRow(Strings.Referral.NewReferralsPerMonth(plan.Name), Strings.Referral.MoPlan(ReferralFormatting.CompactDollars(plan.MonthlyPriceUsdCents)), Strings.Referral.Month, state.ReferralsByPlan[plan.Key], 0.0, Math.Max(1, maxReferralsPerMonth), gel, glow, out Run valueRun, delegate(double v)
 			{
 				state.ReferralsByPlan[plan.Key] = v;
 				referralEstimatorCard.Recompute();
 			}));
 			planValues.Add((valueRun, plan));
 		}
-		Children.Add(SliderRow("How long they stick around", "how long they stick around", "/ friend", state.MonthsRetained.Value, 1.0, Math.Max(2, commissionMonths), GelAppearance.Mint, DS.Hex(13234383u), out Run valueRun2, (double v) =>
+		base.Children.Add(SliderRow(Strings.Referral.HowLongTheyStick, Strings.Referral.HowLongTheyStickAround, Strings.Referral.Friend, state.MonthsRetained.Value, 1.0, Math.Max(2, commissionMonths), GelAppearance.Mint, DS.Hex(13234383u), out Run valueRun2, delegate(double v)
 		{
 			state.MonthsRetained = v;
 			referralEstimatorCard.Recompute();
@@ -118,7 +119,7 @@ public sealed class ReferralEstimatorCard : StackPanel
 		monthsValue = valueRun2;
 		summary = Ui.Text("", 12.0, FontWeights.Medium, SK.TextSecondary, TextAlignment.Left, 0, wrap: true);
 		summary.LineHeight = 17.0;
-		Children.Add(summary);
+		base.Children.Add(summary);
 		Recompute(animate: false);
 	}
 
@@ -152,9 +153,9 @@ public sealed class ReferralEstimatorCard : StackPanel
 		}
 		List<string> list = (from p in plans
 			where ReferralsFor(p) > 0
-			select ReferralFormatting.People(ReferralsFor(p)) + " on " + p.Name).ToList();
-		summary.Text = ((list.Count == 0) ? "Move a slider to see what your referrals could earn." : $"Refer {string.Join(" and ", list)} a month who each stay {ReferralFormatting.Months(Months)}. {ReferralFormatting.FirstYearExplanation(referralEarningsMixEstimate, Months, commissionMonths)}");
-		AutomationProperties.SetName(total, "In your first year: " + total.Text);
+			select Strings.Referral.On(ReferralFormatting.People(ReferralsFor(p)), p.Name)).ToList();
+		summary.Text = ((list.Count == 0) ? Strings.Referral.MoveASliderTo : Strings.Referral.ReferAMonthWho(string.Join(" and ", list), ReferralFormatting.Months(Months), ReferralFormatting.FirstYearExplanation(referralEarningsMixEstimate, Months, commissionMonths)));
+		AutomationProperties.SetName(total, Strings.Referral.InYourFirstYearText(total.Text));
 	}
 
 	private static FrameworkElement SliderRow(string title, string? detail, string unit, double value, double min, double max, GelAppearance gel, Color glow, out Run valueRun, Action<double> changed)

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace HeyClicky.Agents.Jobs;
 
@@ -8,15 +10,30 @@ public sealed class ClickyRestartInterruptions
 {
 	public sealed record Turn
 	{
-		public required string Slug { get; set; }
+		public required string Slug { get; init; }
 
-		public string? ThreadId { get; set; }
+		public string? ThreadId { get; init; }
 
-		public DateTimeOffset StartedAt { get; set; }
+		public DateTimeOffset StartedAt { get; init; }
 
-		public DateTimeOffset? InterruptedAt { get; set; }
+		public DateTimeOffset? InterruptedAt { get; init; }
 
-		public bool? IsInChat { get; set; }
+		public bool? IsInChat { get; init; }
+
+		[CompilerGenerated]
+		[SetsRequiredMembers]
+		private Turn(Turn original)
+		{
+			Slug = original.Slug;
+			ThreadId = original.ThreadId;
+			StartedAt = original.StartedAt;
+			InterruptedAt = original.InterruptedAt;
+			IsInChat = original.IsInChat;
+		}
+
+		public Turn()
+		{
+		}
 	}
 
 	private const string DefaultsKey = "clicky.clickys.runningTurns.v1";
@@ -48,7 +65,7 @@ public sealed class ClickyRestartInterruptions
 	{
 		lock (gate)
 		{
-			Dictionary<string, Turn> dictionary = turnsBySlug.Where((KeyValuePair<string, Turn> kv) => kv.Value.InterruptedAt.HasValue).ToDictionary((KeyValuePair<string, Turn> kv) => kv.Key, (KeyValuePair<string, Turn> kv) => kv.Value);
+			Dictionary<string, Turn> dictionary = turnsBySlug.Where<KeyValuePair<string, Turn>>((KeyValuePair<string, Turn> kv) => kv.Value.InterruptedAt.HasValue).ToDictionary((KeyValuePair<string, Turn> kv) => kv.Key, (KeyValuePair<string, Turn> kv) => kv.Value);
 			foreach (var item in running)
 			{
 				if (turnsBySlug.TryGetValue(item.Slug, out Turn value) && !value.InterruptedAt.HasValue && value.ThreadId == item.ThreadId)

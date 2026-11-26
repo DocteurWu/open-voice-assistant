@@ -64,18 +64,18 @@ public static class Attachments
 		{
 			return true;
 		}
-		bool flag = readOnlyList.All(IsImage);
-		long num = ((IEnumerable<string>)readOnlyList).Sum((Func<string, long>)FileSize);
-		if (flag && readOnlyList.Count <= 2)
+		bool num = readOnlyList.All(IsImage);
+		long num2 = ((IEnumerable<string>)readOnlyList).Sum((Func<string, long>)FileSize);
+		if (num && readOnlyList.Count <= 2)
 		{
-			return num > 5000000;
+			return num2 > 5000000;
 		}
 		return true;
 	}
 
 	public static string SummaryLine(IReadOnlyList<string> paths)
 	{
-		return string.Join(", ", NormalizedPaths(paths).Select((string path) =>
+		return string.Join(", ", NormalizedPaths(paths).Select(delegate(string path)
 		{
 			string text = Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
 			string value = (IsImage(path) ? "image" : ((text.Length == 0) ? "file" : text));
@@ -123,9 +123,9 @@ public static class Attachments
 			using InMemoryRandomAccessStream input = new InMemoryRandomAccessStream();
 			await input.WriteAsync(source.AsBuffer());
 			input.Seek(0uL);
-			BitmapDecoder bitmapDecoder = await BitmapDecoder.CreateAsync(input);
-			uint pixelWidth = bitmapDecoder.PixelWidth;
-			uint pixelHeight = bitmapDecoder.PixelHeight;
+			BitmapDecoder obj = await BitmapDecoder.CreateAsync(input);
+			uint pixelWidth = obj.PixelWidth;
+			uint pixelHeight = obj.PixelHeight;
 			double num = Math.Min(1.0, (double)maxDimension / (double)Math.Max(pixelWidth, pixelHeight));
 			BitmapTransform transform = new BitmapTransform
 			{
@@ -133,7 +133,7 @@ public static class Attachments
 				ScaledHeight = Math.Max(1u, (uint)Math.Round((double)pixelHeight * num)),
 				InterpolationMode = BitmapInterpolationMode.Fant
 			};
-			byte[] data = (await bitmapDecoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, transform, ExifOrientationMode.RespectExifOrientation, ColorManagementMode.ColorManageToSRgb)).DetachPixelData();
+			byte[] data = (await obj.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, transform, ExifOrientationMode.RespectExifOrientation, ColorManagementMode.ColorManageToSRgb)).DetachPixelData();
 			using InMemoryRandomAccessStream output = new InMemoryRandomAccessStream();
 			BitmapPropertySet encodingOptions = new BitmapPropertySet { ["ImageQuality"] = new BitmapTypedValue(quality, PropertyType.Single) };
 			BitmapEncoder bitmapEncoder = await BitmapEncoder.CreateAsync(BitmapEncoder.JpegEncoderId, output, encodingOptions);
@@ -194,15 +194,7 @@ public static class Attachments
 			num2++;
 		}
 		while (num >= 1000.0 && num2 < array.Length - 1);
-		string text;
-		if (num2 == 0 || num >= 100.0)
-		{
-			text = "0";
-		}
-		else
-		{
-			text = ((num >= 10.0) ? "0.#" : "0.#");
-		}
+		string text = ((num2 == 0 || num >= 100.0) ? "0" : ((num >= 10.0) ? "0.#" : "0.#"));
 		return num.ToString(text, CultureInfo.InvariantCulture) + " " + array[num2];
 	}
 }

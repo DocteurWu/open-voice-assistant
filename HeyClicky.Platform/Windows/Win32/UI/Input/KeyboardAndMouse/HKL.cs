@@ -10,7 +10,7 @@ internal readonly struct HKL : IEquatable<HKL>
 {
 	internal unsafe readonly void* Value;
 
-	internal static HKL Null => default;
+	internal static HKL Null => default(HKL);
 
 	internal unsafe bool IsNull => Value == null;
 
@@ -65,7 +65,7 @@ internal readonly struct HKL : IEquatable<HKL>
 
 	public unsafe override string ToString()
 	{
-		return $"0x{(nuint)Value:x}";
+		return $"0x{Value:x}";
 	}
 
 	public unsafe static implicit operator nint(HKL value)

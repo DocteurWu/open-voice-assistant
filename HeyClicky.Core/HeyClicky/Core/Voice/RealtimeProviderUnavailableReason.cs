@@ -1,10 +1,12 @@
+using HeyClicky.Contracts;
+
 namespace HeyClicky.Core.Voice;
 
 public abstract record RealtimeProviderUnavailableReason
 {
-	public sealed record RegionUnsupported(string ProviderName, string? LocationName) : RealtimeProviderUnavailableReason;
+	public sealed record RegionUnsupported(string ProviderName, string? LocationName) : RealtimeProviderUnavailableReason();
 
-	public sealed record NetworkBlocksProvider(string ProviderName) : RealtimeProviderUnavailableReason;
+	public sealed record NetworkBlocksProvider(string ProviderName) : RealtimeProviderUnavailableReason();
 
 	public string UserFacingMessage
 	{
@@ -14,11 +16,11 @@ public abstract record RealtimeProviderUnavailableReason
 			{
 				if (this is NetworkBlocksProvider networkBlocksProvider)
 				{
-					return "I can't reach " + networkBlocksProvider.ProviderName + " from this network. A firewall, proxy or DNS filter seems to be blocking it, so I can't answer until that changes.";
+					return Strings.Voice.ICantReachFrom(networkBlocksProvider.ProviderName);
 				}
 				return "";
 			}
-			return $"HeyClicky's voice runs on {regionUnsupported.ProviderName}, and {regionUnsupported.ProviderName} isn't available in {regionUnsupported.LocationName ?? "your region"}. That's why I can't answer here.";
+			return Strings.Voice.HeyclickysVoiceRunsOn(regionUnsupported.ProviderName, regionUnsupported.ProviderName, regionUnsupported.LocationName ?? Strings.Voice.YourRegion);
 		}
 	}
 

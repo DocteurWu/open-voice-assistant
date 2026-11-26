@@ -76,8 +76,8 @@ public static class LessonNarration
 		}
 		int num = 0;
 		bool flag = false;
-		int num5;
 		int num4;
+		int num5;
 		for (int num2 = 12; num2 + 8 <= wav.Length; num2 = num5 + num4 + (num4 & 1))
 		{
 			ReadOnlySpan<byte> span = wav.Slice(num2, 4);

@@ -11,7 +11,7 @@ public static class ClickyInkProgressBar
 	public static FrameworkElement Create(double fraction, double? previous = null, double progress = 1.0, double appear = 1.0, double height = 14.0, ClickyInkStyle? style = null, int seed = 1, double? width = null)
 	{
 		ClickyInkStyle inkStyle = style ?? new ClickyInkStyle(ClickyInkDashboardPalette.Pencil, ClickyInkDashboardPalette.Pencil.Opacity(0.58));
-		return new ClickyInkDashboardCanvas((PaperDrawing drawing, Size size) =>
+		return new ClickyInkDashboardCanvas(delegate(PaperDrawing drawing, Size size)
 		{
 			Draw(drawing, size.Width, height, fraction, previous, progress, appear, inkStyle, seed);
 		}, width, height, clips: false);

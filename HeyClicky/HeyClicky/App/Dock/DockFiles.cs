@@ -1,6 +1,8 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
+using HeyClicky.Contracts;
 
 namespace HeyClicky.App.Dock;
 
@@ -100,9 +102,9 @@ internal static class DockFiles
 		{
 			if (b < 1000)
 			{
-				return $"{b} bytes";
+				return Strings.Agents.Bytes(b);
 			}
-			return $"{(double)b / 1000.0:0} KB";
+			return Strings.Agents.Kb(((double)b / 1000.0).ToString("0", CultureInfo.CurrentCulture));
 		}
 		if (b < 1000000000)
 		{

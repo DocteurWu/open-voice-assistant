@@ -86,7 +86,7 @@ public sealed class DevShortcutMonitor : IShortcutMonitor, IDisposable
 	{
 		if (hook == 0)
 		{
-			if (OverlayWindow.Offscreen)
+			if (OverlayWindow.Offscreen || OverlayWindow.OnscreenBesideReal)
 			{
 				Log.Info("hotkeys", "offscreen run: dev keyboard hook skipped");
 				return;
@@ -212,7 +212,7 @@ public sealed class DevShortcutMonitor : IShortcutMonitor, IDisposable
 	{
 		try
 		{
-			ShortcutTriggered?.Invoke(this, a);
+			this.ShortcutTriggered?.Invoke(this, a);
 		}
 		catch (Exception ex)
 		{

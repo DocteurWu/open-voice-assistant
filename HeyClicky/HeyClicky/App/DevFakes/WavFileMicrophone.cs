@@ -63,7 +63,7 @@ public sealed class WavFileMicrophone : IMicrophoneCapture, IDisposable
 			Log.Warn("Mic", "test WAV reload: " + ex.Message);
 		}
 		CancellationTokenSource cts = (run = new CancellationTokenSource());
-		Thread thread = new Thread(() =>
+		Thread thread = new Thread((ThreadStart)delegate
 		{
 			Pump(cts.Token);
 		});
@@ -97,11 +97,11 @@ public sealed class WavFileMicrophone : IMicrophoneCapture, IDisposable
 				num3 += (double)num4 * (double)num4;
 			}
 			Volatile.Write(ref level, (float)Math.Min(1.0, Math.Sqrt(num3 / 480.0) / 6000.0));
-			Frame?.Invoke(array.ToArray());
+			this.Frame?.Invoke(array.ToArray());
 			if (!flag && num >= samples.Length)
 			{
 				flag = true;
-				Finished?.Invoke();
+				this.Finished?.Invoke();
 			}
 			num2++;
 			long num5 = num2 * 20 - stopwatch.ElapsedMilliseconds;

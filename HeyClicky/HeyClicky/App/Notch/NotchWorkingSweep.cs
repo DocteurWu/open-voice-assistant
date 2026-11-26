@@ -67,14 +67,14 @@ public sealed class NotchWorkingSweep
 		hairline.StrokeThickness = shape.Hairline;
 		shapeVisual.Shapes.Add(hairline);
 		containerVisual.Children.InsertAtTop(shapeVisual);
-		shape.HairlineChanged += (float px) =>
+		shape.HairlineChanged += delegate(float px)
 		{
 			hairline.StrokeThickness = px;
 		};
 		CompositionLinearGradientBrush compositionLinearGradientBrush = c.CreateLinearGradientBrush();
 		compositionLinearGradientBrush.StartPoint = new Vector2(0f, 0.5f);
 		compositionLinearGradientBrush.EndPoint = new Vector2(1f, 0.5f);
-		(float, Color)[] array = new (float, Color)[5]
+		(float, Color)[] array = new(float, Color)[5]
 		{
 			(0f, Green.WithAlpha(0.0)),
 			(0.28f, Green.WithAlpha(0.5)),
@@ -157,7 +157,7 @@ public sealed class NotchWorkingSweep
 		{
 			return;
 		}
-		compositionScopedBatch.Completed += (object _, CompositionBatchCompletedEventArgs _) =>
+		compositionScopedBatch.Completed += delegate
 		{
 			if (!showing)
 			{

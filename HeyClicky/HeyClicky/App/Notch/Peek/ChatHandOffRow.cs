@@ -3,17 +3,19 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using System.Text.Json.Nodes;
 using HeyClicky.App.Design;
+using HeyClicky.App.Dock;
 using HeyClicky.App.Home;
 using HeyClicky.App.Services;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Notch;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
-using Microsoft.UI.Xaml.Media;
 using Windows.UI;
 
 namespace HeyClicky.App.Notch.Peek;
@@ -38,9 +40,9 @@ public sealed class ChatHandOffRow : StackPanel
 			this.entry = entry;
 			this.live = live;
 			this.seed = seed;
-			VerticalAlignment = VerticalAlignment.Center;
+			base.VerticalAlignment = VerticalAlignment.Center;
 			Update();
-			Loaded += (object _, RoutedEventArgs _) =>
+			base.Loaded += delegate
 			{
 				if (!startMark.listening)
 				{
@@ -49,7 +51,7 @@ public sealed class ChatHandOffRow : StackPanel
 				}
 				startMark.Update();
 			};
-			Unloaded += (object _, RoutedEventArgs _) =>
+			base.Unloaded += delegate
 			{
 				if (startMark.listening && !startMark.IsLoaded)
 				{
@@ -61,13 +63,13 @@ public sealed class ChatHandOffRow : StackPanel
 
 		private void OnWorkChanged()
 		{
-			if (DispatcherQueue.HasThreadAccess)
+			if (base.DispatcherQueue.HasThreadAccess)
 			{
 				Update();
 			}
 			else
 			{
-				DispatcherQueue.TryEnqueue(Update);
+				base.DispatcherQueue.TryEnqueue(Update);
 			}
 		}
 
@@ -77,16 +79,12 @@ public sealed class ChatHandOffRow : StackPanel
 			if (showsPencil != flag)
 			{
 				showsPencil = flag;
-				Children.Clear();
+				base.Children.Clear();
 				if (flag)
 				{
-					Children.Add(BusyPencil());
+					base.Children.Add(BusyPencil());
 				}
-				else if (entry.IsFollowUp)
-				{
-					Children.Add(ChatStamp.Create(ChatStamp.Status.Working, "sent", seed));
-				}
-				Visibility = ((Children.Count <= 0) ? Visibility.Collapsed : Visibility.Visible);
+				base.Visibility = ((base.Children.Count <= 0) ? Visibility.Collapsed : Visibility.Visible);
 			}
 		}
 	}
@@ -95,31 +93,55 @@ public sealed class ChatHandOffRow : StackPanel
 
 	public ChatHandOffRow(INotchHost host, ChatHandOff entry, IReadOnlyList<ChatHandOff> allEntries)
 	{
-		Spacing = 6.0;
+		base.Spacing = 6.0;
 		IChatLiveWork liveWork = NotchExtensions.LiveWork;
 		bool flag = allEntries.LastOrDefault((ChatHandOff e) => e.TargetKey == entry.TargetKey)?.Id == entry.Id;
-		bool flag2 = (entry.Kind == ChatHandOffKind.Started) & flag;
+		bool flag2 = entry.Kind == ChatHandOffKind.Started && flag;
 		string displayName = liveWork?.DisplayName(entry) ?? entry.Title;
-		Children.Add(Header(entry, displayName, flag2, liveWork));
+		FrameworkElement item = Header(entry, displayName, flag2, liveWork);
+		IHeyClickyWindowHost window = host as IHeyClickyWindowHost;
+		bool flag3 = window != null;
+		if (flag3)
+		{
+			ChatHandOffKind kind = entry.Kind;
+			flag3 = (uint)kind <= 1u;
+		}
+		if (flag3)
+		{
+			Pressable obj = new Pressable
+			{
+				Background = Ui.Transparent,
+				Children = { (UIElement)item }
+			};
+			obj.Tip(Strings.Notch.OpenSChat(displayName));
+			obj.Click += delegate
+			{
+				NotchPeekSurface.PeekAction("window_chat_event_opened");
+				window.OpenAgentForEntry(entry.Id);
+			};
+			item = obj;
+		}
+		base.Children.Add(item);
 		if (flag2)
 		{
 			FrameworkElement frameworkElement = liveWork?.WorkCard(entry);
 			if ((object)frameworkElement != null)
 			{
 				frameworkElement.Margin = new Thickness(30.0, 0.0, 0.0, 0.0);
-				Children.Add(frameworkElement);
+				base.Children.Add(frameworkElement);
 			}
 		}
 		if (entry.Kind != ChatHandOffKind.CameBack)
 		{
 			return;
 		}
-		int count = Children.Count;
+		int count = base.Children.Count;
 		FrameworkElement reply = null;
+		FrameworkElement nextStep = ((!flag || entry.Outcome != ChatHandOffOutcome.Finished) ? null : liveWork?.NextStepButton(entry));
 		string fullReply = entry.FullReply;
 		if (fullReply != null && fullReply.Length > 0)
 		{
-			Children.Add(reply = ReplyBlock(host, entry.Id, fullReply));
+			base.Children.Add(reply = ReplyBlock(host, entry.Id, fullReply, nextStep));
 		}
 		else
 		{
@@ -129,23 +151,42 @@ public sealed class ChatHandOffRow : StackPanel
 				FrameworkElement frameworkElement2 = ChatBubbles.Bubble(replyText, outgoing: false, tail: true);
 				frameworkElement2.MaxWidth = 420.0;
 				frameworkElement2.Margin = new Thickness(30.0, 0.0, 0.0, 0.0);
-				Children.Add(reply = frameworkElement2);
+				base.Children.Add(reply = frameworkElement2);
 			}
+		}
+		IReadOnlyList<string> sitesRead = entry.SitesRead;
+		if (sitesRead != null && sitesRead.Count > 0)
+		{
+			base.Children.Add(new ChatSitesReadChip(sitesRead)
+			{
+				Margin = new Thickness(30.0, 0.0, 0.0, 0.0)
+			});
 		}
 		IReadOnlyList<string> artifactEntries = entry.ArtifactEntries;
 		if (artifactEntries != null && artifactEntries.Count > 0)
 		{
 			FrameworkElement frameworkElement3 = liveWork?.FileCards(artifactEntries, Open) ?? FilePills(artifactEntries, Open);
 			frameworkElement3.Margin = new Thickness(30.0, 4.0, 0.0, 0.0);
-			Children.Add(frameworkElement3);
+			base.Children.Add(frameworkElement3);
 		}
-		if ((entry.Outcome == ChatHandOffOutcome.NeedsYou) & flag)
+		ChatHandOffOutcome? outcome = entry.Outcome;
+		int num;
+		if (outcome.HasValue)
+		{
+			ChatHandOffOutcome valueOrDefault = outcome.GetValueOrDefault();
+			num = ((valueOrDefault != ChatHandOffOutcome.Finished) ? 1 : 0);
+		}
+		else
+		{
+			num = 0;
+		}
+		if (((uint)num & (flag ? 1u : 0u)) != 0)
 		{
 			FrameworkElement frameworkElement4 = liveWork?.WorkCard(entry);
 			if ((object)frameworkElement4 != null)
 			{
 				frameworkElement4.Margin = new Thickness(30.0, 0.0, 0.0, 0.0);
-				Children.Add(frameworkElement4);
+				base.Children.Add(frameworkElement4);
 			}
 		}
 		StartFoldIfFresh(entry, liveWork, count, reply);
@@ -164,11 +205,11 @@ public sealed class ChatHandOffRow : StackPanel
 		{
 			return;
 		}
-		List<UIElement> replyPart = Children.Skip(replyStart).ToList();
+		List<UIElement> replyPart = base.Children.Skip(replyStart).ToList();
 		FrameworkElement fold = null;
-		fold = live.PlanFold(entry, () =>
+		fold = live.PlanFold(entry, delegate
 		{
-			Children.Remove(fold);
+			base.Children.Remove(fold);
 			foreach (UIElement item in replyPart)
 			{
 				item.Visibility = Visibility.Visible;
@@ -192,11 +233,12 @@ public sealed class ChatHandOffRow : StackPanel
 		{
 			item2.Visibility = Visibility.Collapsed;
 		}
-		Children.Insert(replyStart, fold);
+		base.Children.Insert(replyStart, fold);
 	}
 
 	private static FrameworkElement Header(ChatHandOff entry, string displayName, bool isNewestStart, IChatLiveWork? live)
 	{
+		MessagesPalette current = MessagesPalette.Current;
 		Grid grid = new Grid
 		{
 			ColumnSpacing = 8.0
@@ -227,182 +269,171 @@ public sealed class ChatHandOffRow : StackPanel
 			TextWrapping = TextWrapping.NoWrap,
 			VerticalAlignment = VerticalAlignment.Center
 		};
-		Color secondaryText = HomeTheme.SecondaryText;
-		Color primaryText = HomeTheme.PrimaryText;
-		string text2 = (string.IsNullOrEmpty(entry.TaskTitle) ? null : entry.TaskTitle);
-		string s = text2 ?? displayName;
-		bool flag = text2 != null && text2 != displayName;
-		switch (entry.Kind)
-		{
-		case ChatHandOffKind.Started:
-			if (entry.IsFollowUp)
-			{
-				Part("Sent to background job ", secondaryText);
-				Part(displayName, primaryText, bold: true);
-				if (text2 != null)
-				{
-					Part(": " + text2, secondaryText);
-				}
-			}
-			else
-			{
-				Part("Started background job ", secondaryText);
-				Part(s, primaryText, bold: true);
-				if (flag)
-				{
-					Part("  ·  " + displayName, secondaryText);
-				}
-			}
-			break;
-		case ChatHandOffKind.CameBack:
-			if (entry.IsRoutineRun == true)
-			{
-				Part("Routine run · ", secondaryText);
-			}
-			Part(s, primaryText, bold: true);
-			Part(entry.Outcome.GetValueOrDefault() switch
-			{
-				ChatHandOffOutcome.Finished => " is done", 
-				ChatHandOffOutcome.Failed => " couldn't finish", 
-				ChatHandOffOutcome.Stopped => " was stopped", 
-				_ => " needs a yes", 
-			}, secondaryText);
-			if (flag)
-			{
-				Part("  ·  " + displayName, secondaryText);
-			}
-			break;
-		default:
-			Part(entry.Title, primaryText);
-			break;
-		}
-		Part("  ·  " + ChatBubbles.ShortTime(entry.CreatedAt), HomeTheme.TertiaryText);
-		stackPanel.Children.Add(text);
-		int seed = ChatStamp.Seed(entry.Id);
+		Color primaryText = current.PrimaryText;
 		ChatHandOffKind kind = entry.Kind;
-		FrameworkElement frameworkElement;
-		if (kind != ChatHandOffKind.Started)
+		if ((uint)kind <= 1u)
 		{
-			if (kind != ChatHandOffKind.CameBack)
-			{
-				goto IL_0369;
-			}
-			frameworkElement = entry.Outcome.GetValueOrDefault() switch
-			{
-				ChatHandOffOutcome.Finished => ChatStamp.Create(ChatStamp.Status.Ready, "done", seed), 
-				ChatHandOffOutcome.Failed => ChatStamp.Create(ChatStamp.Status.NeedsYou, "oops", seed), 
-				ChatHandOffOutcome.Stopped => ChatStamp.Create(ChatStamp.Status.Paused, "stopped", seed), 
-				_ => ChatStamp.Create(ChatStamp.Status.NeedsYou, "you", seed), 
-			};
-		}
-		else if (isNewestStart && live != null)
-		{
-			frameworkElement = new StartMark(entry, live, seed);
+			Part(displayName, primaryText, bold: true);
 		}
 		else
 		{
-			if (!entry.IsFollowUp)
-			{
-				goto IL_0369;
-			}
-			frameworkElement = ChatStamp.Create(ChatStamp.Status.Working, "sent", seed);
+			Part(entry.Title, primaryText);
 		}
-		goto IL_036c;
-		IL_0369:
-		frameworkElement = null;
-		goto IL_036c;
-		IL_036c:
-		FrameworkElement frameworkElement2 = frameworkElement;
-		if ((object)frameworkElement2 != null)
+		stackPanel.Children.Add(text);
+		int seed = ChatStamp.Seed(entry.Id);
+		FrameworkElement frameworkElement = entry.Kind switch
 		{
-			stackPanel.Children.Add(frameworkElement2);
+			ChatHandOffKind.Started => StartStamp(entry, isNewestStart, live, seed), 
+			ChatHandOffKind.CameBack => CameBackMark(entry, seed), 
+			_ => null, 
+		};
+		if ((object)frameworkElement != null)
+		{
+			stackPanel.Children.Add(frameworkElement);
 		}
+		stackPanel.Children.Add(new TextBlock
+		{
+			Text = ChatBubbles.ShortTime(entry.CreatedAt),
+			FontSize = 11.5,
+			FontWeight = FontWeights.Medium,
+			FontFamily = DS.Fonts.Small,
+			IsTextScaleFactorEnabled = false,
+			Foreground = Ui.Brush(current.TertiaryText),
+			VerticalAlignment = VerticalAlignment.Center
+		});
 		Grid.SetColumn(stackPanel, 1);
 		grid.Children.Add(stackPanel);
 		return grid;
-		void Part(string text3, Color c, bool bold = false)
+		void Part(string s, Color c, bool bold = false)
 		{
 			text.Inlines.Add(new Run
 			{
-				Text = text3,
+				Text = s,
 				Foreground = Ui.Brush(c),
 				FontWeight = (bold ? FontWeights.Bold : FontWeights.Medium)
 			});
 		}
 	}
 
+	private static FrameworkElement StartStamp(ChatHandOff entry, bool isNewestStart, IChatLiveWork? live, int seed)
+	{
+		FrameworkElement frameworkElement = ChatStamp.Create(ChatStamp.Status.Working, entry.IsFollowUp ? "sent" : "started", seed);
+		if (!isNewestStart || live == null)
+		{
+			return frameworkElement;
+		}
+		return new StackPanel
+		{
+			Orientation = Orientation.Horizontal,
+			Spacing = 6.0,
+			VerticalAlignment = VerticalAlignment.Center,
+			Children = 
+			{
+				(UIElement)frameworkElement,
+				(UIElement)new StartMark(entry, live, seed)
+			}
+		};
+	}
+
+	private static FrameworkElement CameBackMark(ChatHandOff entry, int seed)
+	{
+		MessagesPalette current = MessagesPalette.Current;
+		FrameworkElement frameworkElement = entry.Outcome.GetValueOrDefault() switch
+		{
+			ChatHandOffOutcome.Finished => ChatStamp.Create(ChatStamp.Status.Ready, "done", seed), 
+			ChatHandOffOutcome.Failed => ChatStamp.Create(ChatStamp.Status.NeedsYou, "oops", seed), 
+			ChatHandOffOutcome.Stopped => ChatStamp.Create(ChatStamp.Status.Paused, "stopped", seed), 
+			_ => ChatStamp.Create(ChatStamp.Status.NeedsYou, "you", seed), 
+		};
+		if (entry.IsRoutineRun != true)
+		{
+			return frameworkElement;
+		}
+		StackPanel obj = new StackPanel
+		{
+			Orientation = Orientation.Horizontal,
+			Spacing = 6.0,
+			VerticalAlignment = VerticalAlignment.Center
+		};
+		TextBlock textBlock = Icons.Glyph("\ue72c", 10.0, current.TertiaryText);
+		ToolTipService.SetToolTip(textBlock, Strings.Notch.ARoutineRun);
+		obj.Children.Add(textBlock);
+		obj.Children.Add(frameworkElement);
+		return obj;
+	}
+
 	private static FrameworkElement BusyPencil()
 	{
 		TextBlock pencil = Icons.Glyph("\ue70f", 11.0, ChatStamp.OnBlack(ChatStamp.Status.Working));
 		pencil.FontWeight = FontWeights.SemiBold;
-		pencil.Loaded += (object _, RoutedEventArgs _) =>
+		pencil.Loaded += delegate
 		{
 			if (!Anim.ReduceMotion)
 			{
 				Anim.LoopScalar(pencil, "Opacity", 1.2, (double x) => (float)(0.45 + 0.55 * Math.Abs(Math.Cos(Math.PI * x / 1.2))), 24);
 			}
 		};
-		ToolTipService.SetToolTip(pencil, "Working on it");
+		ToolTipService.SetToolTip(pencil, Strings.Notch.WorkingOnIt);
 		return pencil;
 	}
 
 	private static FrameworkElement PlainChip(ChatHandOff entry)
 	{
-		Border border = new Border
+		MessagesPalette current = MessagesPalette.Current;
+		Border obj = new Border
 		{
 			Width = 22.0,
 			Height = 22.0,
 			CornerRadius = new CornerRadius(6.6),
-			Background = Ui.Brush(HomeTheme.AvatarPlate),
+			Background = Ui.Brush(current.AvatarPlate),
 			VerticalAlignment = VerticalAlignment.Center
 		};
-		TextBlock textBlock = Icons.Glyph((entry.JobId != null) ? "\ue821" : "\ue77b", 10.0, HomeTheme.SecondaryText);
+		TextBlock textBlock = Icons.Glyph((entry.JobId != null) ? "\ue821" : "\ue77b", 10.0, current.SecondaryText);
 		textBlock.FontWeight = FontWeights.SemiBold;
-		border.Child = textBlock;
-		return border;
+		obj.Child = textBlock;
+		return obj;
 	}
 
-	private static FrameworkElement ReplyBlock(INotchHost host, string entryId, string markdown)
+	private static FrameworkElement ReplyBlock(INotchHost host, string entryId, string markdown, FrameworkElement? nextStep = null)
 	{
 		(string, bool) tuple = ChatReplyPreview.Parts(markdown);
 		(string, bool) tuple2 = ChatReplyPreview.Preview(ChatReplyPreview.BubbleText(ChatReplyPreview.WithoutCitations(tuple.Item1 ?? markdown)));
-		StackPanel stackPanel = new StackPanel
+		StackPanel obj = new StackPanel
 		{
 			Spacing = 4.0,
 			MaxWidth = 420.0,
 			HorizontalAlignment = HorizontalAlignment.Left,
-			Margin = new Thickness(30.0, 0.0, 0.0, 0.0)
+			Margin = new Thickness(30.0, 0.0, 0.0, 0.0),
+			Children = { (UIElement)ChatBubbles.Bubble(tuple2.Item1, outgoing: false, tail: true) }
 		};
-		stackPanel.Children.Add(ChatBubbles.Bubble(tuple2.Item1, outgoing: false, tail: true));
-		if (tuple2.Item2 || (tuple.Item1 != null && tuple.Item2))
+		bool hadMore = tuple2.Item2 || (tuple.Item1 != null && tuple.Item2);
+		GelButton item = ArcButtons.Gel(Strings.Common.FullReport, "doc.text", GelAppearance.SecondaryWhite, 30.0, 13.0, GelButton.Sizing.Normal, delegate
 		{
-			Pressable pressable = new Pressable
+			NotchPeekSurface.PeekAction("chat_reply_show_more", new JsonObject { ["had_more"] = hadMore });
+			if (host is IHeyClickyWindowHost heyClickyWindowHost)
 			{
-				HorizontalAlignment = HorizontalAlignment.Left,
-				Padding = new Thickness(6.0, 0.0, 6.0, 0.0)
-			};
-			TextBlock label = Ui.Text("Show more", 11.5, FontWeights.SemiBold, HomeTheme.SecondaryText.WithAlpha(0.75));
-			TextBlock glyph = Icons.Glyph("\ue740", 8.5, HomeTheme.SecondaryText.WithAlpha(0.75));
-			glyph.FontWeight = FontWeights.Bold;
-			pressable.Children.Add(Ui.H(4.0, label, glyph));
-			pressable.HoverChanged += (bool h) =>
+				heyClickyWindowHost.OpenAgentForEntry(entryId);
+			}
+			else if (host.Services.Presenter is NotchPresenter notchPresenter)
 			{
-				SolidColorBrush foreground = Ui.Brush(HomeTheme.SecondaryText.WithAlpha(h ? 1.0 : 0.75));
-				label.Foreground = foreground;
-				glyph.Foreground = foreground;
-			};
-			pressable.Click += () =>
-			{
-				NotchPeekSurface.PeekAction("chat_reply_show_more");
-				if (host.Services.Presenter is NotchPresenter notchPresenter)
-				{
-					notchPresenter.Tabs.TrackFullReplyOpened(entryId, NotchChatFullReplyOpenSource.ShowMore);
-					notchPresenter.Tabs.ExpandedReplyEntryId = entryId;
-				}
-			};
-			stackPanel.Children.Add(pressable);
+				notchPresenter.Tabs.TrackFullReplyOpened(entryId, NotchChatFullReplyOpenSource.ShowMore);
+				notchPresenter.Tabs.ExpandedReplyEntryId = entryId;
+			}
+		});
+		StackPanel stackPanel = new StackPanel
+		{
+			Orientation = Orientation.Horizontal,
+			Spacing = 8.0,
+			Margin = new Thickness(0.0, 4.0, 0.0, 0.0),
+			HorizontalAlignment = HorizontalAlignment.Left
+		};
+		if ((object)nextStep != null)
+		{
+			stackPanel.Children.Add(nextStep);
 		}
-		return stackPanel;
+		stackPanel.Children.Add(item);
+		obj.Children.Add(stackPanel);
+		return obj;
 	}
 
 	public static FrameworkElement FilePills(IReadOnlyList<string> entries, Action<string> open)
@@ -414,15 +445,8 @@ public sealed class ChatHandOffRow : StackPanel
 		};
 		foreach (string entry in entries.Take(8))
 		{
-			object text;
-			if (ArtifactPaths.IsWebLink(entry))
-			{
-				text = (Uri.TryCreate(entry, UriKind.Absolute, out Uri result) ? result.Host : entry);
-			}
-			else
-			{
-				text = Path.GetFileName(entry.TrimEnd(new char[2] { '/', '\\' }));
-			}
+			Uri result;
+			string text = (ArtifactPaths.IsWebLink(entry) ? (Uri.TryCreate(entry, UriKind.Absolute, out result) ? result.Host : entry) : Path.GetFileName(entry.TrimEnd('/', '\\')));
 			Pressable pressable = new Pressable
 			{
 				CornerRadius = new CornerRadius(9.0),
@@ -430,12 +454,12 @@ public sealed class ChatHandOffRow : StackPanel
 				Padding = new Thickness(8.0, 5.0, 10.0, 5.0)
 			};
 			TextBlock textBlock = Icons.Glyph(ArtifactPaths.IsWebLink(entry) ? "\ue774" : "\ue8a5", 11.0, DS.Black(0.7));
-			TextBlock textBlock2 = Ui.Text((string)text, 11.5, FontWeights.SemiBold, DS.Black(0.85), TextAlignment.Left, 1);
+			TextBlock textBlock2 = Ui.Text(text, 11.5, FontWeights.SemiBold, DS.Black(0.85), TextAlignment.Left, 1);
 			textBlock2.MaxWidth = 220.0;
 			textBlock2.TextTrimming = TextTrimming.CharacterEllipsis;
 			pressable.Children.Add(Ui.H(6.0, textBlock, textBlock2));
 			pressable.WithHoverScale(1.03f);
-			pressable.Click += () =>
+			pressable.Click += delegate
 			{
 				open(entry);
 			};

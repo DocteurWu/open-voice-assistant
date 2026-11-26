@@ -12,6 +12,8 @@ internal sealed class AgentSessionTokenProvider(AgentWorkerApi api, Func<Cancell
 
 	private DateTimeOffset expiresAt;
 
+	private int generation;
+
 	public DateTimeOffset? ExpiresAt
 	{
 		get
@@ -40,8 +42,9 @@ internal sealed class AgentSessionTokenProvider(AgentWorkerApi api, Func<Cancell
 
 	public void Invalidate()
 	{
+		Interlocked.Increment(ref generation);
 		token = null;
-		expiresAt = default;
+		expiresAt = default(DateTimeOffset);
 	}
 
 	public async Task<string> GetAsync(CancellationToken ct, bool forceRefresh = false)
@@ -57,6 +60,7 @@ internal sealed class AgentSessionTokenProvider(AgentWorkerApi api, Func<Cancell
 			{
 				return token;
 			}
+			int mintGeneration = Volatile.Read(in generation);
 			string supabase = (await supabaseAccessToken(ct).ConfigureAwait(continueOnCapturedContext: false)) ?? throw new InvalidOperationException("Sign in to HeyClicky to use agents (no Supabase access token).");
 			(string Token, DateTimeOffset ExpiresAt, bool Dev) minted;
 			try
@@ -71,6 +75,10 @@ internal sealed class AgentSessionTokenProvider(AgentWorkerApi api, Func<Cancell
 					throw;
 				}
 				minted = await api.MintSessionTokenAsync(text, ct).ConfigureAwait(continueOnCapturedContext: false);
+			}
+			if (mintGeneration != Volatile.Read(in generation))
+			{
+				throw new InvalidOperationException("Signed out while the agent session was being made.");
 			}
 			(token, expiresAt, AllowsDeveloperModelSelection) = minted;
 			Log.Info("Agents", $"agent session token minted, expires {expiresAt:u}");

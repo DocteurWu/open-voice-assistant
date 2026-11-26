@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -8,15 +9,15 @@ namespace HeyClicky.Core.Voice;
 
 public sealed record BrainUserContext
 {
-	public string RosterNote { get; set; } = "";
+	public string RosterNote { get; init; } = "";
 
-	public IReadOnlyList<string> ConnectedApps { get; set; } = Array.Empty<string>();
+	public IReadOnlyList<string> ConnectedApps { get; init; } = Array.Empty<string>();
 
-	public IReadOnlyList<string> NeedsReconnect { get; set; } = Array.Empty<string>();
+	public IReadOnlyList<string> NeedsReconnect { get; init; } = Array.Empty<string>();
 
-	public IReadOnlyList<CustomConnectorDescription> CustomConnectors { get; set; } = Array.Empty<CustomConnectorDescription>();
+	public IReadOnlyList<CustomConnectorDescription> CustomConnectors { get; init; } = Array.Empty<CustomConnectorDescription>();
 
-	public IReadOnlyList<IntegrationAccounts> ConnectedAccounts { get; set; } = Array.Empty<IntegrationAccounts>();
+	public IReadOnlyList<IntegrationAccounts> ConnectedAccounts { get; init; } = Array.Empty<IntegrationAccounts>();
 
 	public static readonly BrainUserContext Empty = new BrainUserContext();
 
@@ -40,7 +41,7 @@ public sealed record BrainUserContext
 				{
 					list2.Add(text2);
 				}
-				List<IntegrationAccount> list4 = (from a in ((item["accounts"] as JsonArray) ?? new JsonArray()).OfType<JsonObject>().Where((JsonObject a) =>
+				List<IntegrationAccount> list4 = (from a in ((item["accounts"] as JsonArray) ?? new JsonArray()).OfType<JsonObject>().Where(delegate(JsonObject a)
 					{
 						string text4 = Str(a["status"]);
 						return ((text4 == null || text4 == "connected") ? true : false) && Str(a["connected_account_id"]) != null;
@@ -55,7 +56,7 @@ public sealed record BrainUserContext
 		return new BrainUserContext
 		{
 			ConnectedApps = list,
-			NeedsReconnect = list2.Order(StringComparer.OrdinalIgnoreCase).ToList(),
+			NeedsReconnect = list2.Order<string>(StringComparer.OrdinalIgnoreCase).ToList(),
 			ConnectedAccounts = list3
 		};
 	}
@@ -128,5 +129,19 @@ public sealed record BrainUserContext
 		writer.WriteEndArray();
 		writer.WriteString("time_zone", timeZone);
 		writer.WriteEndObject();
+	}
+
+	[CompilerGenerated]
+	private BrainUserContext(BrainUserContext original)
+	{
+		RosterNote = original.RosterNote;
+		ConnectedApps = original.ConnectedApps;
+		NeedsReconnect = original.NeedsReconnect;
+		CustomConnectors = original.CustomConnectors;
+		ConnectedAccounts = original.ConnectedAccounts;
+	}
+
+	public BrainUserContext()
+	{
 	}
 }

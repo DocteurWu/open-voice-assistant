@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -25,16 +26,51 @@ namespace HeyClicky.Drawing;
 
 public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 {
-	private sealed class StandaloneButtonHandle(ScreenDrawingCanvas canvas) : IDisposable
+	public sealed class StandaloneButton : IDisposable
 	{
-		public ActionButtons.ButtonWindow? Window;
+		private readonly ScreenDrawingCanvas canvas;
 
-		public bool IsDisposed;
+		internal ActionButtons.ButtonWindow? Window;
+
+		internal volatile bool IsDisposed;
+
+		private RectInt32 rectPx;
+
+		public RectInt32 RectPx
+		{
+			get
+			{
+				lock (this)
+				{
+					return rectPx;
+				}
+			}
+		}
+
+		public nint Hwnd => Window?.Hwnd ?? 0;
+
+		internal StandaloneButton(ScreenDrawingCanvas canvas, RectInt32 rectPx)
+		{
+			this.canvas = canvas;
+			this.rectPx = rectPx;
+		}
+
+		public void SlideTo(int x, int y)
+		{
+			lock (this)
+			{
+				rectPx = new RectInt32(x, y, rectPx.Width, rectPx.Height);
+			}
+			canvas.PostToDrawingThread(delegate
+			{
+				Window?.SlideTo(x, y);
+			});
+		}
 
 		public void Dispose()
 		{
 			IsDisposed = true;
-			canvas.PostToDrawingThread(() =>
+			canvas.PostToDrawingThread(delegate
 			{
 				Window?.Retire();
 			});
@@ -99,11 +135,49 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 
 	private int staleWatchGeneration;
 
+	private IScreenScrollFollower? scrollFollower;
+
+	private int scrollFollowGeneration;
+
+	private string? scrollFollowerDeviceName;
+
+	private bool scrollFollowerAwaitsDrawing;
+
+	private int scrollFollowerAwaitGeneration;
+
+	private long scrollFollowerAwaitedCaptureTicks;
+
+	private readonly Dictionary<string, PointD> scrollEngineZero = new Dictionary<string, PointD>();
+
+	private readonly HashSet<string> forgottenPageAreas = new HashSet<string>();
+
+	private long scrollDrawingCaptureTicks;
+
+	private long scrollTurnCaptureTicks;
+
+	private bool followsScrollsUnderDrawing;
+
+	private readonly List<(ScreenScrollUpdate Update, int Generation)> pendingScrolls = new List<(ScreenScrollUpdate, int)>();
+
+	private readonly HashSet<string> loggedPageAreas = new HashSet<string>();
+
+	private readonly HashSet<string> lostPageAreas = new HashSet<string>();
+
+	private readonly Dictionary<string, (double X, double Y)> aimedAheadAreas = new Dictionary<string, (double, double)>();
+
+	private readonly Dictionary<string, ScreenScrollMotion> scrollMotionsByArea = new Dictionary<string, ScreenScrollMotion>();
+
+	private readonly Dictionary<string, ScreenScrollUpdate> latestPagePositions = new Dictionary<string, ScreenScrollUpdate>();
+
+	private bool pageWentMissingDuringAnswer;
+
 	private bool defersScreenChangesUntilFirstLine;
 
 	private volatile bool drawsPicture;
 
 	private volatile int inkedMarkCount;
+
+	private volatile bool showsNothing;
 
 	private bool isNotesOnly;
 
@@ -113,7 +187,15 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 
 	private long narrationAudioEndsTicks;
 
+	public static volatile Func<string, string, bool>? TakeAskButton;
+
 	private static readonly JsonElement EmptyRaw = JsonDocument.Parse("{}").RootElement.Clone();
+
+	private long lastPageMoveTicks;
+
+	private const double ScrollFollowAwaitsTurnSeconds = 30.0;
+
+	private const double ScrollFollowLingersSeconds = 1.5;
 
 	private static readonly Regex WebSearchCitationPattern = new Regex("\\(?\\[[^\\]\\n]{1,200}\\]\\(https?://[^\\s)]{1,2000}\\)\\)?", RegexOptions.Compiled);
 
@@ -130,6 +212,18 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 		set
 		{
 			OverlayWindow.ExcludeFromCapture = value;
+		}
+	}
+
+	public static bool ShowInScreenRecordings
+	{
+		get
+		{
+			return OverlayWindow.ShowInScreenRecordings;
+		}
+		set
+		{
+			OverlayWindow.ShowInScreenRecordings = value;
 		}
 	}
 
@@ -165,7 +259,15 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 
 	public bool ShowsSubtitles { get; set; }
 
-	public Func<DisplayInfo, Action<string>, IDisposable>? ScreenChangeWatchFactory { get; set; }
+	public Func<DisplayInfo, Action<string>, Func<long, bool>, IDisposable>? ScreenChangeWatchFactory { get; set; }
+
+	public Func<DisplayInfo, Action<ScreenScrollUpdate>, Action, IScreenScrollFollower?>? ScrollFollowFactory { get; set; }
+
+	public Action<ScreenPageMove>? PageScrolled { get; set; }
+
+	public IReadOnlyDictionary<string, PointD> PagePositionsNow => OnDrawingThread((Func<IReadOnlyDictionary<string, PointD>>)(() => latestPagePositions.ToDictionary<KeyValuePair<string, ScreenScrollUpdate>, string, PointD>((KeyValuePair<string, ScreenScrollUpdate> page) => page.Key, (KeyValuePair<string, ScreenScrollUpdate> page) => new PointD(page.Value.X, page.Value.Y))), (IReadOnlyDictionary<string, PointD>)new Dictionary<string, PointD>());
+
+	public Func<bool>? FollowsPageForPointer { get; set; }
 
 	public string? ReplayPhotosFolder { get; set; }
 
@@ -204,7 +306,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 				Interlocked.Exchange(ref latestLineReleasedTicks, 0L);
 				Interlocked.Exchange(ref narrationAudioEndsTicks, 0L);
 			}
-			PostToDrawingThread(() =>
+			PostToDrawingThread(delegate
 			{
 				if (value)
 				{
@@ -223,9 +325,9 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 	{
 		get
 		{
-			if (isShowing)
+			if (isShowing && drawnMarkCount > 0)
 			{
-				return drawnMarkCount > 0;
+				return !showsNothing;
 			}
 			return false;
 		}
@@ -334,6 +436,11 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 		Drawing3DAdapter.WarmUpForTurn();
 	}
 
+	public static Task<bool> HideFromOwnCaptureAsync(bool hidden)
+	{
+		return OverlayWindow.SetHiddenFromOwnCaptureAsync(hidden);
+	}
+
 	public IReadOnlyDictionary<string, byte[]> KnownPhotos(string program)
 	{
 		return photoLoader.KnownPhotos(program);
@@ -352,7 +459,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 		thread = new DrawingThread("Clicky drawing");
 		TaskCompletionSource ready = new TaskCompletionSource();
 		initialized = ready.Task;
-		thread.Post(() =>
+		thread.Post(delegate
 		{
 			try
 			{
@@ -388,11 +495,11 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 		};
 		drawing3DAdapter.CanvasPlacement = () => ((RectInt32 Bounds, double PixelsPerUnit))(Bounds: overlay.BoundsPx, PixelsPerUnit: (canvasSize.X > 0f) ? ((float)overlay.BoundsPx.Width / canvasSize.X) : 1f);
 		drawing3DAdapter.CanvasWindow = () => overlay?.Handle ?? IntPtr.Zero;
-		drawing3DAdapter.PartClicked += (JsonElement click) =>
+		drawing3DAdapter.PartClicked += delegate(JsonElement click)
 		{
-			Raise(() =>
+			Raise(delegate
 			{
-				ActionRequested?.Invoke(this, new DrawingAction("figurePart", click));
+				this.ActionRequested?.Invoke(this, new DrawingAction("figurePart", click));
 			});
 		};
 		painter.PhotoProvider = (string query, CancellationToken token) => photoLoader.ImageAsync(query, token, ReplayPhotosFolder);
@@ -401,18 +508,18 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 		overlay.Root.Children.InsertAtTop(painter.StageVisual);
 		engine = new NativeEngine(thread, painter, Path.Combine(assetsDirectory, "Engine"), SoundPlayer.Shared);
 		caption = new DrawingCaption(compositor, overlay);
-		engine.Caption += (string json) =>
+		engine.Caption += delegate(string json)
 		{
 			if (ShowsSubtitles || json.Length == 0)
 			{
 				caption.Show(json);
 			}
-			Raise(() =>
+			Raise(delegate
 			{
-				CaptionChanged?.Invoke(this, json);
+				this.CaptionChanged?.Invoke(this, json);
 			});
 		};
-		engine.ButtonReady += (int mark, double seconds) =>
+		engine.ButtonReady += delegate(int mark, double seconds)
 		{
 			buttons?.BeatDrawn(mark, seconds);
 		};
@@ -427,18 +534,18 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 		}
 		buttons = new ActionButtons(thread, compositor, painter, engine, overlay);
 		buttons.Pressed += OnButtonPressed;
-		NotchVisibleSurfaces.Changed += () =>
+		NotchVisibleSurfaces.Changed += delegate
 		{
-			PostToDrawingThread(() =>
+			PostToDrawingThread(delegate
 			{
 				buttons?.StepAroundNotch(NotchVisibleSurfaces.OpenFrame);
 			});
 		};
 		cardHandles = new CardHandles(compositor, painter, engine, overlay, buttons)
 		{
-			NothingLeft = () =>
+			NothingLeft = delegate
 			{
-				thread.ScheduleTimer(DrawingThread.Now + 0.55, () =>
+				thread.ScheduleTimer(DrawingThread.Now + 0.55, delegate
 				{
 					if (!isStreamingNarration)
 					{
@@ -446,7 +553,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 					}
 				});
 			},
-			PlaySound = (string id, float gain) =>
+			PlaySound = delegate(string id, float gain)
 			{
 				if (PlaysSounds)
 				{
@@ -454,7 +561,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 				}
 			},
 			CurrentDisplay = () => display,
-			After = (double seconds, Action action) =>
+			After = delegate(double seconds, Action action)
 			{
 				thread.ScheduleTimer(DrawingThread.Now + seconds, action);
 			},
@@ -481,7 +588,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 				return;
 			}
 		}
-		eventQueue.TryEnqueue(() =>
+		eventQueue.TryEnqueue(delegate
 		{
 			try
 			{
@@ -502,7 +609,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 			{
 				initialized.Wait(TimeSpan.FromSeconds(10L));
 			}
-			return thread.Invoke(() => (engine != null && painter != null) ? function() : fallback);
+			return thread.Invoke(() => (T)((engine != null && painter != null) ? ((object)function()) : ((object)fallback)));
 		}
 		catch (Exception ex)
 		{
@@ -513,7 +620,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 
 	private void PostToDrawingThread(Action action)
 	{
-		thread.Post(() =>
+		thread.Post(delegate
 		{
 			if (initialized.IsCompleted && engine != null && painter != null)
 			{
@@ -524,8 +631,13 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 
 	public void BeginProgram(ScreenCaptureFrame screenshot, string cursorColorHex)
 	{
+		BeginProgram(screenshot, cursorColorHex, followsScrolls: true);
+	}
+
+	public void BeginProgram(ScreenCaptureFrame screenshot, string cursorColorHex, bool followsScrolls)
+	{
 		Task<(byte[] Pixels, int Width, int Height)?> decode = Task.Run(() => ScreenshotSampler.DecodeAsync(screenshot.Jpeg, screenshot.PixelWidth, screenshot.PixelHeight));
-		OnDrawingThread(() =>
+		OnDrawingThread(delegate
 		{
 			clearGeneration++;
 			caption?.Hide();
@@ -535,6 +647,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 			isNotesOnly = false;
 			drawsPicture = false;
 			inkedMarkCount = 0;
+			showsNothing = false;
 			cardHandles.Hide();
 			painter.EndIsolation(animated: false);
 			NativeEngine.ClickyInkHex = (string.IsNullOrWhiteSpace(cursorColorHex) ? "#3380FF" : cursorColorHex.ToUpperInvariant());
@@ -563,6 +676,15 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 			isShowing = flag;
 			defersScreenChangesUntilFirstLine = true;
 			StartStaleWatch(screenshot.Display);
+			followsScrollsUnderDrawing = flag && followsScrolls;
+			if (followsScrollsUnderDrawing)
+			{
+				FollowScrollsForNewDrawing(screenshot);
+			}
+			else
+			{
+				StopScrollFollow();
+			}
 			Log.Info("Drawing", $"beginStream opened={flag} canvas={screenshot.PixelWidth}x{screenshot.PixelHeight} display={boundsPx} scale={num}");
 			return flag;
 		}, fallback: false);
@@ -575,7 +697,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 		{
 			return;
 		}
-		if (!task.IsCompleted & wait)
+		if (!task.IsCompleted && wait)
 		{
 			task.Wait(TimeSpan.FromMilliseconds(300L, 0L));
 		}
@@ -597,7 +719,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 	public DrawingFeedResult Feed(string codeSoFar, bool done)
 	{
 		string code = WithoutLeadingProse(WithoutWebSearchCitations(codeSoFar ?? ""));
-		return OnDrawingThread(() =>
+		return OnDrawingThread(delegate
 		{
 			ApplyScreenshotIfReady(wait: true);
 			engine.SetGlobalFlag("__hideLoneSources", HidesLoneSources);
@@ -630,10 +752,13 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 		{
 			foreach (JsonElement item4 in value2.EnumerateArray())
 			{
-				string text = (item4.TryGetProperty("role", out var value3) ? (value3.GetString() ?? "") : "");
+				JsonElement value3;
+				string text = (item4.TryGetProperty("role", out value3) ? (value3.GetString() ?? "") : "");
 				list2.Add(new DrawingAction(text, item4));
-				int item = ((item4.TryGetProperty("line", out var value4) && value4.ValueKind == JsonValueKind.Number) ? value4.GetInt32() : 0);
-				int item2 = ((item4.TryGetProperty("i", out var value5) && value5.ValueKind == JsonValueKind.Number) ? value5.GetInt32() : (-1));
+				JsonElement value4;
+				int item = ((item4.TryGetProperty("line", out value4) && value4.ValueKind == JsonValueKind.Number) ? value4.GetInt32() : 0);
+				JsonElement value5;
+				int item2 = ((item4.TryGetProperty("i", out value5) && value5.ValueKind == JsonValueKind.Number) ? value5.GetInt32() : (-1));
 				list3.Add((text, item, item2, item4));
 				if (text == "photo" && item4.TryGetProperty("text", out var value6))
 				{
@@ -646,7 +771,8 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 			}
 		}
 		knownActions = list3;
-		int num = ((raw.TryGetProperty("marks", out var value7) && value7.ValueKind == JsonValueKind.Number) ? value7.GetInt32() : 0);
+		JsonElement value7;
+		int num = ((raw.TryGetProperty("marks", out value7) && value7.ValueKind == JsonValueKind.Number) ? value7.GetInt32() : 0);
 		drawnMarkCount = Math.Max(drawnMarkCount, num);
 		inkedMarkCount = ((raw.TryGetProperty("inked", out var value8) && value8.ValueKind == JsonValueKind.Number) ? value8.GetInt32() : num);
 		drawsPicture = raw.TryGetProperty("picture", out var value9) && value9.ValueKind == JsonValueKind.True;
@@ -685,35 +811,32 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 			case "copy":
 			case "handoff":
 			case "tourjob":
+			case "asknext":
 			case "tourtuck":
 			case "tourasks":
 			case "tourfade":
+			case "pillsetting":
 			case "tournotch":
 				continue;
 			}
 			JsonElement copy = action.Clone();
-			Raise(() =>
+			Raise(delegate
 			{
-				ActionRequested?.Invoke(this, new DrawingAction(role, copy));
+				this.ActionRequested?.Invoke(this, new DrawingAction(role, copy));
 			});
 		}
 	}
 
 	private void OnButtonPressed(string kind, JsonElement payload)
 	{
-		string text = (payload.TryGetProperty("kind", out var value) ? (value.GetString() ?? "") : "");
-		string text2 = ((payload.TryGetProperty("value", out var value2) && value2.ValueKind == JsonValueKind.String) ? value2.GetString() : null);
+		JsonElement value;
+		string text = (payload.TryGetProperty("kind", out value) ? (value.GetString() ?? "") : "");
+		JsonElement value2;
+		string text2 = ((payload.TryGetProperty("value", out value2) && value2.ValueKind == JsonValueKind.String) ? value2.GetString() : null);
 		if (kind == "open" || text == "open")
 		{
-			string text3;
-			if (kind == "open")
-			{
-				text3 = (payload.TryGetProperty("url", out var value3) ? value3.GetString() : null);
-			}
-			else
-			{
-				text3 = text2;
-			}
+			JsonElement value3;
+			string text3 = ((!(kind == "open")) ? text2 : (payload.TryGetProperty("url", out value3) ? value3.GetString() : null));
 			if (text3 != null && Uri.TryCreate(text3, UriKind.Absolute, out Uri result) && (result.Scheme == "https" || result.Scheme == "http"))
 			{
 				ExternalActions.OpenPage(result);
@@ -728,9 +851,9 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 		}
 		else
 		{
-			Raise(() =>
+			Raise(delegate
 			{
-				ActionRequested?.Invoke(this, new DrawingAction("button", payload));
+				this.ActionRequested?.Invoke(this, new DrawingAction("button", payload));
 			});
 		}
 	}
@@ -743,7 +866,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 
 	private void ReleaseLineOnDrawingThread(int index)
 	{
-		PostToDrawingThread(() =>
+		PostToDrawingThread(delegate
 		{
 			bool value = engine.Line(index);
 			lastReleasedLine = Math.Max(lastReleasedLine, index);
@@ -757,7 +880,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 	{
 		if (seconds > 0.0)
 		{
-			PostToDrawingThread(() =>
+			PostToDrawingThread(delegate
 			{
 				engine.LineLength(index, seconds);
 			});
@@ -766,20 +889,21 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 
 	public void Finish()
 	{
-		PostToDrawingThread(() =>
+		PostToDrawingThread(delegate
 		{
 			engine.Finish();
 			lastReleasedLine = int.MaxValue;
 			DeliverActions();
 			int generation = clearGeneration;
-			thread.ScheduleTimer(DrawingThread.Now + 1.0, () =>
+			thread.ScheduleTimer(DrawingThread.Now + 1.0, delegate
 			{
 				if (generation == clearGeneration && !isStreamingNarration && !isDrawingFadedAway)
 				{
 					cardHandles.Refresh();
 				}
 			});
-			thread.ScheduleTimer(DrawingThread.Now + 1.2, () =>
+			StopFollowingScrollsIfNothingRidesThePage();
+			thread.ScheduleTimer(DrawingThread.Now + 1.2, delegate
 			{
 				if (generation == clearGeneration && isShowing)
 				{
@@ -800,20 +924,26 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 
 	public void Clear(bool animated = true)
 	{
-		PostToDrawingThread(() =>
+		PostToDrawingThread(delegate
 		{
 			int generation = ++clearGeneration;
 			isDrawingFadedAway = false;
 			if (isShowing || overlay.IsShown)
 			{
-				Raise(() =>
+				Raise(delegate
 				{
-					Cleared?.Invoke(this, EventArgs.Empty);
+					this.Cleared?.Invoke(this, EventArgs.Empty);
 				});
 			}
 			caption?.Hide();
 			liveCaption?.Hide();
 			StopStaleWatch();
+			if (!scrollFollowerAwaitsDrawing)
+			{
+				LetScrollFollowWaitForADrawing(1.5);
+			}
+			lostPageAreas.Clear();
+			pageWentMissingDuringAnswer = false;
 			buttons.Clear();
 			cardHandles.Dispose();
 			painter.EndIsolation(animated: false);
@@ -828,7 +958,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 				{
 					painter.FadeOut();
 					engine.StopSounds();
-					thread.ScheduleTimer(DrawingThread.Now + 0.48, () =>
+					thread.ScheduleTimer(DrawingThread.Now + 0.48, delegate
 					{
 						if (generation == clearGeneration)
 						{
@@ -849,7 +979,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 	private void StartStaleWatch(DisplayInfo watchedDisplay)
 	{
 		StopStaleWatch();
-		Func<DisplayInfo, Action<string>, IDisposable> screenChangeWatchFactory = ScreenChangeWatchFactory;
+		Func<DisplayInfo, Action<string>, Func<long, bool>, IDisposable> screenChangeWatchFactory = ScreenChangeWatchFactory;
 		if (screenChangeWatchFactory == null)
 		{
 			return;
@@ -857,13 +987,13 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 		int generation = staleWatchGeneration;
 		try
 		{
-			staleWatch = screenChangeWatchFactory(watchedDisplay, (string reason) =>
+			staleWatch = screenChangeWatchFactory(watchedDisplay, delegate(string reason)
 			{
-				PostToDrawingThread(() =>
+				PostToDrawingThread(delegate
 				{
 					ScreenMayHaveChanged(reason, generation);
 				});
-			});
+			}, (long pressedTicks) => DragMovedThePage(pressedTicks, generation));
 		}
 		catch (Exception ex)
 		{
@@ -871,11 +1001,648 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 		}
 	}
 
+	private bool DragMovedThePage(long pressedTicks, int generation)
+	{
+		IScreenScrollFollower screenScrollFollower = scrollFollower;
+		if (screenScrollFollower == null || !screenScrollFollower.IsFollowing || Interlocked.Read(in lastPageMoveTicks) < pressedTicks)
+		{
+			return false;
+		}
+		Log.Info("Drawing", "a drag moved the page under the drawing: the marks went with it");
+		PostToDrawingThread(delegate
+		{
+			if (generation == staleWatchGeneration && isShowing && !defersScreenChangesUntilFirstLine && !isStreamingNarration)
+			{
+				Raise(delegate
+				{
+					this.UserActedOnScreen?.Invoke(this, "scroll");
+				});
+			}
+		});
+		return true;
+	}
+
 	private void StopStaleWatch()
 	{
 		staleWatchGeneration++;
 		staleWatch?.Dispose();
 		staleWatch = null;
+	}
+
+	public void PrepareToFollowScrolls(ScreenCaptureFrame screenshot)
+	{
+		PostToDrawingThread(delegate
+		{
+			if (screenshot.CapturedTicks != 0L && screenshot.PixelWidth > 0 && (!isShowing || followsScrollsUnderDrawing))
+			{
+				scrollFollowerAwaitedCaptureTicks = Math.Max(scrollFollowerAwaitedCaptureTicks, screenshot.CapturedTicks);
+				string deviceName = screenshot.Display.DeviceName;
+				IScreenScrollFollower screenScrollFollower = scrollFollower;
+				if (screenScrollFollower != null && screenScrollFollower.IsFollowing)
+				{
+					if (scrollFollowerDeviceName == deviceName)
+					{
+						if (!isShowing || scrollFollowerAwaitsDrawing)
+						{
+							LetScrollFollowWaitForADrawing(30.0);
+						}
+						return;
+					}
+					if (isShowing)
+					{
+						return;
+					}
+				}
+				else if (isShowing && display?.DeviceName != deviceName)
+				{
+					return;
+				}
+				StartScrollFollow(screenshot.Display);
+				LetScrollFollowWaitForADrawing(30.0);
+			}
+		});
+	}
+
+	public void TurnNoLongerAwaitsDrawing(long capturedTicks)
+	{
+		PostToDrawingThread(delegate
+		{
+			if (capturedTicks == 0L || scrollFollowerAwaitedCaptureTicks <= capturedTicks)
+			{
+				scrollFollowerAwaitsDrawing = false;
+				scrollFollowerAwaitGeneration++;
+				if (!isShowing || !followsScrollsUnderDrawing)
+				{
+					StopFollowingScrollsIfNothingRidesThePage();
+				}
+			}
+		});
+	}
+
+	private void LetScrollFollowWaitForADrawing(double seconds)
+	{
+		if (scrollFollower == null)
+		{
+			StopScrollFollow();
+			return;
+		}
+		scrollFollowerAwaitsDrawing = true;
+		int wait = ++scrollFollowerAwaitGeneration;
+		thread.ScheduleTimer(DrawingThread.Now + seconds, delegate
+		{
+			if (wait == scrollFollowerAwaitGeneration && scrollFollowerAwaitsDrawing)
+			{
+				scrollFollowerAwaitsDrawing = false;
+				StopFollowingScrollsIfNothingRidesThePage();
+			}
+		});
+	}
+
+	private void StartScrollFollow(DisplayInfo followedDisplay)
+	{
+		StopScrollFollow();
+		Func<DisplayInfo, Action<ScreenScrollUpdate>, Action, IScreenScrollFollower> scrollFollowFactory = ScrollFollowFactory;
+		if (scrollFollowFactory == null)
+		{
+			return;
+		}
+		if (isShowing)
+		{
+			engine.ResetScrollAreas();
+		}
+		int generation = scrollFollowGeneration;
+		try
+		{
+			scrollFollower = scrollFollowFactory(followedDisplay, delegate(ScreenScrollUpdate update)
+			{
+				QueueScroll(update, generation);
+			}, delegate
+			{
+				PostToDrawingThread(delegate
+				{
+					ScrollFollowStopped(generation);
+				});
+			});
+			if (scrollFollower == null)
+			{
+				Log.Info("Drawing", "scrolls can't be followed on this display: a scroll erases what points at the screen");
+			}
+			else
+			{
+				scrollFollowerDeviceName = followedDisplay.DeviceName;
+			}
+		}
+		catch (Exception ex)
+		{
+			Log.Warn("Drawing", "scroll following did not start: " + ex.Message);
+		}
+	}
+
+	private void ScrollFollowStopped(int generation)
+	{
+		if (generation == scrollFollowGeneration)
+		{
+			ScreenScrollUpdate[] array = latestPagePositions.Values.ToArray();
+			for (int i = 0; i < array.Length; i++)
+			{
+				ScreenScrollUpdate screenScrollUpdate = array[i];
+				ScreenScrollUpdate screenScrollUpdate2 = screenScrollUpdate with
+				{
+					VelocityX = 0.0,
+					VelocityY = 0.0
+				};
+				latestPagePositions[screenScrollUpdate.AreaId] = screenScrollUpdate2;
+				ShowPagePosition(screenScrollUpdate2, predicts: false);
+			}
+			Log.Info("Drawing", "the pages under the drawing are no longer followed: a scroll erases what points at the screen");
+		}
+	}
+
+	private void StopScrollFollow()
+	{
+		SettleMarksWherePagesWereLastSeen();
+		string[] array = latestPagePositions.Keys.ToArray();
+		foreach (string areaId in array)
+		{
+			RaisePageGone(areaId);
+		}
+		scrollFollowGeneration++;
+		scrollFollower?.Dispose();
+		scrollFollower = null;
+		scrollFollowerDeviceName = null;
+		scrollFollowerAwaitsDrawing = false;
+		scrollFollowerAwaitGeneration++;
+		lock (pendingScrolls)
+		{
+			pendingScrolls.Clear();
+		}
+		loggedPageAreas.Clear();
+		lostPageAreas.Clear();
+		aimedAheadAreas.Clear();
+		scrollMotionsByArea.Clear();
+		latestPagePositions.Clear();
+		forgottenPageAreas.Clear();
+		scrollEngineZero.Clear();
+		pageWentMissingDuringAnswer = false;
+	}
+
+	private void StopFollowingScrollsIfNothingRidesThePage()
+	{
+		if (scrollFollower == null || scrollFollowerAwaitsDrawing)
+		{
+			return;
+		}
+		if (!isShowing)
+		{
+			StopScrollFollow();
+		}
+		else if (engine.ScreenMarkCount() == 0)
+		{
+			bool flag = false;
+			try
+			{
+				flag = FollowsPageForPointer?.Invoke() ?? false;
+			}
+			catch (Exception ex)
+			{
+				Log.Warn("Drawing", "asking whether a pointer follows the page failed: " + ex.Message);
+			}
+			if (!flag)
+			{
+				Log.Info("Drawing", "nothing on screen scrolls with the page: the display is no longer watched");
+				StopScrollFollow();
+			}
+		}
+	}
+
+	private void FollowScrollsForNewDrawing(ScreenCaptureFrame screenshot)
+	{
+		scrollFollowerAwaitsDrawing = false;
+		scrollFollowerAwaitGeneration++;
+		lostPageAreas.Clear();
+		loggedPageAreas.Clear();
+		aimedAheadAreas.Clear();
+		scrollMotionsByArea.Clear();
+		pageWentMissingDuringAnswer = false;
+		long capturedTicks = screenshot.CapturedTicks;
+		scrollDrawingCaptureTicks = (scrollTurnCaptureTicks = capturedTicks);
+		if (capturedTicks != 0L)
+		{
+			IScreenScrollFollower screenScrollFollower = scrollFollower;
+			if (screenScrollFollower != null && screenScrollFollower.IsFollowing && !(scrollFollowerDeviceName != screenshot.Display.DeviceName))
+			{
+				ForgetPagesLostBefore(capturedTicks);
+				scrollEngineZero.Clear();
+				foreach (var (text2, value) in screenScrollFollower.PositionsAt(capturedTicks))
+				{
+					if (!forgottenPageAreas.Contains(text2))
+					{
+						scrollEngineZero[text2] = value;
+					}
+				}
+				ScreenScrollUpdate[] array = latestPagePositions.Values.ToArray();
+				foreach (ScreenScrollUpdate update in array)
+				{
+					ShowPagePosition(update, predicts: false);
+				}
+				return;
+			}
+		}
+		StartScrollFollow(screenshot.Display);
+	}
+
+	private void FollowScrollsForNewTurn(long captured, bool startsFollower)
+	{
+		scrollFollowerAwaitsDrawing = false;
+		scrollFollowerAwaitGeneration++;
+		pageWentMissingDuringAnswer = false;
+		if (!followsScrollsUnderDrawing)
+		{
+			return;
+		}
+		DisplayInfo displayInfo = display;
+		if ((object)displayInfo == null)
+		{
+			return;
+		}
+		if (captured == 0L)
+		{
+			captured = Stopwatch.GetTimestamp();
+		}
+		scrollTurnCaptureTicks = captured;
+		if (scrollDrawingCaptureTicks == 0L)
+		{
+			scrollDrawingCaptureTicks = captured;
+		}
+		IScreenScrollFollower screenScrollFollower = scrollFollower;
+		if (screenScrollFollower == null || !screenScrollFollower.IsFollowing || scrollFollowerDeviceName != displayInfo.DeviceName)
+		{
+			if (startsFollower)
+			{
+				scrollDrawingCaptureTicks = captured;
+				StartScrollFollow(displayInfo);
+			}
+			return;
+		}
+		ForgetPagesLostBefore(captured);
+		if (canvasSize.X <= 0f || displayInfo.BoundsPx.Width <= 0.0)
+		{
+			return;
+		}
+		double num = (double)canvasSize.X / displayInfo.BoundsPx.Width;
+		foreach (var (text2, pointD2) in screenScrollFollower.PositionsAt(captured))
+		{
+			if (!forgottenPageAreas.Contains(text2))
+			{
+				PointD pointD3 = EngineZero(text2);
+				engine.SetTurnScrollBase(text2, (pointD2.X - pointD3.X) * num, (pointD2.Y - pointD3.Y) * num);
+			}
+		}
+	}
+
+	private PointD EngineZero(string areaId)
+	{
+		if (scrollEngineZero.TryGetValue(areaId, out var value))
+		{
+			return value;
+		}
+		PointD pointD = new PointD(0.0, 0.0);
+		if (scrollDrawingCaptureTicks != 0L)
+		{
+			IScreenScrollFollower screenScrollFollower = scrollFollower;
+			if (screenScrollFollower != null && screenScrollFollower.PositionsAt(scrollDrawingCaptureTicks).TryGetValue(areaId, out var value2))
+			{
+				pointD = value2;
+			}
+		}
+		scrollEngineZero[areaId] = pointD;
+		return pointD;
+	}
+
+	private void ForgetPagesLostBefore(long ticks)
+	{
+		IScreenScrollFollower screenScrollFollower = scrollFollower;
+		if (screenScrollFollower == null)
+		{
+			return;
+		}
+		foreach (string item in screenScrollFollower.ForgetPagesLostBefore(ticks))
+		{
+			ForgetPage(item);
+		}
+	}
+
+	private void ForgetPage(string areaId)
+	{
+		if (isShowing && aimedAheadAreas.ContainsKey(areaId) && latestPagePositions.TryGetValue(areaId, out var value))
+		{
+			ShowPagePosition(value with
+			{
+				VelocityX = 0.0,
+				VelocityY = 0.0
+			}, predicts: false);
+		}
+		RaisePageGone(areaId);
+		forgottenPageAreas.Add(areaId);
+		latestPagePositions.Remove(areaId);
+		lostPageAreas.Remove(areaId);
+		loggedPageAreas.Remove(areaId);
+		aimedAheadAreas.Remove(areaId);
+		scrollMotionsByArea.Remove(areaId);
+		scrollEngineZero.Remove(areaId);
+		lock (pendingScrolls)
+		{
+			pendingScrolls.RemoveAll(((ScreenScrollUpdate Update, int Generation) pending) => pending.Update.AreaId == areaId && !pending.Update.IsGone);
+		}
+		if (isShowing)
+		{
+			engine.ForgetScrollArea(areaId);
+		}
+	}
+
+	private void QueueScroll(ScreenScrollUpdate update, int generation)
+	{
+		bool flag;
+		lock (pendingScrolls)
+		{
+			flag = pendingScrolls.Count == 0;
+			int num = pendingScrolls.FindIndex(((ScreenScrollUpdate Update, int Generation) pending) => pending.Update.AreaId == update.AreaId && pending.Generation == generation);
+			if (num < 0)
+			{
+				pendingScrolls.Add((update, generation));
+			}
+			else
+			{
+				ScreenScrollUpdate item = pendingScrolls[num].Update;
+				if (!update.IsGone && !item.IsGone)
+				{
+					update = update with
+					{
+						StartX = item.StartX,
+						StartY = item.StartY
+					};
+				}
+				pendingScrolls[num] = (update, generation);
+			}
+		}
+		if (flag)
+		{
+			PostToDrawingThread(ShowPendingScrolls);
+		}
+	}
+
+	private void ShowPendingScrolls()
+	{
+		(ScreenScrollUpdate, int)[] array;
+		lock (pendingScrolls)
+		{
+			array = pendingScrolls.ToArray();
+			pendingScrolls.Clear();
+		}
+		(ScreenScrollUpdate, int)[] array2 = array;
+		for (int i = 0; i < array2.Length; i++)
+		{
+			(ScreenScrollUpdate, int) tuple = array2[i];
+			PageMoved(tuple.Item1, tuple.Item2);
+		}
+	}
+
+	private void PageMoved(ScreenScrollUpdate update, int generation)
+	{
+		if (generation != scrollFollowGeneration)
+		{
+			return;
+		}
+		if (update.IsGone)
+		{
+			ForgetPage(update.AreaId);
+		}
+		else
+		{
+			if (forgottenPageAreas.Contains(update.AreaId))
+			{
+				return;
+			}
+			ScreenScrollUpdate value;
+			bool flag = ((!latestPagePositions.TryGetValue(update.AreaId, out value)) ? (update.X != update.StartX || update.Y != update.StartY) : (value.X != update.X || value.Y != update.Y));
+			if (update.IsLost || flag)
+			{
+				Interlocked.Exchange(ref lastPageMoveTicks, Math.Max(update.FrameTicks, Interlocked.Read(in lastPageMoveTicks)));
+			}
+			latestPagePositions[update.AreaId] = update;
+			if (!isShowing)
+			{
+				return;
+			}
+			ShowPagePosition(update, predicts: true);
+			Action<ScreenPageMove> pageScrolled = PageScrolled;
+			if (pageScrolled == null)
+			{
+				return;
+			}
+			DisplayInfo displayInfo = display;
+			if ((object)displayInfo != null)
+			{
+				RectD regionPx = new RectD(displayInfo.BoundsPx.X + update.RegionPx.X, displayInfo.BoundsPx.Y + update.RegionPx.Y, update.RegionPx.Width, update.RegionPx.Height);
+				ScreenPageMove move = new ScreenPageMove(update.AreaId, update.X, update.Y, update.StartX, update.StartY, regionPx, update.IsLost);
+				Raise(delegate
+				{
+					pageScrolled(move);
+				});
+			}
+		}
+	}
+
+	private void RaisePageGone(string areaId)
+	{
+		Action<ScreenPageMove> pageScrolled = PageScrolled;
+		if (pageScrolled != null)
+		{
+			ScreenPageMove gone = new ScreenPageMove(areaId, 0.0, 0.0, 0.0, 0.0, default(RectD), IsLost: false, IsGone: true);
+			Raise(delegate
+			{
+				pageScrolled(gone);
+			});
+		}
+	}
+
+	private void SettleMarksWherePagesWereLastSeen()
+	{
+		if (!isShowing || aimedAheadAreas.Count == 0)
+		{
+			return;
+		}
+		string[] array = aimedAheadAreas.Keys.ToArray();
+		foreach (string key in array)
+		{
+			if (latestPagePositions.TryGetValue(key, out var value))
+			{
+				ScreenScrollUpdate screenScrollUpdate = value with
+				{
+					VelocityX = 0.0,
+					VelocityY = 0.0
+				};
+				latestPagePositions[key] = screenScrollUpdate;
+				ShowPagePosition(screenScrollUpdate, predicts: false);
+			}
+		}
+	}
+
+	private int ShowPagePosition(ScreenScrollUpdate update, bool predicts)
+	{
+		if (isShowing)
+		{
+			DisplayInfo displayInfo = display;
+			if ((object)displayInfo != null && !(canvasSize.X <= 0f) && !(displayInfo.BoundsPx.Width <= 0.0))
+			{
+				if (scrollFollowerDeviceName != displayInfo.DeviceName)
+				{
+					return 0;
+				}
+				double num = (double)canvasSize.X / displayInfo.BoundsPx.Width;
+				double num2 = Math.Max(0.5, displayInfo.Scale);
+				if (!scrollEngineZero.ContainsKey(update.AreaId))
+				{
+					PointD pointD = EngineZero(update.AreaId);
+					if (scrollTurnCaptureTicks != 0L)
+					{
+						IScreenScrollFollower screenScrollFollower = scrollFollower;
+						if (screenScrollFollower != null && screenScrollFollower.PositionsAt(scrollTurnCaptureTicks).TryGetValue(update.AreaId, out var value) && value != pointD)
+						{
+							engine.SetTurnScrollBase(update.AreaId, (value.X - pointD.X) * num, (value.Y - pointD.Y) * num);
+						}
+					}
+				}
+				PointD value2;
+				PointD pointD2 = (scrollEngineZero.TryGetValue(update.AreaId, out value2) ? value2 : new PointD(0.0, 0.0));
+				double num3 = update.X - pointD2.X;
+				double num4 = update.Y - pointD2.Y;
+				double num5 = num3;
+				double num6 = num4;
+				double num7 = (double)Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+				if (!scrollMotionsByArea.TryGetValue(update.AreaId, out ScreenScrollMotion value3))
+				{
+					value3 = new ScreenScrollMotion(new PointD((update.StartX - pointD2.X) / num2, (update.StartY - pointD2.Y) / num2), num7);
+					scrollMotionsByArea[update.AreaId] = value3;
+				}
+				ScreenPainter.ScrollGlide value4 = new ScreenPainter.ScrollGlide(Array.Empty<(double, Vector2)>());
+				if (predicts)
+				{
+					PointD pageVelocity = (update.IsLost ? new PointD(0.0, 0.0) : new PointD(update.VelocityX / num2, update.VelocityY / num2));
+					ScreenScrollMotion.Plan plan = value3.Follow(new PointD(num3 / num2, num4 / num2), (double)update.FrameTicks / (double)Stopwatch.Frequency, pageVelocity, num7);
+					num5 = plan.Aim.X * num2;
+					num6 = plan.Aim.Y * num2;
+					(double, Vector2)[] array = new(double, Vector2)[plan.Steps.Count];
+					for (int i = 0; i < array.Length; i++)
+					{
+						ScreenScrollMotion.Step step = plan.Steps[i];
+						array[i] = (step.Seconds, new Vector2((float)((step.Position.X - plan.Aim.X) * num2 * num), (float)((step.Position.Y - plan.Aim.Y) * num2 * num)));
+					}
+					value4 = new ScreenPainter.ScrollGlide(array, 0.16, num7);
+				}
+				else
+				{
+					value3.Place(new PointD(num3 / num2, num4 / num2), num7);
+				}
+				if (num5 != num3 || num6 != num4)
+				{
+					aimedAheadAreas[update.AreaId] = (num5 - num3, num6 - num4);
+				}
+				else
+				{
+					aimedAheadAreas.Remove(update.AreaId);
+				}
+				RectD value5 = new RectD(update.RegionPx.X * num, update.RegionPx.Y * num, update.RegionPx.Width * num, update.RegionPx.Height * num);
+				painter.ScrollGlideNow = value4;
+				(int, int, int)? tuple;
+				try
+				{
+					tuple = engine.ScrollScreenMarks(update.AreaId, num5 * num, num6 * num, (update.StartX - pointD2.X) * num, (update.StartY - pointD2.Y) * num, value5, update.IsLost);
+				}
+				finally
+				{
+					painter.ScrollGlideNow = null;
+				}
+				int num8 = tuple?.Item2 ?? 0;
+				if (num8 > 0 && loggedPageAreas.Add(update.AreaId))
+				{
+					Log.Info("Drawing", $"the page scrolled under the drawing: {num8} mark(s) follow it");
+				}
+				if (update.IsLost)
+				{
+					if (lostPageAreas.Add(update.AreaId))
+					{
+						Log.Info("Drawing", $"a page under the drawing went somewhere no scroll explains: its {num8} mark(s) hide until it is found again");
+						if (defersScreenChangesUntilFirstLine || isStreamingNarration)
+						{
+							pageWentMissingDuringAnswer = true;
+						}
+					}
+				}
+				else if (lostPageAreas.Remove(update.AreaId))
+				{
+					Log.Info("Drawing", "the page is found again: its marks are back");
+				}
+				return num8;
+			}
+		}
+		return 0;
+	}
+
+	public bool TakePageWentMissingNote()
+	{
+		return OnDrawingThread(delegate
+		{
+			bool num = pageWentMissingDuringAnswer;
+			pageWentMissingDuringAnswer = false;
+			if (!num)
+			{
+				return false;
+			}
+			int num2 = 0;
+			string[] array = lostPageAreas.ToArray();
+			foreach (string key in array)
+			{
+				if (latestPagePositions.TryGetValue(key, out var value) && value.IsLost)
+				{
+					num2 += ShowPagePosition(value, predicts: false);
+				}
+			}
+			return num2 > 0;
+		}, fallback: false);
+	}
+
+	public (double Dx, double Dy, bool Hidden) ScrolledBy(double x, double y)
+	{
+		return OnDrawingThread(delegate
+		{
+			if (!isShowing)
+			{
+				return (0.0, 0.0, false);
+			}
+			(double, double, bool, string, (double, double, double, double)?, bool) tuple = engine.ScrollShift(x, y);
+			var (num, num2, _, text, _, _) = tuple;
+			if (text != null && aimedAheadAreas.TryGetValue(text, out (double, double) value))
+			{
+				DisplayInfo displayInfo = display;
+				if ((object)displayInfo != null && displayInfo.BoundsPx.Width > 0.0)
+				{
+					double num3 = (double)canvasSize.X / displayInfo.BoundsPx.Width;
+					num -= value.Item1 * num3;
+					num2 -= value.Item2 * num3;
+					(double, double, double, double)? item = tuple.Item5;
+					if (item.HasValue)
+					{
+						(double, double, double, double) valueOrDefault = item.GetValueOrDefault();
+						double num4 = x + num;
+						double num5 = y + num2;
+						bool item2 = tuple.Item6 || num4 < valueOrDefault.Item1 || num4 > valueOrDefault.Item3 || num5 < valueOrDefault.Item2 || num5 > valueOrDefault.Item4;
+						return (num, num2, item2);
+					}
+				}
+			}
+			return (num, num2, tuple.Item3);
+		}, (0.0, 0.0, false));
 	}
 
 	private void ScreenMayHaveChanged(string reason, int generation)
@@ -907,10 +1674,18 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 		}
 		if (flag2)
 		{
-			Raise(() =>
+			Raise(delegate
 			{
-				UserActedOnScreen?.Invoke(this, reason);
+				this.UserActedOnScreen?.Invoke(this, reason);
 			});
+		}
+		if (reason == "scroll")
+		{
+			IScreenScrollFollower screenScrollFollower = scrollFollower;
+			if (screenScrollFollower != null && screenScrollFollower.IsFollowing)
+			{
+				return;
+			}
 		}
 		if (!flag && !flag3 && !isNotesOnly)
 		{
@@ -921,7 +1696,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 				{
 					isNotesOnly = true;
 					Log.Info("Drawing", "the screen changed under the drawing (" + reason + "): its pointing marks left, the picture stays");
-					goto IL_015e;
+					goto IL_0186;
 				}
 			}
 			Log.Info("Drawing", "the screen changed under the drawing (" + reason + "): clearing it");
@@ -929,8 +1704,8 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 			Clear(animated: false);
 			return;
 		}
-		goto IL_015e;
-		IL_015e:
+		goto IL_0186;
+		IL_0186:
 		if (flag || !flag3)
 		{
 			Log.Info("Drawing", $"the screen may have changed ({reason}): {(flag ? "the drawing is still being told" : "not a move away")}, it stays");
@@ -950,9 +1725,19 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 
 	public DrawingContinuation? ContinueStream()
 	{
-		return OnDrawingThread(() =>
+		return ContinueStream(null);
+	}
+
+	public DrawingContinuation? ContinueStream(ScreenCaptureFrame? capture)
+	{
+		return ContinueStream(capture, followsScrolls: true);
+	}
+
+	public DrawingContinuation? ContinueStream(ScreenCaptureFrame? capture, bool followsScrolls)
+	{
+		return OnDrawingThread(delegate
 		{
-			if (!isShowing || drawnMarkCount == 0)
+			if (!isShowing || drawnMarkCount == 0 || showsNothing)
 			{
 				return (DrawingContinuation?)null;
 			}
@@ -969,9 +1754,48 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 			isNotesOnly = false;
 			buttons.RetireAsks();
 			cardHandles.Hide();
+			FollowScrollsForNewTurn(capture?.CapturedTicks ?? 0, followsScrolls);
 			Log.Info("Drawing", $"continueStream: building on {tuple.Value.Item2} marks, first new line {tuple.Value.Item1}");
 			return new DrawingContinuation(tuple.Value.Item1, tuple.Value.Item2, tuple.Value.Item3);
 		}, null);
+	}
+
+	public void NoteAnswerTold()
+	{
+		OnDrawingThread(delegate
+		{
+			if (!isShowing || drawnMarkCount == 0)
+			{
+				StopFollowingScrollsIfNothingRidesThePage();
+				return false;
+			}
+			bool flag = buttons.AnyShown || knownActions.Any<(string, int, int, JsonElement)>(((string Role, int Line, int Mark, JsonElement Payload) action) => action.Role == "button" && !IsAskButton(action.Payload));
+			int num;
+			if (engine.InkLeft() == 0 && !flag)
+			{
+				Drawing3DAdapter? figures = painter.Figures;
+				num = ((figures == null || !figures.HasFigures) ? 1 : 0);
+			}
+			else
+			{
+				num = 0;
+			}
+			showsNothing = (byte)num != 0;
+			if (showsNothing)
+			{
+				Log.Info("Drawing", $"the answer left nothing on screen ({drawnMarkCount} marks, none with ink): not a drawing, no Clear");
+			}
+			return showsNothing;
+		}, fallback: false);
+	}
+
+	private static bool IsAskButton(JsonElement action)
+	{
+		if (TakeAskButton != null && action.ValueKind == JsonValueKind.Object && action.TryGetProperty("text", out var value) && value.ValueKind == JsonValueKind.String)
+		{
+			return (value.GetString() ?? "").Contains("\"kind\":\"ask\"", StringComparison.Ordinal);
+		}
+		return false;
 	}
 
 	public void PlayClearSoundIfShowingDrawing()
@@ -979,7 +1803,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 		if (IsShowingDrawing && PlaysSounds)
 		{
 			Log.Info("Drawing", "the user cleared the drawing: page-clear");
-			PostToDrawingThread(() =>
+			PostToDrawingThread(delegate
 			{
 				SoundPlayer.Shared.Schedule(new List<SoundItem> { SoundItem.Event("page-clear", DrawingThread.Now, 0.55f) }, this);
 			});
@@ -988,7 +1812,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 
 	public void ShowLiveCaption(string line, double revealSeconds, double holdSeconds)
 	{
-		PostToDrawingThread(() =>
+		PostToDrawingThread(delegate
 		{
 			if (overlay.IsShown)
 			{
@@ -999,7 +1823,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 
 	public void FadeDrawingKeepingAskButtons()
 	{
-		PostToDrawingThread(() =>
+		PostToDrawingThread(delegate
 		{
 			int num = buttons.KeepAsksAfterTheDrawing();
 			Clear();
@@ -1012,7 +1836,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 
 	public void SetDrawingOpacity(double opacity, double durationSeconds)
 	{
-		PostToDrawingThread(() =>
+		PostToDrawingThread(delegate
 		{
 			if (overlay.IsShown)
 			{
@@ -1020,9 +1844,9 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 				isDrawingFadedAway = opacity == 0.0;
 				if (opacity == 0.0)
 				{
-					Raise(() =>
+					Raise(delegate
 					{
-						PenHandedBack?.Invoke(this, EventArgs.Empty);
+						this.PenHandedBack?.Invoke(this, EventArgs.Empty);
 					});
 					caption?.Hide();
 					painter.Figures?.StopTakingTheMouse();
@@ -1035,7 +1859,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 	public void SetBelowNotch(bool isBelow)
 	{
 		nint notch = ((!isBelow) ? IntPtr.Zero : (NotchWindowProvider?.Invoke() ?? IntPtr.Zero));
-		PostToDrawingThread(() =>
+		PostToDrawingThread(delegate
 		{
 			if (overlay.IsShown)
 			{
@@ -1046,7 +1870,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 
 	public void PlaySound(string soundId, float gain)
 	{
-		PostToDrawingThread(() =>
+		PostToDrawingThread(delegate
 		{
 			SoundPlayer.Shared.Schedule(new List<SoundItem> { SoundItem.Event(soundId, DrawingThread.Now, gain) }, this);
 		});
@@ -1054,21 +1878,21 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 
 	public (double Width, double Height) StandaloneButtonSize(string title, string kind)
 	{
-		return OnDrawingThread(() =>
+		return OnDrawingThread(delegate
 		{
 			Vector2 vector = buttons.StandaloneSize(title, kind);
 			return ((double, double))(vector.X, vector.Y);
 		}, (0.0, 0.0));
 	}
 
-	public IDisposable ShowStandaloneButton(string title, string kind, RectInt32 rectPx, double scale, Action pressed)
+	public StandaloneButton ShowStandaloneButton(string title, string kind, RectInt32 rectPx, double scale, Action pressed)
 	{
-		StandaloneButtonHandle handle = new StandaloneButtonHandle(this);
-		PostToDrawingThread(() =>
+		StandaloneButton handle = new StandaloneButton(this, rectPx);
+		PostToDrawingThread(delegate
 		{
 			if (!handle.IsDisposed)
 			{
-				handle.Window = buttons.ShowStandalone(title, kind, rectPx, scale, () =>
+				handle.Window = buttons.ShowStandalone(title, kind, handle.RectPx, scale, delegate
 				{
 					Raise(pressed);
 				});
@@ -1079,14 +1903,14 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 
 	public void FlyIntoNotch(byte[] picture, RectInt32 sourcePx, DisplayInfo display, Action completion)
 	{
-		PostToDrawingThread(() =>
+		PostToDrawingThread(delegate
 		{
 			try
 			{
 				using IRandomAccessStream stream = new MemoryStream(picture).AsRandomAccessStream();
 				CanvasBitmap result = CanvasBitmap.LoadAsync(CanvasDevice.GetSharedDevice(), stream).AsTask().GetAwaiter()
 					.GetResult();
-				pinnedCards.FlyIntoNotch(result, sourcePx, display, () =>
+				pinnedCards.FlyIntoNotch(result, sourcePx, display, delegate
 				{
 					Raise(completion);
 				});
@@ -1103,7 +1927,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 	{
 		if (PlaysSounds)
 		{
-			PostToDrawingThread(() =>
+			PostToDrawingThread(delegate
 			{
 				SoundPlayer.Shared.Schedule(new List<SoundItem> { SoundItem.Event(soundId, DrawingThread.Now, gain) }, this);
 			});
@@ -1156,7 +1980,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 
 	public ScreenCaptureFrame? CaptureDrawingForModel(ScreenCaptureFrame capture)
 	{
-		return OnDrawingThread(() =>
+		return OnDrawingThread(delegate
 		{
 			if (!isShowing || canvasSize != new Vector2(capture.PixelWidth, capture.PixelHeight))
 			{
@@ -1225,7 +2049,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 
 	private void OnPenStrokes(IReadOnlyList<PenStroke> strokes)
 	{
-		if (PenStrokes == null)
+		if (this.PenStrokes == null)
 		{
 			return;
 		}
@@ -1245,9 +2069,9 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 			}
 			converted.Add(new PenStrokePath(array, stroke.BeginTime, stroke.Duration, stroke.Timing.X, stroke.Timing.Y, stroke.Timing.Z, stroke.Timing.W));
 		}
-		Raise(() =>
+		Raise(delegate
 		{
-			PenStrokes?.Invoke(this, converted);
+			this.PenStrokes?.Invoke(this, converted);
 		});
 	}
 
@@ -1344,7 +2168,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 
 	internal void SetRemovesFinishedPenMasks(bool removes)
 	{
-		OnDrawingThread(() =>
+		OnDrawingThread(delegate
 		{
 			painter.RemovesFinishedPenMasks = removes;
 			return true;
@@ -1358,7 +2182,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 
 	internal void SimulateCard(int index, string what, float dx = 0f, float dy = 0f)
 	{
-		OnDrawingThread(() =>
+		OnDrawingThread(delegate
 		{
 			cardHandles.Simulate(index, what, new Vector2(dx, dy));
 			return true;
@@ -1372,7 +2196,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 
 	internal void SimulatePinned(string what)
 	{
-		OnDrawingThread(() =>
+		OnDrawingThread(delegate
 		{
 			pinnedCards.IgnoresPointerForHarness = true;
 			pinnedCards.Simulate(what);
@@ -1382,7 +2206,7 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 
 	internal void RunOnDrawingThread(Action action)
 	{
-		OnDrawingThread(() =>
+		OnDrawingThread(delegate
 		{
 			action();
 			return true;
@@ -1393,9 +2217,10 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 	{
 		try
 		{
-			thread.Invoke(() =>
+			thread.Invoke(delegate
 			{
 				StopStaleWatch();
+				StopScrollFollow();
 				pinnedCards?.Dispose();
 				buttons?.Dispose();
 				cardHandles?.Dispose();

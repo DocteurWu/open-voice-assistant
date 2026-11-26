@@ -16,9 +16,12 @@ internal readonly record struct AnimationSpec(string Name, double Duration, doub
 		{
 			return null;
 		}
-		double val = ((value.TryGetProperty("dur", out var value3) && value3.ValueKind == JsonValueKind.Number) ? value3.GetDouble() : 0.0);
-		double num = ((value.TryGetProperty("delay", out var value4) && value4.ValueKind == JsonValueKind.Number) ? value4.GetDouble() : 0.0);
-		double num2 = ((value.TryGetProperty("at", out var value5) && value5.ValueKind == JsonValueKind.Number) ? value5.GetDouble() : now);
+		JsonElement value3;
+		double val = ((value.TryGetProperty("dur", out value3) && value3.ValueKind == JsonValueKind.Number) ? value3.GetDouble() : 0.0);
+		JsonElement value4;
+		double num = ((value.TryGetProperty("delay", out value4) && value4.ValueKind == JsonValueKind.Number) ? value4.GetDouble() : 0.0);
+		JsonElement value5;
+		double num2 = ((value.TryGetProperty("at", out value5) && value5.ValueKind == JsonValueKind.Number) ? value5.GetDouble() : now);
 		Vector4 timing = CssEase;
 		if (value.TryGetProperty("fn", out var value6) && value6.ValueKind == JsonValueKind.Array && value6.GetArrayLength() == 4)
 		{

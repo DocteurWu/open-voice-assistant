@@ -26,7 +26,17 @@ public sealed class CompanionTools
 		this.agents = agents;
 	}
 
-	public Task<string> HandleAsync(BrainToolCall call, CompanionToolContext context, CancellationToken ct)
+	public async Task<string> HandleAsync(BrainToolCall call, CompanionToolContext context, CancellationToken ct)
+	{
+		IAgentToolHost host = agents.Host;
+		BrainToolCall call2 = call with
+		{
+			Arguments = OneBrainJobIds.ArgumentsWithThreadIds(call.Arguments, host.ThreadIdForJobId)
+		};
+		return OneBrainJobIds.OutputWithJobIds(await HandleByThreadAsync(call2, context, ct).ConfigureAwait(continueOnCapturedContext: false), host.JobIdForThread);
+	}
+
+	private Task<string> HandleByThreadAsync(BrainToolCall call, CompanionToolContext context, CancellationToken ct)
 	{
 		ToolArgs args = new ToolArgs(call.Arguments);
 		if (LocalRootTools.Names.Contains(call.Name))

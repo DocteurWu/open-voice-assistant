@@ -28,7 +28,7 @@ public static class AudioDevices
 			if (!(Interlocked.Exchange(ref preferredCaptureId, value) == value))
 			{
 				Log.Info("AudioDevices", "microphone pick: " + (value ?? "System Default"));
-				PreferenceChanged?.Invoke(obj: true);
+				AudioDevices.PreferenceChanged?.Invoke(obj: true);
 			}
 		}
 	}
@@ -45,7 +45,7 @@ public static class AudioDevices
 			if (!(Interlocked.Exchange(ref preferredRenderId, value) == value))
 			{
 				Log.Info("AudioDevices", "output pick: " + (value ?? "System Default"));
-				PreferenceChanged?.Invoke(obj: false);
+				AudioDevices.PreferenceChanged?.Invoke(obj: false);
 			}
 		}
 	}
@@ -85,7 +85,7 @@ public static class AudioDevices
 		{
 			Log.Warn("AudioDevices", "listing " + (capture ? "microphones" : "outputs") + " failed: " + ex2.Message);
 		}
-		return list.OrderBy((AudioDeviceInfo d) => d.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+		return list.OrderBy<AudioDeviceInfo, string>((AudioDeviceInfo d) => d.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
 	}
 
 	internal static string? EndpointIdFromInterfacePath(string? path)
@@ -137,7 +137,7 @@ public static class AudioDevices
 				{
 					enumerator.GetDevice(new PCWSTR(value), out ppDevice);
 				}
-				DEVICE_STATE dEVICE_STATE = default;
+				DEVICE_STATE dEVICE_STATE = default(DEVICE_STATE);
 				ppDevice.GetState(&dEVICE_STATE);
 				if (dEVICE_STATE == DEVICE_STATE.DEVICE_STATE_ACTIVE)
 				{
@@ -184,7 +184,7 @@ public static class AudioDevices
 			{
 				enumerator.GetDevice(new PCWSTR(value), out ppDevice);
 			}
-			DEVICE_STATE dEVICE_STATE = default;
+			DEVICE_STATE dEVICE_STATE = default(DEVICE_STATE);
 			ppDevice.GetState(&dEVICE_STATE);
 			if (dEVICE_STATE == DEVICE_STATE.DEVICE_STATE_ACTIVE)
 			{

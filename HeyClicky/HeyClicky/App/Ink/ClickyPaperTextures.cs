@@ -2,13 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices.WindowsRuntime;
+using System.Text;
 using HeyClicky.App.Design;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Text;
 using Microsoft.UI;
 using Microsoft.UI.Text;
-using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Foundation;
 using Windows.Graphics.DirectX;
@@ -20,8 +21,6 @@ public static class ClickyPaperTextures
 {
 	public sealed record StampImage(byte[] Bgra, int PixelWidth, int PixelHeight, Size Size)
 	{
-		private WriteableBitmap? bitmap;
-
 		public WriteableBitmap Bitmap
 		{
 			get
@@ -38,6 +37,25 @@ public static class ClickyPaperTextures
 				bitmap.Invalidate();
 				return bitmap;
 			}
+		}
+
+		private WriteableBitmap? bitmap;
+
+		[CompilerGenerated]
+		private bool PrintMembers(StringBuilder builder)
+		{
+			RuntimeHelpers.EnsureSufficientExecutionStack();
+			builder.Append("Bgra = ");
+			builder.Append(Bgra);
+			builder.Append(", PixelWidth = ");
+			builder.Append(PixelWidth.ToString());
+			builder.Append(", PixelHeight = ");
+			builder.Append(PixelHeight.ToString());
+			builder.Append(", Size = ");
+			builder.Append(Size.ToString());
+			builder.Append(", Bitmap = ");
+			builder.Append(Bitmap);
+			return true;
 		}
 	}
 
@@ -116,7 +134,7 @@ public static class ClickyPaperTextures
 			}
 			value = CanvasBitmap.CreateFromBytes(device, GrainTileBgra, 160, 160, DirectXPixelFormat.B8G8R8A8UIntNormalized, 192f, CanvasAlphaMode.Premultiplied);
 			grainBitmaps[device] = value;
-			device.DeviceLost += (CanvasDevice _, object _) =>
+			device.DeviceLost += delegate
 			{
 				lock (grainBitmaps)
 				{
@@ -150,17 +168,7 @@ public static class ClickyPaperTextures
 
 	private static PaperFont StampFont(double fontSize)
 	{
-		FontFamily family = DS.Fonts.For(fontSize);
-		string familyName;
-		if (fontSize < 12.0)
-		{
-			familyName = "Segoe UI Variable Small";
-		}
-		else
-		{
-			familyName = ((fontSize >= 20.0) ? "Segoe UI Variable Display" : "Segoe UI Variable Text");
-		}
-		return new PaperFont(family, familyName, fontSize, FontWeights.ExtraBold);
+		return new PaperFont(DS.Fonts.For(fontSize), (fontSize < 12.0) ? "Segoe UI Variable Small" : ((fontSize >= 20.0) ? "Segoe UI Variable Display" : "Segoe UI Variable Text"), fontSize, FontWeights.ExtraBold);
 	}
 
 	public static StampImage Stamp(string word, Color color, double fontSize)

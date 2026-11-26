@@ -15,7 +15,7 @@ public static class AgentColors
 
 	public static AgentTaskSnapshot? FirstRunningTask(IAgentService agents)
 	{
-		return agents.Tasks.FirstOrDefault((AgentTaskSnapshot x) =>
+		return agents.Tasks.FirstOrDefault(delegate(AgentTaskSnapshot x)
 		{
 			AgentTaskStatus status = x.Status;
 			return (uint)status <= 1u;
@@ -36,7 +36,7 @@ public static class AgentColors
 	{
 		if (agents != null)
 		{
-			return agents.Tasks.Where((AgentTaskSnapshot x) =>
+			return agents.Tasks.Where(delegate(AgentTaskSnapshot x)
 			{
 				AgentTaskStatus status = x.Status;
 				return (uint)status <= 1u;

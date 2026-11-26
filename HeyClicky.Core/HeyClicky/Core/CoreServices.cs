@@ -55,7 +55,7 @@ public sealed class CoreServices : IAsyncDisposable
 		Notch = new NotchPresenter();
 		Billing = new BillingStateService(Worker, Auth);
 		Notch.SetSignedIn(Auth.IsSignedIn);
-		Auth.Changed += (object? _, EventArgs _) =>
+		Auth.Changed += delegate
 		{
 			Notch.SetSignedIn(Auth.IsSignedIn);
 			if (Auth.IsSignedIn)
@@ -65,6 +65,10 @@ public sealed class CoreServices : IAsyncDisposable
 			else
 			{
 				BrainSession.ResetForSignOut();
+			}
+			if (Auth.IsSignedIn)
+			{
+				DictationVocabulary.AddBuiltInTermsIfNeeded(Settings);
 			}
 			if (Auth.IsSignedIn)
 			{

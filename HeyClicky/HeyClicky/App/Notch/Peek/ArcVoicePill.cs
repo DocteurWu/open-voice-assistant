@@ -97,7 +97,7 @@ internal sealed class ArcVoicePill
 		DispatcherQueueTimer dispatcherQueueTimer = layer.DispatcherQueue.CreateTimer().Rooted();
 		dispatcherQueueTimer.Interval = TimeSpan.FromSeconds(0.35);
 		dispatcherQueueTimer.IsRepeating = false;
-		dispatcherQueueTimer.Tick += (DispatcherQueueTimer _, object _) =>
+		dispatcherQueueTimer.Tick += delegate
 		{
 			if (!Phase.HasValue)
 			{

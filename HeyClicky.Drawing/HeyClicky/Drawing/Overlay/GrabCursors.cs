@@ -183,7 +183,8 @@ public static class GrabCursors
 			bV5AlphaMask = 4278190080u
 		};
 		nint dC = GetDC(IntPtr.Zero);
-		nint num8 = CreateDIBSection(dC, ref header, 0u, out var bits, IntPtr.Zero, 0u);
+		nint bits;
+		nint num8 = CreateDIBSection(dC, ref header, 0u, out bits, IntPtr.Zero, 0u);
 		ReleaseDC(IntPtr.Zero, dC);
 		Marshal.Copy(Array.ConvertAll(array2, (uint v) => (int)v), 0, bits, array2.Length);
 		GCHandle gCHandle = GCHandle.Alloc(new byte[(size + 15) / 16 * 2 * size], GCHandleType.Pinned);

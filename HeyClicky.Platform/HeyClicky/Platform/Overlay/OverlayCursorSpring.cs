@@ -2,11 +2,11 @@ using System;
 
 namespace HeyClicky.Platform.Overlay;
 
-internal readonly struct OverlayCursorSpring(double response, double dampingFraction)
+public readonly struct OverlayCursorSpring
 {
-	public readonly double Response = response;
+	public readonly double Response;
 
-	public readonly double DampingFraction = dampingFraction;
+	public readonly double DampingFraction;
 
 	public static readonly OverlayCursorSpring CursorFollow = new OverlayCursorSpring(0.2, 0.6);
 
@@ -19,6 +19,12 @@ internal readonly struct OverlayCursorSpring(double response, double dampingFrac
 	private double DecayRate => DampingFraction * AngularFrequency;
 
 	private double DampedFrequency => AngularFrequency * Math.Sqrt(1.0 - DampingFraction * DampingFraction);
+
+	public OverlayCursorSpring(double response, double dampingFraction)
+	{
+		Response = response;
+		DampingFraction = dampingFraction;
+	}
 
 	public (double Value, double Velocity) ReleasedDisplacement(double elapsedSeconds)
 	{

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -109,8 +110,8 @@ public sealed class ClickyWorkShelf
 
 	private static List<string> LastLines(string text, int count)
 	{
-		return (from l in text.Split('\n', '\r')
-			select l.Trim().Trim(new char[3] { '*', '_', ' ' }) into l
+		return (from l in text.Split((ReadOnlySpan<char>)new char[2] { '\n', '\r' })
+			select l.Trim().Trim('*', '_', ' ') into l
 			where l.Length > 0
 			select l).TakeLast(count).ToList();
 	}
@@ -136,7 +137,7 @@ public sealed class ClickyWorkShelf
 
 	private static int QuestionLineCount(string text)
 	{
-		return Enumerable.Count(LastLines(text, 6), IsQuestionLine);
+		return LastLines(text, 6).Count(IsQuestionLine);
 	}
 
 	public static string QuestionText(ClickyWorkPiece piece)

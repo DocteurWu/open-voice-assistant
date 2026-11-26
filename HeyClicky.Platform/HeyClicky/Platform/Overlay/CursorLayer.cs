@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
+using HeyClicky.Contracts;
 using HeyClicky.Platform.Win32;
 using Vortice.DirectComposition;
 using Vortice.Mathematics;
@@ -26,12 +27,6 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 		ParkedAtPen
 	}
 
-	private enum DockFlight
-	{
-		None,
-		Undocking
-	}
-
 	private const double FollowOffsetX = 35.0;
 
 	private const double FollowOffsetY = 25.0;
@@ -45,8 +40,6 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 	private const double RestingRotationDegrees = -35.0;
 
 	private const double ReturnCancelDistancePoints = 100.0;
-
-	private static readonly string[] PointingPhrases = new string[6] { "right here!", "this one!", "over here!", "click this!", "here it is!", "found it!" };
 
 	private const double PenParkReleaseDistancePoints = 40.0;
 
@@ -87,6 +80,12 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 	private double lastMouseMoveTime;
 
 	private bool foregroundIsFullscreen;
+
+	private PointD pointerWhenHidden;
+
+	private bool hiddenReportIsStale;
+
+	private nint lastForegroundWindow;
 
 	private bool layerVisibleRegistered;
 
@@ -200,10 +199,6 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 
 	private DetachedClickCatcher? catcher;
 
-	private DockFlight dockFlight;
-
-	private TaskCompletionSource? dockCompletion;
-
 	public volatile VoiceState RequestedVoiceState;
 
 	public volatile float LatestLevel;
@@ -233,6 +228,16 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 	private double dwellStartTime = -1.0;
 
 	private double dwellDurationSeconds = 0.45;
+
+	private static string[] PointingPhrases => new string[6]
+	{
+		Strings.Notch.RightHere,
+		Strings.Notch.ThisOne,
+		Strings.Notch.OverHere,
+		Strings.Notch.ClickThis,
+		Strings.Notch.HereItIs,
+		Strings.Notch.FoundIt
+	};
 
 	public bool ShakeToDetachEnabled
 	{
@@ -494,7 +499,7 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 		{
 			catcher = new DetachedClickCatcher();
 			catcher.Clicked += OnDetachedClicked;
-			catcher.HoverChanged += (bool hovered) =>
+			catcher.HoverChanged += delegate(bool hovered)
 			{
 				detachHovered = hovered;
 				host.RequestFrames();
@@ -589,20 +594,8 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 				stopPillShownAt = now;
 			}
 			double num2 = now - stopPillShownAt;
-			double bubbleOpacity;
-			if (detachHovered)
-			{
-				bubbleOpacity = 1.0;
-			}
-			else if (num2 < 0.2)
-			{
-				bubbleOpacity = num2 / 0.2;
-			}
-			else
-			{
-				bubbleOpacity = ((num2 < 3.0) ? 1.0 : Math.Max(0.0, 1.0 - (num2 - 3.0) / 0.4));
-			}
-			pose.BubbleText = (pose.BubbleLabel = (detachHovered ? "click to stop" : "click again to stop recording"));
+			double bubbleOpacity = (detachHovered ? 1.0 : ((num2 < 0.2) ? (num2 / 0.2) : ((num2 < 3.0) ? 1.0 : Math.Max(0.0, 1.0 - (num2 - 3.0) / 0.4))));
+			pose.BubbleText = (pose.BubbleLabel = (detachHovered ? Strings.Notch.ClickToStop : Strings.Notch.ClickAgainToStop));
 			pose.BubbleScale = 1.0;
 			pose.BubbleOpacity = bubbleOpacity;
 		}
@@ -616,7 +609,7 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 
 	public void Dock(TaskCompletionSource completion)
 	{
-		if (!docked && dockFlight == DockFlight.None && !sayingGoodbye)
+		if (!docked && !sayingGoodbye)
 		{
 			EndDetach();
 			docked = true;
@@ -627,7 +620,7 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 
 	public void SayGoodbyeThenDock(string text, TaskCompletionSource completion)
 	{
-		if (docked || dockFlight != DockFlight.None || sayingGoodbye)
+		if (docked || sayingGoodbye)
 		{
 			completion.TrySetResult();
 			return;
@@ -646,9 +639,9 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 		message.Show(text, streamed: true, 1.1, taskCompletionSource, Now(), 0.6);
 		host.BringToTop();
 		host.RequestFrames();
-		taskCompletionSource.Task.ContinueWith((Task _) =>
+		taskCompletionSource.Task.ContinueWith(delegate
 		{
-			host.Post(() =>
+			host.Post(delegate
 			{
 				FinishGoodbye();
 				completion.TrySetResult();
@@ -683,37 +676,14 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 
 	public void Undock(PointD anchorPx, TaskCompletionSource completion)
 	{
-		if (!docked || dockFlight != DockFlight.None)
-		{
-			docked = false;
-			completion.TrySetResult();
-			host.RequestFrames();
-			return;
-		}
+		bool num = docked && opacity <= 0.01 && voiceState == VoiceState.Idle && !message.IsShowing;
 		docked = false;
-		if (!showRequested || mode != NavigationMode.FollowingCursor)
+		if (num && showRequested && mode == NavigationMode.FollowingCursor && !detached)
 		{
-			completion.TrySetResult();
-			host.RequestFrames();
-			return;
+			SnapToFollowTarget(DisplayEnumeratorFast.CursorPositionPx());
 		}
-		spring.X = anchorPx.X;
-		spring.Y = anchorPx.Y;
-		spring.VelocityX = (spring.VelocityY = 0.0);
-		dockCompletion = completion;
-		dockFlight = DockFlight.Undocking;
-		PointD pointD = FollowTarget(DisplayEnumeratorFast.CursorPositionPx());
-		StartFlight(pointD.X, pointD.Y, returning: true, 0.6);
-	}
-
-	private void CompleteDockFlight()
-	{
-		if (dockFlight != DockFlight.None)
-		{
-			dockFlight = DockFlight.None;
-			dockCompletion?.TrySetResult();
-			dockCompletion = null;
-		}
+		completion.TrySetResult();
+		host.RequestFrames();
 	}
 
 	public void ApplyRequestedVoiceState()
@@ -866,13 +836,13 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 
 	public bool OnIdleWake(in OverlayFrame frame)
 	{
-		bool flag = frame.MousePx != lastMouse;
-		if (flag)
+		bool num = frame.MousePx != lastMouse;
+		if (num)
 		{
 			lastMouseMoveTime = frame.TimeSeconds;
 		}
-		bool flag2 = ProbeSystemCursorVisibility(frame.TimeSeconds);
-		if (!(flag | flag2) && !message.NeedsFrame(frame.TimeSeconds))
+		bool flag = ProbeSystemCursorVisibility(frame.TimeSeconds);
+		if (!(num || flag) && !message.NeedsFrame(frame.TimeSeconds))
 		{
 			return detached;
 		}
@@ -912,16 +882,19 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 				flag2 = true;
 			}
 		}
+		double num3 = currentDisplay?.Scale ?? 1.0;
+		RectD workAreaPx = currentDisplay?.WorkAreaPx ?? host.VirtualScreenPx;
+		double num4 = spring.Y + (detached ? (floatOffsetPoints * num3) : 0.0);
+		renderer.SetScreenPlacement(new PointD(spring.X, num4), workAreaPx);
 		renderer.PlacePieces(in pose);
 		Vector2 anchorPx = renderer.AnchorPx;
-		double num3 = currentDisplay?.Scale ?? 1.0;
 		clusterVisual.SetOffsetX((float)Math.Round(spring.X - host.VirtualScreenPx.X - (double)anchorPx.X));
-		clusterVisual.SetOffsetY((float)Math.Round(spring.Y + (detached ? (floatOffsetPoints * num3) : 0.0) - host.VirtualScreenPx.Y - (double)anchorPx.Y));
+		clusterVisual.SetOffsetY((float)Math.Round(num4 - host.VirtualScreenPx.Y - (double)anchorPx.Y));
 		host.RequestCommit();
-		bool num4 = num | message.Update(timeSeconds, deltaSeconds);
+		bool num5 = num | message.Update(timeSeconds, deltaSeconds);
 		if (message.IsShowing)
 		{
-			message.Present(detached ? FollowTarget(mousePx) : new PointD(spring.X, spring.Y), num3, host.VirtualScreenPx, timeSeconds);
+			message.Present(detached ? FollowTarget(mousePx) : new PointD(spring.X, spring.Y), num3, host.VirtualScreenPx, workAreaPx, timeSeconds);
 		}
 		TaskCompletionSource taskCompletionSource = welcomeCompletion;
 		if (taskCompletionSource != null)
@@ -936,7 +909,7 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 		{
 			RegisterVisible(visible: false);
 		}
-		return num4 | flag2;
+		return num5 || flag2;
 	}
 
 	private bool UpdateNavigation(double now, double dt, PointD mouse, bool mouseMoved)
@@ -950,12 +923,12 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 				pose.TriangleRotationDegrees = RotationTowardRest(now);
 				return true;
 			}
-			if (docked && dockFlight == DockFlight.None && voiceState == VoiceState.Idle && !message.IsShowing)
+			if (docked && voiceState == VoiceState.Idle && !message.IsShowing)
 			{
 				pose.TriangleRotationDegrees = RotationTowardRest(now);
 				return rotationBackStartTime >= 0.0;
 			}
-			if ((shakeToDetachEnabled & mouseMoved) && voiceState == VoiceState.Idle && !docked && DetectShake(mouse, now))
+			if (shakeToDetachEnabled && mouseMoved && voiceState == VoiceState.Idle && !docked && DetectShake(mouse, now))
 			{
 				BeginDetach(now);
 				return true;
@@ -975,15 +948,15 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 				spring.Advance(pointD.X, pointD.Y, dt, in OverlayCursorSpring.CursorFollow);
 			}
 			double num = currentDisplay?.Scale ?? 1.0;
-			bool flag = spring.IsSettled(pointD.X, pointD.Y, 0.3 * num, 4.0 * num);
-			if (flag)
+			bool num2 = spring.IsSettled(pointD.X, pointD.Y, 0.3 * num, 4.0 * num);
+			if (num2)
 			{
 				spring.X = pointD.X;
 				spring.Y = pointD.Y;
 				spring.VelocityX = (spring.VelocityY = 0.0);
 			}
 			pose.TriangleRotationDegrees = RotationTowardRest(now);
-			if (flag && framesWithoutMovement >= 2)
+			if (num2 && framesWithoutMovement >= 2)
 			{
 				return rotationBackStartTime >= 0.0;
 			}
@@ -1005,16 +978,16 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 				FinishNavigationAndResumeFollowing(now, keepPosition: true);
 				return true;
 			}
-			double num2 = now - flightStartTime;
-			double linearProgress = num2 / flight.DurationSeconds;
+			double num3 = now - flightStartTime;
+			double linearProgress = num3 / flight.DurationSeconds;
 			(double, double, double, double) tuple = flight.Pose(linearProgress);
 			spring.X = tuple.Item1 * flightScaleForPoints;
 			spring.Y = tuple.Item2 * flightScaleForPoints;
 			spring.VelocityX = (spring.VelocityY = 0.0);
-			pose.TriangleRotationDegrees = ((num2 < 1.0 / 60.0) ? (-35.0) : tuple.Item3);
+			pose.TriangleRotationDegrees = ((num3 < 1.0 / 60.0) ? (-35.0) : tuple.Item3);
 			pose.TriangleScale = tuple.Item4;
 			pose.TriangleGlowRadius = 8.0 + (tuple.Item4 - 1.0) * 20.0;
-			if (num2 >= flight.CompletionDelaySeconds)
+			if (num3 >= flight.CompletionDelaySeconds)
 			{
 				pose.TriangleScale = 1.0;
 				pose.TriangleGlowRadius = 8.0;
@@ -1053,8 +1026,8 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 		case NavigationMode.ParkedAtPen:
 		{
 			pose.TriangleRotationDegrees = RotationTowardRest(now);
-			double num3 = currentDisplay?.Scale ?? 1.0;
-			if (Distance(mouse, penParkMouseBaseline) / num3 > 40.0)
+			double num4 = currentDisplay?.Scale ?? 1.0;
+			if (Distance(mouse, penParkMouseBaseline) / num4 > 40.0)
 			{
 				BeginReturnFlight();
 				return true;
@@ -1201,7 +1174,6 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 		BeginRotationBack(now, keepPosition ? pose.TriangleRotationDegrees : flightEndRotation);
 		spring.VelocityX = (spring.VelocityY = 0.0);
 		currentDisplay = DisplayEnumerator.DisplayContaining(DisplayEnumeratorFast.CursorPositionPx(), host.Displays);
-		CompleteDockFlight();
 	}
 
 	private void BeginRotationBack(double now, double fromDegrees)
@@ -1333,7 +1305,7 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 			pose.DwellRingOpacity = 1.0;
 			pose.DwellRingProgress = num11;
 			pose.TriangleOpacity = 0.0;
-			flag |= num11 < 1.0;
+			flag = flag || num11 < 1.0;
 		}
 		else
 		{
@@ -1398,31 +1370,26 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 
 	private double WantedOpacity(double now)
 	{
-		if (docked && dockFlight == DockFlight.None && mode == NavigationMode.FollowingCursor && voiceState == VoiceState.Idle && !detached && !message.IsShowing)
+		if (docked && mode == NavigationMode.FollowingCursor && voiceState == VoiceState.Idle && !detached && !message.IsShowing)
 		{
 			return 0.0;
 		}
-		bool flag = mode != NavigationMode.FollowingCursor || voiceState != VoiceState.Idle || detached || message.IsShowing || IgnoreSystemVisibilityForTests || (systemCursorVisible && (!foregroundIsFullscreen || !(now - lastMouseMoveTime >= 3.0)));
-		return (showRequested & flag) ? 1 : 0;
+		bool num = mode != NavigationMode.FollowingCursor || voiceState != VoiceState.Idle || detached || message.IsShowing;
+		bool flag = systemCursorVisible || hiddenReportIsStale;
+		bool flag2 = num || IgnoreSystemVisibilityForTests || (flag && (!foregroundIsFullscreen || !(now - lastMouseMoveTime >= 3.0)));
+		return (showRequested && flag2) ? 1 : 0;
 	}
 
 	private bool UpdateOpacity(double now)
 	{
 		double num = WantedOpacity(now);
+		if (num > 0.0 && opacityTo == 0.0 && hasShownBefore)
+		{
+			host.BringToTop();
+		}
 		if (num != opacityTo)
 		{
-			CursorLayer cursorLayer = this;
-			double target = num;
-			double duration;
-			if (num > 0.0 && opacity == 0.0 && !hasShownBefore)
-			{
-				duration = 2.0;
-			}
-			else
-			{
-				duration = (showRequested ? 0.22 : 0.4);
-			}
-			cursorLayer.StartOpacityAnimation(target, duration, Easing.EaseInOut, now);
+			StartOpacityAnimation(num, (num > 0.0 && opacity == 0.0 && !hasShownBefore) ? 2.0 : (showRequested ? 0.22 : 0.4), Easing.EaseInOut, now);
 		}
 		double num2 = ((opacityDuration <= 0.0) ? 1.0 : ((now - opacityStart) / opacityDuration));
 		opacity = ((num2 >= 1.0) ? opacityTo : Easing.Lerp(opacityFrom, opacityTo, opacityCurve(num2)));
@@ -1451,6 +1418,20 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 			if (flag != systemCursorVisible)
 			{
 				systemCursorVisible = flag;
+				hiddenReportIsStale = false;
+				if (!flag)
+				{
+					pointerWhenHidden = DisplayEnumeratorFast.CursorPositionPx();
+				}
+			}
+			else if (!flag && !hiddenReportIsStale)
+			{
+				PointD pointD = DisplayEnumeratorFast.CursorPositionPx();
+				if (Math.Abs(pointD.X - pointerWhenHidden.X) + Math.Abs(pointD.Y - pointerWhenHidden.Y) > 6.0 && !foregroundIsFullscreen && PointerFreedom.MovesFreely(host.VirtualScreenPx))
+				{
+					hiddenReportIsStale = true;
+					Log.Info("Overlay", "the system pointer reads hidden while the mouse moves freely: the buddy shows again");
+				}
 			}
 		}
 		if (now - lastFullscreenProbeTime >= 1.0)
@@ -1461,6 +1442,15 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 			{
 				foregroundIsFullscreen = flag2;
 				lastMouseMoveTime = now;
+			}
+			nint num = PointerFreedom.ForegroundWindow();
+			if (num != lastForegroundWindow)
+			{
+				lastForegroundWindow = num;
+				if (opacity > 0.0)
+				{
+					host.BringToTop();
+				}
 			}
 		}
 		return WantedOpacity(now) != opacityTo;
@@ -1556,7 +1546,6 @@ internal sealed class CursorLayer : IOverlayLayer, IDisposable
 	public void Dispose()
 	{
 		pointCompletion?.TrySetResult();
-		dockCompletion?.TrySetResult();
 		message.Dispose();
 		catcher?.Dispose();
 		RegisterVisible(visible: false);

@@ -9,10 +9,11 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using HeyClicky.Agents.Runtime;
+using HeyClicky.Contracts;
 
 namespace HeyClicky.Agents.Backend;
 
-internal sealed class AgentWorkerApi(Uri workerBaseUrl, HttpClient http)
+internal sealed class AgentWorkerApi
 {
 	public enum ComposioFetchKind
 	{
@@ -21,7 +22,14 @@ internal sealed class AgentWorkerApi(Uri workerBaseUrl, HttpClient http)
 		Unreachable
 	}
 
-	public Uri WorkerBaseUrl { get; } = workerBaseUrl;
+	public Uri WorkerBaseUrl { get; }
+
+	public AgentWorkerApi(Uri workerBaseUrl, HttpClient http)
+	{
+		_003Chttp_003EP = http;
+		WorkerBaseUrl = workerBaseUrl;
+		base._002Ector();
+	}
 
 	private Uri Route(string path)
 	{
@@ -46,7 +54,7 @@ internal sealed class AgentWorkerApi(Uri workerBaseUrl, HttpClient http)
 		}
 		using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
 		cts.CancelAfter(timeout);
-		using HttpResponseMessage response = await http.SendAsync(request, cts.Token).ConfigureAwait(continueOnCapturedContext: false);
+		using HttpResponseMessage response = await _003Chttp_003EP.SendAsync(request, cts.Token).ConfigureAwait(continueOnCapturedContext: false);
 		string item = await response.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(continueOnCapturedContext: false);
 		return (Status: (int)response.StatusCode, Body: item);
 	}
@@ -80,9 +88,10 @@ internal sealed class AgentWorkerApi(Uri workerBaseUrl, HttpClient http)
 		{
 			throw new AgentBackendException("/agent/session-token", num, "empty token");
 		}
-		DateTimeOffset item = ((jsonObject["expires_at"] is JsonValue jsonValue && jsonValue.TryGetValue<double>(out var value)) ? DateTimeOffset.FromUnixTimeMilliseconds((long)(value * 1000.0)) : DateTimeOffset.UtcNow.AddMinutes(15.0));
-		bool b = default;
-		bool item2 = (jsonObject["capabilities"]?["developer_model_selection"] is JsonValue jsonValue2 && jsonValue2.TryGetValue<bool>(out b)) & b;
+		double value;
+		DateTimeOffset item = ((jsonObject["expires_at"] is JsonValue jsonValue && jsonValue.TryGetValue<double>(out value)) ? DateTimeOffset.FromUnixTimeMilliseconds((long)(value * 1000.0)) : DateTimeOffset.UtcNow.AddMinutes(15.0));
+		bool b = default(bool);
+		bool item2 = jsonObject["capabilities"]?["developer_model_selection"] is JsonValue jsonValue2 && jsonValue2.TryGetValue<bool>(out b) && b;
 		return (Token: text, ExpiresAt: item, DeveloperModelSelection: item2);
 	}
 
@@ -102,12 +111,12 @@ internal sealed class AgentWorkerApi(Uri workerBaseUrl, HttpClient http)
 		var (num, text) = await SendAsync(HttpMethod.Post, path, agentSessionToken, new JsonObject(), ct, TimeSpan.FromSeconds(30L)).ConfigureAwait(continueOnCapturedContext: false);
 		if ((num < 200 || num >= 300) ? true : false)
 		{
-			throw new AgentBackendException(path, num, AgentIntegrationsApi.ErrorText(text, text));
+			throw new AgentBackendException(path, num, AgentIntegrationsApi.ErrorText(text, text), AgentIntegrationsApi.ErrorCode(text));
 		}
 		string text2 = ParseObject(text)?["redirect_url"]?.ToString();
 		if (text2 == null || text2.Length <= 0)
 		{
-			throw new AgentBackendException(path, num, "HeyClicky received an invalid integration connect URL.");
+			throw new AgentBackendException(path, num, Strings.Agents.HeyclickyReceivedAnInvalid);
 		}
 		return text2;
 	}
@@ -137,7 +146,7 @@ internal sealed class AgentWorkerApi(Uri workerBaseUrl, HttpClient http)
 	{
 		int[] retryDelays = new int[2] { 1, 3 };
 		int attempt = 0;
-		bool en = default;
+		bool en = default(bool);
 		while (true)
 		{
 			try
@@ -148,19 +157,18 @@ internal sealed class AgentWorkerApi(Uri workerBaseUrl, HttpClient http)
 					throw new AgentBackendException("/agent/composio/session", num, body);
 				}
 				JsonObject jsonObject = ParseObject(body) ?? throw new AgentBackendException("/agent/composio/session", -1, body);
-				bool num2 = (jsonObject["enabled"] is JsonValue jsonValue && jsonValue.TryGetValue<bool>(out en)) & en;
+				bool num2 = jsonObject["enabled"] is JsonValue jsonValue && jsonValue.TryGetValue<bool>(out en) && en;
 				string text = jsonObject["proxy_url"]?.ToString();
 				if (!num2 || string.IsNullOrEmpty(text))
 				{
 					return (Kind: ComposioFetchKind.NoConnectedApps, Config: null, Error: null);
 				}
-				JsonArray obj = jsonObject["toolkits"] as JsonArray;
-				List<string> toolkits = ((obj != null) ? obj.Select((JsonNode n) => n?.ToString()).OfType<string>().ToList() : null) ?? new List<string>();
+				List<string> toolkits = (jsonObject["toolkits"] as JsonArray)?.Select((JsonNode n) => n?.ToString()).OfType<string>().ToList() ?? new List<string>();
 				List<string> list = new List<string>();
 				foreach (JsonObject item in ((jsonObject["multi_account_toolkits"] as JsonArray) ?? new JsonArray()).OfType<JsonObject>())
 				{
 					List<JsonObject> list2 = ((item["accounts"] as JsonArray) ?? new JsonArray()).OfType<JsonObject>().ToList();
-					IEnumerable<string> values = list2.Select((JsonObject a, int i) =>
+					IEnumerable<string> values = list2.Select(delegate(JsonObject a, int i)
 					{
 						string text3 = PromptSafe(a["account_name"]?.ToString());
 						string text4 = PromptSafe(a["label"]?.ToString());
@@ -243,7 +251,7 @@ internal sealed class AgentWorkerApi(Uri workerBaseUrl, HttpClient http)
 			return (false, null, jsonObject["reason"]?.ToString() ?? "unknown");
 		}
 		AgentTurnLease agentTurnLease = AgentTurnLease.Parse(jsonObject);
-		return ((object)agentTurnLease == null) ? (((bool, AgentTurnLease, string)?)null) : new (bool, AgentTurnLease, string)?((true, agentTurnLease, null));
+		return ((object)agentTurnLease == null) ? (((bool, AgentTurnLease, string)?)null) : new(bool, AgentTurnLease, string)?((true, agentTurnLease, null));
 	}
 
 	public async Task<AgentTurnLease?> ContinueLeaseAsync(string supabaseAccessToken, string leaseId, bool asManyAsNeeded, CancellationToken ct)
@@ -276,13 +284,18 @@ internal sealed class AgentWorkerApi(Uri workerBaseUrl, HttpClient http)
 		{
 			throw new AgentBackendException("/agent/turn-lease/refund-early-stop", num, body);
 		}
-		bool b = default;
-		return (ParseObject(body)?["refunded"] is JsonValue jsonValue && jsonValue.TryGetValue<bool>(out b)) & b;
+		bool b = default(bool);
+		return ParseObject(body)?["refunded"] is JsonValue jsonValue && jsonValue.TryGetValue<bool>(out b) && b;
 	}
 
-	public async Task<string?> ThreadTitleAsync(string supabaseAccessToken, string userPrompt, CancellationToken ct, TimeSpan? timeout = null)
+	public async Task<string?> ThreadTitleAsync(string supabaseAccessToken, string userPrompt, CancellationToken ct, TimeSpan? timeout = null, IReadOnlyList<string>? namesInUse = null)
 	{
-		var (num, body) = await SendAsync(HttpMethod.Post, "/codex-thread-title", supabaseAccessToken, new JsonObject { ["user_prompt"] = userPrompt }, ct, timeout ?? TimeSpan.FromSeconds(10L)).ConfigureAwait(continueOnCapturedContext: false);
+		JsonObject jsonObject = new JsonObject { ["user_prompt"] = userPrompt };
+		if (namesInUse != null && namesInUse.Count > 0)
+		{
+			jsonObject["names_in_use"] = new JsonArray(namesInUse.Take(30).Select((Func<string, JsonNode>)((string name) => JsonValue.Create(name))).ToArray());
+		}
+		var (num, body) = await SendAsync(HttpMethod.Post, "/codex-thread-title", supabaseAccessToken, jsonObject, ct, timeout ?? TimeSpan.FromSeconds(10L)).ConfigureAwait(continueOnCapturedContext: false);
 		if ((num < 200 || num >= 300) ? true : false)
 		{
 			throw new AgentBackendException("/codex-thread-title", num, body);
@@ -345,8 +358,8 @@ internal sealed class AgentWorkerApi(Uri workerBaseUrl, HttpClient http)
 		{
 			return (Status: UserMemoryFetchStatus.Failed, Markdown: null);
 		}
-		bool b = default;
-		bool num2 = (jsonObject["has_profile"] is JsonValue jsonValue && jsonValue.TryGetValue<bool>(out b)) & b;
+		bool b = default(bool);
+		bool num2 = jsonObject["has_profile"] is JsonValue jsonValue && jsonValue.TryGetValue<bool>(out b) && b;
 		string text = jsonObject["markdown"]?.ToString();
 		return (num2 && !string.IsNullOrWhiteSpace(text)) ? (Status: UserMemoryFetchStatus.Profile, Markdown: text) : (Status: UserMemoryFetchStatus.NoProfile, Markdown: null);
 	}

@@ -18,11 +18,11 @@ internal sealed class HostBridge : V8FastHostObject<HostBridge>
 
 	private string? measuredPathData;
 
-	public required NativeEngine Engine { get; set; }
+	public required NativeEngine Engine { get; init; }
 
 	static HostBridge()
 	{
-		V8FastHostObject<HostBridge>.Configure((V8FastHostObjectConfiguration<HostBridge> configuration) =>
+		V8FastHostObject<HostBridge>.Configure(delegate(V8FastHostObjectConfiguration<HostBridge> configuration)
 		{
 			configuration.AddMethodGetter("now", delegate(HostBridge self, in V8FastArgs args, in V8FastResult result)
 			{
@@ -66,7 +66,8 @@ internal sealed class HostBridge : V8FastHostObject<HostBridge>
 			});
 			configuration.AddMethodGetter("pathBox", delegate(HostBridge self, in V8FastArgs args, in V8FastResult result)
 			{
-				(double, double, double, double) tuple = new SvgPath(args.TryGet(0, out string value) ? (value ?? "") : "").BoundingBox();
+				string value;
+				(double, double, double, double) tuple = new SvgPath(args.TryGet(0, out value) ? (value ?? "") : "").BoundingBox();
 				(self.R0, self.R1, self.R2, self.R3) = tuple;
 			});
 			configuration.AddMethodGetter("inkFor", delegate(HostBridge self, in V8FastArgs args, in V8FastResult result)

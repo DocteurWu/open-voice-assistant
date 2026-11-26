@@ -58,7 +58,7 @@ public sealed class Mp4VideoWriter : IDisposable
 			MF.SetUInt32(num, MF.InterlaceMode, 2u);
 			MF.SetUInt32(num, MF.Mpeg2Profile, 100u);
 			SetVideoGeometry(num);
-			uint num3 = default;
+			uint num3 = default(uint);
 			MF.Check(((delegate* unmanaged<nint, nint, uint*, int>)MF.V(writer)[3])(writer, num, &num3), "AddStream(video)");
 			stream = num3;
 			num2 = MF.CreateType(MF.MediaTypeVideo, MF.VideoFormatRgb32);
@@ -111,9 +111,9 @@ public sealed class Mp4VideoWriter : IDisposable
 		try
 		{
 			MF.Check(MF.MFCreateMemoryBuffer((uint)num3, out buffer), "MFCreateMemoryBuffer");
-			byte* ptr = default;
-			uint num4 = default;
-			uint num5 = default;
+			byte* ptr = default(byte*);
+			uint num4 = default(uint);
+			uint num5 = default(uint);
 			MF.Check(((delegate* unmanaged<nint, byte**, uint*, uint*, int>)MF.V(buffer)[3])(buffer, &ptr, &num4, &num5), "Lock");
 			for (int i = 0; i < height; i++)
 			{

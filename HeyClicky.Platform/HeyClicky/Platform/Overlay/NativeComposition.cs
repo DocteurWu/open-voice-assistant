@@ -13,7 +13,7 @@ internal static class NativeComposition
 	public unsafe static extern uint DCompositionWaitForCompositorClock(uint count, nint* handles, uint timeoutInMs);
 
 	[LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	public unsafe static nint CreateWaitableTimerExW(nint attributes, string? name, uint flags, uint desiredAccess)
 	{
@@ -25,18 +25,18 @@ internal static class NativeComposition
 		}
 		return result;
 		[DllImport("kernel32.dll", EntryPoint = "CreateWaitableTimerExW", ExactSpelling = true)]
-		unsafe static extern nint __PInvoke(nint __attributes_native, ushort* __name_native, uint __flags_native, uint __desiredAccess_native);
+		static extern unsafe nint __PInvoke(nint __attributes_native, ushort* __name_native, uint __flags_native, uint __desiredAccess_native);
 	}
 
 	[LibraryImport("kernel32.dll")]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	[return: MarshalAs(UnmanagedType.Bool)]
 	public unsafe static bool SetWaitableTimerEx(nint timer, long* dueTime, int period, nint completionRoutine, nint argument, void* wakeContext, uint tolerableDelay)
 	{
 		return __PInvoke(timer, dueTime, period, completionRoutine, argument, wakeContext, tolerableDelay) != 0;
 		[DllImport("kernel32.dll", EntryPoint = "SetWaitableTimerEx", ExactSpelling = true)]
-		unsafe static extern int __PInvoke(nint __timer_native, long* __dueTime_native, int __period_native, nint __completionRoutine_native, nint __argument_native, void* __wakeContext_native, uint __tolerableDelay_native);
+		static extern unsafe int __PInvoke(nint __timer_native, long* __dueTime_native, int __period_native, nint __completionRoutine_native, nint __argument_native, void* __wakeContext_native, uint __tolerableDelay_native);
 	}
 
 	[DllImport("kernel32.dll", ExactSpelling = true)]
@@ -44,7 +44,7 @@ internal static class NativeComposition
 	public static extern uint WaitForSingleObject(nint handle, uint milliseconds);
 
 	[LibraryImport("dcomp.dll")]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	public unsafe static int DCompositionCreateDevice2(nint renderingDevice, in Guid iid, out nint compositionDevice)
 	{
@@ -59,11 +59,11 @@ internal static class NativeComposition
 		}
 		return result;
 		[DllImport("dcomp.dll", EntryPoint = "DCompositionCreateDevice2", ExactSpelling = true)]
-		unsafe static extern int __PInvoke(nint __renderingDevice_native, Guid* __iid_native, nint* __compositionDevice_native);
+		static extern unsafe int __PInvoke(nint __renderingDevice_native, Guid* __iid_native, nint* __compositionDevice_native);
 	}
 
 	[LibraryImport("dcomp.dll")]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	public unsafe static int DCompositionCreateDevice3(nint renderingDevice, in Guid iid, out nint compositionDevice)
 	{
@@ -78,6 +78,6 @@ internal static class NativeComposition
 		}
 		return result;
 		[DllImport("dcomp.dll", EntryPoint = "DCompositionCreateDevice3", ExactSpelling = true)]
-		unsafe static extern int __PInvoke(nint __renderingDevice_native, Guid* __iid_native, nint* __compositionDevice_native);
+		static extern unsafe int __PInvoke(nint __renderingDevice_native, Guid* __iid_native, nint* __compositionDevice_native);
 	}
 }

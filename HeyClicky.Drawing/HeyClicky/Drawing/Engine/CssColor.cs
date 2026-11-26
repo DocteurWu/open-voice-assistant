@@ -278,7 +278,8 @@ internal static class CssColor
 		}
 		static bool Component(ReadOnlySpan<char> text, out double value)
 		{
-			bool result = byte.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var result2);
+			byte result2;
+			bool result = byte.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out result2);
 			value = (double)(int)result2 / 255.0;
 			return result;
 		}
@@ -349,11 +350,11 @@ internal static class CssColor
 		{
 			if (t < 0.0)
 			{
-				t++;
+				t += 1.0;
 			}
 			if (t > 1.0)
 			{
-				t--;
+				t -= 1.0;
 			}
 			if (t < 1.0 / 6.0)
 			{

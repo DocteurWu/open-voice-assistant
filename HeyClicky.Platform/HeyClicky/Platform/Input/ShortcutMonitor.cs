@@ -53,6 +53,10 @@ public sealed class ShortcutMonitor : IShortcutMonitor, IDisposable, ILowLevelIn
 
 	private const uint VK_SNAPSHOT = 44u;
 
+	private const uint VK_LEFT = 37u;
+
+	private const uint VK_RIGHT = 39u;
+
 	public const ushort StartMenuMaskVirtualKey = 255;
 
 	private bool leftControlDown;
@@ -151,6 +155,8 @@ public sealed class ShortcutMonitor : IShortcutMonitor, IDisposable, ILowLevelIn
 
 	private bool escapeSwallowed;
 
+	private uint arrowSwallowed;
+
 	internal Func<bool>? LayoutHasAltGrOverride;
 
 	internal Func<uint, bool>? PhysicalKeyStateOverride;
@@ -184,6 +190,8 @@ public sealed class ShortcutMonitor : IShortcutMonitor, IDisposable, ILowLevelIn
 	public static int HookReinstallCount => LowLevelInputHub.Shared.ReinstallCount;
 
 	public Func<bool>? ConsumesEscape { get; set; }
+
+	public Func<int, bool>? ConsumesArrow { get; set; }
 
 	public int StartMenuMaskCount => Volatile.Read(in startMenuMaskCount);
 
@@ -226,7 +234,7 @@ public sealed class ShortcutMonitor : IShortcutMonitor, IDisposable, ILowLevelIn
 				Priority = ThreadPriority.AboveNormal
 			};
 			dispatcherThread.Start();
-			holdWatchdog = new Timer((object? _) =>
+			holdWatchdog = new Timer(delegate
 			{
 				LowLevelInputHub.Shared.RequestResync();
 			}, null, -1, -1);
@@ -248,7 +256,7 @@ public sealed class ShortcutMonitor : IShortcutMonitor, IDisposable, ILowLevelIn
 				Name = "HeyClicky shortcut dispatch (test)"
 			};
 			dispatcherThread.Start();
-			holdWatchdog = new Timer((object? _) =>
+			holdWatchdog = new Timer(delegate
 			{
 			}, null, -1, -1);
 			withoutHooks = true;
@@ -274,12 +282,12 @@ public sealed class ShortcutMonitor : IShortcutMonitor, IDisposable, ILowLevelIn
 			if (isPushToTalkHeld)
 			{
 				isPushToTalkHeld = false;
-				ShortcutTriggered?.Invoke(this, ShortcutAction.PushToTalkUp);
+				this.ShortcutTriggered?.Invoke(this, ShortcutAction.PushToTalkUp);
 			}
 			if (isDictationHeld)
 			{
 				isDictationHeld = false;
-				ShortcutTriggered?.Invoke(this, ShortcutAction.DictationUp);
+				this.ShortcutTriggered?.Invoke(this, ShortcutAction.DictationUp);
 			}
 		}
 	}
@@ -359,8 +367,8 @@ public sealed class ShortcutMonitor : IShortcutMonitor, IDisposable, ILowLevelIn
 			if (isDown && !rightAltDown)
 			{
 				bool flag3 = LayoutHasAltGrOverride?.Invoke() ?? KeyboardLayoutInfo.ForegroundLayoutHasAltGr();
-				bool num = (flag3 & flag) && lastRealLeftControlDownTime == keyEvent.TimeMs;
-				rightAltIsAltGr = fakeAltGrControlDown | flag3;
+				bool num = flag3 && flag && lastRealLeftControlDownTime == keyEvent.TimeMs;
+				rightAltIsAltGr = fakeAltGrControlDown || flag3;
 				if (num)
 				{
 					leftControlDown = false;
@@ -459,6 +467,17 @@ public sealed class ShortcutMonitor : IShortcutMonitor, IDisposable, ILowLevelIn
 
 	bool ILowLevelInputSink.ShouldSwallowKey(in LowLevelKeyEvent keyEvent)
 	{
+		bool flag = running;
+		if (flag)
+		{
+			uint virtualKey = keyEvent.VirtualKey;
+			bool flag2 = ((virtualKey == 37 || virtualKey == 39) ? true : false);
+			flag = flag2;
+		}
+		if (flag && keyEvent.ExtraInfo != 1212369995)
+		{
+			return ShouldSwallowArrow(in keyEvent);
+		}
 		if (!running || keyEvent.VirtualKey != 27 || keyEvent.ExtraInfo == 1212369995)
 		{
 			return false;
@@ -484,6 +503,38 @@ public sealed class ShortcutMonitor : IShortcutMonitor, IDisposable, ILowLevelIn
 		bool result2 = escapeSwallowed;
 		escapeSwallowed = false;
 		return result2;
+	}
+
+	private bool ShouldSwallowArrow(in LowLevelKeyEvent keyEvent)
+	{
+		if (!keyEvent.IsDown)
+		{
+			bool num = arrowSwallowed == keyEvent.VirtualKey;
+			if (num)
+			{
+				arrowSwallowed = 0u;
+			}
+			return num;
+		}
+		if (arrowSwallowed == keyEvent.VirtualKey)
+		{
+			return true;
+		}
+		if (CurrentModifiers() != ModifierSet.None)
+		{
+			return false;
+		}
+		bool flag;
+		try
+		{
+			flag = ConsumesArrow?.Invoke((keyEvent.VirtualKey == 39) ? 1 : (-1)) ?? false;
+		}
+		catch
+		{
+			flag = false;
+		}
+		arrowSwallowed = (flag ? keyEvent.VirtualKey : 0u);
+		return flag;
 	}
 
 	private static bool IsModifierKey(uint virtualKey)
@@ -701,11 +752,11 @@ public sealed class ShortcutMonitor : IShortcutMonitor, IDisposable, ILowLevelIn
 			return;
 		}
 		ResetControlTapTracking();
-		if (kind == LowLevelMouseButtonKind.Left && (LeftMouseDown != null || MouseDown != null))
+		if (kind == LowLevelMouseButtonKind.Left && (this.LeftMouseDown != null || this.MouseDown != null))
 		{
 			EnqueueClick(new PointD(x, y), 1);
 		}
-		else if (kind == LowLevelMouseButtonKind.Right && MouseDown != null)
+		else if (kind == LowLevelMouseButtonKind.Right && this.MouseDown != null)
 		{
 			EnqueueClick(new PointD(x, y), 4);
 		}
@@ -799,17 +850,17 @@ public sealed class ShortcutMonitor : IShortcutMonitor, IDisposable, ILowLevelIn
 					switch (b)
 					{
 					case 1:
-						LeftMouseDown?.Invoke(obj);
-						MouseDown?.Invoke(obj);
+						this.LeftMouseDown?.Invoke(obj);
+						this.MouseDown?.Invoke(obj);
 						continue;
 					case 4:
-						MouseDown?.Invoke(obj);
+						this.MouseDown?.Invoke(obj);
 						continue;
 					case 2:
-						RecordingModifiersChanged?.Invoke(arg, arg2);
+						this.RecordingModifiersChanged?.Invoke(arg, arg2);
 						continue;
 					case 3:
-						RecordingKeyPressed?.Invoke();
+						this.RecordingKeyPressed?.Invoke();
 						continue;
 					}
 					if ((shortcutAction == ShortcutAction.PushToTalkDown || shortcutAction == ShortcutAction.DictationDown) ? true : false)
@@ -828,7 +879,7 @@ public sealed class ShortcutMonitor : IShortcutMonitor, IDisposable, ILowLevelIn
 					{
 						MaskStartMenu();
 					}
-					ShortcutTriggered?.Invoke(this, shortcutAction);
+					this.ShortcutTriggered?.Invoke(this, shortcutAction);
 				}
 				catch (Exception ex)
 				{

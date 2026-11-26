@@ -12,6 +12,6 @@ public static class DrawingSuggestionCards
 
 	public static void Set(IEnumerable<Guid> cardIds)
 	{
-		cardIdsByKey = cardIds.Select((Guid id, int index) => ($"c{index + 1}", id.ToString())).ToDictionary(((string, string) pair) => pair.Item1, ((string, string) pair) => pair.Item2, StringComparer.Ordinal);
+		cardIdsByKey = cardIds.Select((Guid id, int index) => ($"c{index + 1}", id.ToString())).ToDictionary<(string, string), string, string>(((string, string) pair) => pair.Item1, ((string, string) pair) => pair.Item2, StringComparer.Ordinal);
 	}
 }

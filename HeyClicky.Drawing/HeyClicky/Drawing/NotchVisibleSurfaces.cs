@@ -46,7 +46,7 @@ public static class NotchVisibleSurfaces
 			frame = surface;
 			open = isOpen;
 		}
-		Changed?.Invoke();
+		NotchVisibleSurfaces.Changed?.Invoke();
 	}
 
 	public static bool Intersects(RectInt32 a, RectInt32 b)

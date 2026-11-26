@@ -15,8 +15,8 @@ public static class ClickyWorkReplyParts
 		string text = rawReply;
 		string text2 = FirstBlock("DONE_TITLE", text);
 		string text3 = FirstBlock("SUMMARY", text) ?? ClickyAnswer.Parse(FirstBlock("ANSWER", text))?.Line;
-		List<string> item = (from l in (FirstBlock("ARTIFACTS", text) ?? "").Split('\n', '\r')
-			select l.Trim().Trim(new char[5] { '-', '*', '•', ' ', '\t' }) into l
+		List<string> item = (from l in (FirstBlock("ARTIFACTS", text) ?? "").Split((ReadOnlySpan<char>)new char[2] { '\n', '\r' })
+			select l.Trim().Trim('-', '*', '•', ' ', '\t') into l
 			where l.StartsWith('/') || l.StartsWith('~') || l.StartsWith("http", StringComparison.Ordinal) || IsWindowsPath(l)
 			select l).Select(ExpandTilde).ToList();
 		string[] metadataBlocks = MetadataBlocks;
@@ -49,7 +49,7 @@ public static class ClickyWorkReplyParts
 		{
 			return path;
 		}
-		return Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), path.Substring(1, path.Length - 1).TrimStart(new char[2] { '/', '\\' }));
+		return Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), path.Substring(1, path.Length - 1).TrimStart('/', '\\'));
 	}
 
 	private static string? NilIfEmpty(string? s)

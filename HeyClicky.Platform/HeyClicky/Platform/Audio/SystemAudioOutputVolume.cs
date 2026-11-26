@@ -25,7 +25,7 @@ public static class SystemAudioOutputVolume
 
 	public static string? CurrentSilenceKind()
 	{
-		return OnMta(() =>
+		return OnMta(delegate
 		{
 			using Endpoint endpoint = Open();
 			if (endpoint == null)
@@ -43,7 +43,7 @@ public static class SystemAudioOutputVolume
 
 	public unsafe static bool RestoreAudibleOutput(float minimumScalar = 0.5f)
 	{
-		return OnMta(() =>
+		return OnMta(delegate
 		{
 			using Endpoint endpoint = Open();
 			if (endpoint == null)
@@ -70,7 +70,7 @@ public static class SystemAudioOutputVolume
 
 	private unsafe static (bool Muted, float Level) Read(IAudioEndpointVolume volume)
 	{
-		BOOL bOOL = default;
+		BOOL bOOL = default(BOOL);
 		volume.GetMute(&bOOL);
 		volume.GetMasterVolumeLevelScalar(out var pfLevel);
 		return (Muted: bOOL, Level: pfLevel);
@@ -78,7 +78,7 @@ public static class SystemAudioOutputVolume
 
 	public unsafe static bool SetMuted(bool muted)
 	{
-		return OnMta(() =>
+		return OnMta(delegate
 		{
 			using Endpoint endpoint = Open();
 			if (endpoint == null)
@@ -107,7 +107,7 @@ public static class SystemAudioOutputVolume
 	private static T OnMta<T>(Func<T> work, T fallback)
 	{
 		T result = fallback;
-		Thread thread = new Thread(() =>
+		Thread thread = new Thread((ThreadStart)delegate
 		{
 			try
 			{

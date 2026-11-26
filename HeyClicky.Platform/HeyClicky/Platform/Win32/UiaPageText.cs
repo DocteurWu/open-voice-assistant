@@ -143,7 +143,7 @@ public static class UiaPageText
 				{
 					goto IL_00be;
 				}
-				continue;
+				goto end_IL_0056;
 				IL_00be:
 				List<IUIAutomationElement> list = new List<IUIAutomationElement>();
 				for (IUIAutomationElement iUIAutomationElement2 = controlViewWalker.GetFirstChildElement(iUIAutomationElement); iUIAutomationElement2 != null; iUIAutomationElement2 = controlViewWalker.GetNextSiblingElement(iUIAutomationElement2))
@@ -158,6 +158,7 @@ public static class UiaPageText
 				{
 					stack.Push(list[num2]);
 				}
+				end_IL_0056:;
 			}
 			catch (COMException)
 			{
@@ -180,7 +181,7 @@ public static class UiaPageText
 
 	public static Task<FocusTarget?> FocusedTargetAsync(CancellationToken ct = default(CancellationToken))
 	{
-		return UIAutomationHelpers.RunAsync((IUIAutomation automation) =>
+		return UIAutomationHelpers.RunAsync(delegate(IUIAutomation automation)
 		{
 			IUIAutomationElement iUIAutomationElement;
 			try

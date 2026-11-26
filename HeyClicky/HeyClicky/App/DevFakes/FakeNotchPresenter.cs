@@ -37,7 +37,7 @@ public sealed class FakeNotchPresenter : INotchPresenter
 			autoDismiss?.Dispose();
 			autoDismiss = null;
 		}
-		PresentationChanged?.Invoke(this, EventArgs.Empty);
+		this.PresentationChanged?.Invoke(this, EventArgs.Empty);
 	}
 
 	public void ShowLiveEvent(NotchLiveEvent liveEvent, TimeSpan? autoDismissAfter = null)
@@ -53,7 +53,7 @@ public sealed class FakeNotchPresenter : INotchPresenter
 		{
 			gen = generation;
 		}
-		autoDismiss = new Timer((object? _) =>
+		autoDismiss = new Timer(delegate
 		{
 			lock (gate)
 			{

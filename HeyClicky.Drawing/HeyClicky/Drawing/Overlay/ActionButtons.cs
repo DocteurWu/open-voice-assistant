@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
+using HeyClicky.Contracts;
 using HeyClicky.Drawing.Engine;
 using HeyClicky.Drawing.Painter;
 using Microsoft.UI;
@@ -47,6 +48,8 @@ internal sealed class ActionButtons : IDisposable
 
 		private bool closed;
 
+		private int slideGeneration;
+
 		private bool hiddenForFullScreen;
 
 		private bool coveredByNotch;
@@ -77,6 +80,8 @@ internal sealed class ActionButtons : IDisposable
 
 		public bool IsLink { get; }
 
+		public nint Hwnd => window.Handle;
+
 		public bool IsFinishedAsk { get; private set; }
 
 		public int Mark { get; }
@@ -91,7 +96,7 @@ internal sealed class ActionButtons : IDisposable
 
 		private static Color? GelTint => NativeEngine.ClickyInkHex.ToUpperInvariant() switch
 		{
-			"#FF4C4C" => (Color?)Color.FromArgb(byte.MaxValue, byte.MaxValue, 184, 176), 
+			"#FF4C4C" => Color.FromArgb(byte.MaxValue, byte.MaxValue, 184, 176), 
 			"#D4A017" => Color.FromArgb(byte.MaxValue, byte.MaxValue, 223, 138), 
 			"#26C281" => Color.FromArgb(byte.MaxValue, 201, 240, 207), 
 			_ => null, 
@@ -99,8 +104,42 @@ internal sealed class ActionButtons : IDisposable
 
 		public void MoveTo(int x, int y)
 		{
+			slideGeneration++;
 			Rect = new RectInt32(x, y, Rect.Width, Rect.Height);
 			window.MoveTo(x, y);
+		}
+
+		public void SlideTo(int x, int y, double seconds = 0.22)
+		{
+			int generationNow;
+			RectInt32 from;
+			double startedAt;
+			if (!closed)
+			{
+				if (PinnedCards.AnimationsAreReduced || seconds <= 0.0)
+				{
+					MoveTo(x, y);
+					return;
+				}
+				generationNow = ++slideGeneration;
+				from = window.BoundsPx;
+				Rect = new RectInt32(x, y, Rect.Width, Rect.Height);
+				startedAt = DrawingThread.Now;
+				Step();
+			}
+			void Step()
+			{
+				if (!closed && slideGeneration == generationNow)
+				{
+					double num = Math.Min(1.0, (DrawingThread.Now - startedAt) / seconds);
+					double num2 = TimingCurve.EaseInEaseOut(num);
+					window.MoveTo((int)Math.Round((double)from.X + (double)(x - from.X) * num2), (int)Math.Round((double)from.Y + (double)(y - from.Y) * num2));
+					if (num < 1.0)
+					{
+						owner.thread.ScheduleTimer(DrawingThread.Now + 1.0 / 120.0, Step);
+					}
+				}
+			}
 		}
 
 		public ButtonWindow(ActionButtons owner, ButtonSpec? spec, RectInt32 rect, double scale, bool isLink, JsonElement payload, int mark)
@@ -127,19 +166,19 @@ internal sealed class ActionButtons : IDisposable
 			{
 				BuildGel(vector, owner.painter.TextShaper, spec, spec.Title, spec.Icon);
 			}
-			window.PointerMoved += (int _, int _) =>
+			window.PointerMoved += delegate
 			{
 				SetHover(value: true);
 			};
-			window.PointerLeft += () =>
+			window.PointerLeft += delegate
 			{
 				SetHover(value: false);
 			};
-			window.PointerPressed += (int _, int _) =>
+			window.PointerPressed += delegate
 			{
 				pressed = true;
 			};
-			window.PointerReleased += (int _, int _) =>
+			window.PointerReleased += delegate
 			{
 				if (pressed && hovering)
 				{
@@ -228,8 +267,8 @@ internal sealed class ActionButtons : IDisposable
 				{
 					return;
 				}
-				Relabel("Copied", "\ue73e");
-				owner.thread.ScheduleTimer(DrawingThread.Now + 1.6, () =>
+				Relabel(Strings.Common.Copied, "\ue73e");
+				owner.thread.ScheduleTimer(DrawingThread.Now + 1.6, delegate
 				{
 					if (!closed)
 					{
@@ -270,7 +309,7 @@ internal sealed class ActionButtons : IDisposable
 			if (coveredByNotch || hiddenForFullScreen)
 			{
 				Fade(0f, 0.2);
-				owner.thread.ScheduleTimer(DrawingThread.Now + 0.2, () =>
+				owner.thread.ScheduleTimer(DrawingThread.Now + 0.2, delegate
 				{
 					if (!closed && stepAsideGeneration == generationNow)
 					{
@@ -305,7 +344,7 @@ internal sealed class ActionButtons : IDisposable
 				window.SetHandCursor(hand: false);
 				double num = (PinnedCards.AnimationsAreReduced ? 0.0 : 0.3);
 				Fade(0f, Math.Max(0.001, num));
-				owner.thread.ScheduleTimer(DrawingThread.Now + num + 0.02, () =>
+				owner.thread.ScheduleTimer(DrawingThread.Now + num + 0.02, delegate
 				{
 					Close();
 					owner.shown.Remove(this);
@@ -354,7 +393,7 @@ internal sealed class ActionButtons : IDisposable
 			if (color.HasValue)
 			{
 				Color valueOrDefault = color.GetValueOrDefault();
-				compositionLinearGradientBrush = Vertical(new (float, Color)[5]
+				compositionLinearGradientBrush = Vertical(new(float, Color)[5]
 				{
 					(0f, WithWhite(valueOrDefault, 0.7)),
 					(0.18f, WithWhite(valueOrDefault, 0.3)),
@@ -365,7 +404,7 @@ internal sealed class ActionButtons : IDisposable
 			}
 			else
 			{
-				compositionLinearGradientBrush = Vertical(new (float, Color)[5]
+				compositionLinearGradientBrush = Vertical(new(float, Color)[5]
 				{
 					(0f, Color.FromArgb(byte.MaxValue, 237, 244, byte.MaxValue)),
 					(0.18f, Color.FromArgb(byte.MaxValue, 214, 231, byte.MaxValue)),
@@ -379,14 +418,14 @@ internal sealed class ActionButtons : IDisposable
 			compositionSpriteShape.FillBrush = fillBrush;
 			shapeVisual.Shapes.Add(compositionSpriteShape);
 			CompositionSpriteShape compositionSpriteShape2 = c.CreateSpriteShape(Rounded(num + 4f, num + vector.Y - 2f - 12f, vector.X - 8f, 12f, 6f));
-			compositionSpriteShape2.FillBrush = Vertical(new (float, Color)[2]
+			compositionSpriteShape2.FillBrush = Vertical(new(float, Color)[2]
 			{
 				(0f, Color.FromArgb(0, 67, 90, 135)),
 				(1f, Color.FromArgb(66, 67, 90, 135))
 			});
 			shapeVisual.Shapes.Add(compositionSpriteShape2);
 			CompositionSpriteShape compositionSpriteShape3 = c.CreateSpriteShape(Rounded(num + 10f, num + vector.Y - 3f - 3f, vector.X - 20f, 3f, 1.5f));
-			compositionSpriteShape3.FillBrush = Vertical(new (float, Color)[3]
+			compositionSpriteShape3.FillBrush = Vertical(new(float, Color)[3]
 			{
 				(0f, Color.FromArgb(0, byte.MaxValue, byte.MaxValue, byte.MaxValue)),
 				(0.5f, Color.FromArgb(81, byte.MaxValue, byte.MaxValue, byte.MaxValue)),
@@ -403,7 +442,7 @@ internal sealed class ActionButtons : IDisposable
 			compositionSpriteShape4.FillBrush = compositionLinearGradientBrush2;
 			shapeVisual.Shapes.Add(compositionSpriteShape4);
 			CompositionSpriteShape compositionSpriteShape5 = c.CreateSpriteShape(Rounded(num + 0.5f, num + 0.5f, vector.X - 1f, vector.Y - 1f, 16.5f));
-			compositionSpriteShape5.StrokeBrush = ((!color.HasValue) ? ((CompositionBrush)c.CreateColorBrush(Color.FromArgb(byte.MaxValue, 34, 24, 152))) : ((CompositionBrush)Vertical(new (float, Color)[2]
+			compositionSpriteShape5.StrokeBrush = ((!color.HasValue) ? ((CompositionBrush)c.CreateColorBrush(Color.FromArgb(byte.MaxValue, 34, 24, 152))) : ((CompositionBrush)Vertical(new(float, Color)[2]
 			{
 				(0f, Color.FromArgb(229, byte.MaxValue, byte.MaxValue, byte.MaxValue)),
 				(1f, Color.FromArgb(56, 0, 0, 0))
@@ -550,7 +589,7 @@ internal sealed class ActionButtons : IDisposable
 			return;
 		}
 		int generationAtStart = generation;
-		thread.ScheduleTimer(DrawingThread.Now + seconds, () =>
+		thread.ScheduleTimer(DrawingThread.Now + seconds, delegate
 		{
 			if (generation == generationAtStart)
 			{
@@ -566,7 +605,8 @@ internal sealed class ActionButtons : IDisposable
 			using JsonDocument jsonDocument = JsonDocument.Parse(payloadText);
 			JsonElement rootElement = jsonDocument.RootElement;
 			string text = (rootElement.TryGetProperty("text", out var value) ? (value.GetString() ?? "").Trim() : "");
-			string text2 = (rootElement.TryGetProperty("kind", out var value2) ? (value2.GetString() ?? "") : "");
+			JsonElement value2;
+			string text2 = (rootElement.TryGetProperty("kind", out value2) ? (value2.GetString() ?? "") : "");
 			if (text.Length == 0)
 			{
 				return null;
@@ -596,7 +636,7 @@ internal sealed class ActionButtons : IDisposable
 				{
 					return null;
 				}
-				return new ButtonSpec(text, text2, "\ue8bd", IsSingleUse: true, LeavesAfterPress: true, "Asked");
+				return new ButtonSpec(text, text2, "\ue8bd", IsSingleUse: true, LeavesAfterPress: true, Strings.Drawing.Asked);
 			}
 			case "handoff":
 			{
@@ -604,16 +644,17 @@ internal sealed class ActionButtons : IDisposable
 				{
 					return null;
 				}
-				return new ButtonSpec(text, text2, "\ue72a", IsSingleUse: true, LeavesAfterPress: false, "On it");
+				return new ButtonSpec(text, text2, "\ue72a", IsSingleUse: true, LeavesAfterPress: false, Strings.Drawing.OnIt);
 			}
 			case "card":
 			{
-				string key = ((rootElement.TryGetProperty("value", out var value3) && value3.ValueKind == JsonValueKind.String) ? (value3.GetString() ?? "").Trim().ToLowerInvariant() : "");
+				JsonElement value3;
+				string key = ((rootElement.TryGetProperty("value", out value3) && value3.ValueKind == JsonValueKind.String) ? (value3.GetString() ?? "").Trim().ToLowerInvariant() : "");
 				if (!DrawingSuggestionCards.CardIdsByKey.TryGetValue(key, out string value4))
 				{
 					return null;
 				}
-				return new ButtonSpec(text, text2, "\ue72a", IsSingleUse: true, LeavesAfterPress: false, "On it", value4);
+				return new ButtonSpec(text, text2, "\ue72a", IsSingleUse: true, LeavesAfterPress: false, Strings.Drawing.OnIt, value4);
 			}
 			default:
 				return null;
@@ -641,7 +682,8 @@ internal sealed class ActionButtons : IDisposable
 		double pixelsPerUnit = (float)bounds.Width / canvasSize.X;
 		double rasterizationScale = canvasWindow.RasterizationScale;
 		double num = pixelsPerUnit / rasterizationScale;
-		string text = ((payload.TryGetProperty("text", out var value) && value.ValueKind == JsonValueKind.String) ? (value.GetString() ?? "") : "");
+		JsonElement value;
+		string text = ((payload.TryGetProperty("text", out value) && value.ValueKind == JsonValueKind.String) ? (value.GetString() ?? "") : "");
 		if (role == "link")
 		{
 			if (!Uri.TryCreate(text, UriKind.Absolute, out Uri result) || (result.Scheme != "https" && result.Scheme != "http"))
@@ -672,80 +714,83 @@ internal sealed class ActionButtons : IDisposable
 		if ((object)buttonSpec == null)
 		{
 			Log.Info("Drawing", "button skipped: unreadable " + text.Substring(0, Math.Min(text.Length, 120)));
+			return;
 		}
-		else
+		if (buttonSpec.Kind == "ask")
 		{
-			if (!payload.TryGetProperty("box", out var value2) || value2.ValueKind != JsonValueKind.Array || value2.GetArrayLength() != 4)
+			Func<string, string, bool> takeAskButton = ScreenDrawingCanvas.TakeAskButton;
+			if (takeAskButton != null)
 			{
-				return;
-			}
-			double[] array = (from e in value2.EnumerateArray()
-				select e.GetDouble()).ToArray();
-			foreach (ButtonWindow item in shown.Where((ButtonWindow w) => w.IsFinishedAsk).ToList())
-			{
-				item.Close();
-				shown.Remove(item);
-			}
-			Vector2 vector = ButtonWindow.PanelSize(painter.TextShaper, buttonSpec);
-			Vector2 vector2 = new Vector2((float)((double)vector.X / num), (float)((double)vector.Y / num));
-			RectD centred = new RectD(array[0] + array[2] / 2.0 - (double)(vector2.X / 2f), array[1] + array[3] / 2.0 - (double)(vector2.Y / 2f), vector2.X, vector2.Y);
-			List<RectD> avoiding = (from w in shown
-				where !w.IsLink
-				select new RectD((double)(w.Rect.X - bounds.X) / pixelsPerUnit, (double)(w.Rect.Y - bounds.Y) / pixelsPerUnit, (double)w.Rect.Width / pixelsPerUnit, (double)w.Rect.Height / pixelsPerUnit)).ToList();
-			RectD rectD2 = centred;
-			IEnumerable<RectD> source = from w in shown
-				where w.IsAsk
-				select new RectD((double)(w.Rect.X - bounds.X) / pixelsPerUnit, (double)(w.Rect.Y - bounds.Y) / pixelsPerUnit, (double)w.Rect.Width / pixelsPerUnit, (double)w.Rect.Height / pixelsPerUnit);
-			RectD rectD3 = ((buttonSpec.Kind != "ask") ? default(RectD) : (from o in source
-				where Math.Abs(o.Y + o.Height / 2.0 - (centred.Y + centred.Height / 2.0)) < centred.Height * 0.75 && o.Right <= centred.X + 1.0
-				orderby o.Right descending
-				select o).FirstOrDefault());
-			if (rectD3.Width > 0.0)
-			{
-				RectD rectD4 = new RectD(rectD3.Right + 7.0 / num, rectD3.Y + (rectD3.Height - centred.Height) / 2.0, centred.Width, centred.Height);
-				if (rectD4.Right <= (double)(canvasSize.X - 4f))
+				using JsonDocument jsonDocument = JsonDocument.Parse(text);
+				JsonElement value2;
+				string arg = ((jsonDocument.RootElement.TryGetProperty("value", out value2) && value2.ValueKind == JsonValueKind.String) ? (value2.GetString() ?? buttonSpec.Title) : buttonSpec.Title);
+				if (takeAskButton(buttonSpec.Title, arg))
 				{
-					rectD2 = rectD4;
+					Log.Info("Drawing", "button \"" + buttonSpec.Title + "\" goes under the Clear button");
+					return;
 				}
 			}
-			RectD rectD5 = engine.ClearButtonSpot(rectD2, 6.0 / num, avoiding) ?? rectD2;
-			int num2 = (int)Math.Round((double)vector.X * rasterizationScale);
-			int num3 = (int)Math.Round((double)vector.Y * rasterizationScale);
-			int value3 = (int)Math.Round((double)bounds.X + (rectD5.X + rectD5.Width / 2.0) * pixelsPerUnit - (double)num2 / 2.0);
-			int value4 = (int)Math.Round((double)bounds.Y + (rectD5.Y + rectD5.Height / 2.0) * pixelsPerUnit - (double)num3 / 2.0);
-			value3 = Math.Clamp(value3, bounds.X + (int)(4.0 * rasterizationScale), bounds.X + bounds.Width - num2 - (int)(4.0 * rasterizationScale));
-			value4 = Math.Clamp(value4, bounds.Y + (int)(4.0 * rasterizationScale), bounds.Y + bounds.Height - num3 - (int)(4.0 * rasterizationScale));
-			using JsonDocument jsonDocument = JsonDocument.Parse(text);
-			string title = buttonSpec.Title;
-			string kind = buttonSpec.Kind;
-			string value5 = buttonSpec.Value;
-			string text2 = title;
-			string kind2 = kind;
-			JsonElement value6;
-			if (value5 != null)
+		}
+		if (!payload.TryGetProperty("box", out var value3) || value3.ValueKind != JsonValueKind.Array || value3.GetArrayLength() != 4)
+		{
+			return;
+		}
+		double[] array = (from e in value3.EnumerateArray()
+			select e.GetDouble()).ToArray();
+		foreach (ButtonWindow item in shown.Where((ButtonWindow w) => w.IsFinishedAsk).ToList())
+		{
+			item.Close();
+			shown.Remove(item);
+		}
+		Vector2 vector = ButtonWindow.PanelSize(painter.TextShaper, buttonSpec);
+		Vector2 vector2 = new Vector2((float)((double)vector.X / num), (float)((double)vector.Y / num));
+		RectD centred = new RectD(array[0] + array[2] / 2.0 - (double)(vector2.X / 2f), array[1] + array[3] / 2.0 - (double)(vector2.Y / 2f), vector2.X, vector2.Y);
+		List<RectD> avoiding = (from w in shown
+			where !w.IsLink
+			select new RectD((double)(w.Rect.X - bounds.X) / pixelsPerUnit, (double)(w.Rect.Y - bounds.Y) / pixelsPerUnit, (double)w.Rect.Width / pixelsPerUnit, (double)w.Rect.Height / pixelsPerUnit)).ToList();
+		RectD rectD2 = centred;
+		IEnumerable<RectD> source = from w in shown
+			where w.IsAsk
+			select new RectD((double)(w.Rect.X - bounds.X) / pixelsPerUnit, (double)(w.Rect.Y - bounds.Y) / pixelsPerUnit, (double)w.Rect.Width / pixelsPerUnit, (double)w.Rect.Height / pixelsPerUnit);
+		RectD rectD3 = ((buttonSpec.Kind != "ask") ? default(RectD) : (from o in source
+			where Math.Abs(o.Y + o.Height / 2.0 - (centred.Y + centred.Height / 2.0)) < centred.Height * 0.75 && o.Right <= centred.X + 1.0
+			orderby o.Right descending
+			select o).FirstOrDefault());
+		if (rectD3.Width > 0.0)
+		{
+			RectD rectD4 = new RectD(rectD3.Right + 7.0 / num, rectD3.Y + (rectD3.Height - centred.Height) / 2.0, centred.Width, centred.Height);
+			if (rectD4.Right <= (double)(canvasSize.X - 4f))
 			{
-				value6 = JsonSerializer.SerializeToElement(value5);
+				rectD2 = rectD4;
 			}
-			else
-			{
-				value6 = (jsonDocument.RootElement.TryGetProperty("value", out var value7) ? value7.Clone() : default(JsonElement));
-			}
-			JsonElement payload3 = JsonSerializer.SerializeToElement(new
-			{
-				text = text2,
-				kind = kind2,
-				value = value6,
-				mark = mark
-			});
-			shown.Add(new ButtonWindow(this, buttonSpec, new RectInt32(value3, value4, num2, num3), rasterizationScale, isLink: false, payload3, mark));
-			engine.PlayButtonAppearSound();
-			Log.Info("Drawing", $"button \"{buttonSpec.Title}\" ({buttonSpec.Kind}) at {value3},{value4} {num2}x{num3}");
-			RectInt32? openFrame = NotchVisibleSurfaces.OpenFrame;
-			if (openFrame.HasValue)
-			{
-				RectInt32 valueOrDefault2 = openFrame.GetValueOrDefault();
-				StepAroundNotch(valueOrDefault2);
-			}
+		}
+		RectD rectD5 = engine.ClearButtonSpot(rectD2, 6.0 / num, avoiding) ?? rectD2;
+		int num2 = (int)Math.Round((double)vector.X * rasterizationScale);
+		int num3 = (int)Math.Round((double)vector.Y * rasterizationScale);
+		int value4 = (int)Math.Round((double)bounds.X + (rectD5.X + rectD5.Width / 2.0) * pixelsPerUnit - (double)num2 / 2.0);
+		int value5 = (int)Math.Round((double)bounds.Y + (rectD5.Y + rectD5.Height / 2.0) * pixelsPerUnit - (double)num3 / 2.0);
+		value4 = Math.Clamp(value4, bounds.X + (int)(4.0 * rasterizationScale), bounds.X + bounds.Width - num2 - (int)(4.0 * rasterizationScale));
+		value5 = Math.Clamp(value5, bounds.Y + (int)(4.0 * rasterizationScale), bounds.Y + bounds.Height - num3 - (int)(4.0 * rasterizationScale));
+		using JsonDocument jsonDocument2 = JsonDocument.Parse(text);
+		string title = buttonSpec.Title;
+		string kind = buttonSpec.Kind;
+		string value6 = buttonSpec.Value;
+		JsonElement value7;
+		JsonElement payload3 = JsonSerializer.SerializeToElement(new
+		{
+			text = title,
+			kind = kind,
+			value = ((value6 != null) ? JsonSerializer.SerializeToElement(value6) : (jsonDocument2.RootElement.TryGetProperty("value", out value7) ? value7.Clone() : default(JsonElement))),
+			mark = mark
+		});
+		shown.Add(new ButtonWindow(this, buttonSpec, new RectInt32(value4, value5, num2, num3), rasterizationScale, isLink: false, payload3, mark));
+		engine.PlayButtonAppearSound();
+		Log.Info("Drawing", $"button \"{buttonSpec.Title}\" ({buttonSpec.Kind}) at {value4},{value5} {num2}x{num3}");
+		RectInt32? openFrame = NotchVisibleSurfaces.OpenFrame;
+		if (openFrame.HasValue)
+		{
+			RectInt32 valueOrDefault2 = openFrame.GetValueOrDefault();
+			StepAroundNotch(valueOrDefault2);
 		}
 	}
 
@@ -843,7 +888,7 @@ internal sealed class ActionButtons : IDisposable
 		lingering.AddRange(list);
 		foreach (ButtonWindow item2 in list)
 		{
-			item2.OnAskPressed = () =>
+			item2.OnAskPressed = delegate
 			{
 				RetireLingeringAsks(exceptPressed: true);
 			};
@@ -853,7 +898,7 @@ internal sealed class ActionButtons : IDisposable
 			return 0;
 		}
 		int generationNow = ++lingeringGeneration;
-		thread.ScheduleTimer(DrawingThread.Now + 120.0, () =>
+		thread.ScheduleTimer(DrawingThread.Now + 120.0, delegate
 		{
 			if (generationNow == lingeringGeneration)
 			{
@@ -885,16 +930,20 @@ internal sealed class ActionButtons : IDisposable
 
 	private static ButtonSpec StandaloneSpec(string title, string kind)
 	{
-		if (!(kind == "dismiss"))
+		if (!(kind == "handoff"))
 		{
-			return new ButtonSpec(ButtonLabels.Label(title, 60), "ask", "\ue8bd", IsSingleUse: true, LeavesAfterPress: true, "Asked");
+			if (!(kind == "dismiss"))
+			{
+				return new ButtonSpec(ButtonLabels.Label(title, 60), "ask", "\ue8bd", IsSingleUse: true, LeavesAfterPress: true, Strings.Drawing.Asked);
+			}
+			return new ButtonSpec(ButtonLabels.Label(title, 40), "dismiss", "\ue711", IsSingleUse: true, LeavesAfterPress: false, ButtonLabels.Label(title, 40));
 		}
-		return new ButtonSpec(ButtonLabels.Label(title, 40), "dismiss", "\ue711", IsSingleUse: true, LeavesAfterPress: false, ButtonLabels.Label(title, 40));
+		return new ButtonSpec(ButtonLabels.Label(title, 60), "handoff", "", IsSingleUse: true, LeavesAfterPress: false, "On it");
 	}
 
 	public ButtonWindow ShowStandalone(string title, string kind, RectInt32 rectPx, double scale, Action pressed)
 	{
-		ButtonWindow buttonWindow = new ButtonWindow(this, StandaloneSpec(title, kind), rectPx, scale, isLink: false, default, -1)
+		ButtonWindow buttonWindow = new ButtonWindow(this, StandaloneSpec(title, kind), rectPx, scale, isLink: false, default(JsonElement), -1)
 		{
 			OnPressed = pressed
 		};

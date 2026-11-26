@@ -66,14 +66,14 @@ public sealed class LessonVideoRecorder : IDisposable
 		if (playbackStarted && !cancelled && !queue.IsAddingCompleted)
 		{
 			double? num = firstFramePosition;
-			bool flag = !num.HasValue;
+			bool num2 = !num.HasValue;
 			double valueOrDefault = firstFramePosition.GetValueOrDefault();
 			if (!firstFramePosition.HasValue)
 			{
 				valueOrDefault = frame.Position;
 				firstFramePosition = valueOrDefault;
 			}
-			double item = (flag ? 0.0 : Math.Max(0.0, frame.Position));
+			double item = (num2 ? 0.0 : Math.Max(0.0, frame.Position));
 			byte[] item2 = Fit(frame.Pixels, frame.Width, frame.Height, writer.Width, writer.Height);
 			if (!queue.TryAdd((item2, item)))
 			{
@@ -122,7 +122,7 @@ public sealed class LessonVideoRecorder : IDisposable
 
 	public Task<string?> FinishAsync(double duration)
 	{
-		return Task.Run(() =>
+		return Task.Run(delegate
 		{
 			queue.CompleteAdding();
 			thread.Join();
@@ -159,7 +159,7 @@ public sealed class LessonVideoRecorder : IDisposable
 	{
 		cancelled = true;
 		queue.CompleteAdding();
-		Task.Run(() =>
+		Task.Run(delegate
 		{
 			thread.Join();
 			Discard();

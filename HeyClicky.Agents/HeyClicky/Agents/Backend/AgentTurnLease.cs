@@ -14,8 +14,8 @@ public sealed record AgentTurnLease(string LeaseId, string TurnId, DateTimeOffse
 			if (text != null && text.Length > 0)
 			{
 				DateTimeOffset result;
-				bool value = default;
-				return new AgentTurnLease(text, o["turn_id"]?.ToString() ?? "", DateTimeOffset.TryParse(o["expires_at"]?.ToString(), out result) ? new DateTimeOffset?(result) : ((DateTimeOffset?)null), (int)Num(o["credits_used"]).GetValueOrDefault(), (int)(Num(o["included_credits"]) ?? 1.0), Num(o["cost_usd"]), Num(o["cost_limit_usd"]), (o["requires_extra_effort"] is JsonValue jsonValue && jsonValue.TryGetValue<bool>(out value)) & value, o["status"]?.ToString());
+				bool value = default(bool);
+				return new AgentTurnLease(text, o["turn_id"]?.ToString() ?? "", DateTimeOffset.TryParse(o["expires_at"]?.ToString(), out result) ? new DateTimeOffset?(result) : ((DateTimeOffset?)null), (int)Num(o["credits_used"]).GetValueOrDefault(), (int)(Num(o["included_credits"]) ?? 1.0), Num(o["cost_usd"]), Num(o["cost_limit_usd"]), o["requires_extra_effort"] is JsonValue jsonValue && jsonValue.TryGetValue<bool>(out value) && value, o["status"]?.ToString());
 			}
 		}
 		return null;

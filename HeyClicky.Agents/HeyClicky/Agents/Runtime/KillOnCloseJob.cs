@@ -74,7 +74,7 @@ internal sealed class KillOnCloseJob : IDisposable
 
 	private readonly SafeJobHandle handle;
 
-	private static readonly Lazy<KillOnCloseJob?> SharedJob = new Lazy<KillOnCloseJob>(() =>
+	private static readonly Lazy<KillOnCloseJob?> SharedJob = new Lazy<KillOnCloseJob>(delegate
 	{
 		try
 		{

@@ -144,7 +144,7 @@ internal static class MF
 
 	public unsafe static uint GetUInt32(nint a, Guid key, uint fallback)
 	{
-		uint result = default;
+		uint result = default(uint);
 		if (((delegate* unmanaged<nint, Guid*, uint*, int>)V(a)[7])(a, &key, &result) < 0)
 		{
 			return fallback;
@@ -154,7 +154,7 @@ internal static class MF
 
 	public unsafe static ulong GetUInt64(nint a, Guid key)
 	{
-		ulong result = default;
+		ulong result = default(ulong);
 		Check(((delegate* unmanaged<nint, Guid*, ulong*, int>)V(a)[8])(a, &key, &result), "GetUINT64");
 		return result;
 	}
@@ -172,8 +172,8 @@ internal static class MF
 			{
 				try
 				{
-					byte* ptr = default;
-					int num3 = default;
+					byte* ptr = default(byte*);
+					int num3 = default(int);
 					if (((delegate* unmanaged<nint, byte**, int*, int>)V(ppv)[3])(ppv, &ptr, &num3) >= 0)
 					{
 						for (int i = 0; i < height; i++)
@@ -189,9 +189,9 @@ internal static class MF
 					Release(ppv);
 				}
 			}
-			byte* ptr2 = default;
-			uint num4 = default;
-			uint num5 = default;
+			byte* ptr2 = default(byte*);
+			uint num4 = default(uint);
+			uint num5 = default(uint);
 			Check(((delegate* unmanaged<nint, byte**, uint*, uint*, int>)V(num)[3])(num, &ptr2, &num4, &num5), "Lock");
 			int num6 = width * 4;
 			int num7 = Math.Abs(stride);

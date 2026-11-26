@@ -11,8 +11,6 @@ public sealed class AgentRuntimeOptions
 
 	public string StateDirectory { get; set; } = AppPaths.Combine("agents");
 
-	public string RuntimeDirectory { get; set; } = Path.Combine(AppContext.BaseDirectory, "CodexRuntime");
-
 	public string HarnessRuntimeDirectory { get; set; } = Path.Combine(AppContext.BaseDirectory, "HarnessRuntime");
 
 	public string BundledResourcesDirectory { get; set; } = Path.Combine(AppContext.BaseDirectory, "BundledResources");
@@ -20,8 +18,6 @@ public sealed class AgentRuntimeOptions
 	public string Model { get; set; } = EnvOr("CLICKY_LOCAL_CODEX_MODEL", "gpt-6-luna");
 
 	public string ReasoningEffort { get; set; } = ValidEffort(Environment.GetEnvironmentVariable("CLICKY_LOCAL_CODEX_REASONING_EFFORT")) ?? "high";
-
-	public int AutoCompactTokenLimit { get; set; } = 160000;
 
 	public int MaxConcurrentTasks { get; set; } = 5;
 
@@ -32,8 +28,6 @@ public sealed class AgentRuntimeOptions
 	public string? ObsidianVaultPath { get; set; }
 
 	public bool EnableRoutines { get; set; } = true;
-
-	public string CodexExecutablePath => Path.Combine(RuntimeDirectory, "bin", "codex.exe");
 
 	private static string EnvOr(string name, string fallback)
 	{

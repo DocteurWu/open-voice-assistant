@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -83,7 +84,7 @@ public static class ClickyInkList
 		if (mark.HasValue)
 		{
 			ClickyInkDocument.Mark valueOrDefault4 = mark.GetValueOrDefault();
-			if ((!flag2 | flag) && clock >= item.Words.FinishedAt)
+			if ((!flag2 || flag) && clock >= item.Words.FinishedAt)
 			{
 				FrameworkElement frameworkElement = Tag(valueOrDefault4, style);
 				if (valueOrDefault4 == ClickyInkDocument.Mark.Now)
@@ -122,7 +123,7 @@ public static class ClickyInkList
 		{
 			Pressable pressable = new Pressable();
 			pressable.Children.Add(clickyInkHStack2);
-			pressable.Click += () =>
+			pressable.Click += delegate
 			{
 				actions.Open(url);
 			};
@@ -188,11 +189,11 @@ public static class ClickyInkList
 		return mark switch
 		{
 			ClickyInkDocument.Mark.New => ClickyInkTag.Make("new", ClickyPaperInk.DoneGreen), 
-			ClickyInkDocument.Mark.Needs => ClickyInkTag.Make("needs you", PaperColor.Hex("#B86A00")), 
-			ClickyInkDocument.Mark.Pick => ClickyInkTag.Make("the pick", style.Fresh), 
+			ClickyInkDocument.Mark.Needs => ClickyInkTag.Make(Strings.Notes.NeedsYou3, PaperColor.Hex("#B86A00")), 
+			ClickyInkDocument.Mark.Pick => ClickyInkTag.Make(Strings.Notes.ThePick, style.Fresh), 
 			ClickyInkDocument.Mark.Done => ClickyInkTag.Make("done", ClickyPaperInk.DoneGreen), 
 			ClickyInkDocument.Mark.Now => ClickyInkTag.Make("now", style.Fresh), 
-			_ => ClickyInkTag.Make("ruled out", PaperColor.Hex("#C2410C")), 
+			_ => ClickyInkTag.Make(Strings.Notes.RuledOut, PaperColor.Hex("#C2410C")), 
 		};
 	}
 }

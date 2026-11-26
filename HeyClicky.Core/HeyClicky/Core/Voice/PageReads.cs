@@ -56,7 +56,7 @@ public sealed class PageReads
 		{
 			at = generation;
 		}
-		Task.Delay(300).ContinueWith((Task _) =>
+		Task.Delay(300).ContinueWith(delegate
 		{
 			lock (gate)
 			{
@@ -79,7 +79,7 @@ public sealed class PageReads
 		{
 			at = generation;
 		}
-		Task.Delay(5000).ContinueWith((Task _) =>
+		Task.Delay(5000).ContinueWith(delegate
 		{
 			lock (gate)
 			{
@@ -128,9 +128,9 @@ public sealed class PageReads
 				Discard();
 				return null;
 			}
-			bool flag2 = clock() - read.StartedAt > FreshFor;
-			bool flag3 = (object)current != null && read.Reference.IsCompleted && pageReference?.Reference != current.Reference;
-			if (flag2 | flag3)
+			bool num = clock() - read.StartedAt > FreshFor;
+			bool flag2 = (object)current != null && read.Reference.IsCompleted && pageReference?.Reference != current.Reference;
+			if (num || flag2)
 			{
 				BeginRead(beforeTurn: false);
 				lock (gate)

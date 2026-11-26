@@ -1,5 +1,6 @@
 using System;
 using HeyClicky.App.Browser;
+using HeyClicky.App.OneBrain;
 using HeyClicky.App.Proactive;
 using HeyClicky.App.Services;
 using HeyClicky.Platform.Input;
@@ -54,7 +55,7 @@ public sealed class HotkeyRouter : IDisposable
 		{
 			shortcuts.ConsumesEscape = WouldHandleEscape;
 		}
-		s.Presenter.PresentationChanged += (object? _, EventArgs _) =>
+		s.Presenter.PresentationChanged += delegate
 		{
 			bool flag = hotkeyRouter.s.Presenter.Presentation is NotchPresentation.TextInput;
 			if (flag != hotkeyRouter.textInputOpen)
@@ -92,6 +93,10 @@ public sealed class HotkeyRouter : IDisposable
 		{
 			return true;
 		}
+		if (SuggestionsTable.ClaimsEscape)
+		{
+			return true;
+		}
 		if (real.Dictation.IsSessionActive)
 		{
 			return true;
@@ -111,6 +116,14 @@ public sealed class HotkeyRouter : IDisposable
 		}
 		Func<bool>? notchEscapeWouldClaim = NotchEscapeWouldClaim;
 		if (notchEscapeWouldClaim != null && notchEscapeWouldClaim())
+		{
+			return true;
+		}
+		if (ClickyTourJobCards.Shared.HasQuestionsOnScreen)
+		{
+			return true;
+		}
+		if (ClickyAnswerPills.Shared.IsShowing)
 		{
 			return true;
 		}
@@ -166,7 +179,7 @@ public sealed class HotkeyRouter : IDisposable
 				}
 				pressStarted = Environment.TickCount64;
 				real.Capture.Prewarm();
-				real.Audio.PlayEarcon("textOpen");
+				real.MicrophoneStartCue.Play("textOpen");
 				s.Companion.BeginPushToTalkAsync();
 			}
 			break;
@@ -176,7 +189,7 @@ public sealed class HotkeyRouter : IDisposable
 			{
 				break;
 			}
-			long num = Environment.TickCount64 - pressStarted;
+			long num2 = Environment.TickCount64 - pressStarted;
 			pressStarted = 0L;
 			Func<bool>? interceptReleaseAfterPress = InterceptReleaseAfterPress;
 			if (interceptReleaseAfterPress != null && interceptReleaseAfterPress())
@@ -186,7 +199,7 @@ public sealed class HotkeyRouter : IDisposable
 				break;
 			}
 			s.Companion.EndPushToTalkAsync();
-			if (num < 500)
+			if (num2 < 500)
 			{
 				real.Highlight.Clear();
 			}
@@ -197,7 +210,7 @@ public sealed class HotkeyRouter : IDisposable
 			{
 				break;
 			}
-			dq.TryEnqueue(() =>
+			dq.TryEnqueue(delegate
 			{
 				Func<bool>? notchChatToggle = NotchChatToggle;
 				if (notchChatToggle == null || !notchChatToggle())
@@ -216,7 +229,7 @@ public sealed class HotkeyRouter : IDisposable
 			break;
 		case ShortcutAction.ProactiveDebugSweep:
 		case ShortcutAction.MorningPreviewChord:
-			dq.TryEnqueue(() =>
+			dq.TryEnqueue(delegate
 			{
 				ProactiveCoordinator.Current?.OnDebugChord(action);
 			});
@@ -230,7 +243,7 @@ public sealed class HotkeyRouter : IDisposable
 			}
 			if (ChromeSetupFlow.Shared.IsShowingHow)
 			{
-				dq.TryEnqueue(() =>
+				dq.TryEnqueue(delegate
 				{
 					ChromeSetupFlow.Shared.StopShowingHowForEscape();
 				});
@@ -242,7 +255,7 @@ public sealed class HotkeyRouter : IDisposable
 				Action stopReplay = StopLessonReplay;
 				if (stopReplay != null)
 				{
-					dq.TryEnqueue(() =>
+					dq.TryEnqueue(delegate
 					{
 						stopReplay();
 					});
@@ -252,10 +265,17 @@ public sealed class HotkeyRouter : IDisposable
 			ProactiveCoordinator proactive = ProactiveCoordinator.Current;
 			if (proactive != null && (proactive.AdjustingCardId.HasValue || proactive.IsRemoteTaskVoiceActive))
 			{
-				dq.TryEnqueue(() =>
+				dq.TryEnqueue(delegate
 				{
 					proactive.CancelRemoteTaskVoice();
 					proactive.CancelAdjustingFromEscape();
+				});
+			}
+			else if (SuggestionsTable.ClaimsEscape)
+			{
+				dq.TryEnqueue(delegate
+				{
+					SuggestionsTable.Shared.HandleEscape();
 				});
 			}
 			else
@@ -270,7 +290,7 @@ public sealed class HotkeyRouter : IDisposable
 					Func<bool> closeViewer = NotchEscape;
 					if (closeViewer != null)
 					{
-						dq.TryEnqueue(() =>
+						dq.TryEnqueue(delegate
 						{
 							closeViewer();
 						});
@@ -287,27 +307,39 @@ public sealed class HotkeyRouter : IDisposable
 					Func<bool> notchEscape = NotchEscape;
 					if (notchEscape != null)
 					{
-						dq.TryEnqueue(() =>
+						dq.TryEnqueue(delegate
 						{
 							notchEscape();
 						});
 						break;
 					}
 				}
-				bool flag3 = s.Companion.State != VoiceState.Idle;
+				if (ClickyTourJobCards.Shared.HasQuestionsOnScreen)
+				{
+					dq.TryEnqueue(delegate
+					{
+						ClickyTourJobCards.Shared.RetireNextQuestionsForEscape();
+					});
+					break;
+				}
+				if (ClickyAnswerPills.Shared.IsShowing)
+				{
+					dq.TryEnqueue(ClickyAnswerPills.Shared.UserMovedOn);
+				}
+				bool num = s.Companion.State != VoiceState.Idle;
 				NotchPresentation presentation = s.Presenter.Presentation;
 				flag = ((presentation is NotchPresentation.TextInput || presentation is NotchPresentation.TextResponse) ? true : false);
-				bool flag4 = flag;
-				if (!flag3 && !flag4 && !real.Canvas.IsShowing)
+				bool flag3 = flag;
+				if (!num && !flag3 && !real.Canvas.IsShowing)
 				{
 					break;
 				}
 				real.Canvas.PlayClearSoundIfShowingDrawing();
 				s.Companion.Cancel();
 				real.Highlight.Clear();
-				if (flag4)
+				if (flag3)
 				{
-					dq.TryEnqueue(() =>
+					dq.TryEnqueue(delegate
 					{
 						s.Presenter.Present(new NotchPresentation.Idle());
 					});

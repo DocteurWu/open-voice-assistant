@@ -18,15 +18,23 @@ internal sealed class SvgPath
 		Close
 	}
 
-	public readonly struct Segment(Kind kind, Vector2 a = default(Vector2), Vector2 b = default(Vector2), Vector2 c = default(Vector2))
+	public readonly struct Segment
 	{
-		public readonly Kind Kind = kind;
+		public readonly Kind Kind;
 
-		public readonly Vector2 A = a;
+		public readonly Vector2 A;
 
-		public readonly Vector2 B = b;
+		public readonly Vector2 B;
 
-		public readonly Vector2 C = c;
+		public readonly Vector2 C;
+
+		public Segment(Kind kind, Vector2 a = default(Vector2), Vector2 b = default(Vector2), Vector2 c = default(Vector2))
+		{
+			Kind = kind;
+			A = a;
+			B = b;
+			C = c;
+		}
 	}
 
 	public sealed class Measure
@@ -113,11 +121,17 @@ internal sealed class SvgPath
 		}
 	}
 
-	private ref struct NumberScanner(ReadOnlySpan<char> text)
+	private ref struct NumberScanner
 	{
-		private readonly ReadOnlySpan<char> text = text;
+		private readonly ReadOnlySpan<char> text;
 
-		private int index = 0;
+		private int index;
+
+		public NumberScanner(ReadOnlySpan<char> text)
+		{
+			this.text = text;
+			index = 0;
+		}
 
 		public bool Peek(out char c)
 		{
@@ -278,7 +292,7 @@ internal sealed class SvgPath
 	}
 
 	public SvgPath(string data)
-		: this((ReadOnlySpan<char>)data)
+		: this(data.AsSpan())
 	{
 	}
 

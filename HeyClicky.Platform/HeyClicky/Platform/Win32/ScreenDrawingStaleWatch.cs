@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
 using HeyClicky.Platform.Input;
@@ -50,6 +52,10 @@ public sealed class ScreenDrawingStaleWatch : IDisposable, ILowLevelInputSink, I
 
 	private readonly Action<string> onChanged;
 
+	private readonly bool keepsWatchingAfterScroll;
+
+	private long lastScrollReportTicks;
+
 	private readonly Timer pollTimer;
 
 	private readonly int ownProcessId = Environment.ProcessId;
@@ -66,9 +72,37 @@ public sealed class ScreenDrawingStaleWatch : IDisposable, ILowLevelInputSink, I
 
 	private int disposed;
 
-	private long pendingPointerEvent;
+	private readonly StaleWatchPointerQueue pointerEvents = new StaleWatchPointerQueue();
 
-	private int pointerWorkQueued;
+	private readonly Action onSecondFingerLanded;
+
+	private readonly Action onFingersMoved;
+
+	private long touchLandingSeen = -1L;
+
+	private double touchPanX;
+
+	private double touchPanY;
+
+	private const double DragBeginsAfterPoints = 3.0;
+
+	private const int DragSettleMilliseconds = 300;
+
+	private readonly Func<long, bool>? dragMovedThePage;
+
+	private int pressState;
+
+	private int pressX;
+
+	private int pressY;
+
+	private long pressTicks;
+
+	private Timer? dragSettleTimer;
+
+	private long pressVerdictTicks;
+
+	private int pressVerdict;
 
 	private const int GwlExStyle = -20;
 
@@ -78,11 +112,21 @@ public sealed class ScreenDrawingStaleWatch : IDisposable, ILowLevelInputSink, I
 
 	private const int DwmwaCloaked = 14;
 
-	public ScreenDrawingStaleWatch(DisplayInfo display, Action<string> onChanged)
+	private static readonly HashSet<string> ScreenCaptureProcessNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "ScreenClippingHost", "SnippingTool", "ScreenSketch" };
+
+	private readonly object captureProcessGate = new object();
+
+	private int lastCheckedCaptureProcessId;
+
+	private bool lastCheckedCaptureProcessIsCapture;
+
+	public ScreenDrawingStaleWatch(DisplayInfo display, Action<string> onChanged, bool keepsWatchingAfterScroll = false, Func<long, bool>? dragMovedThePage = null)
 	{
 		displayBoundsPx = display.BoundsPx;
 		displayScale = Math.Max(0.5, display.Scale);
 		this.onChanged = onChanged;
+		this.keepsWatchingAfterScroll = keepsWatchingAfterScroll;
+		this.dragMovedThePage = dragMovedThePage;
 		int num = ProcessOf(GetForegroundWindow());
 		if (num == ownProcessId)
 		{
@@ -93,9 +137,13 @@ public sealed class ScreenDrawingStaleWatch : IDisposable, ILowLevelInputSink, I
 		{
 			AdoptBaseline(num);
 		}
+		onSecondFingerLanded = OnSecondFingerLanded;
+		onFingersMoved = OnFingersMoved;
+		PrecisionTouchpad.SecondFingerLanded += onSecondFingerLanded;
+		PrecisionTouchpad.FingersMoved += onFingersMoved;
 		LowLevelInputHub.Shared.AddSink(this);
 		LowLevelInputHub.Shared.Acquire();
-		pollTimer = new Timer((object? _) =>
+		pollTimer = new Timer(delegate
 		{
 			Poll();
 		}, null, 250, 250);
@@ -137,7 +185,7 @@ public sealed class ScreenDrawingStaleWatch : IDisposable, ILowLevelInputSink, I
 		try
 		{
 			int num = ProcessOf(GetForegroundWindow());
-			if (num != 0 && num != ownProcessId)
+			if (num != 0 && num != ownProcessId && !IsScreenCaptureProcess(num))
 			{
 				if (baselineProcessId == 0)
 				{
@@ -216,7 +264,7 @@ public sealed class ScreenDrawingStaleWatch : IDisposable, ILowLevelInputSink, I
 		(nint, RectD)? found = null;
 		double minimumWidth = 160.0 * displayScale;
 		double minimumHeight = 120.0 * displayScale;
-		EnumWindows((nint window, nint _) =>
+		EnumWindows(delegate(nint window, nint _)
 		{
 			if (!isWantedProcess(ProcessOf(window)) || !IsWindowVisible(window) || IsCloaked(window))
 			{
@@ -262,36 +310,209 @@ public sealed class ScreenDrawingStaleWatch : IDisposable, ILowLevelInputSink, I
 
 	void ILowLevelInputSink.OnMouseButton(LowLevelMouseButtonKind kind, int x, int y, uint timeMs)
 	{
-		if (Volatile.Read(in hasFired) != 1 && !((double)x < displayBoundsPx.X) && !((double)x >= displayBoundsPx.Right) && !((double)y < displayBoundsPx.Y) && !((double)y >= displayBoundsPx.Bottom))
+		if (Volatile.Read(in hasFired) == 1)
 		{
-			long num = x - (long)displayBoundsPx.X;
-			long num2 = y - (long)displayBoundsPx.Y;
-			long value = ((long)((kind != LowLevelMouseButtonKind.Wheel) ? 1 : 2) << 62) | (num << 31) | num2;
-			Interlocked.Exchange(ref pendingPointerEvent, value);
-			if (Interlocked.Exchange(ref pointerWorkQueued, 1) == 0)
+			return;
+		}
+		if ((double)x < displayBoundsPx.X || (double)x >= displayBoundsPx.Right || (double)y < displayBoundsPx.Y || (double)y >= displayBoundsPx.Bottom)
+		{
+			if (kind != LowLevelMouseButtonKind.Wheel)
 			{
-				ThreadPool.UnsafeQueueUserWorkItem(this, preferLocal: false);
+				pressState = 0;
 			}
+		}
+		else if (kind <= LowLevelMouseButtonKind.Middle)
+		{
+			pressX = x;
+			pressY = y;
+			pressTicks = Stopwatch.GetTimestamp();
+			pressState = 1;
+			Queue(StaleWatchPointerKind.Press, x, y, pressTicks);
+		}
+		else
+		{
+			Queue((kind != LowLevelMouseButtonKind.Wheel) ? StaleWatchPointerKind.Click : StaleWatchPointerKind.Scroll, x, y, 0L);
+		}
+	}
+
+	private void Queue(StaleWatchPointerKind kind, int x, int y, long pressedTicks)
+	{
+		if (pointerEvents.Add(new StaleWatchPointerEvent(kind, x, y, pressedTicks)))
+		{
+			ThreadPool.UnsafeQueueUserWorkItem(this, preferLocal: false);
+		}
+	}
+
+	internal static bool IsDrag(int dx, int dy, double scale)
+	{
+		double num = 3.0 * scale;
+		return (double)dx * (double)dx + (double)dy * (double)dy >= num * num;
+	}
+
+	void ILowLevelInputSink.OnRawMouse(ushort buttonFlags, bool isPhysical, nuint extraInfo)
+	{
+		if (pressState == 0 || Volatile.Read(in hasFired) == 1 || extraInfo == 1212369995)
+		{
+			return;
+		}
+		if (buttonFlags == 0)
+		{
+			if (pressState == 1 && GetCursorPos(out var point) && IsDrag(point.X - pressX, point.Y - pressY, displayScale))
+			{
+				pressState = 2;
+			}
+		}
+		else if ((buttonFlags & 0x2A) != 0 && (!isPhysical || !ClickyUserInputBlocker.HoldsPhysicalMouse))
+		{
+			bool flag = pressState == 2;
+			pressState = 0;
+			Queue((!flag || dragMovedThePage == null) ? StaleWatchPointerKind.Click : StaleWatchPointerKind.DragEnd, pressX, pressY, pressTicks);
+		}
+	}
+
+	private void OnSecondFingerLanded()
+	{
+		TouchpadSnapshot snapshot = PrecisionTouchpad.Snapshot;
+		if (!snapshot.KnowsPositions && snapshot.Fingers == 2)
+		{
+			QueueTouchpadScroll();
+		}
+	}
+
+	private void OnFingersMoved()
+	{
+		TouchpadSnapshot snapshot = PrecisionTouchpad.Snapshot;
+		if (!snapshot.KnowsPositions || snapshot.Fingers != 2)
+		{
+			touchLandingSeen = -1L;
+		}
+		else if (snapshot.Landings != touchLandingSeen)
+		{
+			touchLandingSeen = snapshot.Landings;
+			touchPanX = snapshot.PanX;
+			touchPanY = snapshot.PanY;
+		}
+		else if (!(Math.Abs(snapshot.PanX - touchPanX) + Math.Abs(snapshot.PanY - touchPanY) < 0.005))
+		{
+			touchPanX = snapshot.PanX;
+			touchPanY = snapshot.PanY;
+			QueueTouchpadScroll();
+		}
+	}
+
+	private void QueueTouchpadScroll()
+	{
+		if (Volatile.Read(in hasFired) != 1 && GetCursorPos(out var point) && !((double)point.X < displayBoundsPx.X) && !((double)point.X >= displayBoundsPx.Right) && !((double)point.Y < displayBoundsPx.Y) && !((double)point.Y >= displayBoundsPx.Bottom))
+		{
+			Queue(StaleWatchPointerKind.Scroll, point.X, point.Y, 0L);
 		}
 	}
 
 	void IThreadPoolWorkItem.Execute()
 	{
-		Volatile.Write(ref pointerWorkQueued, 0);
-		long num = Interlocked.Exchange(ref pendingPointerEvent, 0L);
-		if (num != 0L && Volatile.Read(in hasFired) != 1)
+		StaleWatchPointerEvent pointerEvent;
+		while (pointerEvents.TryTake(out pointerEvent))
 		{
-			bool flag = num >> 62 == 2;
-			int x = (int)(((num >> 31) & 0x7FFFFFFF) + (long)displayBoundsPx.X);
-			int y = (int)((num & 0x7FFFFFFF) + (long)displayBoundsPx.Y);
+			try
+			{
+				Handle(pointerEvent);
+			}
+			catch (Exception ex)
+			{
+				Log.Warn("StaleWatch", "a click or scroll was not handled: " + ex.Message);
+			}
+		}
+	}
+
+	private void Handle(StaleWatchPointerEvent pointerEvent)
+	{
+		if (Volatile.Read(in hasFired) == 1)
+		{
+			return;
+		}
+		StaleWatchPointerEvent staleWatchPointerEvent = pointerEvent;
+		staleWatchPointerEvent.Deconstruct(out var Kind, out var X, out var Y, out var PressedTicks);
+		StaleWatchPointerKind staleWatchPointerKind = Kind;
+		int x = X;
+		int y = Y;
+		long pressedAt = PressedTicks;
+		bool flag = staleWatchPointerKind == StaleWatchPointerKind.Scroll;
+		bool flag2 = pressedAt != 0;
+		if (flag2)
+		{
+			bool flag3 = ((staleWatchPointerKind == StaleWatchPointerKind.Click || (uint)(staleWatchPointerKind - 3) <= 1u) ? true : false);
+			flag2 = flag3;
+		}
+		int num = ((flag2 && pressVerdictTicks == pressedAt) ? pressVerdict : 0);
+		if (num == 0)
+		{
 			nint ancestor = GetAncestor(WindowFromPoint(new NativePoint
 			{
 				X = x,
 				Y = y
 			}), 2u);
-			if (ancestor == 0 || ProcessOf(ancestor) != ownProcessId)
+			int num2 = ((ancestor != 0) ? ProcessOf(ancestor) : 0);
+			num = (((num2 == ownProcessId && ancestor != 0) || (num2 != 0 && IsScreenCaptureProcess(num2))) ? 1 : 2);
+			if (staleWatchPointerKind == StaleWatchPointerKind.Press)
 			{
-				Fire(flag ? "scroll" : "click");
+				pressVerdict = num;
+				pressVerdictTicks = pressedAt;
+			}
+		}
+		if (staleWatchPointerKind == StaleWatchPointerKind.Press || num == 1)
+		{
+			return;
+		}
+		if (flag && keepsWatchingAfterScroll)
+		{
+			if (ClickyDriveState.IsDrivingNow)
+			{
+				return;
+			}
+			long tickCount = Environment.TickCount64;
+			if (tickCount - Interlocked.Read(in lastScrollReportTicks) >= 1000)
+			{
+				Interlocked.Exchange(ref lastScrollReportTicks, tickCount);
+				try
+				{
+					onChanged("scroll");
+				}
+				catch (Exception ex)
+				{
+					Log.Warn("StaleWatch", "handler failed: " + ex.Message);
+				}
+			}
+		}
+		else if (staleWatchPointerKind == StaleWatchPointerKind.DragEnd)
+		{
+			dragSettleTimer?.Dispose();
+			dragSettleTimer = new Timer(delegate
+			{
+				SettleDrag(pressedAt);
+			}, null, 300, -1);
+		}
+		else
+		{
+			Fire(flag ? "scroll" : "click");
+		}
+	}
+
+	private void SettleDrag(long pressedAt)
+	{
+		if (Volatile.Read(in hasFired) != 1 && Volatile.Read(in disposed) != 1)
+		{
+			bool flag = false;
+			try
+			{
+				flag = dragMovedThePage?.Invoke(pressedAt) ?? false;
+			}
+			catch (Exception ex)
+			{
+				Log.Warn("StaleWatch", "drag handler failed: " + ex.Message);
+			}
+			if (!flag)
+			{
+				Fire("click");
 			}
 		}
 	}
@@ -301,8 +522,35 @@ public sealed class ScreenDrawingStaleWatch : IDisposable, ILowLevelInputSink, I
 		if (Interlocked.Exchange(ref disposed, 1) != 1)
 		{
 			pollTimer?.Dispose();
+			dragSettleTimer?.Dispose();
+			PrecisionTouchpad.SecondFingerLanded -= onSecondFingerLanded;
+			PrecisionTouchpad.FingersMoved -= onFingersMoved;
 			LowLevelInputHub.Shared.RemoveSink(this);
 			LowLevelInputHub.Shared.Release();
+		}
+	}
+
+	private bool IsScreenCaptureProcess(int processId)
+	{
+		lock (captureProcessGate)
+		{
+			if (processId == lastCheckedCaptureProcessId)
+			{
+				return lastCheckedCaptureProcessIsCapture;
+			}
+			bool result;
+			try
+			{
+				using Process process = Process.GetProcessById(processId);
+				result = ScreenCaptureProcessNames.Contains(process.ProcessName);
+			}
+			catch
+			{
+				result = false;
+			}
+			lastCheckedCaptureProcessId = processId;
+			lastCheckedCaptureProcessIsCapture = result;
+			return result;
 		}
 	}
 
@@ -348,6 +596,9 @@ public sealed class ScreenDrawingStaleWatch : IDisposable, ILowLevelInputSink, I
 
 	[DllImport("user32.dll")]
 	private static extern nint WindowFromPoint(NativePoint point);
+
+	[DllImport("user32.dll")]
+	private static extern bool GetCursorPos(out NativePoint point);
 
 	[DllImport("user32.dll")]
 	private static extern nint GetAncestor(nint window, uint flags);

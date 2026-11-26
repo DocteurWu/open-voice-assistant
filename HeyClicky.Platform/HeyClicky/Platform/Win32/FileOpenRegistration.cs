@@ -84,7 +84,7 @@ public static class FileOpenRegistration
 		foreach (string item in extensions ?? DefaultTypes)
 		{
 			using RegistryKey registryKey2 = Registry.CurrentUser.OpenSubKey("Software\\Classes\\" + item + "\\OpenWithProgids");
-			if (registryKey2 == null || !Enumerable.Contains(registryKey2.GetValueNames(), "HeyClicky.Document"))
+			if (registryKey2 == null || !registryKey2.GetValueNames().Contains("HeyClicky.Document"))
 			{
 				return false;
 			}

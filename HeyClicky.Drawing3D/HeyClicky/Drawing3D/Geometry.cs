@@ -82,7 +82,7 @@ internal static class Geometry
 				Vector3 position = (item + item2 * (item4 * 2f - 1f) + item3 * (item5 * 2f - 1f)) * vector;
 				meshBuilder.Vertices.Add(new Vertex3D(position, item, new Vector2(item4, item5)));
 			}
-			meshBuilder.Indices.AddRange(new _003C_003Ez__ReadOnlyArray<uint>(new uint[6]
+			meshBuilder.Indices.AddRange(new global::_003C_003Ez__ReadOnlyArray<uint>(new uint[6]
 			{
 				count,
 				count + 1,
@@ -136,7 +136,7 @@ internal static class Geometry
 				}
 				for (int m = 0; m < radialSegments; m++)
 				{
-					meshBuilder2.Indices.AddRange(new _003C_003Ez__ReadOnlyArray<uint>(new uint[3]
+					meshBuilder2.Indices.AddRange(new global::_003C_003Ez__ReadOnlyArray<uint>(new uint[3]
 					{
 						0u,
 						(uint)(m + 1),
@@ -248,7 +248,7 @@ internal static class Geometry
 			{
 				uint num3 = (uint)(l * count + m);
 				uint num4 = num3 + (uint)count;
-				meshBuilder.Indices.AddRange(new _003C_003Ez__ReadOnlyArray<uint>(new uint[6]
+				meshBuilder.Indices.AddRange(new global::_003C_003Ez__ReadOnlyArray<uint>(new uint[6]
 				{
 					num3,
 					num4,
@@ -298,7 +298,7 @@ internal static class Geometry
 				uint num6 = (uint)((radialSegments + 1) * k + (l - 1));
 				uint num7 = (uint)((radialSegments + 1) * k + l);
 				uint num8 = (uint)((radialSegments + 1) * (k - 1) + l);
-				meshBuilder.Indices.AddRange(new _003C_003Ez__ReadOnlyArray<uint>(new uint[6] { num5, num6, num8, num6, num7, num8 }));
+				meshBuilder.Indices.AddRange(new global::_003C_003Ez__ReadOnlyArray<uint>(new uint[6] { num5, num6, num8, num6, num7, num8 }));
 			}
 		}
 		meshBuilder.OrientTrianglesToNormals();
@@ -327,7 +327,7 @@ internal static class Geometry
 			{
 				uint num5 = (uint)(num3 * columns + num4);
 				uint num6 = num5 + (uint)columns;
-				meshBuilder.Indices.AddRange(new _003C_003Ez__ReadOnlyArray<uint>(new uint[6]
+				meshBuilder.Indices.AddRange(new global::_003C_003Ez__ReadOnlyArray<uint>(new uint[6]
 				{
 					num5,
 					num6,
@@ -407,7 +407,7 @@ internal static class Geometry
 					var (vector4, num) = array2[i];
 					meshBuilder3.Vertices.Add(new Vertex3D(new Vector3(vector4.X, vector4.Y, num), normal, new Vector2(vector4.X, num)));
 				}
-				meshBuilder3.Indices.AddRange(new _003C_003Ez__ReadOnlyArray<uint>(new uint[6]
+				meshBuilder3.Indices.AddRange(new global::_003C_003Ez__ReadOnlyArray<uint>(new uint[6]
 				{
 					count,
 					count + 1,

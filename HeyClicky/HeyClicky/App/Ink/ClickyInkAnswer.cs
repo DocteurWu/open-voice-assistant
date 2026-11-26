@@ -18,7 +18,7 @@ public static class ClickyInkAnswer
 		double? num = null;
 		if (block.ShownSince() > block.LandsAt + 0.001)
 		{
-			List<double> list = (from s in block.Words.Segments.Where((ClickyInkLiveNote.Segment s) =>
+			List<double> list = (from s in block.Words.Segments.Where(delegate(ClickyInkLiveNote.Segment s)
 				{
 					InkRange? written = s.Written;
 					return written.HasValue && written.GetValueOrDefault().LowerBound < block.ShownSince();
@@ -63,7 +63,7 @@ public static class ClickyInkAnswer
 			double num7 = ClickyInkClock.EaseOut(ClickyInkClock.Progress(clock, num6, num6 + 0.45));
 			int num8 = text.CharacterCount();
 			double size = ((!isWindowPreview) ? ((num8 > 6) ? 34 : 44) : ((num8 > 6) ? 28 : 38));
-			InkTextView inkTextView = InkTextView.Plain(text, ClickyPaperFonts.BigNumber(size), style.Ink).With((InkTextView t) =>
+			InkTextView inkTextView = InkTextView.Plain(text, ClickyPaperFonts.BigNumber(size), style.Ink).With(delegate(InkTextView t)
 			{
 				t.Tracking = -1.4;
 				t.MonospacedDigit = true;

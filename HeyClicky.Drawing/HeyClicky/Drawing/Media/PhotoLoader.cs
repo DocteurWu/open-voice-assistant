@@ -96,7 +96,7 @@ public sealed class PhotoLoader
 		{
 			return Task.FromResult(value);
 		}
-		return loads.GetOrAdd(key, (string k) => Task.Run(async () =>
+		return loads.GetOrAdd(key, (string k) => Task.Run(async delegate
 		{
 			try
 			{
@@ -144,7 +144,7 @@ public sealed class PhotoLoader
 				}
 			}
 		}
-		catch (Exception ex) when ((ex is IOException || ex is UnauthorizedAccessException) ? true : false)
+		catch (Exception ex) when (((ex is IOException || ex is UnauthorizedAccessException) ? 1 : 0) != 0)
 		{
 		}
 		return await ImageAsync(query, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
@@ -153,7 +153,7 @@ public sealed class PhotoLoader
 	public IReadOnlyDictionary<string, byte[]> KnownPhotos(string program)
 	{
 		string lowercasedProgram = program.ToLowerInvariant();
-		return images.Where((KeyValuePair<string, byte[]> pair) => PhotoQueries.KnownPhotoIsUsed(pair.Key, lowercasedProgram)).ToDictionary((KeyValuePair<string, byte[]> pair) => pair.Key, (KeyValuePair<string, byte[]> pair) => pair.Value);
+		return images.Where<KeyValuePair<string, byte[]>>((KeyValuePair<string, byte[]> pair) => PhotoQueries.KnownPhotoIsUsed(pair.Key, lowercasedProgram)).ToDictionary((KeyValuePair<string, byte[]> pair) => pair.Key, (KeyValuePair<string, byte[]> pair) => pair.Value);
 	}
 
 	public static string SavedPhotoFileName(string query)
@@ -336,7 +336,7 @@ public sealed class PhotoLoader
 			{
 				int index = started++;
 				var (full, thumbnail) = hits[index];
-				pending.Add(Task.Run(async () =>
+				pending.Add(Task.Run(async delegate
 				{
 					byte[] bytes = await BestPhotoAsync(full, thumbnail, token).ConfigureAwait(continueOnCapturedContext: false);
 					bool flag2 = rejectsPeople && bytes != null;
@@ -349,7 +349,7 @@ public sealed class PhotoLoader
 				}));
 				if (started < hits.Count)
 				{
-					Task task3 = Task.Delay(NextHitHeadStart, token).ContinueWith((Task _) =>
+					Task task3 = Task.Delay(NextHitHeadStart, token).ContinueWith(delegate
 					{
 					}, TaskScheduler.Default);
 					headStarts[task3] = index;
@@ -394,7 +394,7 @@ public sealed class PhotoLoader
 			using HttpResponseMessage response = await workerClient.SendAsync(request, timeout.Token).ConfigureAwait(continueOnCapturedContext: false);
 			if (!response.IsSuccessStatusCode)
 			{
-				Log.Warn("Drawing", $"image-search HTTP {(int)response.StatusCode}");
+				Log.Warn("Drawing", $"image-search HTTP {response.StatusCode}");
 				return results;
 			}
 			using JsonDocument jsonDocument = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(continueOnCapturedContext: false));
@@ -402,8 +402,10 @@ public sealed class PhotoLoader
 			{
 				foreach (JsonElement item in value.EnumerateArray())
 				{
-					string text2 = (item.TryGetProperty("full_url", out var value2) ? (value2.GetString() ?? "") : "");
-					string text3 = (item.TryGetProperty("thumbnail_url", out var value3) ? (value3.GetString() ?? "") : "");
+					JsonElement value2;
+					string text2 = (item.TryGetProperty("full_url", out value2) ? (value2.GetString() ?? "") : "");
+					JsonElement value3;
+					string text3 = (item.TryGetProperty("thumbnail_url", out value3) ? (value3.GetString() ?? "") : "");
 					if (text2.Length > 0 || text3.Length > 0)
 					{
 						results.Add((text2, text3));
@@ -430,7 +432,7 @@ public sealed class PhotoLoader
 		}
 		Task<byte[]?> original = FetchPhotoAsync(originalUrl, 1500000, TimeSpan.FromSeconds(2.5), cancellationToken);
 		Task<byte[]?> smallCopy = FetchPhotoAsync(smallCopyUrl, 15000000, TimeSpan.FromSeconds(6L), cancellationToken);
-		Task task = Task.Delay(OriginalPhotoGrace, cancellationToken).ContinueWith((Task _) =>
+		Task task = Task.Delay(OriginalPhotoGrace, cancellationToken).ContinueWith(delegate
 		{
 		}, TaskScheduler.Default);
 		if (await Task.WhenAny(original, task).ConfigureAwait(continueOnCapturedContext: false) == original)
@@ -481,45 +483,50 @@ public sealed class PhotoLoader
 		}
 		try
 		{
-			using CancellationTokenSource cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-			cancellation.CancelAfter(timeout);
-			using HttpResponseMessage response = await publicClient.GetAsync(result, HttpCompletionOption.ResponseHeadersRead, cancellation.Token).ConfigureAwait(continueOnCapturedContext: false);
-			if (!response.IsSuccessStatusCode)
+			using (CancellationTokenSource cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
 			{
-				return null;
-			}
-			long? contentLength = response.Content.Headers.ContentLength;
-			if (contentLength.HasValue)
-			{
-				long valueOrDefault = contentLength.GetValueOrDefault();
-				if (valueOrDefault > maximumBytes)
+				cancellation.CancelAfter(timeout);
+				using HttpResponseMessage response = await publicClient.GetAsync(result, HttpCompletionOption.ResponseHeadersRead, cancellation.Token).ConfigureAwait(continueOnCapturedContext: false);
+				if (!response.IsSuccessStatusCode)
 				{
 					return null;
 				}
-			}
-			byte[] result2;
-			await using (Stream stream = await response.Content.ReadAsStreamAsync(cancellation.Token).ConfigureAwait(continueOnCapturedContext: false))
-			{
-				using MemoryStream buffer = new MemoryStream();
-				byte[] chunk = new byte[81920];
-				while (true)
+				long? contentLength = response.Content.Headers.ContentLength;
+				if (contentLength.HasValue)
 				{
-					int num;
-					if ((num = await stream.ReadAsync(chunk, cancellation.Token).ConfigureAwait(continueOnCapturedContext: false)) > 0)
+					long valueOrDefault = contentLength.GetValueOrDefault();
+					if (valueOrDefault > maximumBytes)
 					{
-						if (buffer.Length + num > maximumBytes)
-						{
-							result2 = null;
-							break;
-						}
-						buffer.Write(chunk, 0, num);
-						continue;
+						return null;
 					}
-					result2 = ((buffer.Length > 0) ? buffer.ToArray() : null);
-					break;
 				}
+				byte[] result2;
+				await using (Stream stream = await response.Content.ReadAsStreamAsync(cancellation.Token).ConfigureAwait(continueOnCapturedContext: false))
+				{
+					using MemoryStream buffer = new MemoryStream();
+					byte[] chunk = new byte[81920];
+					while (true)
+					{
+						int num;
+						if ((num = await stream.ReadAsync(chunk, cancellation.Token).ConfigureAwait(continueOnCapturedContext: false)) > 0)
+						{
+							if (buffer.Length + num > maximumBytes)
+							{
+								result2 = null;
+								break;
+							}
+							buffer.Write(chunk, 0, num);
+							continue;
+						}
+						result2 = ((buffer.Length > 0) ? buffer.ToArray() : null);
+						break;
+					}
+				}
+				return result2;
 			}
-			return result2;
+			IL_042f:
+			byte[] result3;
+			return result3;
 		}
 		catch
 		{

@@ -68,23 +68,23 @@ public sealed class GelSlider : Grid
 		this.max = max;
 		this.gel = gel;
 		this.value = Math.Clamp(value, min, max);
-		Height = 30.0;
-		Background = Ui.Transparent;
-		IsTabStop = true;
-		UseSystemFocusVisuals = true;
+		base.Height = 30.0;
+		base.Background = Ui.Transparent;
+		base.IsTabStop = true;
+		base.UseSystemFocusVisuals = true;
 		AutomationProperties.SetName(this, accessibleName);
-		ProtectedCursor = Pressable.HandCursor;
-		ManipulationMode = ManipulationModes.TranslateX | ManipulationModes.TranslateRailsX;
+		base.ProtectedCursor = Pressable.ClickableCursor;
+		base.ManipulationMode = ManipulationModes.TranslateX | ManipulationModes.TranslateRailsX;
 		Border item = new Border
 		{
 			Height = 26.0,
 			CornerRadius = new CornerRadius(8.0),
 			Background = Ui.Brush(DS.Black(0.42)),
-			BorderBrush = Ui.Brush(DS.White(0.05)),
+			BorderBrush = Ui.Brush(SK.Ink.WithAlpha(0.05)),
 			BorderThickness = new Thickness(1.0),
 			VerticalAlignment = VerticalAlignment.Center
 		};
-		Children.Add(item);
+		base.Children.Add(item);
 		fillHost = new Grid
 		{
 			Height = 20.0,
@@ -95,9 +95,9 @@ public sealed class GelSlider : Grid
 		};
 		fillHost.Children.Add(new ShadowLayer(6.0, glow.WithAlpha(0.4), 6.0, 0.0));
 		fillHost.Children.Add(new GelSurface(gel, 6.0));
-		Children.Add(fillHost);
+		base.Children.Add(fillHost);
 		dots.VerticalAlignment = VerticalAlignment.Center;
-		Children.Add(dots);
+		base.Children.Add(dots);
 		knob = new Grid
 		{
 			Width = 30.0,
@@ -122,23 +122,23 @@ public sealed class GelSlider : Grid
 			IsTextScaleFactorEnabled = false
 		};
 		knob.Children.Add(item2);
-		Children.Add(knob);
-		SizeChanged += (object _, SizeChangedEventArgs _) =>
+		base.Children.Add(knob);
+		base.SizeChanged += delegate
 		{
 			gelSlider.Layout();
 		};
-		PointerEntered += (object _, PointerRoutedEventArgs _) =>
+		base.PointerEntered += delegate
 		{
 			Anim.Scale(gelSlider.knob, 1.06f, 0.15, null, new Vector3(15f, 15f, 0f));
 		};
-		PointerExited += (object _, PointerRoutedEventArgs e) =>
+		base.PointerExited += delegate(object _, PointerRoutedEventArgs e)
 		{
 			if (!PointerFrames.IsStale(e) && !gelSlider.dragging)
 			{
 				Anim.Scale(gelSlider.knob, 1f, 0.15, null, new Vector3(15f, 15f, 0f));
 			}
 		};
-		PointerPressed += (object _, PointerRoutedEventArgs e) =>
+		base.PointerPressed += delegate(object _, PointerRoutedEventArgs e)
 		{
 			if (e.GetCurrentPoint(gelSlider).Properties.IsLeftButtonPressed || e.Pointer.PointerDeviceType != PointerDeviceType.Mouse)
 			{
@@ -148,7 +148,7 @@ public sealed class GelSlider : Grid
 				e.Handled = true;
 			}
 		};
-		PointerMoved += (object _, PointerRoutedEventArgs e) =>
+		base.PointerMoved += delegate(object _, PointerRoutedEventArgs e)
 		{
 			if (gelSlider.dragging)
 			{
@@ -157,7 +157,7 @@ public sealed class GelSlider : Grid
 				e.Handled = true;
 			}
 		};
-		PointerReleased += (object _, PointerRoutedEventArgs e) =>
+		base.PointerReleased += delegate(object _, PointerRoutedEventArgs e)
 		{
 			if (gelSlider.dragging)
 			{
@@ -167,7 +167,7 @@ public sealed class GelSlider : Grid
 				e.Handled = true;
 			}
 		};
-		PointerCaptureLost += (object _, PointerRoutedEventArgs _) =>
+		base.PointerCaptureLost += delegate
 		{
 			if (gelSlider.dragging)
 			{
@@ -175,7 +175,7 @@ public sealed class GelSlider : Grid
 			}
 			gelSlider.dragging = false;
 		};
-		KeyDown += (object _, KeyRoutedEventArgs e) =>
+		base.KeyDown += delegate(object _, KeyRoutedEventArgs e)
 		{
 			VirtualKey key = e.Key;
 			if ((uint)(key - 38) <= 1u)
@@ -197,7 +197,7 @@ public sealed class GelSlider : Grid
 
 	private void SetFromX(double x)
 	{
-		double num = Math.Max(1.0, ActualWidth - 30.0);
+		double num = Math.Max(1.0, base.ActualWidth - 30.0);
 		double num2 = Math.Clamp((x - 15.0) / num, 0.0, 1.0);
 		Set(Math.Round(min + num2 * (max - min)));
 	}
@@ -209,13 +209,13 @@ public sealed class GelSlider : Grid
 		{
 			value = v;
 			Layout();
-			ValueChanged?.Invoke(v);
+			this.ValueChanged?.Invoke(v);
 		}
 	}
 
 	private void Layout()
 	{
-		double actualWidth = ActualWidth;
+		double actualWidth = base.ActualWidth;
 		if (!(actualWidth <= 0.0))
 		{
 			double num = Math.Max(1.0, actualWidth - 30.0);

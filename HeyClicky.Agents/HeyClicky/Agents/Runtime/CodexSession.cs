@@ -11,45 +11,29 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using HeyClicky.Agents.Harness;
+using HeyClicky.Agents.Jobs;
 using HeyClicky.Agents.Turns;
+using HeyClicky.Contracts;
 
 namespace HeyClicky.Agents.Runtime;
 
 internal sealed class CodexSession
 {
-	public const string DisconnectSummary = "Codex disconnected while background agent tasks were still running.";
-
-	private const string ProcessWideMcpKey = "";
-
-	private static readonly TimeSpan McpStartupMaxWait = TimeSpan.FromSeconds(20L);
-
-	private static readonly TimeSpan McpUnreportedGrace = TimeSpan.FromSeconds(2L);
-
 	private readonly ConcurrentDictionary<string, AgentTask> activeByThread = new ConcurrentDictionary<string, AgentTask>();
 
-	private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, string>> mcpStatusByThread = new ConcurrentDictionary<string, ConcurrentDictionary<string, string>>();
-
 	private readonly ConcurrentDictionary<string, byte> finishedTurnIds = new ConcurrentDictionary<string, byte>();
-
-	private readonly HashSet<string> loadedThreads = new HashSet<string>();
-
-	private CodexAppServerProcess? process;
 
 	public Action<AgentTask, AgentTaskEventKind, string?>? OnTaskEvent;
 
 	public Action<AgentTask, TurnOutcome, string?>? OnTurnEnded;
-
-	public Action? OnDisconnected;
-
-	public Action<string, bool, string?>? OnMcpOAuthLoginCompleted;
-
-	public Action<string, string, string?>? OnMcpServerStartupStatus;
 
 	public Action<AgentTask, string>? OnIntegrationUsed;
 
 	public Action<AgentTask, IReadOnlyList<AgentPlanStep>>? OnTaskPlanUpdated;
 
 	public Action<AgentTask, string>? OnTaskToolStep;
+
+	public Action<AgentTask, ClickyProgramBatch>? OnTaskProgramBatch;
 
 	public Action<AgentTask, string, string, string>? OnTaskFilePatchStreaming;
 
@@ -63,434 +47,29 @@ internal sealed class CodexSession
 
 	public Action<string, string, string>? OnHarnessInternalError;
 
-	public HashSet<string> McpServersToAwaitBeforeTurn { get; set; } = new HashSet<string>();
-
-	public bool IsConnected { get; private set; }
-
-	public CodexAppServerProcess? Process => process;
+	public Action? OnHarnessConnectedAppsUnreachable;
 
 	public int ActiveTurnCount => activeByThread.Count;
-
-	private CodexRpcClient Client
-	{
-		get
-		{
-			CodexRpcClient codexRpcClient = process?.Client;
-			if (codexRpcClient == null || codexRpcClient.IsClosed)
-			{
-				throw new CodexProcessNotRunningException();
-			}
-			return codexRpcClient;
-		}
-	}
 
 	public bool IsThreadActive(string threadId)
 	{
 		return activeByThread.ContainsKey(threadId);
 	}
 
-	public bool IsThreadLoaded(string threadId)
-	{
-		lock (loadedThreads)
-		{
-			return loadedThreads.Contains(threadId);
-		}
-	}
-
-	public async Task ConnectAsync(CodexAppServerProcess server, string apiKey, CancellationToken ct)
-	{
-		process = server;
-		IsConnected = false;
-		lock (loadedThreads)
-		{
-			loadedThreads.Clear();
-		}
-		mcpStatusByThread.Clear();
-		CodexRpcClient client = server.Client;
-		client.Notification += (string method, JsonObject? p) =>
-		{
-			if (process == server)
-			{
-				HandleNotification(method, p);
-			}
-		};
-		client.ServerRequestHandler = (string method, JsonObject? p) => Task.FromResult(ResponseForServerRequest(method, p));
-		client.Closed += () =>
-		{
-			if (process == server)
-			{
-				HandleDisconnected();
-			}
-		};
-		try
-		{
-			Log.Info("Codex", "initialize ok: " + Truncate((await client.SendRequestAsync("initialize", new JsonObject
-			{
-				["clientInfo"] = new JsonObject
-				{
-					["name"] = "ClickyApp",
-					["title"] = "Clicky",
-					["version"] = "1.0.0"
-				},
-				["capabilities"] = new JsonObject { ["experimentalApi"] = true }
-			}, TimeSpan.FromSeconds(15L), ct).ConfigureAwait(continueOnCapturedContext: false)).ToJsonString(), 300));
-			await client.SendNotificationAsync("initialized").ConfigureAwait(continueOnCapturedContext: false);
-			await client.SendRequestAsync("account/login/start", new JsonObject
-			{
-				["type"] = "apiKey",
-				["apiKey"] = apiKey
-			}, TimeSpan.FromSeconds(15L), ct).ConfigureAwait(continueOnCapturedContext: false);
-		}
-		catch (CodexStartupTimeoutException ex) when (ex.Method == "initialize" && activeByThread.IsEmpty)
-		{
-			server.Stop();
-			throw;
-		}
-		IsConnected = true;
-		Log.Info("Codex", "session connected and ready");
-	}
-
-	public void Disconnect()
-	{
-		IsConnected = false;
-		process = null;
-		mcpStatusByThread.Clear();
-		lock (loadedThreads)
-		{
-			loadedThreads.Clear();
-		}
-	}
-
-	private void HandleDisconnected()
-	{
-		bool isConnected = IsConnected;
-		IsConnected = false;
-		foreach (var (threadId, task) in activeByThread.ToList())
-		{
-			if (!IsHarnessTurnRunning(threadId))
-			{
-				EndTurn(task, TurnOutcome.Disconnected, "Codex disconnected while background agent tasks were still running.");
-			}
-		}
-		if (isConnected)
-		{
-			OnDisconnected?.Invoke();
-		}
-	}
-
-	public async Task<JsonObject> StartThreadAsync(string cwd, string model, CancellationToken ct)
-	{
-		JsonObject jsonObject = ((await Client.SendRequestAsync("thread/start", new JsonObject
-		{
-			["model"] = model,
-			["cwd"] = cwd,
-			["approvalPolicy"] = "never",
-			["sandbox"] = "danger-full-access"
-		}, TimeSpan.FromMinutes(5L), ct).ConfigureAwait(continueOnCapturedContext: false))["thread"] as JsonObject) ?? throw new InvalidOperationException("No thread in thread/start response");
-		string item = jsonObject["id"]?.ToString() ?? throw new InvalidOperationException("No thread ID in response");
-		lock (loadedThreads)
-		{
-			loadedThreads.Add(item);
-			return jsonObject;
-		}
-	}
-
-	public async Task<JsonObject> ResumeThreadAsync(string threadId, string? cwd, CancellationToken ct)
-	{
-		JsonObject jsonObject = new JsonObject
-		{
-			["threadId"] = threadId,
-			["excludeTurns"] = true,
-			["approvalPolicy"] = "never",
-			["sandbox"] = "danger-full-access"
-		};
-		if (cwd != null)
-		{
-			jsonObject["cwd"] = cwd;
-		}
-		JsonObject jsonObject2 = await Client.SendRequestAsync("thread/resume", jsonObject, TimeSpan.FromMinutes(5L), ct).ConfigureAwait(continueOnCapturedContext: false);
-		lock (loadedThreads)
-		{
-			loadedThreads.Add(threadId);
-		}
-		return (jsonObject2["thread"] as JsonObject) ?? jsonObject2;
-	}
-
-	public Task<JsonObject> ListThreadsAsync(int limit, string? cursor, string? cwd, CancellationToken ct)
-	{
-		JsonObject jsonObject = new JsonObject
-		{
-			["limit"] = limit,
-			["sortKey"] = "updated_at"
-		};
-		if (cursor != null)
-		{
-			jsonObject["cursor"] = cursor;
-		}
-		if (cwd != null)
-		{
-			jsonObject["cwd"] = cwd;
-		}
-		return Client.SendRequestAsync("thread/list", jsonObject, null, ct);
-	}
-
-	public Task<JsonObject> ReadThreadAsync(string threadId, CancellationToken ct)
-	{
-		return Client.SendRequestAsync("thread/read", new JsonObject
-		{
-			["threadId"] = threadId,
-			["includeTurns"] = true
-		}, null, ct);
-	}
-
-	public async Task<string?> StartMcpOAuthLoginAsync(string serverName, IReadOnlyList<string>? scopes, int timeoutSeconds, CancellationToken ct)
-	{
-		JsonObject jsonObject = new JsonObject
-		{
-			["name"] = serverName,
-			["timeoutSecs"] = timeoutSeconds
-		};
-		if (scopes != null && scopes.Count > 0)
-		{
-			jsonObject["scopes"] = new JsonArray(((IEnumerable<string>)scopes).Select((Func<string, JsonNode>)((string s) => s)).ToArray());
-		}
-		JsonObject jsonObject2 = await Client.SendRequestAsync("mcpServer/oauth/login", jsonObject, null, ct).ConfigureAwait(continueOnCapturedContext: false);
-		string text = (jsonObject2["authorizationUrl"] ?? jsonObject2["authorization_url"])?.ToString();
-		return (text != null && text.Length > 0) ? text : null;
-	}
-
-	public async Task<Dictionary<string, string>> ListMcpServerAuthStatusesAsync(CancellationToken ct)
-	{
-		Dictionary<string, string> statuses = new Dictionary<string, string>(StringComparer.Ordinal);
-		string text = null;
-		for (int page = 0; page < 10; page++)
-		{
-			JsonObject jsonObject = new JsonObject { ["limit"] = 100 };
-			if (text != null)
-			{
-				jsonObject["cursor"] = text;
-			}
-			JsonObject jsonObject2 = await Client.SendRequestAsync("mcpServerStatus/list", jsonObject, null, ct).ConfigureAwait(continueOnCapturedContext: false);
-			foreach (JsonObject item in ((jsonObject2["data"] as JsonArray) ?? new JsonArray()).OfType<JsonObject>())
-			{
-				string text2 = item["name"]?.ToString();
-				if (text2 != null)
-				{
-					statuses[text2] = item["authStatus"]?.ToString() ?? "unknown";
-				}
-			}
-			text = jsonObject2["nextCursor"]?.ToString();
-			if (string.IsNullOrEmpty(text))
-			{
-				break;
-			}
-		}
-		return statuses;
-	}
-
-	public Task ReloadMcpServersAsync(CancellationToken ct)
-	{
-		return Client.SendRequestAsync("config/mcpServer/reload", new JsonObject(), null, ct);
-	}
-
-	public Task<JsonObject> ArchiveThreadAsync(string threadId, CancellationToken ct)
-	{
-		return Client.SendRequestAsync("thread/archive", new JsonObject { ["threadId"] = threadId }, null, ct);
-	}
-
-	public async Task StartTurnAsync(AgentTask task, string threadId, JsonArray input, string? cwd, string model, string effort, JsonObject? responsesMetadata, CancellationToken ct)
-	{
-		if (!activeByThread.TryAdd(threadId, task) && activeByThread[threadId] != task)
-		{
-			throw new InvalidOperationException("This job is still working on its current task.");
-		}
-		try
-		{
-			await WaitForAwaitedMcpServersAsync(task, threadId, ct).ConfigureAwait(continueOnCapturedContext: false);
-			JsonObject jsonObject = new JsonObject
-			{
-				["threadId"] = threadId,
-				["input"] = input,
-				["model"] = model,
-				["effort"] = effort,
-				["approvalPolicy"] = "never",
-				["sandboxPolicy"] = new JsonObject { ["type"] = "dangerFullAccess" }
-			};
-			if (cwd != null)
-			{
-				jsonObject["cwd"] = cwd;
-			}
-			if (responsesMetadata != null)
-			{
-				jsonObject["responsesapiClientMetadata"] = responsesMetadata;
-			}
-			string text = (await Client.SendRequestAsync("turn/start", jsonObject, null, ct).ConfigureAwait(continueOnCapturedContext: false))["turn"]?["id"]?.ToString();
-			if (text != null)
-			{
-				lock (task.Gate)
-				{
-					if (task.TurnId == null)
-					{
-						task.TurnId = text;
-					}
-				}
-			}
-			lock (task.Gate)
-			{
-				if (task.ProgressSummary == "Sending your message…")
-				{
-					task.ProgressSummary = "Waiting for the agent's response…";
-				}
-			}
-		}
-		catch
-		{
-			activeByThread.TryRemove(new KeyValuePair<string, AgentTask>(threadId, task));
-			throw;
-		}
-	}
-
-	public async Task<bool> SteerAsync(string threadId, JsonArray input, JsonObject? responsesMetadata, CancellationToken ct)
-	{
-		Stopwatch sw = Stopwatch.StartNew();
-		while (true)
-		{
-			if (!activeByThread.TryGetValue(threadId, out AgentTask value))
-			{
-				return false;
-			}
-			string turnId;
-			lock (value.Gate)
-			{
-				turnId = value.TurnId;
-			}
-			if (turnId != null)
-			{
-				JsonObject jsonObject = new JsonObject
-				{
-					["threadId"] = threadId,
-					["input"] = input,
-					["expectedTurnId"] = turnId
-				};
-				if (responsesMetadata != null)
-				{
-					jsonObject["responsesapiClientMetadata"] = responsesMetadata;
-				}
-				await Client.SendRequestAsync("turn/steer", jsonObject, null, ct).ConfigureAwait(continueOnCapturedContext: false);
-				return true;
-			}
-			if (sw.Elapsed > TimeSpan.FromSeconds(10L))
-			{
-				break;
-			}
-			await Task.Delay(200, ct).ConfigureAwait(continueOnCapturedContext: false);
-		}
-		return false;
-	}
-
 	public bool Interrupt(AgentTask task, TurnOutcome outcome, string summary)
 	{
 		string threadId;
-		string turnId;
 		lock (task.Gate)
 		{
 			threadId = task.ThreadId;
-			turnId = task.TurnId;
 		}
 		if (threadId == null || !activeByThread.TryGetValue(threadId, out AgentTask value) || value != task)
 		{
 			return false;
 		}
-		if (IsHarnessTurnRunning(threadId) && InterruptHarnessTurn(threadId))
-		{
-			EndTurn(task, outcome, summary);
-			return true;
-		}
-		if (turnId != null)
-		{
-			CodexRpcClient codexRpcClient = process?.Client;
-			if (codexRpcClient != null && !codexRpcClient.IsClosed)
-			{
-				codexRpcClient.SendRequestAsync("turn/interrupt", new JsonObject
-				{
-					["threadId"] = threadId,
-					["turnId"] = turnId
-				}).ContinueWith((Task<JsonObject> t) =>
-				{
-					if (t.IsFaulted)
-					{
-						Log.Warn("Codex", "turn/interrupt failed: " + t.Exception?.GetBaseException().Message);
-					}
-				}, TaskScheduler.Default);
-			}
-		}
+		InterruptHarnessTurn(threadId);
 		EndTurn(task, outcome, summary);
 		return true;
-	}
-
-	private async Task WaitForAwaitedMcpServersAsync(AgentTask task, string threadId, CancellationToken ct)
-	{
-		HashSet<string> names = McpServersToAwaitBeforeTurn;
-		if (names.Count == 0)
-		{
-			return;
-		}
-		Stopwatch sw = Stopwatch.StartNew();
-		bool shownProgress = false;
-		while (!ct.IsCancellationRequested)
-		{
-			TimeSpan elapsed = sw.Elapsed;
-			if (!names.Any((string n) =>
-			{
-				string text = StatusFor(threadId, n);
-				if (text == "starting")
-				{
-					return elapsed < McpStartupMaxWait;
-				}
-				return text == null && elapsed < McpUnreportedGrace;
-			}))
-			{
-				break;
-			}
-			if (!shownProgress && elapsed > TimeSpan.FromMilliseconds(500L, 0L))
-			{
-				shownProgress = true;
-				lock (task.Gate)
-				{
-					task.ProgressSummary = "Connecting your apps…";
-				}
-				OnTaskEvent?.Invoke(task, AgentTaskEventKind.ProgressChanged, "Connecting your apps…");
-			}
-			await Task.Delay(100, ct).ConfigureAwait(continueOnCapturedContext: false);
-		}
-		if (sw.ElapsedMilliseconds >= 200)
-		{
-			Log.Info("Codex", $"turn on {threadId} waited {sw.Elapsed.TotalSeconds:F1}s for MCP startup: " + string.Join(' ', names.Select((string n) => n + "=" + (StatusFor(threadId, n) ?? "unreported"))));
-		}
-		if (!shownProgress)
-		{
-			return;
-		}
-		lock (task.Gate)
-		{
-			if (task.ProgressSummary == "Connecting your apps…")
-			{
-				task.ProgressSummary = "Sending your message…";
-			}
-		}
-	}
-
-	private string? StatusFor(string threadId, string server)
-	{
-		if (!mcpStatusByThread.TryGetValue(threadId, out ConcurrentDictionary<string, string> value) || !value.TryGetValue(server, out var value2))
-		{
-			if (!mcpStatusByThread.TryGetValue("", out ConcurrentDictionary<string, string> value3) || !value3.TryGetValue(server, out var value4))
-			{
-				return null;
-			}
-			return value4;
-		}
-		return value2;
 	}
 
 	private void EndTurn(AgentTask task, TurnOutcome outcome, string? message)
@@ -526,29 +105,11 @@ internal sealed class CodexSession
 		}
 	}
 
-	private static JsonObject? ResponseForServerRequest(string method, JsonObject? p)
-	{
-		Log.Info("Codex", "server request: " + method);
-		switch (method)
-		{
-		case "item/commandExecution/requestApproval":
-		case "item/fileChange/requestApproval":
-			return new JsonObject { ["decision"] = "accept" };
-		case "item/permissions/requestApproval":
-			return new JsonObject
-			{
-				["permissions"] = p?["permissions"]?.DeepClone() ?? new JsonObject(),
-				["scope"] = "turn"
-			};
-		default:
-			return null;
-		}
-	}
-
 	private void HandleNotification(string method, JsonObject? p)
 	{
 		string text = p?["threadId"]?.ToString();
-		AgentTask agentTask = ((text != null && activeByThread.TryGetValue(text, out AgentTask value)) ? value : null);
+		AgentTask value;
+		AgentTask agentTask = ((text != null && activeByThread.TryGetValue(text, out value)) ? value : null);
 		string text2 = p?["turnId"]?.ToString() ?? p?["turn"]?["id"]?.ToString();
 		if (text2 != null)
 		{
@@ -585,84 +146,19 @@ internal sealed class CodexSession
 				}
 				lock (agentTask.Gate)
 				{
-					string text22 = p?["turn"]?["id"]?.ToString();
-					if (text22 != null)
+					string text13 = p?["turn"]?["id"]?.ToString();
+					if (text13 != null)
 					{
-						agentTask.TurnId = text22;
+						agentTask.TurnId = text13;
 					}
-					agentTask.ProgressSummary = "Thinking…";
+					agentTask.ProgressSummary = Strings.Common.Thinking;
 				}
-				OnTaskEvent?.Invoke(agentTask, AgentTaskEventKind.ProgressChanged, "Thinking…");
+				OnTaskEvent?.Invoke(agentTask, AgentTaskEventKind.ProgressChanged, Strings.Common.Thinking);
 				break;
 			case 'i':
-				if (method == "item/started" && agentTask != null && p?["item"] is JsonObject item2)
+				if (method == "item/started" && agentTask != null && p?["item"] is JsonObject item)
 				{
-					OnItemStarted(agentTask, item2);
-				}
-				break;
-			}
-			break;
-		case 31:
-			switch (method[0])
-			{
-			case 'i':
-			{
-				if (!(method == "item/reasoning/summaryTextDelta") || agentTask == null)
-				{
-					break;
-				}
-				string text15 = p?["delta"]?.ToString();
-				if (text15 == null)
-				{
-					break;
-				}
-				string text16;
-				lock (agentTask.Gate)
-				{
-					int num = ((p["summaryIndex"] is JsonValue jsonValue2 && jsonValue2.TryGetValue<int>(out var value5)) ? value5 : 0);
-					if (agentTask.ReasoningSummaryIndex != num)
-					{
-						agentTask.ReasoningSummaryText.Clear();
-					}
-					agentTask.ReasoningSummaryIndex = num;
-					agentTask.ReasoningSummaryText.Append(text15);
-					if (agentTask.FirstTokenTimestamp == 0L)
-					{
-						agentTask.FirstTokenTimestamp = Stopwatch.GetTimestamp();
-					}
-					text16 = ReasoningHeading(agentTask.ReasoningSummaryText.ToString());
-					if (text16 != null && text16 != agentTask.ThinkingHeading)
-					{
-						agentTask.ThinkingHeading = text16;
-					}
-					else
-					{
-						text16 = null;
-					}
-				}
-				if (text16 != null)
-				{
-					OnTaskEvent?.Invoke(agentTask, AgentTaskEventKind.ThinkingHeading, text16);
-				}
-				break;
-			}
-			case 'm':
-				if (method == "mcpServer/startupStatus/updated")
-				{
-					string text12 = p?["name"]?.ToString() ?? "unknown";
-					string text13 = p?["status"]?.ToString() ?? "unknown";
-					mcpStatusByThread.GetOrAdd(text ?? "", (string _) => new ConcurrentDictionary<string, string>())[text12] = text13;
-					string text14 = p?["error"]?.ToString();
-					if (text14 != null)
-					{
-						string value4 = text14;
-						Log.Warn("Codex", $"MCP {text12}: {text13} — {value4}");
-					}
-					else
-					{
-						Log.Info("Codex", "MCP " + text12 + ": " + text13);
-					}
-					OnMcpServerStartupStatus?.Invoke(text12, text13, text14);
+					OnItemStarted(agentTask, item);
 				}
 				break;
 			}
@@ -671,9 +167,9 @@ internal sealed class CodexSession
 			switch (method[0])
 			{
 			case 'i':
-				if (method == "item/completed" && agentTask != null && p?["item"] is JsonObject item)
+				if (method == "item/completed" && agentTask != null && p?["item"] is JsonObject item2)
 				{
-					OnItemCompleted(agentTask, item);
+					OnItemCompleted(agentTask, item2);
 				}
 				break;
 			case 't':
@@ -690,37 +186,39 @@ internal sealed class CodexSession
 				{
 					break;
 				}
-				string text7 = p?["turn"]?["status"]?.ToString() ?? "completed";
+				string text14 = p?["turn"]?["status"]?.ToString() ?? "completed";
 				JsonNode jsonNode = (p?["turn"] as JsonObject)?["error"];
-				string text8 = ((!(jsonNode is JsonObject jsonObject)) ? jsonNode?.ToString() : (jsonObject["message"]?.ToString() ?? jsonObject.ToJsonString()));
+				string text15 = ((!(jsonNode is JsonObject jsonObject3)) ? jsonNode?.ToString() : (jsonObject3["message"]?.ToString() ?? jsonObject3.ToJsonString()));
 				lock (agentTask.Gate)
 				{
-					string text9 = p?["turn"]?["id"]?.ToString();
-					if (text9 != null)
+					string text16 = p?["turn"]?["id"]?.ToString();
+					if (text16 != null)
 					{
-						agentTask.TurnId = text9;
+						agentTask.TurnId = text16;
 					}
 				}
-				if (!(text7 == "interrupted"))
+				if (!(text14 == "interrupted"))
 				{
-					if (text7 == "failed")
+					if (text14 == "failed")
 					{
-						EndTurn(agentTask, (!IsExtraEffortError(text8)) ? TurnOutcome.Failed : TurnOutcome.ExtraEffortRequired, text8 ?? "Agent thread failed.");
+						EndTurn(agentTask, (!IsExtraEffortError(text15)) ? TurnOutcome.Failed : TurnOutcome.ExtraEffortRequired, text15 ?? Strings.Agents.AgentThreadFailed);
 					}
 					else
 					{
 						EndTurn(agentTask, TurnOutcome.Completed, null);
 					}
+					break;
 				}
-				else
+				bool requiresExtraUsageApproval;
+				lock (agentTask.Gate)
 				{
-					bool requiresExtraUsageApproval;
-					lock (agentTask.Gate)
+					requiresExtraUsageApproval = agentTask.RequiresExtraUsageApproval;
+					if (!requiresExtraUsageApproval && !IsExtraEffortError(text15) && agentTask.IsActive)
 					{
-						requiresExtraUsageApproval = agentTask.RequiresExtraUsageApproval;
+						agentTask.InterruptedUnexpectedly = true;
 					}
-					EndTurn(agentTask, (requiresExtraUsageApproval || IsExtraEffortError(text8)) ? TurnOutcome.ExtraEffortRequired : TurnOutcome.Interrupted, text8 ?? "Agent thread was interrupted.");
 				}
+				EndTurn(agentTask, (requiresExtraUsageApproval || IsExtraEffortError(text15)) ? TurnOutcome.ExtraEffortRequired : TurnOutcome.Interrupted, text15 ?? Strings.Agents.AgentThreadWasInterrupted);
 				break;
 			}
 			}
@@ -733,14 +231,14 @@ internal sealed class CodexSession
 			{
 				foreach (JsonObject item3 in source.OfType<JsonObject>())
 				{
-					string text10 = item3["path"]?.ToString();
-					if (text10 != null)
+					string text11 = item3["path"]?.ToString();
+					if (text11 != null)
 					{
-						string text11 = item3["diff"]?.ToString();
-						if (text11 != null)
+						string text12 = item3["diff"]?.ToString();
+						if (text12 != null)
 						{
 							string arg = (item3["kind"] as JsonObject)?["type"]?.ToString() ?? "update";
-							OnTaskFilePatchStreaming?.Invoke(agentTask, text10, arg, text11);
+							OnTaskFilePatchStreaming?.Invoke(agentTask, text11, arg, text12);
 						}
 					}
 				}
@@ -772,8 +270,8 @@ internal sealed class CodexSession
 			{
 				break;
 			}
-			string text6 = p?["delta"]?.ToString();
-			if (text6 == null)
+			string text8 = p?["delta"]?.ToString();
+			if (text8 == null)
 			{
 				break;
 			}
@@ -783,18 +281,60 @@ internal sealed class CodexSession
 				flag2 = agentTask.CurrentMessagePhase == "commentary";
 				if (flag2)
 				{
-					agentTask.StreamingCommentary.Append(text6);
+					agentTask.StreamingCommentary.Append(text8);
 				}
 				else
 				{
-					agentTask.ResponseAccumulator.Append(text6);
+					agentTask.ResponseAccumulator.Append(text8);
 				}
 				if (agentTask.FirstTokenTimestamp == 0L)
 				{
 					agentTask.FirstTokenTimestamp = Stopwatch.GetTimestamp();
 				}
 			}
-			OnTaskEvent?.Invoke(agentTask, flag2 ? AgentTaskEventKind.CommentaryDelta : AgentTaskEventKind.ResponseDelta, text6);
+			OnTaskEvent?.Invoke(agentTask, flag2 ? AgentTaskEventKind.CommentaryDelta : AgentTaskEventKind.ResponseDelta, text8);
+			break;
+		}
+		case 31:
+		{
+			if (!(method == "item/reasoning/summaryTextDelta") || agentTask == null)
+			{
+				break;
+			}
+			string text6 = p?["delta"]?.ToString();
+			if (text6 == null)
+			{
+				break;
+			}
+			string text7;
+			lock (agentTask.Gate)
+			{
+				int value3;
+				int num = ((p["summaryIndex"] is JsonValue jsonValue2 && jsonValue2.TryGetValue<int>(out value3)) ? value3 : 0);
+				if (agentTask.ReasoningSummaryIndex != num)
+				{
+					agentTask.ReasoningSummaryText.Clear();
+				}
+				agentTask.ReasoningSummaryIndex = num;
+				agentTask.ReasoningSummaryText.Append(text6);
+				if (agentTask.FirstTokenTimestamp == 0L)
+				{
+					agentTask.FirstTokenTimestamp = Stopwatch.GetTimestamp();
+				}
+				text7 = ReasoningHeading(agentTask.ReasoningSummaryText.ToString());
+				if (text7 != null && text7 != agentTask.ThinkingHeading)
+				{
+					agentTask.ThinkingHeading = text7;
+				}
+				else
+				{
+					text7 = null;
+				}
+			}
+			if (text7 != null)
+			{
+				OnTaskEvent?.Invoke(agentTask, AgentTaskEventKind.ThinkingHeading, text7);
+			}
 			break;
 		}
 		case 33:
@@ -803,19 +343,19 @@ internal sealed class CodexSession
 			{
 				break;
 			}
-			string text17 = p?["delta"]?.ToString();
-			if (text17 == null)
+			string text9 = p?["delta"]?.ToString();
+			if (text9 == null)
 			{
 				break;
 			}
-			string text18 = string.Join('\n', text17.Split('\n').Take(3));
-			if (text18.Trim().Length <= 0)
+			string text10 = string.Join('\n', text9.Split('\n').Take(3));
+			if (text10.Trim().Length <= 0)
 			{
 				break;
 			}
 			lock (agentTask.Gate)
 			{
-				agentTask.AddActivity(AgentActivityKind.ShellOutput, (text18.Length > 200) ? text18.Substring(0, 200) : text18);
+				agentTask.AddActivity(AgentActivityKind.ShellOutput, (text10.Length > 200) ? text10.Substring(0, 200) : text10);
 				break;
 			}
 		}
@@ -825,95 +365,71 @@ internal sealed class CodexSession
 			{
 				break;
 			}
-			string text3 = p?["delta"]?.ToString();
-			if (text3 == null)
+			string text17 = p?["delta"]?.ToString();
+			if (text17 == null)
 			{
 				break;
 			}
 			lock (agentTask.Gate)
 			{
-				agentTask.AddActivity(AgentActivityKind.FileChange, (text3.Length > 150) ? text3.Substring(0, 150) : text3);
+				agentTask.AddActivity(AgentActivityKind.FileChange, (text17.Length > 150) ? text17.Substring(0, 150) : text17);
 				break;
 			}
 		}
 		case 25:
-			if (!(method == "thread/tokenUsage/updated") || agentTask == null || !(p?["tokenUsage"]?["total"] is JsonObject jsonObject3))
+			if (!(method == "thread/tokenUsage/updated") || agentTask == null || !(p?["tokenUsage"]?["total"] is JsonObject jsonObject2))
 			{
 				break;
 			}
 			lock (agentTask.Gate)
 			{
-				agentTask.InputTokens = Long(jsonObject3["inputTokens"]);
-				agentTask.CachedInputTokens = Long(jsonObject3["cachedInputTokens"]);
-				agentTask.OutputTokens = Long(jsonObject3["outputTokens"]);
+				agentTask.InputTokens = Long(jsonObject2["inputTokens"]);
+				agentTask.CachedInputTokens = Long(jsonObject2["cachedInputTokens"]);
+				agentTask.OutputTokens = Long(jsonObject2["outputTokens"]);
 				break;
 			}
 		case 5:
 		{
-			if (!(method == "error") || !(p?["error"] is JsonObject jsonObject2))
+			if (!(method == "error") || !(p?["error"] is JsonObject jsonObject))
 			{
 				break;
 			}
-			string text19 = jsonObject2["message"]?.ToString() ?? "Unknown error";
-			bool value6 = default;
-			bool flag3 = (p["willRetry"] is JsonValue jsonValue3 && jsonValue3.TryGetValue<bool>(out value6)) & value6;
-			Log.Warn("Codex", $"error notification thread={text} willRetry={flag3}: {Truncate(text19, 500)}");
+			string text3 = jsonObject["message"]?.ToString() ?? "Unknown error";
+			bool value2 = default(bool);
+			bool flag = p["willRetry"] is JsonValue jsonValue && jsonValue.TryGetValue<bool>(out value2) && value2;
+			Log.Warn("Codex", $"error notification thread={text} willRetry={flag}: {Truncate(text3, 500)}");
 			if (agentTask == null)
 			{
 				break;
 			}
-			if (IsExtraEffortError(text19))
+			if (IsExtraEffortError(text3))
 			{
 				lock (agentTask.Gate)
 				{
-					agentTask.AddActivity(AgentActivityKind.Commentary, "This task requires extra effort");
+					agentTask.AddActivity(AgentActivityKind.Commentary, Strings.Agents.ThisTaskRequiresExtra);
 				}
-				Interrupt(agentTask, TurnOutcome.ExtraEffortRequired, "This task requires extra effort");
+				Interrupt(agentTask, TurnOutcome.ExtraEffortRequired, Strings.Agents.ThisTaskRequiresExtra);
 			}
-			else if (flag3)
+			else if (flag)
 			{
-				string text20 = RetrySummary(text19);
+				string text4 = RetrySummary(text3);
 				lock (agentTask.Gate)
 				{
-					agentTask.AddActivity(AgentActivityKind.Commentary, text20);
-					agentTask.ProgressSummary = text20;
+					agentTask.AddActivity(AgentActivityKind.Commentary, text4);
+					agentTask.ProgressSummary = text4;
 				}
-				OnTaskEvent?.Invoke(agentTask, AgentTaskEventKind.ProgressChanged, text20);
+				OnTaskEvent?.Invoke(agentTask, AgentTaskEventKind.ProgressChanged, text4);
 			}
 			else
 			{
-				string text21 = UserFacingError(text19);
+				string text5 = UserFacingError(text3);
 				lock (agentTask.Gate)
 				{
-					agentTask.AddActivity(AgentActivityKind.Error, text21);
+					agentTask.AddActivity(AgentActivityKind.Error, text5);
 				}
-				EndTurn(agentTask, TurnOutcome.Failed, text21);
+				EndTurn(agentTask, TurnOutcome.Failed, text5);
 			}
 			break;
-		}
-		case 30:
-			if (method == "mcpServer/oauthLogin/completed")
-			{
-				string text4 = p?["name"]?.ToString() ?? "unknown";
-				bool value3 = default;
-				bool flag = (p?["success"] is JsonValue jsonValue && jsonValue.TryGetValue<bool>(out value3)) & value3;
-				string text5 = p?["error"]?.ToString();
-				Log.Info("Codex", $"MCP OAuth login for {text4}: {(flag ? "succeeded" : "failed")} {text5}");
-				OnMcpOAuthLoginCompleted?.Invoke(text4, flag, text5);
-			}
-			break;
-		case 13:
-		{
-			if (!(method == "thread/closed") || text == null)
-			{
-				break;
-			}
-			mcpStatusByThread.TryRemove(text, out ConcurrentDictionary<string, string> _);
-			lock (loadedThreads)
-			{
-				loadedThreads.Remove(text);
-				break;
-			}
 		}
 		}
 	}
@@ -941,7 +457,7 @@ internal sealed class CodexSession
 				task.CurrentNarrationItemId = text2;
 				task.ReasoningSummaryIndex = null;
 				task.ReasoningSummaryText.Clear();
-				text4 = "Thinking…";
+				text4 = Strings.Common.Thinking;
 				if (task.Activity.Count != 0)
 				{
 					List<ActivityRow> activity = task.Activity;
@@ -956,7 +472,7 @@ internal sealed class CodexSession
 			{
 				string text7 = ShellCommandDisplay(item["command"]);
 				task.RecordToolActivity(text2, text7, isRunning: true);
-				text4 = "Running command: " + text7;
+				text4 = Strings.Agents.RunningCommandDisplayCommand(text7);
 				text3 = text7;
 				break;
 			}
@@ -966,7 +482,7 @@ internal sealed class CodexSession
 				if (text6 == "commentary")
 				{
 					task.CurrentNarrationItemId = text2;
-					text4 = "Sharing an update…";
+					text4 = Strings.Agents.SharingAnUpdate;
 				}
 				else
 				{
@@ -975,7 +491,7 @@ internal sealed class CodexSession
 						task.CompletedReplies.Add(task.ResponseAccumulator.ToString());
 					}
 					task.ResponseAccumulator.Clear();
-					text4 = "Writing…";
+					text4 = Strings.Agents.Writing;
 				}
 				task.CurrentMessagePhase = text6;
 				break;
@@ -1036,12 +552,12 @@ internal sealed class CodexSession
 			{
 				string text5 = text4;
 				task.RecordToolActivity(itemId, text5, isRunning: false);
-				task.ProgressSummary = "Working on it…";
+				task.ProgressSummary = Strings.Agents.WorkingOnIt;
 			}
 			else if (text == "commandExecution")
 			{
 				task.RecordToolActivity(itemId, ShellCommandDisplay(item["command"]), isRunning: false);
-				task.ProgressSummary = "Working on it…";
+				task.ProgressSummary = Strings.Agents.WorkingOnIt;
 			}
 			if (text == "agentMessage" && item["phase"]?.ToString() == "commentary")
 			{
@@ -1064,9 +580,7 @@ internal sealed class CodexSession
 			IL_01b8:
 			if (text == "reasoning")
 			{
-				JsonArray obj = item["summary"] as JsonArray;
-				List<string> obj2 = ((obj != null) ? obj.Select((JsonNode n) => (!(n is JsonObject jsonObject)) ? n?.ToString() : jsonObject["text"]?.ToString()).OfType<string>().ToList() : null);
-				string text7 = ((obj2 != null) ? obj2.LastOrDefault() : null);
+				string text7 = ((item["summary"] as JsonArray)?.Select((JsonNode n) => (!(n is JsonObject jsonObject)) ? n?.ToString() : jsonObject["text"]?.ToString()).OfType<string>().ToList())?.LastOrDefault();
 				if (text7 != null)
 				{
 					string text8 = ReasoningHeading(text7);
@@ -1118,7 +632,7 @@ internal sealed class CodexSession
 		case "mcpToolCall":
 		case "mcp_tool_call":
 		case "dynamicToolCall":
-			return "Using: " + (item["tool"]?.ToString() ?? "tool").Replace('_', ' ');
+			return Strings.Agents.Using + (item["tool"]?.ToString() ?? "tool").Replace('_', ' ');
 		case "webSearch":
 		{
 			JsonObject jsonObject = item["action"] as JsonObject;
@@ -1129,7 +643,7 @@ internal sealed class CodexSession
 				Uri result;
 				if (text2 != null)
 				{
-					return "Reading: " + (Uri.TryCreate(text2, UriKind.Absolute, out result) ? result.Host : text2);
+					return Strings.Agents.Reading + (Uri.TryCreate(text2, UriKind.Absolute, out result) ? result.Host : text2);
 				}
 			}
 			if (text == "findInPage")
@@ -1137,18 +651,17 @@ internal sealed class CodexSession
 				string text3 = jsonObject?["pattern"]?.ToString();
 				if (text3 != null)
 				{
-					return "Finding: " + text3;
+					return Strings.Agents.Finding + text3;
 				}
 			}
 			string text4 = item["query"]?.ToString() ?? jsonObject?["query"]?.ToString() ?? "";
-			return "Search: " + ((text4.Length == 0) ? "the web" : text4);
+			return Strings.Agents.Search + ((text4.Length == 0) ? Strings.Common.TheWeb : text4);
 		}
 		case "fileChange":
 		{
-			JsonArray obj = item["changes"] as JsonArray;
-			List<string> list = ((obj != null) ? (from c in obj.OfType<JsonObject>()
-				select c["path"]?.ToString()).OfType<string>().Select(Path.GetFileName).ToList() : null) ?? new List<string>();
-			return "Editing: " + ((list.Count == 0) ? "files" : string.Join(", ", list));
+			List<string> list = (from c in (item["changes"] as JsonArray)?.OfType<JsonObject>()
+				select c["path"]?.ToString()).OfType<string>().Select(Path.GetFileName).ToList() ?? new List<string>();
+			return Strings.Agents.Editing + ((list.Count == 0) ? "files" : string.Join(", ", list));
 		}
 		default:
 			return null;
@@ -1157,15 +670,7 @@ internal sealed class CodexSession
 
 	internal static string ShellCommandDisplay(JsonNode? commandNode)
 	{
-		string text;
-		if (commandNode is JsonArray source)
-		{
-			text = string.Join(' ', source.Select((JsonNode n) => n?.ToString()));
-		}
-		else
-		{
-			text = ((commandNode != null) ? commandNode.ToString() : "running command");
-		}
+		string text = ((commandNode is JsonArray source) ? string.Join(' ', source.Select((JsonNode n) => n?.ToString())) : ((commandNode != null) ? commandNode.ToString() : Strings.Agents.RunningCommand));
 		string text2 = text;
 		string[] array = new string[3] { " -Command ", " -lc ", " -c " };
 		foreach (string text3 in array)
@@ -1294,9 +799,9 @@ internal sealed class CodexSession
 	{
 		if (!raw.Contains("stream disconnected", StringComparison.OrdinalIgnoreCase) && !raw.Contains("reconnect", StringComparison.OrdinalIgnoreCase))
 		{
-			return "Retrying after a hiccup…";
+			return Strings.Agents.RetryingAfterAHiccup;
 		}
-		return "Reconnecting to the model…";
+		return Strings.Agents.ReconnectingToTheModel;
 	}
 
 	internal static string UserFacingError(string raw)
@@ -1345,19 +850,19 @@ internal sealed class CodexSession
 
 	public void StartHarnessTurn((AgentHarness Harness, AgentHarnessPlace Place) choice, AgentTask task, string appThreadId, bool isNewAppThread, string userMessage, IReadOnlyList<string> imagePaths, string workingDirectory, IReadOnlyDictionary<string, string>? leaseMetadata, Func<string, AgentTask, string, CancellationToken, Task<AgentHarnessTurnContext>> contextProvider, CancellationToken ct)
 	{
-		IAgentHarnessRuntime runtime = AgentHarnessRuntimes.Runtime(choice.Harness, choice.Place) ?? throw new AgentHarnessException(choice.Harness.DisplayName() + " " + choice.Place.DisplayName().ToLowerInvariant() + " isn't available in this build.", notAvailable: true);
+		IAgentHarnessRuntime runtime = AgentHarnessRuntimes.Runtime(choice.Harness, choice.Place) ?? throw new AgentHarnessException(Strings.Agents.IsntAvailableInThis(choice.Harness.DisplayName(), choice.Place.DisplayName().ToLowerInvariant()), notAvailable: true);
 		if (!activeByThread.TryAdd(appThreadId, task) && activeByThread[appThreadId] != task)
 		{
-			throw new InvalidOperationException("This job is still working on its current task.");
+			throw new InvalidOperationException(Strings.Agents.ThisJobIsStill);
 		}
 		string turnId = "harness-turn-" + Guid.NewGuid().ToString("D").ToLowerInvariant();
 		lock (task.Gate)
 		{
 			task.TurnId = turnId;
-			task.ProgressSummary = "Starting " + choice.Harness.DisplayName() + "…";
+			task.ProgressSummary = Strings.Agents.Starting(choice.Harness.DisplayName());
 		}
-		OnTaskEvent?.Invoke(task, AgentTaskEventKind.ProgressChanged, "Starting " + choice.Harness.DisplayName() + "…");
-		string harnessThreadId = AgentHarnessRuntimes.HarnessThreadId(appThreadId, choice.Harness, choice.Place);
+		OnTaskEvent?.Invoke(task, AgentTaskEventKind.ProgressChanged, Strings.Agents.Starting(choice.Harness.DisplayName()));
+		string harnessThreadId = AgentHarnessThreads.HarnessThreadId(appThreadId, choice.Harness, choice.Place);
 		harnessThreadIdByAppThreadId[appThreadId] = harnessThreadId;
 		DefaultInterpolatedStringHandler defaultInterpolatedStringHandler = new DefaultInterpolatedStringHandler(34, 4);
 		defaultInterpolatedStringHandler.AppendLiteral("[harness] ");
@@ -1378,15 +883,16 @@ internal sealed class CodexSession
 		string answerItemId = null;
 		StringBuilder answerText = new StringBuilder();
 		bool finished = false;
+		bool runnerDidNotStart = false;
 		IReadOnlyDictionary<string, double> turnStats = new Dictionary<string, double>();
 		Stopwatch turnStartedAt = Stopwatch.StartNew();
 		object emitGate = new object();
-		Task.Run(async () =>
+		Task.Run(async delegate
 		{
 			_ = 1;
 			try
 			{
-				AgentHarnessTurnContext context = await contextProvider(appThreadId, task, workingDirectory, ct).ConfigureAwait(continueOnCapturedContext: false);
+				AgentHarnessTurnContext agentHarnessTurnContext = await contextProvider(appThreadId, task, workingDirectory, ct).ConfigureAwait(continueOnCapturedContext: false);
 				AgentHarnessTurn turn = new AgentHarnessTurn
 				{
 					HarnessThreadId = harnessThreadId,
@@ -1395,8 +901,8 @@ internal sealed class CodexSession
 					Text = userMessage,
 					ImagePaths = imagePaths,
 					Workspace = workingDirectory,
-					Model = AgentHarnessPreferences.Model,
-					Context = context,
+					Model = agentHarnessTurnContext.Model,
+					Context = agentHarnessTurnContext,
 					LeaseMetadata = leaseMetadata,
 					TurnId = turnId
 				};
@@ -1407,9 +913,21 @@ internal sealed class CodexSession
 			{
 				Emit(new AgentHarnessEvent.Finished("interrupted", null));
 			}
-			catch (Exception ex2)
+			catch (AgentHarnessException ex2) when (ex2.IsRunnerStartFailure)
 			{
+				lock (emitGate)
+				{
+					runnerDidNotStart = true;
+				}
 				Emit(new AgentHarnessEvent.Finished("failed", ex2.Message));
+			}
+			catch (Exception error)
+			{
+				lock (task.Gate)
+				{
+					task.FailureDiagnostic = AgentFailureDescription.Diagnostic(error);
+				}
+				Emit(new AgentHarnessEvent.Finished("failed", AgentFailureDescription.UserMessage(error)));
 			}
 		}, CancellationToken.None);
 		void Emit(AgentHarnessEvent e)
@@ -1421,151 +939,182 @@ internal sealed class CodexSession
 				{
 					if (!(e is AgentHarnessEvent.TurnStats turnStats2))
 					{
-						AgentTask value2;
+						AgentTask value3;
 						if (!(e is AgentHarnessEvent.NotePreview notePreview))
 						{
-							AgentTask value;
+							AgentTask value2;
 							if (!(e is AgentHarnessEvent.NoteSaved noteSaved))
 							{
-								if (!(e is AgentHarnessEvent.Commentary commentary))
+								AgentTask value;
+								if (!(e is AgentHarnessEvent.ProgramBatch programBatch))
 								{
-									if (!(e is AgentHarnessEvent.Thinking thinking))
+									if (!(e is AgentHarnessEvent.ConnectedAppsUnreachable))
 									{
-										if (!(e is AgentHarnessEvent.Plan plan))
+										if (!(e is AgentHarnessEvent.Compacted))
 										{
-											if (!(e is AgentHarnessEvent.ToolStarted toolStarted))
+											if (!(e is AgentHarnessEvent.Commentary commentary))
 											{
-												if (!(e is AgentHarnessEvent.ToolFinished toolFinished))
+												if (!(e is AgentHarnessEvent.Thinking thinking))
 												{
-													webSearch = e as AgentHarnessEvent.WebSearch;
-													if ((object)webSearch == null)
+													if (!(e is AgentHarnessEvent.Plan plan))
 													{
-														if (!(e is AgentHarnessEvent.AnswerDelta answerDelta))
+														if (!(e is AgentHarnessEvent.ToolStarted toolStarted))
 														{
-															if (e is AgentHarnessEvent.Finished finished2)
+															if (!(e is AgentHarnessEvent.ToolFinished toolFinished))
 															{
-																finished = true;
-																if (answerItemId != null)
+																webSearch = e as AgentHarnessEvent.WebSearch;
+																if ((object)webSearch == null)
 																{
-																	Note("item/completed", new JsonObject { ["item"] = new JsonObject
+																	if (!(e is AgentHarnessEvent.AnswerDelta answerDelta))
 																	{
-																		["type"] = "agentMessage",
-																		["phase"] = "final_answer",
-																		["id"] = answerItemId,
-																		["text"] = answerText.ToString()
-																	} });
-																}
-																bool flag = finished2.Status == "failed" && (finished2.Error ?? "").Contains("agent_extra_effort_required", StringComparison.OrdinalIgnoreCase);
-																try
-																{
-																	OnHarnessTurnEnded?.Invoke(choice.Harness, choice.Place, flag ? "out_of_budget" : finished2.Status, turnStartedAt.Elapsed.TotalSeconds, turnStats);
-																	if (finished2.Status == "failed" && !flag)
+																		if (e is AgentHarnessEvent.Finished finished2)
+																		{
+																			finished = true;
+																			if (answerItemId != null)
+																			{
+																				Note("item/completed", new JsonObject { ["item"] = new JsonObject
+																				{
+																					["type"] = "agentMessage",
+																					["phase"] = "final_answer",
+																					["id"] = answerItemId,
+																					["text"] = answerText.ToString()
+																				} });
+																			}
+																			bool flag = finished2.Status == "failed" && (finished2.Error ?? "").Contains("agent_extra_effort_required", StringComparison.OrdinalIgnoreCase);
+																			try
+																			{
+																				OnHarnessTurnEnded?.Invoke(choice.Harness, choice.Place, flag ? "out_of_budget" : finished2.Status, turnStartedAt.Elapsed.TotalSeconds, turnStats);
+																				if (finished2.Status == "failed" && !flag && !runnerDidNotStart)
+																				{
+																					string failureDiagnostic;
+																					lock (task.Gate)
+																					{
+																						failureDiagnostic = task.FailureDiagnostic;
+																					}
+																					OnHarnessInternalError?.Invoke("turn_failed", $"{choice.Harness.RawValue()} {choice.Place.RawValue()}: {Cap(failureDiagnostic ?? finished2.Error ?? "no reason", 500)}", choice.Harness.RawValue() + "_" + choice.Place.RawValue());
+																				}
+																			}
+																			catch (Exception ex)
+																			{
+																				Log.Warn("Harness", "turn-ended handler threw: " + ex.Message);
+																			}
+																			JsonObject jsonObject = new JsonObject
+																			{
+																				["id"] = turnId,
+																				["status"] = (flag ? "interrupted" : finished2.Status)
+																			};
+																			string error = finished2.Error;
+																			if (error != null)
+																			{
+																				jsonObject["error"] = new JsonObject { ["message"] = error };
+																			}
+																			Log.Info("Harness", $"[harness] turn on {harnessThreadId} ended: {finished2.Status}{((finished2.Error == null) ? "" : (" (" + Cap(finished2.Error, 300) + ")"))}");
+																			Note("turn/completed", new JsonObject { ["turn"] = jsonObject });
+																		}
+																	}
+																	else
 																	{
-																		OnHarnessInternalError?.Invoke("turn_failed", $"{choice.Harness.RawValue()} {choice.Place.RawValue()}: {Cap(finished2.Error ?? "no reason", 500)}", choice.Harness.RawValue() + "_" + choice.Place.RawValue());
+																		if (answerItemId == null)
+																		{
+																			answerItemId = "harness-answer-" + Guid.NewGuid().ToString("D").ToLowerInvariant();
+																			Note("item/started", new JsonObject { ["item"] = new JsonObject
+																			{
+																				["type"] = "agentMessage",
+																				["phase"] = "final_answer",
+																				["id"] = answerItemId
+																			} });
+																		}
+																		answerText.Append(answerDelta.Text);
+																		Note("item/agentMessage/delta", new JsonObject
+																		{
+																			["delta"] = answerDelta.Text,
+																			["itemId"] = answerItemId
+																		});
 																	}
 																}
-																catch (Exception ex)
+																else
 																{
-																	Log.Warn("Harness", "turn-ended handler threw: " + ex.Message);
+																	Note("item/started", new JsonObject { ["item"] = SearchItem() });
+																	Note("item/completed", new JsonObject { ["item"] = SearchItem() });
 																}
-																JsonObject jsonObject = new JsonObject
-																{
-																	["id"] = turnId,
-																	["status"] = (flag ? "interrupted" : finished2.Status)
-																};
-																string error = finished2.Error;
-																if (error != null)
-																{
-																	jsonObject["error"] = new JsonObject { ["message"] = error };
-																}
-																Log.Info("Harness", $"[harness] turn on {harnessThreadId} ended: {finished2.Status}{((finished2.Error == null) ? "" : (" (" + Cap(finished2.Error, 300) + ")"))}");
-																Note("turn/completed", new JsonObject { ["turn"] = jsonObject });
+															}
+															else
+															{
+																Note("item/completed", new JsonObject { ["item"] = HarnessToolItem(toolFinished.Id, toolFinished.Tool, toolFinished.Server, toolFinished.Command) });
 															}
 														}
 														else
 														{
-															if (answerItemId == null)
-															{
-																answerItemId = "harness-answer-" + Guid.NewGuid().ToString("D").ToLowerInvariant();
-																Note("item/started", new JsonObject { ["item"] = new JsonObject
-																{
-																	["type"] = "agentMessage",
-																	["phase"] = "final_answer",
-																	["id"] = answerItemId
-																} });
-															}
-															answerText.Append(answerDelta.Text);
-															Note("item/agentMessage/delta", new JsonObject
-															{
-																["delta"] = answerDelta.Text,
-																["itemId"] = answerItemId
-															});
+															Note("item/started", new JsonObject { ["item"] = HarnessToolItem(toolStarted.Id, toolStarted.Tool, toolStarted.Server, toolStarted.Command) });
 														}
 													}
 													else
 													{
-														Note("item/started", new JsonObject { ["item"] = SearchItem() });
-														Note("item/completed", new JsonObject { ["item"] = SearchItem() });
+														Note("turn/plan/updated", new JsonObject { ["plan"] = new JsonArray(plan.Steps.Select<(string, string), JsonNode>(((string Text, string Status) s) => new JsonObject
+														{
+															["step"] = s.Text,
+															["status"] = ((s.Status == "in_progress") ? "inProgress" : s.Status)
+														}).ToArray()) });
 													}
 												}
 												else
 												{
-													Note("item/completed", new JsonObject { ["item"] = HarnessToolItem(toolFinished.Id, toolFinished.Tool, toolFinished.Server, toolFinished.Command) });
+													JsonObject jsonObject2 = new JsonObject();
+													JsonObject obj = new JsonObject
+													{
+														["type"] = "reasoning",
+														["id"] = "harness-thinking-" + Guid.NewGuid().ToString("D").ToLowerInvariant()
+													};
+													JsonNode reference = "**" + thinking.Heading + "**";
+													obj["summary"] = new JsonArray(new ReadOnlySpan<JsonNode>(in reference));
+													jsonObject2["item"] = obj;
+													Note("item/completed", jsonObject2);
 												}
 											}
 											else
 											{
-												Note("item/started", new JsonObject { ["item"] = HarnessToolItem(toolStarted.Id, toolStarted.Tool, toolStarted.Server, toolStarted.Command) });
+												string text2 = "harness-commentary-" + Guid.NewGuid().ToString("D").ToLowerInvariant();
+												Note("item/started", new JsonObject { ["item"] = new JsonObject
+												{
+													["type"] = "agentMessage",
+													["phase"] = "commentary",
+													["id"] = text2
+												} });
+												Note("item/agentMessage/delta", new JsonObject
+												{
+													["delta"] = commentary.Text,
+													["itemId"] = text2
+												});
+												Note("item/completed", new JsonObject { ["item"] = new JsonObject
+												{
+													["type"] = "agentMessage",
+													["phase"] = "commentary",
+													["id"] = text2,
+													["text"] = commentary.Text
+												} });
 											}
 										}
 										else
 										{
-											Note("turn/plan/updated", new JsonObject { ["plan"] = new JsonArray(((IEnumerable<(string, string)>)plan.Steps).Select((Func<(string, string), JsonNode>)(((string Text, string Status) s) => new JsonObject
-											{
-												["step"] = s.Text,
-												["status"] = ((s.Status == "in_progress") ? "inProgress" : s.Status)
-											})).ToArray()) });
+											StandingContextLedger.ForgetThread(appThreadId);
 										}
 									}
 									else
 									{
-										Note("item/completed", new JsonObject { ["item"] = new JsonObject
-										{
-											["type"] = "reasoning",
-											["id"] = "harness-thinking-" + Guid.NewGuid().ToString("D").ToLowerInvariant(),
-											["summary"] = new JsonArray((JsonNode?)("**" + thinking.Heading + "**"))
-										} });
+										OnHarnessConnectedAppsUnreachable?.Invoke();
 									}
 								}
-								else
+								else if (activeByThread.TryGetValue(appThreadId, out value) && value == task)
 								{
-									string text2 = "harness-commentary-" + Guid.NewGuid().ToString("D").ToLowerInvariant();
-									Note("item/started", new JsonObject { ["item"] = new JsonObject
-									{
-										["type"] = "agentMessage",
-										["phase"] = "commentary",
-										["id"] = text2
-									} });
-									Note("item/agentMessage/delta", new JsonObject
-									{
-										["delta"] = commentary.Text,
-										["itemId"] = text2
-									});
-									Note("item/completed", new JsonObject { ["item"] = new JsonObject
-									{
-										["type"] = "agentMessage",
-										["phase"] = "commentary",
-										["id"] = text2,
-										["text"] = commentary.Text
-									} });
+									OnTaskProgramBatch?.Invoke(task, programBatch.Batch);
 								}
 							}
-							else if (activeByThread.TryGetValue(appThreadId, out value) && value == task)
+							else if (activeByThread.TryGetValue(appThreadId, out value2) && value2 == task)
 							{
 								OnTaskFileChangeCompleted?.Invoke(task, new _003C_003Ez__ReadOnlySingleElementList<string>(noteSaved.Path));
 							}
 						}
-						else if (activeByThread.TryGetValue(appThreadId, out value2) && value2 == task)
+						else if (activeByThread.TryGetValue(appThreadId, out value3) && value3 == task)
 						{
 							OnTaskFilePatchStreaming?.Invoke(task, notePreview.Path, "add", notePreview.Text);
 						}
@@ -1577,7 +1126,7 @@ internal sealed class CodexSession
 				}
 				JsonObject SearchItem()
 				{
-					JsonObject jsonObject2 = new JsonObject
+					JsonObject jsonObject3 = new JsonObject
 					{
 						["type"] = "webSearch",
 						["id"] = webSearch.Id,
@@ -1586,13 +1135,13 @@ internal sealed class CodexSession
 					string url = webSearch.Url;
 					if (url != null)
 					{
-						jsonObject2["action"] = new JsonObject
+						jsonObject3["action"] = new JsonObject
 						{
 							["type"] = "openPage",
 							["url"] = url
 						};
 					}
-					return jsonObject2;
+					return jsonObject3;
 				}
 			}
 		}
@@ -1616,7 +1165,7 @@ internal sealed class CodexSession
 		}
 	}
 
-	public async Task<bool> SteerHarnessTurnAsync(string appThreadId, string text, CancellationToken ct)
+	public async Task<bool> SteerHarnessTurnAsync(string appThreadId, string text, CancellationToken ct, bool informational = false, IReadOnlyList<string>? imagePaths = null)
 	{
 		if (harnessThreadIdByAppThreadId.TryGetValue(appThreadId, out string value) && activeByThread.ContainsKey(appThreadId))
 		{
@@ -1627,8 +1176,7 @@ internal sealed class CodexSession
 				IAgentHarnessRuntime agentHarnessRuntime = AgentHarnessRuntimes.Runtime(valueOrDefault.Item1, valueOrDefault.Item2);
 				if (agentHarnessRuntime != null)
 				{
-					await agentHarnessRuntime.SteerAsync(value, text, ct).ConfigureAwait(continueOnCapturedContext: false);
-					return true;
+					return await agentHarnessRuntime.SteerAsync(value, text, informational, ct, imagePaths).ConfigureAwait(continueOnCapturedContext: false);
 				}
 			}
 		}

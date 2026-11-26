@@ -20,7 +20,7 @@ internal sealed class PreciseTimer : IDisposable
 		{
 			return Task.Delay(milliseconds);
 		}
-		return Task.Run(() =>
+		return Task.Run(delegate
 		{
 			using PreciseTimer preciseTimer = new PreciseTimer();
 			preciseTimer.Sleep(milliseconds);

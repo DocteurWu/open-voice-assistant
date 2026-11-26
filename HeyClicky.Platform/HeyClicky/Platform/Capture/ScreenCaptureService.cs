@@ -26,7 +26,11 @@ public sealed class ScreenCaptureService : IScreenCaptureService, IDisposable
 		public required int Width;
 
 		public required int Height;
+
+		public required long CapturedTicks;
 	}
+
+	private sealed record DisplaysRead(List<PendingEncode> Pending, string Backend, Stopwatch Total, double GpuMs, PointD Cursor);
 
 	private readonly object topologyGate = new object();
 
@@ -44,7 +48,21 @@ public sealed class ScreenCaptureService : IScreenCaptureService, IDisposable
 
 	private readonly SemaphoreSlim captureGate = new SemaphoreSlim(1, 1);
 
+	private static readonly TimeSpan OwnCaptureSettleDelay = TimeSpan.FromMilliseconds(50L, 0L);
+
 	private readonly Dictionary<DesktopDuplicationSource, CaptureGpu> sourceGpu = new Dictionary<DesktopDuplicationSource, CaptureGpu>();
+
+	private string[]? topologyBuiltFor;
+
+	private int continuousUsers;
+
+	private readonly object followersGate = new object();
+
+	private readonly List<ScreenScrollFollower> followers = new List<ScreenScrollFollower>();
+
+	private const int FollowerEndWaitMilliseconds = 2000;
+
+	private bool isDisposed;
 
 	public ScreenCaptureBackend Backend { get; set; }
 
@@ -54,7 +72,7 @@ public sealed class ScreenCaptureService : IScreenCaptureService, IDisposable
 
 	public ScreenCaptureService()
 	{
-		coolDownTimer = new Timer((object? _) =>
+		coolDownTimer = new Timer(delegate
 		{
 			CoolDownIfIdle();
 		}, null, -1, -1);
@@ -72,22 +90,35 @@ public sealed class ScreenCaptureService : IScreenCaptureService, IDisposable
 
 	public void Prewarm()
 	{
-		Task.Run(() =>
+		Task.Run(async delegate
 		{
+			_ = 1;
 			try
 			{
 				Stopwatch stopwatch = Stopwatch.StartNew();
-				EnsureTopology(DisplayEnumerator.GetDisplays());
-				lock (topologyGate)
+				await captureGate.WaitAsync().ConfigureAwait(continueOnCapturedContext: false);
+				try
 				{
-					foreach (DesktopDuplicationSource value in duplicationByDeviceName.Values)
+					EnsureTopology(DisplayEnumerator.GetDisplays());
+				}
+				finally
+				{
+					captureGate.Release();
+				}
+				await WithOwnCaptureExclusionsAsync(delegate
+				{
+					lock (topologyGate)
 					{
-						lock (GpuFor(value).Gate)
+						foreach (DesktopDuplicationSource value in duplicationByDeviceName.Values)
 						{
-							value.AcquireCurrentFrame(500u);
+							lock (GpuFor(value).Gate)
+							{
+								value.AcquireCurrentFrame(500u);
+							}
 						}
 					}
-				}
+					return Task.FromResult(result: true);
+				}).ConfigureAwait(continueOnCapturedContext: false);
 				Interlocked.Exchange(ref lastCaptureTimestamp, Stopwatch.GetTimestamp());
 				coolDownTimer.Change(KeepWarmFor, Timeout.InfiniteTimeSpan);
 				Log.Info("Capture", $"prewarmed {duplicationByDeviceName.Count} duplication(s) in {stopwatch.ElapsedMilliseconds} ms");
@@ -104,7 +135,7 @@ public sealed class ScreenCaptureService : IScreenCaptureService, IDisposable
 		await captureGate.WaitAsync(ct).ConfigureAwait(continueOnCapturedContext: false);
 		try
 		{
-			return await Task.Run(() => CaptureAllCoreAsync((DisplayInfo _) => maxDimension, jpegQuality, ct), ct).ConfigureAwait(continueOnCapturedContext: false);
+			return await EncodeAsync(await WithOwnCaptureExclusionsAsync(() => Task.Run(() => ReadAllDisplaysAsync((DisplayInfo _) => maxDimension, ct), ct)).ConfigureAwait(continueOnCapturedContext: false), jpegQuality, ct).ConfigureAwait(continueOnCapturedContext: false);
 		}
 		finally
 		{
@@ -119,7 +150,7 @@ public sealed class ScreenCaptureService : IScreenCaptureService, IDisposable
 		await captureGate.WaitAsync(ct).ConfigureAwait(continueOnCapturedContext: false);
 		try
 		{
-			return await Task.Run(() => CaptureAllCoreAsync(DisplayPointSizeMaxDimension, jpegQuality, ct), ct).ConfigureAwait(continueOnCapturedContext: false);
+			return await EncodeAsync(await WithOwnCaptureExclusionsAsync(() => Task.Run(() => ReadAllDisplaysAsync(DisplayPointSizeMaxDimension, ct), ct)).ConfigureAwait(continueOnCapturedContext: false), jpegQuality, ct).ConfigureAwait(continueOnCapturedContext: false);
 		}
 		finally
 		{
@@ -127,6 +158,62 @@ public sealed class ScreenCaptureService : IScreenCaptureService, IDisposable
 			Interlocked.Exchange(ref lastCaptureTimestamp, Stopwatch.GetTimestamp());
 			coolDownTimer.Change(KeepWarmFor, Timeout.InfiniteTimeSpan);
 		}
+	}
+
+	private static async Task<T> WithOwnCaptureExclusionsAsync<T>(Func<Task<T>> capture)
+	{
+		bool changed = CaptureExclusion.SetCursorChromeHiddenFromOwnCapture(hidden: true);
+		try
+		{
+			return await WithDrawingHiddenFromOwnCaptureAsync(capture, changed).ConfigureAwait(continueOnCapturedContext: false);
+		}
+		finally
+		{
+			CaptureExclusion.SetCursorChromeHiddenFromOwnCapture(hidden: false);
+		}
+	}
+
+	private static async Task<T> WithDrawingHiddenFromOwnCaptureAsync<T>(Func<Task<T>> capture, bool changed)
+	{
+		Func<bool, Task<bool>> setHidden = CaptureExclusion.SetHiddenFromOwnCapture;
+		if (setHidden == null)
+		{
+			if (changed)
+			{
+				await Task.Delay(OwnCaptureSettleDelay).ConfigureAwait(continueOnCapturedContext: false);
+			}
+			return await capture().ConfigureAwait(continueOnCapturedContext: false);
+		}
+		try
+		{
+			bool flag = changed;
+			changed = flag | await setHidden(arg: true).ConfigureAwait(continueOnCapturedContext: false);
+		}
+		catch (Exception ex)
+		{
+			Log.Warn("Capture", "hiding the drawing from our capture failed: " + ex.Message);
+		}
+		T result;
+		try
+		{
+			if (changed)
+			{
+				await Task.Delay(OwnCaptureSettleDelay).ConfigureAwait(continueOnCapturedContext: false);
+			}
+			result = await capture().ConfigureAwait(continueOnCapturedContext: false);
+		}
+		finally
+		{
+			try
+			{
+				await setHidden(arg: false).ConfigureAwait(continueOnCapturedContext: false);
+			}
+			catch (Exception ex2)
+			{
+				Log.Warn("Capture", "showing the drawing to recordings again failed: " + ex2.Message);
+			}
+		}
+		return result;
 	}
 
 	public static int DisplayPointSizeMaxDimension(DisplayInfo display)
@@ -153,18 +240,22 @@ public sealed class ScreenCaptureService : IScreenCaptureService, IDisposable
 		try
 		{
 			EnsureTopology(DisplayEnumerator.GetDisplays());
-			pixels = ArrayPool<byte>.Shared.Rent(displayWidth * displayHeight * 4);
-			bool flag = TryCaptureWithDuplication(display, displayWidth, displayHeight, pixels);
-			if (!flag)
+			byte[] buffer;
+			pixels = (buffer = ArrayPool<byte>.Shared.Rent(displayWidth * displayHeight * 4));
+			if (!(await WithOwnCaptureExclusionsAsync(async delegate
 			{
-				bool flag2 = GraphicsCaptureSource.IsSupported;
-				if (flag2)
+				bool flag = TryCaptureWithDuplication(display, displayWidth, displayHeight, buffer);
+				if (!flag)
 				{
-					flag2 = await TryCaptureWithGraphicsCaptureAsync(display, displayWidth, displayHeight, pixels, ct).ConfigureAwait(continueOnCapturedContext: false);
+					bool flag2 = GraphicsCaptureSource.IsSupported;
+					if (flag2)
+					{
+						flag2 = await TryCaptureWithGraphicsCaptureAsync(display, displayWidth, displayHeight, buffer, ct).ConfigureAwait(continueOnCapturedContext: false);
+					}
+					flag = flag2;
 				}
-				flag = flag2;
-			}
-			if (!flag)
+				return flag;
+			}).ConfigureAwait(continueOnCapturedContext: false)))
 			{
 				throw new InvalidOperationException("No display available for capture");
 			}
@@ -174,13 +265,13 @@ public sealed class ScreenCaptureService : IScreenCaptureService, IDisposable
 			int num4 = Math.Max(2, (int)((double)num * num3));
 			int num5 = Math.Max(2, (int)((double)num2 * num3));
 			byte[] array = new byte[num4 * num5 * 4];
-			for (int i = 0; i < num5; i++)
+			for (int num6 = 0; num6 < num5; num6++)
 			{
-				int num6 = top + Math.Min(num2 - 1, (int)((double)i / num3));
-				for (int j = 0; j < num4; j++)
+				int num7 = top + Math.Min(num2 - 1, (int)((double)num6 / num3));
+				for (int num8 = 0; num8 < num4; num8++)
 				{
-					int num7 = left + Math.Min(num - 1, (int)((double)j / num3));
-					Buffer.BlockCopy(pixels, (num6 * displayWidth + num7) * 4, array, (i * num4 + j) * 4, 4);
+					int num9 = left + Math.Min(num - 1, (int)((double)num8 / num3));
+					Buffer.BlockCopy(pixels, (num7 * displayWidth + num9) * 4, array, (num6 * num4 + num8) * 4, 4);
 				}
 			}
 			using MemoryStream scratch = new MemoryStream(524288);
@@ -198,7 +289,7 @@ public sealed class ScreenCaptureService : IScreenCaptureService, IDisposable
 		}
 	}
 
-	private async Task<IReadOnlyList<ScreenCaptureFrame>> CaptureAllCoreAsync(Func<DisplayInfo, int> maxDimensionFor, int jpegQuality, CancellationToken ct)
+	private async Task<DisplaysRead> ReadAllDisplaysAsync(Func<DisplayInfo, int> maxDimensionFor, CancellationToken ct)
 	{
 		Stopwatch totalStopwatch = Stopwatch.StartNew();
 		IReadOnlyList<DisplayInfo> displays = DisplayEnumerator.GetDisplays();
@@ -242,7 +333,8 @@ public sealed class ScreenCaptureService : IScreenCaptureService, IDisposable
 					Display = display,
 					Pixels = pixels,
 					Width = width,
-					Height = height
+					Height = height,
+					CapturedTicks = Stopwatch.GetTimestamp()
 				});
 			}
 			else
@@ -251,9 +343,19 @@ public sealed class ScreenCaptureService : IScreenCaptureService, IDisposable
 				Log.Warn("Capture", "could not capture " + display.DeviceName);
 			}
 		}
-		double gpuMs = totalStopwatch.Elapsed.TotalMilliseconds;
+		return new DisplaysRead(pending, backendUsed, totalStopwatch, totalStopwatch.Elapsed.TotalMilliseconds, cursor);
+	}
+
+	private async Task<IReadOnlyList<ScreenCaptureFrame>> EncodeAsync(DisplaysRead read, int jpegQuality, CancellationToken ct)
+	{
+		read.Deconstruct(out List<PendingEncode> Pending, out string Backend, out Stopwatch Total, out double GpuMs, out PointD Cursor);
+		List<PendingEncode> pending = Pending;
+		string backendUsed = Backend;
+		Stopwatch totalStopwatch = Total;
+		double gpuMs = GpuMs;
+		PointD cursor = Cursor;
 		float quality = Math.Clamp((float)jpegQuality / 100f, 0.05f, 1f);
-		byte[][] array = await Task.WhenAll(pending.Select((PendingEncode item) => Task.Run(() =>
+		byte[][] array = await Task.WhenAll(pending.Select((PendingEncode item) => Task.Run(delegate
 		{
 			using MemoryStream scratch = new MemoryStream(524288);
 			try
@@ -265,17 +367,20 @@ public sealed class ScreenCaptureService : IScreenCaptureService, IDisposable
 				ArrayPool<byte>.Shared.Return(item.Pixels);
 			}
 		}, ct)).ToArray()).ConfigureAwait(continueOnCapturedContext: false);
-		List<ScreenCaptureFrame> list2 = new List<ScreenCaptureFrame>(pending.Count);
+		List<ScreenCaptureFrame> list = new List<ScreenCaptureFrame>(pending.Count);
 		for (int num = 0; num < pending.Count; num++)
 		{
 			PendingEncode pendingEncode = pending[num];
-			bool flag3 = pendingEncode.Display.BoundsPx.Contains(cursor);
+			bool flag = pendingEncode.Display.BoundsPx.Contains(cursor);
 			PointD pointD = new PointD((cursor.X - pendingEncode.Display.BoundsPx.X) * (double)pendingEncode.Width / pendingEncode.Display.BoundsPx.Width, (cursor.Y - pendingEncode.Display.BoundsPx.Y) * (double)pendingEncode.Height / pendingEncode.Display.BoundsPx.Height);
-			list2.Add(new ScreenCaptureFrame(pendingEncode.Display, array[num], pendingEncode.Width, pendingEncode.Height, flag3, flag3 ? pointD : default(PointD)));
+			list.Add(new ScreenCaptureFrame(pendingEncode.Display, array[num], pendingEncode.Width, pendingEncode.Height, flag, flag ? pointD : default(PointD))
+			{
+				CapturedTicks = pendingEncode.CapturedTicks
+			});
 		}
 		double totalMilliseconds = totalStopwatch.Elapsed.TotalMilliseconds;
-		LastTimings = new ScreenCaptureTimings(totalMilliseconds, gpuMs, totalMilliseconds - gpuMs, backendUsed, list2.Count);
-		return list2;
+		LastTimings = new ScreenCaptureTimings(totalMilliseconds, gpuMs, totalMilliseconds - gpuMs, backendUsed, list.Count);
+		return list;
 	}
 
 	private static (int Width, int Height) TargetSize(DisplayInfo display, int maxDimension)
@@ -294,17 +399,21 @@ public sealed class ScreenCaptureService : IScreenCaptureService, IDisposable
 	private bool TryCaptureWithDuplication(DisplayInfo display, int width, int height, byte[] pixels)
 	{
 		DesktopDuplicationSource value;
+		CaptureGpu captureGpu;
 		lock (topologyGate)
 		{
-			duplicationByDeviceName.TryGetValue(display.DeviceName, out value);
+			if (!duplicationByDeviceName.TryGetValue(display.DeviceName, out value))
+			{
+				return false;
+			}
+			captureGpu = sourceGpu[value];
 		}
-		if (value == null)
-		{
-			return false;
-		}
-		CaptureGpu captureGpu = GpuFor(value);
 		lock (captureGpu.Gate)
 		{
+			if (captureGpu.IsDisposed || value.IsDisposed)
+			{
+				return false;
+			}
 			ID3D11Texture2D iD3D11Texture2D = value.AcquireCurrentFrame(100u);
 			if ((object)iD3D11Texture2D == null)
 			{
@@ -337,6 +446,10 @@ public sealed class ScreenCaptureService : IScreenCaptureService, IDisposable
 			}
 			lock (gpu.Gate)
 			{
+				if (gpu.IsDisposed)
+				{
+					return false;
+				}
 				ID3D11Texture2D staging = gpu.ScaleToStaging(iD3D11Texture2D, width, height, ModeRotation.Identity);
 				gpu.ReadStaging(staging, width, height, pixels);
 			}
@@ -361,16 +474,22 @@ public sealed class ScreenCaptureService : IScreenCaptureService, IDisposable
 	{
 		lock (topologyGate)
 		{
-			if (gpus.Count > 0 && displays.All((DisplayInfo display) => duplicationByDeviceName.ContainsKey(display.DeviceName)))
+			if (isDisposed)
 			{
 				return;
 			}
-			DisposeTopology();
+			bool flag = gpus.Exists((CaptureGpu gpu) => gpu.Device.DeviceRemovedReason.Failure);
+			bool adaptersChanged = gpus.Count == 0 || dxgiFactory?.IsCurrent == false;
+			if (!CaptureTopologyRule.NeedsRebuild((IReadOnlyCollection<string>?)(object)topologyBuiltFor, displays.Select((DisplayInfo display) => display.DeviceName), flag, adaptersChanged))
+			{
+				return;
+			}
+			DisposeTopology(flag ? "the graphics device was removed" : "the displays changed");
 			dxgiFactory = DXGI.CreateDXGIFactory1<IDXGIFactory1>();
 			IDXGIAdapter1 adapterOut;
 			for (uint num = 0u; dxgiFactory.EnumAdapters1(num, out adapterOut).Success; num++)
 			{
-				if ((adapterOut.Description1.Flags & AdapterFlags.Software) != 0)
+				if ((adapterOut.Description1.Flags & AdapterFlags.Software) != AdapterFlags.None)
 				{
 					adapterOut.Dispose();
 					continue;
@@ -407,13 +526,83 @@ public sealed class ScreenCaptureService : IScreenCaptureService, IDisposable
 					sourceGpu[desktopDuplicationSource] = captureGpu;
 				}
 			}
-			Log.Info("Capture", $"capture topology: {gpus.Count} adapter(s), outputs [{string.Join(", ", duplicationByDeviceName.Keys)}]");
+			topologyBuiltFor = displays.Select((DisplayInfo display) => display.DeviceName).ToArray();
+			string[] array = topologyBuiltFor.Where((string name) => !duplicationByDeviceName.ContainsKey(name)).ToArray();
+			Log.Info("Capture", $"capture topology: {gpus.Count} adapter(s), outputs [{string.Join(", ", duplicationByDeviceName.Keys)}]" + ((array.Length != 0) ? (", no duplication for [" + string.Join(", ", array) + "]") : ""));
+		}
+	}
+
+	public IScreenScrollFollower? FollowScrolling(DisplayInfo display, Action<ScreenScrollUpdate> onUpdate, Action? onStopped = null)
+	{
+		if (Backend == ScreenCaptureBackend.GraphicsCapture)
+		{
+			return null;
+		}
+		try
+		{
+			ScreenScrollFollower screenScrollFollower;
+			lock (topologyGate)
+			{
+				if (isDisposed || !duplicationByDeviceName.TryGetValue(display.DeviceName, out DesktopDuplicationSource value))
+				{
+					return null;
+				}
+				screenScrollFollower = new ScreenScrollFollower(this, display, value, sourceGpu[value], onUpdate, onStopped);
+				lock (followersGate)
+				{
+					followers.Add(screenScrollFollower);
+				}
+			}
+			screenScrollFollower.Start();
+			return screenScrollFollower;
+		}
+		catch (Exception ex)
+		{
+			Log.Warn("Capture", "scroll following did not start on " + display.DeviceName + ": " + ex.Message);
+			return null;
+		}
+	}
+
+	internal void HoldWarm()
+	{
+		Interlocked.Increment(ref continuousUsers);
+	}
+
+	internal void ReleaseWarm()
+	{
+		if (Interlocked.Decrement(ref continuousUsers) > 0)
+		{
+			return;
+		}
+		Interlocked.Exchange(ref lastCaptureTimestamp, Stopwatch.GetTimestamp());
+		try
+		{
+			coolDownTimer.Change(KeepWarmFor, Timeout.InfiniteTimeSpan);
+		}
+		catch (ObjectDisposedException)
+		{
+		}
+	}
+
+	internal void FollowerEnded(ScreenScrollFollower follower)
+	{
+		lock (followersGate)
+		{
+			followers.Remove(follower);
+		}
+	}
+
+	internal bool HasOtherFollowerOn(CaptureGpu gpu, ScreenScrollFollower follower)
+	{
+		lock (followersGate)
+		{
+			return followers.Exists((ScreenScrollFollower other) => other != follower && other.Gpu == gpu);
 		}
 	}
 
 	private void CoolDownIfIdle()
 	{
-		if (Stopwatch.GetElapsedTime(Interlocked.Read(in lastCaptureTimestamp)) < KeepWarmFor - TimeSpan.FromMilliseconds(50L, 0L) || !captureGate.Wait(0))
+		if (Volatile.Read(in continuousUsers) > 0 || Stopwatch.GetElapsedTime(Interlocked.Read(in lastCaptureTimestamp)) < KeepWarmFor - TimeSpan.FromMilliseconds(50L, 0L) || !captureGate.Wait(0))
 		{
 			return;
 		}
@@ -428,6 +617,13 @@ public sealed class ScreenCaptureService : IScreenCaptureService, IDisposable
 						desktopDuplicationSource2.Close();
 					}
 				}
+				foreach (CaptureGpu gpu in gpus)
+				{
+					lock (gpu.Gate)
+					{
+						gpu.ReleaseFollowerStaging();
+					}
+				}
 			}
 			Log.Info("Capture", "released desktop duplications after idle");
 		}
@@ -437,29 +633,66 @@ public sealed class ScreenCaptureService : IScreenCaptureService, IDisposable
 		}
 	}
 
-	private void DisposeTopology()
+	private void DisposeTopology(string why)
 	{
-		foreach (DesktopDuplicationSource value in duplicationByDeviceName.Values)
+		ScreenScrollFollower[] array;
+		lock (followersGate)
 		{
-			value.Dispose();
+			array = followers.ToArray();
+		}
+		ScreenScrollFollower[] array2 = array;
+		for (int i = 0; i < array2.Length; i++)
+		{
+			array2[i].StopBecause(why);
+		}
+		array2 = array;
+		for (int i = 0; i < array2.Length; i++)
+		{
+			if (!array2[i].WaitUntilEnded(2000))
+			{
+				Log.Warn("Capture", "a scroll follower did not stop in time; the capture is released anyway (it checks before each use)");
+			}
+		}
+		foreach (CaptureGpu gpu in gpus)
+		{
+			lock (gpu.Gate)
+			{
+				foreach (var (desktopDuplicationSource2, captureGpu2) in sourceGpu)
+				{
+					if (captureGpu2 == gpu)
+					{
+						desktopDuplicationSource2.Dispose();
+					}
+				}
+				gpu.Dispose();
+			}
 		}
 		duplicationByDeviceName.Clear();
 		sourceGpu.Clear();
-		foreach (CaptureGpu gpu in gpus)
-		{
-			gpu.Dispose();
-		}
 		gpus.Clear();
 		dxgiFactory?.Dispose();
 		dxgiFactory = null;
+		topologyBuiltFor = null;
 	}
 
 	public void Dispose()
 	{
 		coolDownTimer.Dispose();
-		lock (topologyGate)
+		bool flag = captureGate.Wait(1000);
+		try
 		{
-			DisposeTopology();
+			lock (topologyGate)
+			{
+				isDisposed = true;
+				DisposeTopology("HeyClicky is quitting");
+			}
+		}
+		finally
+		{
+			if (flag)
+			{
+				captureGate.Release();
+			}
 		}
 	}
 }

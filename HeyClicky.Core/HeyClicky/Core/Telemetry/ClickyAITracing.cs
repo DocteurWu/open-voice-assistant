@@ -126,7 +126,8 @@ public static class ClickyAITracing
 		{
 			return;
 		}
-		string text = (headers.TryGetValues("X-Clicky-Agent-Thread-Id", out IEnumerable<string> values) ? values.FirstOrDefault() : null);
+		IEnumerable<string> values;
+		string text = (headers.TryGetValues("X-Clicky-Agent-Thread-Id", out values) ? values.FirstOrDefault() : null);
 		foreach (var (name, value) in HttpHeaders((!string.IsNullOrEmpty(text)) ? Mode.Agent : Mode.Normal, text))
 		{
 			if (!headers.Contains(name))
@@ -179,16 +180,18 @@ public static class ClickyAITracing
 		if (!string.IsNullOrEmpty(agentThreadId))
 		{
 			string text = TraceIdForAgentThread(agentThreadId);
-			JsonArray jsonArray = new JsonArray((JsonNode)new JsonObject
+			JsonNode reference = new JsonObject
 			{
 				["role"] = "user",
 				["content"] = Cap(userMessage, 8192)
-			});
-			JsonArray jsonArray2 = new JsonArray((JsonNode)new JsonObject
+			};
+			JsonArray jsonArray = new JsonArray(new ReadOnlySpan<JsonNode>(in reference));
+			JsonNode reference2 = new JsonObject
 			{
 				["role"] = "assistant",
 				["content"] = Cap(assistantMessage, 8192)
-			});
+			};
+			JsonArray jsonArray2 = new JsonArray(new ReadOnlySpan<JsonNode>(in reference2));
 			JsonObject jsonObject = new JsonObject
 			{
 				["$ai_trace_id"] = text,
@@ -273,9 +276,11 @@ public static class ClickyAITracing
 		{
 			return;
 		}
-		foreach (var (propertyName, jsonNode2) in extra)
+		foreach (KeyValuePair<string, JsonNode> item in extra)
 		{
-			target[propertyName] = jsonNode2?.DeepClone();
+			item.Deconstruct(out var key, out var value);
+			string propertyName = key;
+			target[propertyName] = value?.DeepClone();
 		}
 	}
 
@@ -312,9 +317,12 @@ public static class ClickyAITracing
 		{
 			Directory.CreateDirectory(Path.GetDirectoryName(storePath));
 			JsonObject jsonObject = new JsonObject();
-			foreach (var (propertyName, text3) in map)
+			foreach (KeyValuePair<string, string> item in map)
 			{
-				jsonObject[propertyName] = text3;
+				item.Deconstruct(out var key, out var value);
+				string propertyName = key;
+				string text = value;
+				jsonObject[propertyName] = text;
 			}
 			File.WriteAllText(storePath, jsonObject.ToJsonString());
 		}

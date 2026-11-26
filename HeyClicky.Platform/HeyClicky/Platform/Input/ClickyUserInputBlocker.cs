@@ -124,7 +124,7 @@ public sealed class ClickyUserInputBlocker
 		ManualResetEventSlim ready = new ManualResetEventSlim(initialState: false);
 		try
 		{
-			Thread thread = new Thread(() =>
+			Thread thread = new Thread((ThreadStart)delegate
 			{
 				MouseHookThreadMain(holdGeneration, ready);
 			})
@@ -144,13 +144,13 @@ public sealed class ClickyUserInputBlocker
 					mouseHookThread = thread;
 					holding = true;
 					lastHeartbeatTicks = Environment.TickCount64;
-					safetyTimer = new Timer((object? _) =>
+					safetyTimer = new Timer(delegate
 					{
 						StopIfCurrent(holdGeneration, "time limit");
 					}, null, TimeSpan.FromSeconds(Math.Max(1.0, maximumSeconds)), Timeout.InfiniteTimeSpan);
 					if (postToOwner != null)
 					{
-						watchdogTimer = new Timer((object? _) =>
+						watchdogTimer = new Timer(delegate
 						{
 							Watchdog(holdGeneration);
 						}, null, 500, 500);
@@ -254,7 +254,7 @@ public sealed class ClickyUserInputBlocker
 		}
 		try
 		{
-			action?.Invoke(() =>
+			action?.Invoke(delegate
 			{
 				Interlocked.Exchange(ref lastHeartbeatTicks, Environment.TickCount64);
 			});
@@ -280,8 +280,8 @@ public sealed class ClickyUserInputBlocker
 		catch
 		{
 		}
-		nint num = SetWindowsHookExW(14, (delegate* unmanaged<int, nuint, nint, nint>)(&MouseHookProc), GetModuleHandleW(null), 0u);
-		nint num2 = SetWindowsHookExW(13, (delegate* unmanaged<int, nuint, nint, nint>)(&KeyboardHookProc), GetModuleHandleW(null), 0u);
+		nint num = SetWindowsHookExW(14, (delegate* unmanaged<int, nuint, nint, nint>)(delegate*<int, nuint, nint, nint>)(&MouseHookProc), GetModuleHandleW(null), 0u);
+		nint num2 = SetWindowsHookExW(13, (delegate* unmanaged<int, nuint, nint, nint>)(delegate*<int, nuint, nint, nint>)(&KeyboardHookProc), GetModuleHandleW(null), 0u);
 		if (num2 == 0)
 		{
 			Log.Warn("InputHold", $"SetWindowsHookEx(WH_KEYBOARD_LL) failed (error {Marshal.GetLastPInvokeError()}); the shared hook holds the keys");
@@ -328,8 +328,8 @@ public sealed class ClickyUserInputBlocker
 			if (Environment.TickCount64 - tickCount >= 1000)
 			{
 				tickCount = Environment.TickCount64;
-				nint num3 = SetWindowsHookExW(14, (delegate* unmanaged<int, nuint, nint, nint>)(&MouseHookProc), GetModuleHandleW(null), 0u);
-				nint num4 = SetWindowsHookExW(13, (delegate* unmanaged<int, nuint, nint, nint>)(&KeyboardHookProc), GetModuleHandleW(null), 0u);
+				nint num3 = SetWindowsHookExW(14, (delegate* unmanaged<int, nuint, nint, nint>)(delegate*<int, nuint, nint, nint>)(&MouseHookProc), GetModuleHandleW(null), 0u);
+				nint num4 = SetWindowsHookExW(13, (delegate* unmanaged<int, nuint, nint, nint>)(delegate*<int, nuint, nint, nint>)(&KeyboardHookProc), GetModuleHandleW(null), 0u);
 				if (num3 != 0)
 				{
 					UnhookWindowsHookEx(num);
@@ -458,7 +458,7 @@ public sealed class ClickyUserInputBlocker
 		{
 			return;
 		}
-		ThreadPool.UnsafeQueueUserWorkItem((object? _) =>
+		ThreadPool.UnsafeQueueUserWorkItem(delegate
 		{
 			Stop();
 			try

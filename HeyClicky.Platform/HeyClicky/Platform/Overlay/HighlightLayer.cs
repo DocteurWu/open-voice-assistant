@@ -221,7 +221,7 @@ internal sealed class HighlightLayer : IOverlayLayer, IDisposable
 			num = 0;
 		}
 		bool flag = (byte)num != 0;
-		if (layerVisible & flag)
+		if (layerVisible && flag)
 		{
 			Render(timeSeconds);
 		}
@@ -325,12 +325,12 @@ internal sealed class HighlightLayer : IOverlayLayer, IDisposable
 			capSurface = host.CompositionDevice.CreateSurface((uint)capSizePx, (uint)capSizePx, Format.B8G8R8A8_UNorm, Vortice.DXGI.AlphaMode.Premultiplied);
 			ReleaseAllPieces(dropSpare: true);
 		}
-		DrawPieceSurface(barSurface, (ID2D1DeviceContext context) =>
+		DrawPieceSurface(barSurface, delegate(ID2D1DeviceContext context)
 		{
 			float num = ((float)barHeightPx - lineWidthPx) / 2f;
 			context.FillRectangle(new RawRectF(-1f, num, 5f, num + lineWidthPx), brush);
 		});
-		DrawPieceSurface(capSurface, (ID2D1DeviceContext context) =>
+		DrawPieceSurface(capSurface, delegate(ID2D1DeviceContext context)
 		{
 			context.FillEllipse(new Ellipse(new Vector2((float)capSizePx / 2f, (float)capSizePx / 2f), lineWidthPx / 2f, lineWidthPx / 2f), brush);
 		});
@@ -341,7 +341,8 @@ internal sealed class HighlightLayer : IOverlayLayer, IDisposable
 
 	private void DrawPieceSurface(IDCompositionSurface pieceSurface, Action<ID2D1DeviceContext> draw)
 	{
-		ID2D1DeviceContext iD2D1DeviceContext = OverlayHost.BeginDraw(pieceSurface, null, out var offset);
+		Int2 offset;
+		ID2D1DeviceContext iD2D1DeviceContext = OverlayHost.BeginDraw(pieceSurface, null, out offset);
 		try
 		{
 			if ((object)brush == null)

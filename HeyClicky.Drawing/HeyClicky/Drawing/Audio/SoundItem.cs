@@ -11,6 +11,6 @@ internal readonly record struct SoundItem(bool IsStroke, string? Texture, string
 
 	public static SoundItem Event(string soundId, double beginTime, float gain)
 	{
-		return new SoundItem(IsStroke: false, null, soundId, beginTime, 0.0, 0.0, default, gain);
+		return new SoundItem(IsStroke: false, null, soundId, beginTime, 0.0, 0.0, default(Vector4), gain);
 	}
 }

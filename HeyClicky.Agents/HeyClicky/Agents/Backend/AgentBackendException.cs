@@ -3,13 +3,15 @@ using System.Text.Json;
 
 namespace HeyClicky.Agents.Backend;
 
-public sealed class AgentBackendException(string route, int statusCode, string body) : Exception($"{route} returned {statusCode}: {Truncate(body)}")
+public sealed class AgentBackendException(string route, int statusCode, string body, string? errorCode = null) : Exception($"{route} returned {statusCode}: {Truncate(body)}")
 {
 	public string Route { get; } = route;
 
 	public int StatusCode { get; } = statusCode;
 
 	public string Body { get; } = body;
+
+	public string? ErrorCode { get; } = errorCode;
 
 	public bool IsPaywall
 	{

@@ -180,7 +180,7 @@ internal sealed class ClickyStore
 			{
 				if (state.Clickys[num].ThreadId == threadId && state.Clickys[num].Slug != slug)
 				{
-					state.Clickys[num] = state.Clickys[num] with
+					state.Clickys[num] = state.Clickys[num]with
 					{
 						ThreadId = null
 					};
@@ -401,10 +401,10 @@ internal sealed class ClickyStore
 	}
 
 	[GeneratedRegex("[^a-z0-9]+")]
-	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.404")]
+	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.2218")]
 	private static Regex NonSlug()
 	{
-		return _003CRegexGenerator_g_003EF8213AABECE259B6E3BFCA8861A46EB24B2E3F02B7CD3AF9667EB1BE87609E012__NonSlug_0.Instance;
+		return _003CRegexGenerator_g_003EFAEBD9661669CC73DE1532AB10C5414324C275307FD921600DE2A0CABFB97D37F__NonSlug_0.Instance;
 	}
 
 	public static string NormalizedName(string name)
@@ -512,7 +512,7 @@ internal sealed class ClickyStore
 	{
 		lock (gate)
 		{
-			List<string> result = state.Clickys.Select((ClickyInfo c) => WorkspacePath(c.Slug)).Distinct(StringComparer.OrdinalIgnoreCase).Where(Directory.Exists)
+			List<string> result = state.Clickys.Select((ClickyInfo c) => WorkspacePath(c.Slug)).Distinct<string>(StringComparer.OrdinalIgnoreCase).Where(Directory.Exists)
 				.ToList();
 			state.Clickys.Clear();
 			state.FiledThreadOwners.Clear();

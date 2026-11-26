@@ -15,14 +15,14 @@ internal static class IList_System_DateTimeOffset
 
 	private unsafe static bool Init()
 	{
-		return IListMethods<System.DateTimeOffset, ABI.System.DateTimeOffset>.InitCcw((delegate* unmanaged[Stdcall]<nint, uint, ABI.System.DateTimeOffset*, int>)(&Do_Abi_GetAt_0), (delegate* unmanaged[Stdcall]<nint, uint*, int>)(&Do_Abi_get_Size_1), (delegate* unmanaged[Stdcall]<nint, nint*, int>)(&Do_Abi_GetView_2), (delegate* unmanaged[Stdcall]<nint, ABI.System.DateTimeOffset, uint*, byte*, int>)(&Do_Abi_IndexOf_3), (delegate* unmanaged[Stdcall]<nint, uint, ABI.System.DateTimeOffset, int>)(&Do_Abi_SetAt_4), (delegate* unmanaged[Stdcall]<nint, uint, ABI.System.DateTimeOffset, int>)(&Do_Abi_InsertAt_5), (delegate* unmanaged[Stdcall]<nint, uint, int>)(&Do_Abi_RemoveAt_6), (delegate* unmanaged[Stdcall]<nint, ABI.System.DateTimeOffset, int>)(&Do_Abi_Append_7), (delegate* unmanaged[Stdcall]<nint, int>)(&Do_Abi_RemoveAtEnd_8), (delegate* unmanaged[Stdcall]<nint, int>)(&Do_Abi_Clear_9), (delegate* unmanaged[Stdcall]<nint, uint, int, nint, uint*, int>)(&Do_Abi_GetMany_10), (delegate* unmanaged[Stdcall]<nint, int, nint, int>)(&Do_Abi_ReplaceAll_11));
+		return IListMethods<System.DateTimeOffset, ABI.System.DateTimeOffset>.InitCcw((delegate* unmanaged[Stdcall]<nint, uint, ABI.System.DateTimeOffset*, int>)(delegate*<nint, uint, ABI.System.DateTimeOffset*, int>)(&Do_Abi_GetAt_0), (delegate* unmanaged[Stdcall]<nint, uint*, int>)(delegate*<nint, uint*, int>)(&Do_Abi_get_Size_1), (delegate* unmanaged[Stdcall]<nint, nint*, int>)(delegate*<nint, nint*, int>)(&Do_Abi_GetView_2), (delegate* unmanaged[Stdcall]<nint, ABI.System.DateTimeOffset, uint*, byte*, int>)(delegate*<nint, ABI.System.DateTimeOffset, uint*, byte*, int>)(&Do_Abi_IndexOf_3), (delegate* unmanaged[Stdcall]<nint, uint, ABI.System.DateTimeOffset, int>)(delegate*<nint, uint, ABI.System.DateTimeOffset, int>)(&Do_Abi_SetAt_4), (delegate* unmanaged[Stdcall]<nint, uint, ABI.System.DateTimeOffset, int>)(delegate*<nint, uint, ABI.System.DateTimeOffset, int>)(&Do_Abi_InsertAt_5), (delegate* unmanaged[Stdcall]<nint, uint, int>)(delegate*<nint, uint, int>)(&Do_Abi_RemoveAt_6), (delegate* unmanaged[Stdcall]<nint, ABI.System.DateTimeOffset, int>)(delegate*<nint, ABI.System.DateTimeOffset, int>)(&Do_Abi_Append_7), (delegate* unmanaged[Stdcall]<nint, int>)(delegate*<nint, int>)(&Do_Abi_RemoveAtEnd_8), (delegate* unmanaged[Stdcall]<nint, int>)(delegate*<nint, int>)(&Do_Abi_Clear_9), (delegate* unmanaged[Stdcall]<nint, uint, int, nint, uint*, int>)(delegate*<nint, uint, int, nint, uint*, int>)(&Do_Abi_GetMany_10), (delegate* unmanaged[Stdcall]<nint, int, nint, int>)(delegate*<nint, int, nint, int>)(&Do_Abi_ReplaceAll_11));
 	}
 
 	[UnmanagedCallersOnly(CallConvs = new System.Type[] { typeof(CallConvStdcall) })]
 	private unsafe static int Do_Abi_GetAt_0(nint thisPtr, uint index, ABI.System.DateTimeOffset* __return_value__)
 	{
-		System.DateTimeOffset dateTimeOffset = default;
-		*__return_value__ = default;
+		System.DateTimeOffset dateTimeOffset = default(System.DateTimeOffset);
+		*__return_value__ = default(ABI.System.DateTimeOffset);
 		try
 		{
 			dateTimeOffset = IListMethods<System.DateTimeOffset>.Abi_GetAt_0(thisPtr, index);

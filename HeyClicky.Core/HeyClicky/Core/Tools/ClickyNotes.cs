@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using HeyClicky.Contracts;
+using HeyClicky.Core.Billing;
 using HeyClicky.Core.Worker;
 
 namespace HeyClicky.Core.Tools;
@@ -24,7 +26,7 @@ public static class ClickyNotes
 		{
 			return null;
 		}
-		IEnumerable<string> values = clickys.Select((AgentClickyInfo clicky) =>
+		IEnumerable<string> values = clickys.Select(delegate(AgentClickyInfo clicky)
 		{
 			AgentTaskInfo agentTaskInfo = tasks.FirstOrDefault((AgentTaskInfo t) => t.ClickySlug == clicky.Slug && t.IsWorking);
 			string value;
@@ -103,47 +105,99 @@ public static class ClickyNotes
 		return $"{(int)elapsed.TotalMinutes} minute{(((int)elapsed.TotalMinutes == 1) ? "" : "s")} ago";
 	}
 
-	public static string? PlanNote(PlanSnapshot? plan)
+	public static string? PlanNote(PlanSnapshot? plan, PlanUsageBucket? displayedMessages = null)
 	{
 		if ((object)plan == null || plan.IsFailOpenFallback == true)
 		{
 			return null;
 		}
-		string effectiveTier = plan.EffectiveTier;
-		string text;
-		if (effectiveTier == "max")
+		string value = plan.EffectiveTier switch
 		{
-			text = "Max";
+			"max" => "Max", 
+			"pro" => "Pro", 
+			"mini" => "Mini", 
+			_ => "Free", 
+		};
+		string value2 = ((plan.TierSource == "team") ? (" (a seat on the " + (plan.TeamName ?? "company") + " team plan)") : "");
+		PlanCredits credits = plan.Credits;
+		string text;
+		if ((object)credits != null && credits.IsCredits && credits.UsedPercent.HasValue)
+		{
+			text = $"[Your plan] {value}. Talking, typing and agents share one monthly allowance (dictation is unlimited and doesn't count): {CreditsUsageText.Percent(credits.ClampedPercent)} used this month";
+			DateTimeOffset? dateTimeOffset = CreditsUsageText.ParseDate(credits.ResetsAt);
+			if (dateTimeOffset.HasValue)
+			{
+				DateTimeOffset valueOrDefault = dateTimeOffset.GetValueOrDefault();
+				text = text + ", resets " + CreditsUsageText.ShortDate(valueOrDefault);
+			}
+			if (credits.ResetAvailable == true)
+			{
+				string resetPriceDisplay = credits.ResetPriceDisplay;
+				if (resetPriceDisplay != null && resetPriceDisplay.Length > 0)
+				{
+					text = text + ". At 100% they can upgrade to Max or reset the month for " + resetPriceDisplay + " in Settings → Account";
+					goto IL_01b9;
+				}
+			}
+			if (plan.EffectiveTier == "max")
+			{
+				text += ". At 100% they can email us for more";
+			}
+			goto IL_01b9;
+		}
+		PlanCredits credits2 = plan.Credits;
+		if ((object)credits2 != null && credits2.IsFree && credits2.UsedPercent.HasValue)
+		{
+			string value3 = (credits2.IsDaily ? "today's" : "this month's");
+			string text2 = $"[Your plan] Free. {CreditsUsageText.Percent(credits2.ClampedPercent)} of {value3} free allowance used " + "(talking, typing and agent messages all use it)";
+			DateTimeOffset? dateTimeOffset = CreditsUsageText.ParseDate(credits2.ResetsAt);
+			if (dateTimeOffset.HasValue)
+			{
+				DateTimeOffset valueOrDefault2 = dateTimeOffset.GetValueOrDefault();
+				text2 = text2 + ", resets " + CreditsUsageText.ShortDate(valueOrDefault2);
+			}
+			return text2 + ". Upgrading gives more. Silent context, not a message to answer.";
+		}
+		PlanUsageBucket agents = plan.Usage.Agents;
+		string text3 = $"[Your plan] {value}{value2}. Agent messages this period: {agents.Used} of {agents.Cap} used, {Math.Max(0, agents.Cap - agents.Used)} left";
+		if (plan.Plan == "unlimited")
+		{
+			text3 += ". Talk messages (talking or typing to HeyClicky): unlimited";
 		}
 		else
 		{
-			text = ((!(effectiveTier == "pro")) ? "Free" : "Pro");
+			PlanUsageBucket planUsageBucket = displayedMessages ?? plan.Usage.Messages;
+			text3 += $". Talk messages (talking or typing to HeyClicky): {planUsageBucket.Used} of {planUsageBucket.Cap} used, {Math.Max(0, planUsageBucket.Cap - planUsageBucket.Used)} left";
 		}
-		string value = text;
-		string value2 = ((plan.TierSource == "team") ? (" (a seat on the " + (plan.TeamName ?? "company") + " team plan)") : "");
-		PlanUsageBucket agents = plan.Usage.Agents;
-		string text2 = $"[Your plan] {value}{value2}. Agent messages this period: {agents.Used} of {agents.Cap} used, {Math.Max(0, agents.Cap - agents.Used)} left";
-		string windowResetsAt = plan.Usage.WindowResetsAt;
-		if (windowResetsAt != null && DateTimeOffset.TryParse(windowResetsAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var result))
+		string text4 = plan.Usage.WindowResetsAt ?? ((plan.Plan == "free") ? null : plan.Subscription?.CurrentPeriodEnd);
+		if (text4 != null)
 		{
-			text2 = text2 + "; resets " + result.ToLocalTime().ToString("MMMM d", CultureInfo.InvariantCulture);
+			string input = text4;
+			if (DateTimeOffset.TryParse(input, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var result))
+			{
+				text3 = text3 + "; resets " + result.ToLocalTime().ToString("MMMM d", CultureInfo.InvariantCulture);
+			}
 		}
-		return text2 + ". Silent context, not a message to answer.";
+		PlanCredits credits3 = plan.Credits;
+		if ((object)credits3 != null && credits3.IsLegacy)
+		{
+			DateTimeOffset? dateTimeOffset = CreditsUsageText.ParseDate(credits3.ScheduledStart);
+			if (dateTimeOffset.HasValue)
+			{
+				DateTimeOffset valueOrDefault3 = dateTimeOffset.GetValueOrDefault();
+				text3 = text3 + ". On " + CreditsUsageText.ShortDate(valueOrDefault3) + " their plan moves to one monthly allowance for talking and agents, with dictation unlimited (they can switch now in Settings → Account)";
+			}
+		}
+		return text3 + ". Silent context, not a message to answer.";
+		IL_01b9:
+		return text + ". Silent context, not a message to answer.";
 	}
 
 	public static string EventNote(string? clickyName, string? clickySlug, string title, string @event, string? summary, bool jobsWorld = false, string? threadId = null, string? jobTitle = null, string? resultReport = null)
 	{
 		string text = title.Trim();
-		string text2 = ((threadId != null && threadId.Length > 0) ? (" (codexThreadId: " + threadId + ")") : "");
-		string text3;
-		if (clickyName != null && clickyName.Length > 0 && clickySlug != null && clickySlug.Length > 0)
-		{
-			text3 = (jobsWorld ? ("Job \"" + clickyName + "\"" + text2) : $"Clicky \"{clickyName}\" (clicky_slug: {clickySlug})");
-		}
-		else
-		{
-			text3 = ((jobTitle == null) ? ("\"" + ((text.Length == 0) ? "A task" : text) + "\"") : ("Job \"" + ((jobTitle.Length > 0) ? jobTitle : ((text.Length > 0) ? text : "A task")) + "\"" + text2));
-		}
+		string text2 = ((threadId != null && threadId.Length > 0) ? JobReference(threadId) : "");
+		string text3 = ((clickyName != null && clickyName.Length > 0 && clickySlug != null && clickySlug.Length > 0) ? (jobsWorld ? ("Job \"" + clickyName + "\"" + text2) : $"Clicky \"{clickyName}\" (clicky_slug: {clickySlug})") : ((jobTitle == null) ? ("\"" + ((text.Length == 0) ? "A task" : text) + "\"") : ("Job \"" + ((jobTitle.Length > 0) ? jobTitle : ((text.Length > 0) ? text : "A task")) + "\"" + text2)));
 		if (@event == "finished" && resultReport != null && resultReport.Length > 0)
 		{
 			return $"[App] {text3} {@event}. " + resultReport;
@@ -179,13 +233,13 @@ public static class ClickyNotes
 		return null;
 	}
 
-	public static string? BrowserStateNote(bool chromeConnected, IReadOnlyList<string> chromiumBrowsers, bool canDrive)
+	public static string? BrowserStateNote(bool connected, string browser, bool hasChromiumBrowser, bool addsAgain, bool canDrive)
 	{
-		if (chromeConnected)
+		if (connected)
 		{
-			return "Browser: their Chrome is connected to HeyClicky (jobs can work in their signed-in sites).";
+			return "Browser: their " + browser + " is connected to HeyClicky (jobs can work in their signed-in sites).";
 		}
-		if (chromiumBrowsers.Count == 0)
+		if (!hasChromiumBrowser)
 		{
 			if (!canDrive)
 			{
@@ -193,21 +247,34 @@ public static class ClickyNotes
 			}
 			return "Browser: this PC has no Chrome or other Chromium browser, so jobs can't work in websites; a website task is yours to drive.";
 		}
-		string value = chromiumBrowsers[0];
-		string value2 = (canDrive ? "Want me to install it?" : "Want me to show you how to install it?");
-		return $"Browser: their {value} isn't connected to HeyClicky yet. Before starting a job that must act in their own account on a website (their cart, bank, a post or DM, a booking under their name) that no connected app covers, ask once: in your first line say it needs HeyClicky's {value} extension and ask (\"This needs my {value} extension. {value2}\"), and call sessions_spawn with chrome \"ask\": the job waits for their choice and starts by itself once {value} is connected. Public information the web search finds (flights, prices, news, research) and their connected apps never need it: start those as usual. Their answer is sessions_answer_request request chrome_setup (approve = you install it on their screen, show_how = they install it with you showing them how, decline = the job starts without it and does the website part on their screen). Use chrome \"without\" only when they already said they don't want it connected. Never drive the website yourself because Chrome isn't set up.";
+		string value;
+		string value2;
+		string value3;
+		if (addsAgain)
+		{
+			value = "their " + browser + " extension needs swapping for the new version: HeyClicky's extension is in the Chrome Web Store now and updates itself, and their old preview copy no longer connects";
+			value2 = "My " + browser + " extension got an upgrade, and it updates itself now. " + (canDrive ? "Want me to swap it in? Takes a few seconds." : "Want me to show you how to swap it in? Takes a few seconds.");
+			value3 = (canDrive ? "approve = you remove the old one and add the new version on their screen, show_how = they do it with you showing them each step" : "approve or show_how = they add the new version with you showing them each step, then remove the old one");
+		}
+		else
+		{
+			value = "their " + browser + " isn't connected to HeyClicky yet (HeyClicky's extension is in the Chrome Web Store, a couple of clicks to add)";
+			value2 = "This needs my " + browser + " extension. Want to add it? It takes a couple of clicks.";
+			value3 = "approve or show_how = they add it from the Chrome Web Store with you showing them each click";
+		}
+		return $"Browser: {value}. Before starting a job that must act in their own account on a website (their cart, bank, a post or DM, a booking under their name) that no connected app covers, ask once: in your first line say it needs HeyClicky's {browser} extension and ask (\"{value2}\"), and call sessions_spawn with chrome \"ask\": the job waits for their choice and starts by itself once {browser} is connected. Public information the web search finds (flights, prices, news, research) and their connected apps never need it: start those as usual. Their answer is sessions_answer_request request chrome_setup ({value3}, decline = the job starts without it and does the website part on their screen). Use chrome \"without\" only when they already said they don't want it connected. Never drive the website yourself because {browser} isn't set up.";
 	}
 
 	public static string ProgressNote(string displayName, string? clickySlug, string? threadId, string commentary, bool jobsWorld = false, bool isJob = false)
 	{
-		string value = (jobsWorld ? null : ((clickySlug != null) ? (" (clicky_slug: " + clickySlug + ")") : null)) ?? ((threadId != null) ? (" (codexThreadId: " + threadId + ")") : "");
-		string value2 = ((jobsWorld || ((clickySlug == null) & isJob)) ? "Job" : "Clicky");
+		string value = (jobsWorld ? null : ((clickySlug != null) ? (" (clicky_slug: " + clickySlug + ")") : null)) ?? ((threadId != null) ? JobReference(threadId) : "");
+		string value2 = ((jobsWorld || (clickySlug == null && isJob)) ? "Job" : "Clicky");
 		return $"[App] {value2} \"{displayName}\"{value} is still working and last said: \"{Condensed(commentary)}\"";
 	}
 
 	public static string JobEventNote(string name, string? threadId, string @event, string? summary, string? report = null)
 	{
-		string text = "Job \"" + (string.IsNullOrWhiteSpace(name) ? "A task" : name.Trim()) + "\"" + ((threadId == null) ? "" : (" (codexThreadId: " + threadId + ")"));
+		string text = "Job \"" + (string.IsNullOrWhiteSpace(name) ? "A task" : name.Trim()) + "\"" + ((threadId == null) ? "" : JobReference(threadId));
 		if (@event == "finished" && report != null && report.Length > 0)
 		{
 			return $"[App] {text} {@event}. " + report;
@@ -218,6 +285,11 @@ public static class ClickyNotes
 			text2 = text2.Substring(0, 400);
 		}
 		return "[App] " + text + " " + @event + ((text2.Length == 0) ? "." : (": " + text2));
+	}
+
+	public static string JobReference(string threadId)
+	{
+		return " (job_id: " + (AgentToolHooks.JobIdForThread?.Invoke(threadId) ?? threadId) + ")";
 	}
 
 	public static string ProgressNoteKey(string? clickySlug, string? threadId, string taskId)
@@ -240,7 +312,7 @@ public static class ClickyNotes
 
 	public static string FinishedLine(string? clickyName, string summary, bool openedResult = false, bool hasAnotherTask = false)
 	{
-		string text = Subject(clickyName) + " is done.";
+		string text = Strings.Common.ClickyNameIsDone(Subject(clickyName));
 		string text2 = SpeakableSentence(summary);
 		if (text2.Length > 0 && text2 != "Codex child worker completed successfully.")
 		{
@@ -248,11 +320,11 @@ public static class ClickyNotes
 		}
 		if (openedResult)
 		{
-			text += " It's open on your screen.";
+			text += Strings.Voice.ItsOpenOnYour;
 		}
 		if (hasAnotherTask)
 		{
-			text += " It has another task to do next.";
+			text += Strings.Voice.ItHasAnotherTask;
 		}
 		return text;
 	}
@@ -265,29 +337,37 @@ public static class ClickyNotes
 	public static string AsksToUsePcLine(string? clickyName, string request)
 	{
 		string text = SpeakableSentence(request, 110);
-		string text4;
+		object obj;
 		if (text.Length != 0)
 		{
 			string text2 = text.Substring(0, 1).ToLowerInvariant();
 			string text3 = text;
-			text4 = text2 + text3.Substring(1, text3.Length - 1);
+			obj = text2 + text3.Substring(1, text3.Length - 1);
 		}
 		else
 		{
-			text4 = "";
+			obj = "";
 		}
-		string text5 = text4;
-		return Subject(clickyName) + " needs one step on your PC: " + text5 + " Want me to do it?";
+		string lowered = (string)obj;
+		return Strings.Common.NeedsOneStepOn(Subject(clickyName), lowered);
 	}
 
-	public static string NeedsChromeLine(string? jobName, bool canDoItForThem)
+	public static string NeedsChromeLine(string? jobName, string browserName, bool addsAgain, bool canDoItForThem)
 	{
-		return Subject(jobName) + " needs HeyClicky's Chrome extension to go on. " + (canDoItForThem ? "Want me to install it?" : "Want me to show you how to install it?");
+		if (!addsAgain)
+		{
+			return Strings.Voice.NeedsHeyclickysExtensionWant(Subject(jobName), browserName);
+		}
+		if (!canDoItForThem)
+		{
+			return Strings.Voice.JobNameNeedsMy(Subject(jobName), browserName);
+		}
+		return Strings.Voice.NeedsMyExtensionIt(Subject(jobName), browserName);
 	}
 
 	public static string PausedForExtraUsageLine(string? clickyName)
 	{
-		return Subject(clickyName) + " is paused because it's a big task that needs more agent messages from your plan to finish. A yes from you keeps it going until it's done.";
+		return Strings.Voice.IsPausedBecauseIts(Subject(clickyName));
 	}
 
 	private static string Subject(string? clickyName)
@@ -296,7 +376,7 @@ public static class ClickyNotes
 		{
 			return clickyName.Trim();
 		}
-		return "Your job";
+		return Strings.Common.YourJob;
 	}
 
 	public static string SpeakableSentence(string text, int limit = 240)
@@ -319,7 +399,7 @@ public static class ClickyNotes
 			else
 			{
 				string[] array = text3.Split(' ');
-				text2 = ((array.Length > 1) ? string.Join(" ", array[..^1]) : text3).TrimEnd(new char[4] { ',', ';', ':', ' ' });
+				text2 = ((array.Length > 1) ? string.Join(" ", array[..^1]) : text3).TrimEnd(',', ';', ':', ' ');
 			}
 		}
 		string text4 = text2;

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
+using HeyClicky.Contracts;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Text;
 using Microsoft.UI;
@@ -117,7 +118,7 @@ internal sealed class DrawingCaption
 			FontWeight = FontWeights.SemiBold,
 			WordWrapping = CanvasWordWrapping.Wrap
 		};
-		using CanvasTextFormat textFormat2 = new CanvasTextFormat
+		using CanvasTextFormat canvasTextFormat = new CanvasTextFormat
 		{
 			FontFamily = "Segoe UI Variable Text, Segoe UI",
 			FontSize = 15f,
@@ -133,9 +134,13 @@ internal sealed class DrawingCaption
 		};
 		try
 		{
+			if (BidiLayout.IsRightToLeftParagraph(text))
+			{
+				canvasTextFormat.Direction = CanvasTextDirection.RightToLeftThenTopToBottom;
+			}
 			using CanvasTextLayout canvasTextLayout = new CanvasTextLayout(device, header, textFormat, num5, 10000f);
-			using CanvasTextLayout canvasTextLayout2 = new CanvasTextLayout(device, text, textFormat2, num5, 10000f);
-			List<(CanvasTextLayout, string, bool)> list = chips.Select(((string Label, string State, bool Late) c) => (Layout: new CanvasTextLayout(device, " " + c.Label + " ", chipFormat, 10000f, 100f), State: c.State, Late: c.Late)).ToList();
+			using CanvasTextLayout canvasTextLayout2 = new CanvasTextLayout(device, text, canvasTextFormat, num5, 10000f);
+			List<(CanvasTextLayout, string, bool)> list = chips.Select<(string, string, bool), (CanvasTextLayout, string, bool)>(((string Label, string State, bool Late) c) => (Layout: new CanvasTextLayout(device, " " + c.Label + " ", chipFormat, 10000f, 100f), State: c.State, Late: c.Late)).ToList();
 			try
 			{
 				List<Vector2> list2 = new List<Vector2>();
@@ -183,7 +188,7 @@ internal sealed class DrawingCaption
 					}
 					if (text.Length > 0)
 					{
-						session.DrawTextLayout(canvasTextLayout2, 14f, num16, Colors.White);
+						session.DrawTextLayout(canvasTextLayout2, 14f - (float)canvasTextLayout2.LayoutBounds.X, num16, Colors.White);
 						num16 += num12;
 					}
 					if (list.Count > 0)
@@ -195,15 +200,7 @@ internal sealed class DrawingCaption
 							CanvasTextLayout item = tuple.Item1;
 							string item2 = tuple.Item2;
 							bool item3 = tuple.Item3;
-							(Color, Color) tuple2;
-							if (item2 == "drawing")
-							{
-								tuple2 = (Color.FromArgb(byte.MaxValue, byte.MaxValue, 214, 102), Color.FromArgb(56, byte.MaxValue, 214, 102));
-							}
-							else
-							{
-								tuple2 = ((!(item2 == "done")) ? (Color.FromArgb(byte.MaxValue, 139, 147, 165), Color.FromArgb(20, byte.MaxValue, byte.MaxValue, byte.MaxValue)) : (Color.FromArgb(byte.MaxValue, 143, 227, 176), Color.FromArgb(46, 120, 219, 161)));
-							}
+							(Color, Color) tuple2 = ((item2 == "drawing") ? (Color.FromArgb(byte.MaxValue, byte.MaxValue, 214, 102), Color.FromArgb(56, byte.MaxValue, 214, 102)) : ((!(item2 == "done")) ? (Color.FromArgb(byte.MaxValue, 139, 147, 165), Color.FromArgb(20, byte.MaxValue, byte.MaxValue, byte.MaxValue)) : (Color.FromArgb(byte.MaxValue, 143, 227, 176), Color.FromArgb(46, 120, 219, 161))));
 							(Color, Color) tuple3 = tuple2;
 							Color item4 = tuple3.Item1;
 							Color item5 = tuple3.Item2;

@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using HeyClicky.Agents.Backend;
 using HeyClicky.Agents.Jobs;
+using HeyClicky.Contracts;
 
 namespace HeyClicky.Agents.Turns;
 
@@ -41,19 +42,25 @@ internal sealed class AgentTask
 
 	public string? TurnId { get; set; }
 
-	public string Title { get; set; } = "HeyClicky Agent Task";
+	public string Title { get; set; } = Strings.Agents.HeyclickyAgentTask;
 
 	public AgentTaskStatus Status { get; set; }
 
-	public string ProgressSummary { get; set; } = "Launching Agent Mode...";
+	public string ProgressSummary { get; set; } = Strings.Agents.LaunchingAgentMode;
 
 	public string? ThinkingHeading { get; set; }
 
 	public bool IsRoutineRun { get; set; }
 
+	public bool IsSentFromItsChat { get; set; }
+
+	public List<string> SitesReadThisTurn { get; } = new List<string>();
+
 	public string LaunchSource { get; set; } = "voice";
 
 	public bool IsDemo { get; set; }
+
+	public IReadOnlyList<string>? InitialPlanSteps { get; set; }
 
 	public long? ProactiveSuggestionId { get; set; }
 
@@ -101,6 +108,10 @@ internal sealed class AgentTask
 
 	public string? FailureMessage { get; set; }
 
+	public string? FailureDiagnostic { get; set; }
+
+	public bool InterruptedUnexpectedly { get; set; }
+
 	public CompanionError? Error { get; set; }
 
 	public AgentTurnLease? Lease { get; set; }
@@ -116,6 +127,8 @@ internal sealed class AgentTask
 	public HashSet<string> IntegrationsUsedThisTurn { get; } = new HashSet<string>();
 
 	public bool NeedsChromeConnection { get; set; }
+
+	public bool FoundChromeNotConnectedThisTurn { get; set; }
 
 	public bool IsNewJobRun { get; set; }
 
@@ -144,12 +157,35 @@ internal sealed class AgentTask
 		}
 	}
 
+	public void NoteSitesRead(IEnumerable<string> hosts)
+	{
+		foreach (string host in hosts)
+		{
+			string text = host.Trim().ToLowerInvariant();
+			string text2;
+			if (!text.StartsWith("www.", StringComparison.Ordinal))
+			{
+				text2 = text;
+			}
+			else
+			{
+				string text3 = text;
+				text2 = text3.Substring(4, text3.Length - 4);
+			}
+			string text4 = text2;
+			if (text4.Length != 0 && text4.Contains('.') && !SitesReadThisTurn.Contains(text4) && SitesReadThisTurn.Count < 60)
+			{
+				SitesReadThisTurn.Add(text4);
+			}
+		}
+	}
+
 	public void ResetForNewTurn(string prompt)
 	{
 		UserPrompts.Add(prompt);
 		TurnId = null;
 		Status = AgentTaskStatus.Starting;
-		ProgressSummary = "Launching Agent Mode...";
+		ProgressSummary = Strings.Agents.LaunchingAgentMode;
 		ThinkingHeading = null;
 		StreamingCommentary.Clear();
 		ResponseAccumulator.Clear();
@@ -158,6 +194,7 @@ internal sealed class AgentTask
 		ReasoningSummaryIndex = null;
 		ReasoningSummaryText.Clear();
 		CompletedReplies.Clear();
+		SitesReadThisTurn.Clear();
 		Plan = Array.Empty<AgentPlanStep>();
 		FinalResponseMarkdown = null;
 		Summary = null;
@@ -168,11 +205,14 @@ internal sealed class AgentTask
 		PendingUserStep = null;
 		LearnedHowTos = Array.Empty<string>();
 		FailureMessage = null;
+		FailureDiagnostic = null;
+		InterruptedUnexpectedly = false;
 		Error = null;
 		RequiresExtraUsageApproval = false;
 		DidRefundEarlyStop = false;
 		IntegrationsUsedThisTurn.Clear();
 		NeedsChromeConnection = false;
+		FoundChromeNotConnectedThisTurn = false;
 		FirstTokenTimestamp = 0L;
 		TurnStartedTimestamp = 0L;
 	}
@@ -203,7 +243,7 @@ internal sealed class AgentTask
 	{
 		if (itemId != null && toolActivityIndex.TryGetValue(itemId, out var value) && value < Activity.Count)
 		{
-			Activity[value] = Activity[value] with
+			Activity[value] = Activity[value]with
 			{
 				Text = text,
 				IsRunning = isRunning
@@ -227,7 +267,7 @@ internal sealed class AgentTask
 				List<ActivityRow> activity2 = Activity;
 				int index = activity2.Count - 1;
 				List<ActivityRow> activity3 = Activity;
-				activity2[index] = activity3[activity3.Count - 1] with
+				activity2[index] = activity3[activity3.Count - 1]with
 				{
 					Text = text,
 					At = DateTimeOffset.Now
@@ -256,6 +296,6 @@ internal sealed class AgentTask
 
 	public AgentTaskDetail Detail()
 	{
-		return new AgentTaskDetail(Snapshot(), ClickySlug, ClickyName, WorkspacePath, TurnId, ProgressSummary, ThinkingHeading, CitationMarkers.Strip(ResponseAccumulator.ToString()), CitationMarkers.Strip(StreamingCommentary.ToString()), Activity.Select((ActivityRow a) => new AgentActivityItem(a.Id, a.Kind, a.Text, a.IsRunning, a.At)).ToList(), UserPrompts.ToList(), Summary, DoneTitle, NextActions, Artifacts, FailureMessage, Error, RequiresExtraUsageApproval, DidRefundEarlyStop, Lease, InputTokens, CachedInputTokens, OutputTokens, IsRoutineRun, IsDemo, LaunchSource, JobId, Plan, Answer, PendingUserStep, TurnId?.StartsWith("harness-turn-", StringComparison.Ordinal) ?? false, IsNewJobRun);
+		return new AgentTaskDetail(Snapshot(), ClickySlug, ClickyName, WorkspacePath, TurnId, ProgressSummary, ThinkingHeading, CitationMarkers.Strip(ResponseAccumulator.ToString()), CitationMarkers.Strip(StreamingCommentary.ToString()), Activity.Select((ActivityRow a) => new AgentActivityItem(a.Id, a.Kind, a.Text, a.IsRunning, a.At)).ToList(), UserPrompts.ToList(), Summary, DoneTitle, NextActions, Artifacts, FailureMessage, Error, RequiresExtraUsageApproval, DidRefundEarlyStop, Lease, InputTokens, CachedInputTokens, OutputTokens, IsRoutineRun, IsDemo, LaunchSource, JobId, Plan, Answer, PendingUserStep, TurnId?.StartsWith("harness-turn-", StringComparison.Ordinal) ?? false, IsNewJobRun, IsSentFromItsChat, SitesReadThisTurn.ToList(), FailureDiagnostic, InterruptedUnexpectedly);
 	}
 }

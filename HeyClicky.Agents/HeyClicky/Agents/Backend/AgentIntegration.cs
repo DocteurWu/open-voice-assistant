@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -41,7 +42,7 @@ public sealed record AgentIntegration(string Id, string DisplayName, string Desc
 
 	public bool IsLocalIntegration => Id == "obsidian";
 
-	public IReadOnlyList<string> UseCases { get; set; } = Array.Empty<string>();
+	public IReadOnlyList<string> UseCases { get; init; } = Array.Empty<string>();
 
 	public const int MaximumActiveAccountsPerApp = 5;
 
@@ -51,7 +52,7 @@ public sealed record AgentIntegration(string Id, string DisplayName, string Desc
 		List<string> list = new List<string>();
 		foreach (string value in values)
 		{
-			string text = Regex.Replace(value, "\\s+", " ").Trim().Trim(new char[2] { '.', '。' });
+			string text = Regex.Replace(value, "\\s+", " ").Trim().Trim('.', '。');
 			if (text.Length > 0 && hashSet.Add(text))
 			{
 				list.Add(text);
@@ -75,18 +76,18 @@ public sealed record AgentIntegration(string Id, string DisplayName, string Desc
 			select new AgentIntegrationAccount(a["connected_account_id"]?.ToString() ?? "", a["account_name"]?.ToString(), a["label"]?.ToString(), a["avatar_url"]?.ToString(), a["account_name_kind"]?.ToString(), a["status"]?.ToString() ?? "connected", a["connected_at"]?.ToString()) into a
 			where a.ConnectedAccountId.Length > 0
 			select a).ToList();
+		int value = default(int);
 		return new AgentIntegration(text, o["display_name"]?.ToString() ?? text, o["description"]?.ToString() ?? "", o["status"]?.ToString() ?? "not_connected", Int(o["connected_count"]), Int(o["total_count"]), toolkits, accounts)
 		{
-			UseCases = NormalizedUseCases(((o["use_cases"] as JsonArray) ?? new JsonArray()).Select((JsonNode u) => (!(u is JsonValue jsonValue) || !jsonValue.TryGetValue<string>(out string value)) ? null : value).OfType<string>())
+			UseCases = NormalizedUseCases(((o["use_cases"] as JsonArray) ?? new JsonArray()).Select((JsonNode u) => (!(u is JsonValue jsonValue) || !jsonValue.TryGetValue<string>(out value)) ? null : value).OfType<string>())
 		};
 		static bool Bool(JsonNode? n)
 		{
-			bool value = default;
-			return (n is JsonValue jsonValue && jsonValue.TryGetValue<bool>(out value)) & value;
+			return n is JsonValue jsonValue && jsonValue.TryGetValue<bool>(out value) && value;
 		}
 		static int Int(JsonNode? n)
 		{
-			if (!(n is JsonValue jsonValue) || !jsonValue.TryGetValue<int>(out var value))
+			if (!(n is JsonValue jsonValue) || !jsonValue.TryGetValue<int>(out value))
 			{
 				if (!int.TryParse(n?.ToString(), out var result))
 				{
@@ -96,5 +97,19 @@ public sealed record AgentIntegration(string Id, string DisplayName, string Desc
 			}
 			return value;
 		}
+	}
+
+	[CompilerGenerated]
+	private AgentIntegration(AgentIntegration original)
+	{
+		Id = original.Id;
+		DisplayName = original.DisplayName;
+		Description = original.Description;
+		Status = original.Status;
+		ConnectedCount = original.ConnectedCount;
+		TotalCount = original.TotalCount;
+		Toolkits = original.Toolkits;
+		Accounts = original.Accounts;
+		UseCases = original.UseCases;
 	}
 }

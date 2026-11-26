@@ -32,7 +32,7 @@ public sealed class UiInvoker(SynchronizationContext? context)
 			}
 		}
 		TaskCompletionSource<T> completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-		context.Post((object? _) =>
+		context.Post(delegate
 		{
 			try
 			{
@@ -48,7 +48,7 @@ public sealed class UiInvoker(SynchronizationContext? context)
 
 	public Task InvokeAsync(Action work)
 	{
-		return InvokeAsync(() =>
+		return InvokeAsync(delegate
 		{
 			work();
 			return true;
@@ -70,7 +70,7 @@ public sealed class UiInvoker(SynchronizationContext? context)
 				return;
 			}
 		}
-		context.Post((object? _) =>
+		context.Post(delegate
 		{
 			try
 			{

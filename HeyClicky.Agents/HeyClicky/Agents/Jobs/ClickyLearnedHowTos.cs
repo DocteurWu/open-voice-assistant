@@ -46,8 +46,8 @@ public sealed class ClickyLearnedHowTos
 		{
 			return Array.Empty<string>();
 		}
-		return (from l in (from l in block.Split('\n', '\r')
-				select l.Trim().Trim(new char[5] { '-', '*', '•', ' ', '\t' }).Trim() into l
+		return (from l in (from l in block.Split((ReadOnlySpan<char>)new char[2] { '\n', '\r' })
+				select l.Trim().Trim('-', '*', '•', ' ', '\t').Trim() into l
 				where l.Length > 0
 				select l).Take(3)
 			select (l.Length <= 240) ? l : l.Substring(0, 240)).ToList();

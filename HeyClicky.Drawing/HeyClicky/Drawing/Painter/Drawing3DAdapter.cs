@@ -99,7 +99,7 @@ internal sealed class Drawing3DAdapter
 		string text = ScreenPainter.Attr(attributes, key);
 		if (string.IsNullOrEmpty(text))
 		{
-			return default;
+			return default(JsonElement);
 		}
 		try
 		{
@@ -107,7 +107,7 @@ internal sealed class Drawing3DAdapter
 		}
 		catch
 		{
-			return default;
+			return default(JsonElement);
 		}
 	}
 
@@ -199,7 +199,7 @@ internal sealed class Drawing3DAdapter
 		{
 			memberOwners[text + "/" + text2] = unit;
 		}
-		AnimationSpec valueOrDefault3 = default;
+		AnimationSpec valueOrDefault3 = default(AnimationSpec);
 		int num3;
 		if (animation.HasValue)
 		{
@@ -267,13 +267,13 @@ internal sealed class Drawing3DAdapter
 		}
 		stage.Now = () => DrawingThread.Now;
 		Func<string, (string TickId, double Seconds)[], double, float[]?> runner = TickRunner;
-		stage.TickProvider = (string stageId, ReadOnlySpan<TickDue> ticks, double frameSeconds) =>
+		stage.TickProvider = delegate(string stageId, ReadOnlySpan<TickDue> ticks, double frameSeconds)
 		{
 			if (runner == null)
 			{
 				return ReadOnlySpan<float>.Empty;
 			}
-			(string, double)[] array2 = new (string, double)[ticks.Length];
+			(string, double)[] array2 = new(string, double)[ticks.Length];
 			for (int i = 0; i < ticks.Length; i++)
 			{
 				array2[i] = (ticks[i].TickId, ticks[i].Seconds);
@@ -319,26 +319,26 @@ internal sealed class Drawing3DAdapter
 				painter.AnimateScalar(placeholder.Visual, "Opacity", 0f, 1f, valueOrDefault, fillBackwards: true, placeholder);
 			}
 		}
-		stage.InteractiveRectChanged += (Rect2? rect) =>
+		stage.InteractiveRectChanged += delegate(Rect2? rect)
 		{
-			Thread?.Post(() =>
+			Thread?.Post(delegate
 			{
 				UpdateHandle(figure, rect);
 			});
 		};
-		stage.PartClicked += (StageClick click) =>
+		stage.PartClicked += delegate(StageClick click)
 		{
 			Log.Info("Drawing", $"3D figure: a click on {click.Name} ({click.PartId})");
-			PartClicked?.Invoke(JsonSerializer.SerializeToElement(new
+			this.PartClicked?.Invoke(JsonSerializer.SerializeToElement(new
 			{
 				name = click.Name,
 				partId = click.PartId,
 				isLabelled = click.IsLabelled
 			}));
 		};
-		stage.SurfaceResized += (int width, int height) =>
+		stage.SurfaceResized += delegate(int width, int height)
 		{
-			Thread?.Post(() =>
+			Thread?.Post(delegate
 			{
 				FitToSurface(width, height);
 			});
@@ -372,7 +372,7 @@ internal sealed class Drawing3DAdapter
 				{
 					handle = new OverlayWindow(Compositor, "Clicky figure", interactive: true, win32Input: true);
 					handle.CustomCursor = Hand(closed: false);
-					handle.PointerPressed += (int x, int y) =>
+					handle.PointerPressed += delegate(int x, int y)
 					{
 						Vector2 value = ToStage(x, y);
 						DefaultInterpolatedStringHandler defaultInterpolatedStringHandler = new DefaultInterpolatedStringHandler(23, 3);
@@ -387,7 +387,7 @@ internal sealed class Drawing3DAdapter
 						handle.ApplyCustomCursor(Hand(closed: true));
 						figure.Stage.MouseDown(value.X, value.Y);
 					};
-					handle.PointerMoved += (int x, int y) =>
+					handle.PointerMoved += delegate(int x, int y)
 					{
 						Vector2? pressed = figure.Pressed;
 						if (pressed.HasValue)
@@ -396,7 +396,7 @@ internal sealed class Drawing3DAdapter
 							figure.Stage.MouseDragged(vector.X, vector.Y);
 						}
 					};
-					handle.PointerReleased += (int x, int y) =>
+					handle.PointerReleased += delegate(int x, int y)
 					{
 						Vector2 value = ToStage(x, y);
 						Vector2? pressed = figure.Pressed;

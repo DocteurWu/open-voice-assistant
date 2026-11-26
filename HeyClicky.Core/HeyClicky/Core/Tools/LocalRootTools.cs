@@ -109,7 +109,7 @@ public sealed class LocalRootTools
 			StartInfo = startInfo,
 			EnableRaisingEvents = true
 		};
-		process.OutputDataReceived += (object _, DataReceivedEventArgs e) =>
+		process.OutputDataReceived += delegate(object _, DataReceivedEventArgs e)
 		{
 			if (e.Data != null)
 			{
@@ -122,7 +122,7 @@ public sealed class LocalRootTools
 				}
 			}
 		};
-		process.ErrorDataReceived += (object _, DataReceivedEventArgs e) =>
+		process.ErrorDataReceived += delegate(object _, DataReceivedEventArgs e)
 		{
 			if (e.Data != null)
 			{
@@ -218,7 +218,7 @@ public sealed class LocalRootTools
 				if (toolName == "file_list")
 				{
 					IEnumerable<string> values = (from entry in new DirectoryInfo(text3).EnumerateFileSystemInfos()
-						select (!(entry is DirectoryInfo)) ? entry.Name : (entry.Name + "\\")).Order(StringComparer.OrdinalIgnoreCase).Take(100);
+						select (!(entry is DirectoryInfo)) ? entry.Name : (entry.Name + "\\")).Order<string>(StringComparer.OrdinalIgnoreCase).Take(100);
 					return ToolResults.Summary("completed", toolName, "Listed " + text3 + ": " + string.Join(", ", values));
 				}
 				Directory.CreateDirectory(Path.GetDirectoryName(text3));

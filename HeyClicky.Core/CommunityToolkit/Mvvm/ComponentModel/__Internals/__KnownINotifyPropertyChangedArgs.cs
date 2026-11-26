@@ -119,6 +119,10 @@ internal static class __KnownINotifyPropertyChangedArgs
 
 	[EditorBrowsable(EditorBrowsableState.Never)]
 	[Obsolete("This field is not intended to be referenced directly by user code")]
+	public static readonly PropertyChangedEventArgs DictationText = new PropertyChangedEventArgs("DictationText");
+
+	[EditorBrowsable(EditorBrowsableState.Never)]
+	[Obsolete("This field is not intended to be referenced directly by user code")]
 	public static readonly PropertyChangedEventArgs FurthestVisitedStep = new PropertyChangedEventArgs("FurthestVisitedStep");
 
 	[EditorBrowsable(EditorBrowsableState.Never)]

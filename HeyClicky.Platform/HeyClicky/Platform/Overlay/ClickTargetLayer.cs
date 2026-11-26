@@ -65,6 +65,8 @@ internal sealed class ClickTargetLayer : IOverlayLayer, IDisposable
 
 	private const double PulseStartsAtProgress = 0.82;
 
+	private const double SightFadeSeconds = 0.16;
+
 	private readonly OverlayHost host;
 
 	private readonly IDCompositionVisual2 container;
@@ -80,6 +82,8 @@ internal sealed class ClickTargetLayer : IOverlayLayer, IDisposable
 	private readonly IDCompositionScaleTransform ringScale;
 
 	private readonly IDCompositionScaleTransform pulseScale;
+
+	private readonly IDCompositionEffectGroup containerEffect;
 
 	private readonly IDCompositionEffectGroup pulseEffect;
 
@@ -97,11 +101,23 @@ internal sealed class ClickTargetLayer : IOverlayLayer, IDisposable
 
 	private IDCompositionAnimation? pulseOpacityAnimation;
 
+	private IDCompositionAnimation? sightAnimation;
+
+	private SizeI ringPixelSize;
+
+	private SizeI pulsePixelSize;
+
+	private SizeI labelPixelSize;
+
+	private float labelPillHeight;
+
+	private float labelShadowMargin;
+
 	private IDWriteTextFormat? labelFormat;
 
 	private double labelFormatScale;
 
-	private Color4 tint = new Color4(0.2f, 128f / 255f, 1f);
+	private Color4 tint = new Color4(0.2f, 0.5019608f, 1f);
 
 	private string tintHex = "#3380FF";
 
@@ -124,6 +140,8 @@ internal sealed class ClickTargetLayer : IOverlayLayer, IDisposable
 	private bool layerVisible;
 
 	private bool revealAwaitsGpu;
+
+	private bool isOutOfSight;
 
 	public long RenderCount;
 
@@ -164,8 +182,10 @@ internal sealed class ClickTargetLayer : IOverlayLayer, IDisposable
 		labelVisual = compositionDevice.CreateVisual();
 		ringScale = compositionDevice.CreateScaleTransform();
 		pulseScale = compositionDevice.CreateScaleTransform();
+		containerEffect = compositionDevice.CreateEffectGroup();
 		pulseEffect = compositionDevice.CreateEffectGroup();
 		labelEffect = compositionDevice.CreateEffectGroup();
+		container.SetEffect(containerEffect);
 		ringVisual.SetTransform(ringScale);
 		pulseVisual.SetTransform(pulseScale);
 		pulseVisual.SetEffect(pulseEffect);
@@ -188,30 +208,40 @@ internal sealed class ClickTargetLayer : IOverlayLayer, IDisposable
 		}
 	}
 
-	public void Show(ClickTargetRing target, bool restartReveal = true)
+	private double ScaleAt(ClickTargetRing target)
 	{
-		ring = target;
-		DisplayInfo displayInfo = DisplayEnumerator.DisplayContaining(target.CenterPx, host.Displays);
-		scale = Math.Max(0.5, displayInfo.Scale);
-		isControlOutline = target.ControlFramePx.HasValue;
+		return Math.Max(0.5, DisplayEnumerator.DisplayContaining(target.CenterPx, host.Displays).Scale);
+	}
+
+	private static Vector2 OutlineSize(ClickTargetRing target, double scale)
+	{
 		RectD? controlFramePx = target.ControlFramePx;
-		Vector2 vector;
 		if (controlFramePx.HasValue)
 		{
 			RectD valueOrDefault = controlFramePx.GetValueOrDefault();
-			vector = new Vector2((float)(valueOrDefault.Width / scale) + 10f, (float)(valueOrDefault.Height / scale) + 10f);
+			return new Vector2((float)(valueOrDefault.Width / scale) + 10f, (float)(valueOrDefault.Height / scale) + 10f);
 		}
-		else
-		{
-			vector = new Vector2(Math.Max(20f, (float)(target.RadiusPx / scale) * 2f), Math.Max(20f, (float)(target.RadiusPx / scale) * 2f));
-		}
-		outlineSize = vector;
-		Vector2 centerPx = new Vector2((float)(target.CenterPx.X - host.VirtualScreenPx.X), (float)(target.CenterPx.Y - host.VirtualScreenPx.Y));
+		return new Vector2(Math.Max(20f, (float)(target.RadiusPx / scale) * 2f), Math.Max(20f, (float)(target.RadiusPx / scale) * 2f));
+	}
+
+	private Vector2 WindowCenter(ClickTargetRing target)
+	{
+		return new Vector2((float)(target.CenterPx.X - host.VirtualScreenPx.X), (float)(target.CenterPx.Y - host.VirtualScreenPx.Y));
+	}
+
+	public void Show(ClickTargetRing target, bool restartReveal = true)
+	{
+		ring = target;
+		scale = ScaleAt(target);
+		isControlOutline = target.ControlFramePx.HasValue;
+		outlineSize = OutlineSize(target, scale);
+		Vector2 centerPx = WindowCenter(target);
 		RenderRing(centerPx);
 		RenderPulse(centerPx);
 		RenderLabel(centerPx, target.Label);
 		if (restartReveal)
 		{
+			ResetSight();
 			StopPulse();
 			revealStartTime = Now();
 			revealAwaitsGpu = true;
@@ -231,11 +261,52 @@ internal sealed class ClickTargetLayer : IOverlayLayer, IDisposable
 		host.RequestFrames();
 	}
 
+	public void Move(ClickTargetRing target)
+	{
+		ClickTargetRing clickTargetRing = ring;
+		if ((object)clickTargetRing != null)
+		{
+			double num = ScaleAt(target);
+			if (num != scale || target.Label != clickTargetRing.Label || target.ControlFramePx.HasValue != isControlOutline || OutlineSize(target, num) != outlineSize)
+			{
+				Show(target, restartReveal: false);
+				return;
+			}
+			ring = target;
+			Vector2 centerPx = WindowCenter(target);
+			Place(ringVisual, ringScale, centerPx, ringPixelSize);
+			Place(pulseVisual, pulseScale, centerPx, pulsePixelSize);
+			PlaceLabel(centerPx);
+			host.RequestCommit();
+		}
+	}
+
+	public void SetOutOfSight(bool outOfSight)
+	{
+		if ((object)ring != null && outOfSight != isOutOfSight)
+		{
+			isOutOfSight = outOfSight;
+			sightAnimation?.Dispose();
+			sightAnimation = EaseOut(outOfSight ? 1 : 0, (!outOfSight) ? 1 : 0, 0.16);
+			containerEffect.SetOpacity(sightAnimation);
+			host.RequestCommit();
+		}
+	}
+
+	private void ResetSight()
+	{
+		isOutOfSight = false;
+		sightAnimation?.Dispose();
+		sightAnimation = null;
+		containerEffect.SetOpacity(1f);
+	}
+
 	public void Hide()
 	{
 		ring = null;
 		revealStartTime = -1.0;
 		StopPulse();
+		ResetSight();
 		if (layerVisible)
 		{
 			layerVisible = false;
@@ -373,6 +444,15 @@ internal sealed class ClickTargetLayer : IOverlayLayer, IDisposable
 		return iDCompositionAnimation;
 	}
 
+	private IDCompositionAnimation EaseOut(float from, float to, double seconds)
+	{
+		IDCompositionAnimation iDCompositionAnimation = host.CompositionDevice.CreateAnimation();
+		float num = to - from;
+		iDCompositionAnimation.AddCubic(0.0, from, (float)((double)(2f * num) / seconds), (float)((double)(0f - num) / (seconds * seconds)), 0f);
+		iDCompositionAnimation.End(seconds, to);
+		return iDCompositionAnimation;
+	}
+
 	private void DisposePulseAnimations()
 	{
 		pulseScaleXAnimation?.Dispose();
@@ -391,6 +471,7 @@ internal sealed class ClickTargetLayer : IOverlayLayer, IDisposable
 		ringSurface = Resized(ringSurface, ringVisual, size);
 		using ID2D1Bitmap1 image = DrawRingBitmap(size);
 		CopyToSurface(ringSurface, image);
+		ringPixelSize = size;
 		Place(ringVisual, ringScale, centerPx, size);
 	}
 
@@ -439,7 +520,8 @@ internal sealed class ClickTargetLayer : IOverlayLayer, IDisposable
 		float num2 = (float)Math.Ceiling(Math.Max(vector.X, vector.Y) * 0.15999997f / 2f + 8f + 4f) * num;
 		SizeI size = new SizeI((int)Math.Ceiling(vector.X * num + num2 * 2f), (int)Math.Ceiling(vector.Y * num + num2 * 2f));
 		pulseSurface = Resized(pulseSurface, pulseVisual, size);
-		ID2D1DeviceContext iD2D1DeviceContext = OverlayHost.BeginDraw(pulseSurface, null, out var offset);
+		Int2 offset;
+		ID2D1DeviceContext iD2D1DeviceContext = OverlayHost.BeginDraw(pulseSurface, null, out offset);
 		try
 		{
 			iD2D1DeviceContext.Clear(new Color4(0f, 0f, 0f, 0f));
@@ -453,6 +535,7 @@ internal sealed class ClickTargetLayer : IOverlayLayer, IDisposable
 			iD2D1DeviceContext.Dispose();
 			pulseSurface.EndDraw();
 		}
+		pulsePixelSize = size;
 		Place(pulseVisual, pulseScale, centerPx, size);
 	}
 
@@ -465,16 +548,26 @@ internal sealed class ClickTargetLayer : IOverlayLayer, IDisposable
 			labelSurface = null;
 			return;
 		}
-		float num = (float)scale;
 		Vector2 pillSize;
 		float shadowMargin;
 		using ID2D1Bitmap1 iD2D1Bitmap = DrawLabelBitmap(label, out pillSize, out shadowMargin);
 		SizeI pixelSize = iD2D1Bitmap.PixelSize;
 		labelSurface = Resized(labelSurface, labelVisual, pixelSize);
 		CopyToSurface(labelSurface, iD2D1Bitmap);
-		float num2 = centerPx.Y - (outlineSize.Y / 2f + 24f) * num;
-		labelVisual.SetOffsetX((float)Math.Round(centerPx.X - (float)pixelSize.Width / 2f));
-		labelVisual.SetOffsetY((float)Math.Round(num2 - pillSize.Y / 2f - shadowMargin));
+		labelPixelSize = pixelSize;
+		labelPillHeight = pillSize.Y;
+		labelShadowMargin = shadowMargin;
+		PlaceLabel(centerPx);
+	}
+
+	private void PlaceLabel(Vector2 centerPx)
+	{
+		if ((object)labelSurface != null)
+		{
+			float num = centerPx.Y - (outlineSize.Y / 2f + 24f) * (float)scale;
+			labelVisual.SetOffsetX((float)Math.Round(centerPx.X - (float)labelPixelSize.Width / 2f));
+			labelVisual.SetOffsetY((float)Math.Round(num - labelPillHeight / 2f - labelShadowMargin));
+		}
 	}
 
 	private ID2D1Bitmap1 DrawLabelBitmap(string label, out Vector2 pillSize, out float shadowMargin)
@@ -526,10 +619,10 @@ internal sealed class ClickTargetLayer : IOverlayLayer, IDisposable
 	private ID2D1LinearGradientBrush CreateGelGradient(ID2D1DeviceContext context, RectangleF pill)
 	{
 		Color4? color = PastelTint();
-		GradientStop[] array;
+		object obj;
 		if (!color.HasValue)
 		{
-			array = new GradientStop[5]
+			obj = new GradientStop[5]
 			{
 				new GradientStop(0f, Hex(15594751u)),
 				new GradientStop(0.18f, Hex(14084095u)),
@@ -541,7 +634,7 @@ internal sealed class ClickTargetLayer : IOverlayLayer, IDisposable
 		else
 		{
 			Color4 color2 = color.GetValueOrDefault();
-			array = new GradientStop[5]
+			obj = new GradientStop[5]
 			{
 				new GradientStop(0f, Blend(color2, 0.7f)),
 				new GradientStop(0.18f, Blend(color2, 0.3f)),
@@ -550,7 +643,7 @@ internal sealed class ClickTargetLayer : IOverlayLayer, IDisposable
 				new GradientStop(1f, Blend(color2, 0.1f))
 			};
 		}
-		GradientStop[] gradientStops = array;
+		GradientStop[] gradientStops = (GradientStop[])obj;
 		using ID2D1GradientStopCollection gradientStopCollection = context.CreateGradientStopCollection(gradientStops);
 		return context.CreateLinearGradientBrush(new LinearGradientBrushProperties(new Vector2(0f, pill.Top), new Vector2(0f, pill.Bottom)), gradientStopCollection);
 	}
@@ -568,7 +661,7 @@ internal sealed class ClickTargetLayer : IOverlayLayer, IDisposable
 	{
 		return tintHex switch
 		{
-			"#FF4C4C" => (Color4?)Hex(16758960u), 
+			"#FF4C4C" => Hex(16758960u), 
 			"#D4A017" => Hex(16768906u), 
 			"#26C281" => Hex(13234383u), 
 			_ => null, 
@@ -623,7 +716,8 @@ internal sealed class ClickTargetLayer : IOverlayLayer, IDisposable
 
 	private static void CopyToSurface(IDCompositionSurface surface, ID2D1Bitmap1 image)
 	{
-		ID2D1DeviceContext iD2D1DeviceContext = OverlayHost.BeginDraw(surface, null, out var offset);
+		Int2 offset;
+		ID2D1DeviceContext iD2D1DeviceContext = OverlayHost.BeginDraw(surface, null, out offset);
 		try
 		{
 			iD2D1DeviceContext.Clear(new Color4(0f, 0f, 0f, 0f));
@@ -658,7 +752,7 @@ internal sealed class ClickTargetLayer : IOverlayLayer, IDisposable
 		SizeI size = new SizeI((int)Math.Ceiling(outlineSize.X * num + num2 * 2f), (int)Math.Ceiling(outlineSize.Y * num + num2 * 2f));
 		using ID2D1Bitmap1 image = DrawRingBitmap(size);
 		ID2D1Bitmap1 iD2D1Bitmap = null;
-		Vector2 pillSize = default;
+		Vector2 pillSize = default(Vector2);
 		float shadowMargin = 0f;
 		if (!string.IsNullOrWhiteSpace(clickTargetRing.Label))
 		{
@@ -711,6 +805,8 @@ internal sealed class ClickTargetLayer : IOverlayLayer, IDisposable
 		labelFormat?.Dispose();
 		ringScale.Dispose();
 		pulseScale.Dispose();
+		sightAnimation?.Dispose();
+		containerEffect.Dispose();
 		pulseEffect.Dispose();
 		labelEffect.Dispose();
 		ringVisual.Dispose();

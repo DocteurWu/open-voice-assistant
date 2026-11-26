@@ -17,7 +17,7 @@ public static class SpreadsheetAssetCache
 
 	public static async Task<SpreadsheetWorkbook?> LoadAsync(string path)
 	{
-		string revision = await Task.Run(() =>
+		string revision = await Task.Run(delegate
 		{
 			try
 			{

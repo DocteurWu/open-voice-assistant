@@ -9,9 +9,9 @@ public sealed class PaperShadowView : Grid
 
 	public PaperShadowView(IClickyShape shape, params PaperShadow[] shadows)
 	{
-		IsHitTestVisible = false;
+		base.IsHitTestVisible = false;
 		surface = new PaperSurface(shape, PaperFill.Of(Colors.Transparent));
 		surface.Shadows.AddRange(shadows);
-		Children.Add(surface);
+		base.Children.Add(surface);
 	}
 }

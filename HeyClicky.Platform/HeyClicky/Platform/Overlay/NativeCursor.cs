@@ -22,7 +22,7 @@ internal static class NativeCursor
 	public const uint WM_MOUSELEAVE = 675u;
 
 	[LibraryImport("user32.dll", SetLastError = true)]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	[return: MarshalAs(UnmanagedType.Bool)]
 	private unsafe static bool TrackMouseEvent(ref TRACKMOUSEEVENT eventTrack)
@@ -39,7 +39,7 @@ internal static class NativeCursor
 		Marshal.SetLastPInvokeError(lastSystemError);
 		return result;
 		[DllImport("user32.dll", EntryPoint = "TrackMouseEvent", ExactSpelling = true)]
-		unsafe static extern int __PInvoke(TRACKMOUSEEVENT* __eventTrack_native);
+		static extern unsafe int __PInvoke(TRACKMOUSEEVENT* __eventTrack_native);
 	}
 
 	[DllImport("user32.dll", EntryPoint = "LoadCursorW", ExactSpelling = true)]

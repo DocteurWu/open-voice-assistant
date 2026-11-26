@@ -37,7 +37,7 @@ internal static class WindowButtonShapes
 
 	public static void AddDownloadGlyph(Compositor compositor, IList<CompositionShape> shapes, (double X, double Y, double Width, double Height) rect, bool hovered, bool pressed, bool done)
 	{
-		if (pressed | hovered)
+		if (pressed || hovered)
 		{
 			CompositionRoundedRectangleGeometry compositionRoundedRectangleGeometry = compositor.CreateRoundedRectangleGeometry();
 			compositionRoundedRectangleGeometry.Offset = new Vector2((float)rect.X, (float)rect.Y);
@@ -47,7 +47,7 @@ internal static class WindowButtonShapes
 			compositionSpriteShape.FillBrush = compositor.CreateColorBrush(Color.FromArgb((byte)(pressed ? 31u : 15u), 0, 0, 0));
 			shapes.Add(compositionSpriteShape);
 		}
-		CompositionColorBrush brush = compositor.CreateColorBrush(Color.FromArgb((byte)((hovered | pressed | done) ? 217u : 128u), 51, 51, 51));
+		CompositionColorBrush brush = compositor.CreateColorBrush(Color.FromArgb((byte)((hovered || pressed || done) ? 217u : 128u), 51, 51, 51));
 		float num = (float)rect.Width / 20f;
 		Vector2 vector = new Vector2((float)(rect.X + rect.Width / 2.0), (float)(rect.Y + rect.Height / 2.0));
 		using CanvasPathBuilder canvasPathBuilder = new CanvasPathBuilder(CanvasDevice.GetSharedDevice());
@@ -178,7 +178,7 @@ internal static class WindowButtonShapes
 
 	public static void AddCaption(Compositor compositor, IList<CompositionShape> shapes, int kind, (double X, double Y, double Width, double Height) rect, double unit, bool hovered, bool pressed, bool restores, double cornerRadius, double frameLine)
 	{
-		bool flag = hovered | pressed;
+		bool flag = hovered || pressed;
 		float num = (float)rect.X;
 		float num2 = (float)(rect.Y + frameLine);
 		float num3 = (float)(rect.Width - ((kind == 0) ? frameLine : 0.0));
@@ -200,7 +200,7 @@ internal static class WindowButtonShapes
 			compositionSpriteShape.FillBrush = compositor.CreateColorBrush((kind == 0) ? Color.FromArgb((byte)(pressed ? 230u : 255u), 196, 43, 28) : Color.FromArgb((byte)(pressed ? 10u : 15u), 0, 0, 0));
 			shapes.Add(compositionSpriteShape);
 		}
-		Color color = (((kind == 0) & flag) ? Color.FromArgb((byte)(pressed ? 178u : 255u), byte.MaxValue, byte.MaxValue, byte.MaxValue) : Color.FromArgb((byte)(pressed ? 143u : 204u), 0, 0, 0));
+		Color color = ((kind == 0 && flag) ? Color.FromArgb((byte)(pressed ? 178u : 255u), byte.MaxValue, byte.MaxValue, byte.MaxValue) : Color.FromArgb((byte)(pressed ? 143u : 204u), 0, 0, 0));
 		float num6 = (float)(10.0 * unit);
 		float strokeThickness = (float)unit;
 		Vector2 origin = new Vector2((float)(rect.X + rect.Width / 2.0) - num6 / 2f, (float)(rect.Y + rect.Height / 2.0) - num6 / 2f);
@@ -209,12 +209,12 @@ internal static class WindowButtonShapes
 		{
 			if (kind == 0)
 			{
-				Lines(closed: false, new (float, float)[2]
+				Lines(closed: false, new(float, float)[2]
 				{
 					(0f, 0f),
 					(10f, 10f)
 				});
-				Lines(closed: false, new (float, float)[2]
+				Lines(closed: false, new(float, float)[2]
 				{
 					(0f, 10f),
 					(10f, 0f)
@@ -222,7 +222,7 @@ internal static class WindowButtonShapes
 			}
 			else if (!restores)
 			{
-				Lines(closed: true, new (float, float)[4]
+				Lines(closed: true, new(float, float)[4]
 				{
 					(0.5f, 0.5f),
 					(9.5f, 0.5f),
@@ -232,14 +232,14 @@ internal static class WindowButtonShapes
 			}
 			else
 			{
-				Lines(closed: true, new (float, float)[4]
+				Lines(closed: true, new(float, float)[4]
 				{
 					(0.5f, 2.5f),
 					(7.5f, 2.5f),
 					(7.5f, 9.5f),
 					(0.5f, 9.5f)
 				});
-				Lines(closed: false, new (float, float)[5]
+				Lines(closed: false, new(float, float)[5]
 				{
 					(2.5f, 2.5f),
 					(2.5f, 0.5f),

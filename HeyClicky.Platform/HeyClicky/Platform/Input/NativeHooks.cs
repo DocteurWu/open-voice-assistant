@@ -8,7 +8,7 @@ namespace HeyClicky.Platform.Input;
 internal static class NativeHooks
 {
 	[LibraryImport("user32.dll", SetLastError = true)]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	public unsafe static nint SetWindowsHookExW(int idHook, delegate* unmanaged<int, nuint, nint, nint> lpfn, nint hmod, uint dwThreadId)
 	{
@@ -17,11 +17,11 @@ internal static class NativeHooks
 		Marshal.SetLastPInvokeError(Marshal.GetLastSystemError());
 		return result;
 		[DllImport("user32.dll", EntryPoint = "SetWindowsHookExW", ExactSpelling = true)]
-		unsafe static extern nint __PInvoke(int __idHook_native, delegate* unmanaged<int, nuint, nint, nint> __lpfn_native, nint __hmod_native, uint __dwThreadId_native);
+		static extern unsafe nint __PInvoke(int __idHook_native, delegate* unmanaged<int, nuint, nint, nint> __lpfn_native, nint __hmod_native, uint __dwThreadId_native);
 	}
 
 	[LibraryImport("user32.dll", SetLastError = true)]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	[return: MarshalAs(UnmanagedType.Bool)]
 	public static bool UnhookWindowsHookEx(nint hhk)
@@ -41,7 +41,7 @@ internal static class NativeHooks
 	public static extern nint CallNextHookEx(nint hhk, int nCode, nuint wParam, nint lParam);
 
 	[LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	public unsafe static nint GetModuleHandleW(string? lpModuleName)
 	{
@@ -53,11 +53,11 @@ internal static class NativeHooks
 		}
 		return result;
 		[DllImport("kernel32.dll", EntryPoint = "GetModuleHandleW", ExactSpelling = true)]
-		unsafe static extern nint __PInvoke(ushort* __lpModuleName_native);
+		static extern unsafe nint __PInvoke(ushort* __lpModuleName_native);
 	}
 
 	[LibraryImport("user32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	public unsafe static nint CreateWindowExW(uint exStyle, string className, string windowName, uint style, int x, int y, int width, int height, nint parent, nint menu, nint instance, nint param)
 	{
@@ -77,11 +77,11 @@ internal static class NativeHooks
 		Marshal.SetLastPInvokeError(lastSystemError);
 		return result;
 		[DllImport("user32.dll", EntryPoint = "CreateWindowExW", ExactSpelling = true)]
-		unsafe static extern nint __PInvoke(uint __exStyle_native, ushort* __className_native, ushort* __windowName_native, uint __style_native, int __x_native, int __y_native, int __width_native, int __height_native, nint __parent_native, nint __menu_native, nint __instance_native, nint __param_native);
+		static extern unsafe nint __PInvoke(uint __exStyle_native, ushort* __className_native, ushort* __windowName_native, uint __style_native, int __x_native, int __y_native, int __width_native, int __height_native, nint __parent_native, nint __menu_native, nint __instance_native, nint __param_native);
 	}
 
 	[LibraryImport("user32.dll")]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	[return: MarshalAs(UnmanagedType.Bool)]
 	public static bool DestroyWindow(nint hwnd)
@@ -92,7 +92,7 @@ internal static class NativeHooks
 	}
 
 	[LibraryImport("user32.dll", SetLastError = true)]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	[return: MarshalAs(UnmanagedType.Bool)]
 	public unsafe static bool RegisterRawInputDevices(RawInputDevice* devices, uint count, uint size)
@@ -104,7 +104,7 @@ internal static class NativeHooks
 		Marshal.SetLastPInvokeError(lastSystemError);
 		return result;
 		[DllImport("user32.dll", EntryPoint = "RegisterRawInputDevices", ExactSpelling = true)]
-		unsafe static extern int __PInvoke(RawInputDevice* __devices_native, uint __count_native, uint __size_native);
+		static extern unsafe int __PInvoke(RawInputDevice* __devices_native, uint __count_native, uint __size_native);
 	}
 
 	[DllImport("user32.dll", ExactSpelling = true)]
@@ -112,7 +112,7 @@ internal static class NativeHooks
 	public static extern nuint SetTimer(nint hwnd, nuint id, uint milliseconds, nint callback);
 
 	[LibraryImport("user32.dll")]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	[return: MarshalAs(UnmanagedType.Bool)]
 	public static bool KillTimer(nint hwnd, nuint id)
@@ -123,7 +123,7 @@ internal static class NativeHooks
 	}
 
 	[LibraryImport("user32.dll")]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	public unsafe static uint GetRawInputData(nint rawInput, uint command, void* data, ref uint size, uint headerSize)
 	{
@@ -134,6 +134,6 @@ internal static class NativeHooks
 		}
 		return result;
 		[DllImport("user32.dll", EntryPoint = "GetRawInputData", ExactSpelling = true)]
-		unsafe static extern uint __PInvoke(nint __rawInput_native, uint __command_native, void* __data_native, uint* __size_native, uint __headerSize_native);
+		static extern unsafe uint __PInvoke(nint __rawInput_native, uint __command_native, void* __data_native, uint* __size_native, uint __headerSize_native);
 	}
 }

@@ -10,6 +10,7 @@ using HeyClicky.App.Settings;
 using HeyClicky.App.Shell;
 using HeyClicky.App.UI;
 using HeyClicky.App.Wiring;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Notch;
 using HeyClicky.Core.Settings;
 using HeyClicky.Platform.Audio;
@@ -169,7 +170,7 @@ public sealed class SettingsEndToEnd(AppHost host, string outDir, Action<string>
 		Click("Show in screen recordings", trailingControl: true);
 		await Wait(300);
 		Check("show in screen recordings: on again", Saved.ShowInScreenRecordings && OverlayWindow.ShowInScreenRecordings);
-		Check("updates row (Velopack updater)", (object)FindText("What's new") != null && Descendants(View).OfType<TextBlock>().Any((TextBlock t) =>
+		Check("updates row (Velopack updater)", (object)FindText("What's new") != null && Descendants(View).OfType<TextBlock>().Any(delegate(TextBlock t)
 		{
 			switch (t.Text)
 			{
@@ -182,9 +183,9 @@ public sealed class SettingsEndToEnd(AppHost host, string outDir, Action<string>
 			}
 		}));
 		Click("What's new");
-		Click("Request a feature");
 		Click("WhatsApp community");
 		Click("Reddit");
+		Check("no Pause HeyClicky, Request a feature or Launch at login", (object)FindText("Pause HeyClicky") == null && (object)FindText("Request a feature") == null && (object)FindText("Launch at login") == null);
 		Click("Report a bug");
 		await Wait(1500);
 		string[] files = Directory.GetFiles(AppPaths.Combine("bug-reports"), "*.zip");
@@ -226,7 +227,7 @@ public sealed class SettingsEndToEnd(AppHost host, string outDir, Action<string>
 		Click("Test microphone");
 		await Wait(2600);
 		string text = (from t in Descendants(View).OfType<TextBlock>()
-			select t.Text).FirstOrDefault((string t) =>
+			select t.Text).FirstOrDefault(delegate(string t)
 		{
 			switch (t)
 			{
@@ -251,7 +252,7 @@ public sealed class SettingsEndToEnd(AppHost host, string outDir, Action<string>
 		Check("auto-detect off → the pinned language", Saved.DictationLanguageCode == Saved.DictationSpecificLanguageCode && Saved.DictationLanguageCode != "multi");
 		Click("Spanish");
 		await Wait(300);
-		Check("pinned Spanish → Deepgram code es", Saved.DictationLanguageCode == "es" && Saved.DictationSpecificLanguageCode == "es");
+		Check("pinned Spanish → language code es", Saved.DictationLanguageCode == "es" && Saved.DictationSpecificLanguageCode == "es");
 		TextBox search = FindTextBox("Search languages");
 		if ((object)search != null)
 		{
@@ -336,7 +337,7 @@ public sealed class SettingsEndToEnd(AppHost host, string outDir, Action<string>
 			}
 			real.Shortcuts.ShortcutTriggered -= OnShortcut;
 			host.Hotkeys.AllowsPushToTalk = () => real.Tutorial.AllowsPushToTalk;
-			Check("old Ctrl+Alt no longer talks; new Ctrl+Shift does", oldComboSilent & flag, string.Join(",", fired));
+			Check("old Ctrl+Alt no longer talks; new Ctrl+Shift does", oldComboSilent && flag, string.Join(",", fired));
 			List<Pressable> list = (from t in Descendants(View).OfType<TextBlock>()
 				where t.Text == "Change"
 				select t).Select(FindAncestorPressable).OfType<Pressable>().Distinct()
@@ -367,15 +368,11 @@ public sealed class SettingsEndToEnd(AppHost host, string outDir, Action<string>
 		await Page(SettingsWindow.Page.Cursor, "cursor");
 		Click("Hide floating cursor", trailingControl: true);
 		await Wait(3200);
-		Check("hide floating cursor toggles the dock", Saved.CursorDocked != original.CursorDocked);
+		Check("hide floating cursor toggles it", Saved.CursorDocked != original.CursorDocked);
 		Click("Hide floating cursor", trailingControl: true);
 		await Wait(3200);
 		Check("hide floating cursor back as it was", Saved.CursorDocked == original.CursorDocked);
-		Click("Screen highlight", trailingControl: true);
-		await Wait(200);
-		Check("screen highlight off → overlay", !Saved.ScreenHighlightEnabled && !real.Highlight.IsEnabled);
-		Click("Screen highlight", trailingControl: true);
-		await Wait(200);
+		Check("no Screen highlight or Shake to detach", (object)FindText("Screen highlight") == null && (object)FindText("Shake to detach") == null);
 		await Page(SettingsWindow.Page.Agents, "agents");
 		Click("Auto-approve extra usage", trailingControl: true);
 		await Wait(200);
@@ -389,7 +386,7 @@ public sealed class SettingsEndToEnd(AppHost host, string outDir, Action<string>
 		Click("Speak when a job starts or finishes", trailingControl: true);
 		await Wait(200);
 		string folder = Path.Combine(Path.GetTempPath(), "heyclicky-e2e-agent-folder");
-		store.Update((AppSettings s) =>
+		store.Update(delegate(AppSettings s)
 		{
 			s.AgentFolderPath = folder;
 		});
@@ -400,7 +397,7 @@ public sealed class SettingsEndToEnd(AppHost host, string outDir, Action<string>
 		Check("agent folder reset to the default", Saved.AgentFolderPath == original.AgentFolderPath || Saved.AgentFolderPath == null);
 		if (original.AgentFolderPath != null)
 		{
-			store.Update((AppSettings s) =>
+			store.Update(delegate(AppSettings s)
 			{
 				s.AgentFolderPath = original.AgentFolderPath;
 			});
@@ -426,12 +423,12 @@ public sealed class SettingsEndToEnd(AppHost host, string outDir, Action<string>
 				await Snapshot.SaveAsync(View, "settings-integrations-custom");
 				CustomConnectorStore.Remove(CustomConnectorStore.Load().First((CustomConnector c) => c.Name == "E2E Test MCP").Id);
 				await Wait(300);
-				goto IL_30e7;
+				goto IL_302f;
 			}
 		}
 		Check("custom connector editor opens", ok: false);
-		goto IL_30e7;
-		IL_30e7:
+		goto IL_302f;
+		IL_302f:
 		if (View.Host.ShowsDeveloperSection)
 		{
 			await Page(SettingsWindow.Page.Developer, "developer");
@@ -450,9 +447,13 @@ public sealed class SettingsEndToEnd(AppHost host, string outDir, Action<string>
 			await Wait(300);
 			await Page(SettingsWindow.Page.Account, "account-forced-pro-cancelling");
 			Check("forced plan state shows Pro + cancellation", (object)FindText("You're on HeyClicky Pro.") != null && Descendants(View).OfType<TextBlock>().Any((TextBlock t) => t.Text.StartsWith("Cancels in")));
+			PlanFixtures.Apply(host.Billing, "Pro on credits, 80% used");
+			await Wait(300);
+			await Page(SettingsWindow.Page.Account, "account-forced-pro-80-reset");
+			Check("forced 80% used shows the reset button", (object)FindText(Strings.Common.ResetFor("$10")) != null);
 			PlanFixtures.Apply(host.Billing, null);
 		}
-		store.Update((AppSettings s) =>
+		store.Update(delegate(AppSettings s)
 		{
 			s.SpeechSpeed = original.SpeechSpeed;
 			s.VoiceIdentifier = original.VoiceIdentifier;

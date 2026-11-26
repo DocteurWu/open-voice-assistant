@@ -45,9 +45,9 @@ public static class Mp4Probe
 			height = (int)(uInt & 0xFFFFFFFFu);
 			List<long> list = new List<long>();
 			List<byte[]> list2 = new List<byte[]>();
-			uint num5 = default;
-			uint num6 = default;
-			long item = default;
+			uint num5 = default(uint);
+			uint num6 = default(uint);
+			long item = default(long);
 			do
 			{
 				nint num4 = 0;
@@ -75,10 +75,10 @@ public static class Mp4Probe
 				audioSampleRate = (int)MF.GetUInt32(num7, MF.AudioSamplesPerSecond, 0u);
 				MF.Release(num7);
 				long num8 = 0L;
-				uint num10 = default;
-				uint num11 = default;
-				long num12 = default;
-				long num13 = default;
+				uint num10 = default(uint);
+				uint num11 = default(uint);
+				long num12 = default(long);
+				long num13 = default(long);
 				do
 				{
 					nint num9 = 0;

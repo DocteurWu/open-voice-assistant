@@ -58,7 +58,7 @@ public static class ChatStamp
 			Margin = new Thickness(1.0)
 		};
 		box.Rotation = seed % 5 - 6;
-		box.Loaded += (object _, RoutedEventArgs _) =>
+		box.Loaded += delegate
 		{
 			box.CenterPoint = new Vector3((float)box.ActualWidth / 2f, (float)box.ActualHeight / 2f, 0f);
 		};

@@ -14,7 +14,7 @@ public static class RecentFiles
 		string[] array = title.Split(new string[4] { " - ", " — ", " – ", " | " }, StringSplitOptions.RemoveEmptyEntries);
 		for (int i = 0; i < array.Length; i++)
 		{
-			string text = array[i].Trim().TrimStart(new char[3] { '*', '●', '•' }).TrimEnd(new char[3] { '*', '●', '•' })
+			string text = array[i].Trim().TrimStart('*', '●', '•').TrimEnd('*', '●', '•')
 				.Trim();
 			if (!text.StartsWith('[') || !text.EndsWith(']'))
 			{

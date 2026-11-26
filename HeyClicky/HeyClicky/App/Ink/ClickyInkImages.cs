@@ -29,7 +29,7 @@ public static class ClickyInkImages
 
 	private static readonly HashSet<string> Failed = new HashSet<string>();
 
-	public static Func<string, byte[]?> Loader { get; set; } = (string source) =>
+	public static Func<string, byte[]?> Loader { get; set; } = delegate(string source)
 	{
 		if (!Path.IsPathRooted(source) && !source.StartsWith('~'))
 		{
@@ -42,7 +42,7 @@ public static class ClickyInkImages
 		}
 		else
 		{
-			text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), source.Substring(1, source.Length - 1).TrimStart(new char[2] { '/', '\\' }));
+			text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), source.Substring(1, source.Length - 1).TrimStart('/', '\\'));
 		}
 		string path = text;
 		try
@@ -114,9 +114,9 @@ public static class ClickyInkImages
 		DispatcherQueue dispatcher = DispatcherQueue.GetForCurrentThread();
 		Task<ClickyInkPicture> task = LoadUncachedAsync(source, dispatcher);
 		Loads[source] = task;
-		task.ContinueWith((Task<ClickyInkPicture?> t) =>
+		task.ContinueWith(delegate(Task<ClickyInkPicture?> t)
 		{
-			dispatcher.TryEnqueue(() =>
+			dispatcher.TryEnqueue(delegate
 			{
 				Loads.Remove(source);
 				if (!t.IsCompletedSuccessfully || (object)t.Result == null)
@@ -130,7 +130,7 @@ public static class ClickyInkImages
 
 	private static async Task<ClickyInkPicture?> LoadUncachedAsync(string source, DispatcherQueue dispatcher)
 	{
-		byte[] bytes = await Task.Run(async () =>
+		byte[] bytes = await Task.Run(async delegate
 		{
 			_ = 1;
 			try
@@ -168,7 +168,7 @@ public static class ClickyInkImages
 		int width = value.Item3;
 		int height = value.Item4;
 		TaskCompletionSource<ClickyInkPicture?> done = new TaskCompletionSource<ClickyInkPicture>();
-		if (!dispatcher.TryEnqueue(() =>
+		if (!dispatcher.TryEnqueue(delegate
 		{
 			try
 			{

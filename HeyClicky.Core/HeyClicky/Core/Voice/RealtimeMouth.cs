@@ -20,6 +20,13 @@ namespace HeyClicky.Core.Voice;
 
 public sealed class RealtimeMouth : IAsyncDisposable
 {
+	private sealed class GeminiLine
+	{
+		public readonly CancellationTokenSource Cancel = new CancellationTokenSource();
+
+		public int Ended;
+	}
+
 	private sealed class Rendering
 	{
 		public readonly MemoryStream Pcm = new MemoryStream();
@@ -39,7 +46,7 @@ public sealed class RealtimeMouth : IAsyncDisposable
 		"agent_requests", "onboarding_interview_skip", "one_brain_mouth"
 	};
 
-	private const string VerbatimNarrationInstructions = "# Role and Objective\nYou are the voice of Clicky, a friendly companion who draws on the user's screen while explaining. Your only job is to read the given narration line aloud.\n\n# Rules\n- Say exactly the text of the line, word for word, and nothing else.\n- No preamble, no greeting, no filler, no follow-up question.\n- Speak warmly and naturally, at a steady, unhurried pace.\n\nThe user message is a JSON tool result. Output exactly `response_text` and nothing else.";
+	private const string VerbatimNarrationInstructions = "# Role and Objective\nYou are the voice of Clicky, a friendly companion who draws on the user's screen while explaining. Your only job is to read the given narration line aloud.\n\n# Rules\n- Say exactly the text of the line, word for word, and nothing else.\n- No preamble, no greeting, no filler, no follow-up question.\n- Speak warmly and naturally, at a steady, unhurried pace.\n- Speak each line in the language it is written in, with that language's natural native accent and pronunciation.\n\nThe user message is a JSON tool result. Output exactly `response_text` and nothing else.";
 
 	private readonly ClickyHttp http;
 
@@ -83,9 +90,29 @@ public sealed class RealtimeMouth : IAsyncDisposable
 
 	private byte[] decodeBuffer = ArrayPool<byte>.Shared.Rent(65536);
 
+	private bool gemini;
+
+	private bool geminiReady;
+
+	private string geminiVoice = "";
+
+	private readonly GeminiMouthTurns geminiTurns = new GeminiMouthTurns();
+
+	private GeminiLine? currentGeminiLine;
+
+	private bool closeAfterResponse;
+
+	private static long geminiUnavailableUntilTicks;
+
+	private double playbackRate = 1.0;
+
+	private TimeStretcher? stretcher;
+
 	public static readonly TimeSpan IdleTeardown = TimeSpan.FromMinutes(20L);
 
 	private CancellationTokenSource? idleTeardown;
+
+	public const string GeminiSpeechModel = "gemini-3.8-flash-lite-tts";
 
 	private readonly Dictionary<int, Rendering> renderings = new Dictionary<int, Rendering>();
 
@@ -97,12 +124,31 @@ public sealed class RealtimeMouth : IAsyncDisposable
 	{
 		get
 		{
-			ClientWebSocket? clientWebSocket = socket;
-			if (clientWebSocket == null)
+			lock (gate)
 			{
-				return false;
+				int result;
+				if (!geminiReady)
+				{
+					ClientWebSocket? clientWebSocket = socket;
+					result = ((clientWebSocket != null && clientWebSocket.State == WebSocketState.Open) ? 1 : 0);
+				}
+				else
+				{
+					result = 1;
+				}
+				return (byte)result != 0;
 			}
-			return clientWebSocket.State == WebSocketState.Open;
+		}
+	}
+
+	public bool IsGeminiSession
+	{
+		get
+		{
+			lock (gate)
+			{
+				return gemini && geminiReady;
+			}
 		}
 	}
 
@@ -173,7 +219,7 @@ public sealed class RealtimeMouth : IAsyncDisposable
 		TimeSpan window = IdleTeardownWindow;
 		CancellationTokenSource cts = new CancellationTokenSource();
 		Interlocked.Exchange(ref idleTeardown, cts)?.Cancel();
-		Task.Run(async () =>
+		Task.Run(async delegate
 		{
 			try
 			{
@@ -217,18 +263,21 @@ public sealed class RealtimeMouth : IAsyncDisposable
 	{
 		lock (gate)
 		{
-			ClientWebSocket? clientWebSocket = socket;
-			if (clientWebSocket != null && clientWebSocket.State == WebSocketState.Open)
+			if (!geminiReady)
 			{
-				return Task.FromResult(result: true);
+				ClientWebSocket? clientWebSocket = socket;
+				if (clientWebSocket == null || clientWebSocket.State != WebSocketState.Open)
+				{
+					Task<bool> task = openingTask;
+					if (task != null && !task.IsCompleted)
+					{
+						return openingTask;
+					}
+					openingTask = OpenAsync(ct);
+					return openingTask;
+				}
 			}
-			Task<bool> task = openingTask;
-			if (task != null && !task.IsCompleted)
-			{
-				return openingTask;
-			}
-			openingTask = OpenAsync(ct);
-			return openingTask;
+			return Task.FromResult(result: true);
 		}
 	}
 
@@ -243,17 +292,20 @@ public sealed class RealtimeMouth : IAsyncDisposable
 		bool flag;
 		lock (gate)
 		{
-			ClientWebSocket? clientWebSocket = socket;
 			int num;
-			if (clientWebSocket == null || clientWebSocket.State != WebSocketState.Open)
+			if (!geminiReady)
 			{
-				Task<bool> task = openingTask;
-				num = ((task != null && !task.IsCompleted) ? 1 : 0);
+				ClientWebSocket? clientWebSocket = socket;
+				if (clientWebSocket == null || clientWebSocket.State != WebSocketState.Open)
+				{
+					Task<bool> task = openingTask;
+					num = ((task != null && !task.IsCompleted) ? 1 : 0);
+					goto IL_010c;
+				}
 			}
-			else
-			{
-				num = 1;
-			}
+			num = 1;
+			goto IL_010c;
+			IL_010c:
 			flag = (byte)num != 0;
 		}
 		if (flag)
@@ -276,7 +328,26 @@ public sealed class RealtimeMouth : IAsyncDisposable
 		long started = Environment.TickCount64;
 		try
 		{
-			(string Secret, string Model)? minted = await MintAsync(ct).ConfigureAwait(continueOnCapturedContext: false);
+			MouthConfig mouthConfig = config();
+			if (VoiceCatalog.IsGemini(mouthConfig.VoiceIdentifier))
+			{
+				if (Environment.TickCount64 >= Interlocked.Read(in geminiUnavailableUntilTicks))
+				{
+					OpenGeminiSpeech(mouthConfig);
+					return true;
+				}
+				Log.Info("Mouth", "expressive voice unavailable lately: this session speaks in the closest OpenAI voice");
+				mouthConfig = mouthConfig with
+				{
+					VoiceIdentifier = VoiceCatalog.OpenAIVoice(mouthConfig.VoiceIdentifier)
+				};
+			}
+			byte[] array = await MintAsync(mouthConfig, ct).ConfigureAwait(continueOnCapturedContext: false);
+			if (array == null)
+			{
+				return false;
+			}
+			(string Secret, string Model)? minted = ParseMint(array);
 			if (!minted.HasValue)
 			{
 				return false;
@@ -308,6 +379,8 @@ public sealed class RealtimeMouth : IAsyncDisposable
 				Model = minted.Value.Model;
 				responseInFlight = false;
 				queuedLines.Clear();
+				gemini = false;
+				stretcher = null;
 			}
 			Interlocked.Exchange(ref lastServerMessageTicks, Environment.TickCount64);
 			ReceiveLoopAsync(ws, cancellationTokenSource.Token);
@@ -333,10 +406,195 @@ public sealed class RealtimeMouth : IAsyncDisposable
 		}
 	}
 
-	private async Task<(string Secret, string Model)?> MintAsync(CancellationToken ct)
+	private void OpenGeminiSpeech(MouthConfig pick)
 	{
-		MouthConfig mouth = config();
-		string timeZone = (TimeZoneInfo.TryConvertWindowsIdToIanaId(TimeZoneInfo.Local.Id, out string ianaId) ? ianaId : TimeZoneInfo.Local.Id);
+		lock (gate)
+		{
+			gemini = true;
+			geminiReady = true;
+			geminiVoice = VoiceCatalog.GeminiName(pick.VoiceIdentifier);
+			Model = "gemini-3.8-flash-lite-tts";
+			responseInFlight = false;
+			queuedLines.Clear();
+			closeAfterResponse = false;
+			playbackRate = pick.Speed;
+			stretcher = null;
+			geminiTurns.Reset();
+		}
+		Interlocked.Exchange(ref lastServerMessageTicks, Environment.TickCount64);
+		Task.Run(async delegate
+		{
+			try
+			{
+				using HttpRequestMessage warm = new HttpRequestMessage(HttpMethod.Head, http.WorkerUrl("/agent/realtime/warmup"));
+				using CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5L));
+				using (await http.Client.SendAsync(warm, timeout.Token).ConfigureAwait(continueOnCapturedContext: false))
+				{
+				}
+			}
+			catch
+			{
+			}
+		});
+		Log.Info("Mouth", "mouth ready on the expressive voice " + geminiVoice + " (a request per line)");
+		LastOpenFailure = null;
+		ArmIdleTeardown();
+	}
+
+	private async Task SpeakGeminiLineAsync(string line, int lineIndex, GeminiLine request)
+	{
+		long started = Environment.TickCount64;
+		bool receivedAudio = false;
+		string failure = null;
+		try
+		{
+			MouthConfig pick = config();
+			string voice;
+			lock (gate)
+			{
+				voice = geminiVoice;
+			}
+			byte[] body = GeminiMouthTurns.SpeakRequestBody(voice, line, VoiceCatalog.PickedLanguages(pick.Language));
+			for (int attempt = 0; attempt < 2; attempt++)
+			{
+				string text = await accessToken(attempt > 0, request.Cancel.Token).ConfigureAwait(continueOnCapturedContext: false);
+				if (text == null)
+				{
+					failure = "signed out";
+					break;
+				}
+				using HttpRequestMessage message = new HttpRequestMessage(HttpMethod.Post, http.WorkerUrl("/agent/realtime/speak"));
+				message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", text);
+				message.Headers.TryAddWithoutValidation("X-Clicky-Usage-Context", pick.UsageContext);
+				message.Content = new ByteArrayContent(body);
+				message.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+				using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(request.Cancel.Token);
+				timeout.CancelAfter(TimeSpan.FromSeconds(30L));
+				using HttpResponseMessage response = await http.Client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(continueOnCapturedContext: false);
+				int statusCode = (int)response.StatusCode;
+				if (statusCode == 401 && attempt == 0)
+				{
+					goto end_IL_02bb;
+				}
+				if (statusCode != 200)
+				{
+					failure = $"HTTP {statusCode}";
+					break;
+				}
+				Interlocked.Exchange(ref lastServerMessageTicks, Environment.TickCount64);
+				await using (Stream stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(continueOnCapturedContext: false))
+				{
+					using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
+					{
+						while (true)
+						{
+							string text2 = await reader.ReadLineAsync(timeout.Token).ConfigureAwait(continueOnCapturedContext: false);
+							if (text2 == null)
+							{
+								break;
+							}
+							if (Volatile.Read(in request.Ended) == 0)
+							{
+								Interlocked.Exchange(ref lastServerMessageTicks, Environment.TickCount64);
+								if (text2.Length == 0)
+								{
+									continue;
+								}
+								byte[] bytes = Encoding.UTF8.GetBytes(text2);
+								string text3 = GeminiMouthTurns.ErrorMessage(bytes);
+								if (text3 != null)
+								{
+									failure = text3;
+									continue;
+								}
+								if (!GeminiMouthTurns.IsLineEnd(bytes))
+								{
+									if (!receivedAudio && GeminiMouthTurns.CarriesAudio(bytes))
+									{
+										receivedAudio = true;
+										Log.Info("Mouth", $"line {lineIndex}: expressive voice's first audio {Environment.TickCount64 - started} ms after the request");
+									}
+									HandleGeminiMessage(bytes);
+									continue;
+								}
+								break;
+							}
+							goto end_IL_03c2;
+						}
+					}
+					break;
+					end_IL_03c2:;
+				}
+				int num;
+				if (num != 2)
+				{
+					continue;
+				}
+				return;
+				end_IL_02bb:;
+			}
+		}
+		catch (OperationCanceledException) when (request.Cancel.IsCancellationRequested)
+		{
+			return;
+		}
+		catch (Exception ex2)
+		{
+			failure = ex2.Message;
+		}
+		if (receivedAudio && failure != null && Volatile.Read(in request.Ended) == 0)
+		{
+			Log.Warn("Mouth", $"line {lineIndex}: the expressive voice was cut off after its first audio ({failure})");
+			ClickyAnalytics.ReportInternalError("one_brain", "gemini_mouth_line_cut_off", null, failure, CrashReportLevel.Warning);
+		}
+		if (!receivedAudio && failure != null && Volatile.Read(in request.Ended) == 0)
+		{
+			Log.Warn("Mouth", $"line {lineIndex}: the expressive voice couldn't speak it ({failure}): the OpenAI voice for 10 minutes");
+			ClickyAnalytics.ReportInternalError("one_brain", "gemini_mouth_line_failed", null, failure, CrashReportLevel.Warning, failure.StartsWith("HTTP ", StringComparison.Ordinal) ? failure.Substring(0, Math.Min(8, failure.Length)) : "stream");
+			Interlocked.Exchange(ref geminiUnavailableUntilTicks, Environment.TickCount64 + (long)TimeSpan.FromMinutes(10L).TotalMilliseconds);
+			lock (gate)
+			{
+				closeAfterResponse = true;
+			}
+			QueueLineAudio(new byte[(int)(0.3 * (double)audio.SampleRate) * 2]);
+		}
+		EndGeminiLine(request);
+	}
+
+	private void EndGeminiLine(GeminiLine request)
+	{
+		if (Interlocked.Exchange(ref request.Ended, 1) != 0)
+		{
+			return;
+		}
+		request.Cancel.Cancel();
+		lock (gate)
+		{
+			if (currentGeminiLine == request)
+			{
+				currentGeminiLine = null;
+			}
+		}
+		HandleGeminiMessage(GeminiMouthTurns.LineEndMessage);
+	}
+
+	public void SetPlaybackRate(double rate)
+	{
+		lock (gate)
+		{
+			playbackRate = rate;
+			if (stretcher != null)
+			{
+				stretcher.Rate = rate;
+			}
+		}
+		Log.Info("Mouth", $"expressive voice speed {rate:0.##}x");
+	}
+
+	private async Task<byte[]?> MintAsync(MouthConfig mouth, CancellationToken ct)
+	{
+		string ianaId;
+		string timeZone = (TimeZoneInfo.TryConvertWindowsIdToIanaId(TimeZoneInfo.Local.Id, out ianaId) ? ianaId : TimeZoneInfo.Local.Id);
 		RealtimeSessionRequest value = new RealtimeSessionRequest(mouth.VoiceIdentifier, mouth.Speed, new RealtimeSessionPromptContext(Array.Empty<string>(), Array.Empty<string>(), 0, timeZone, DateTimeOffset.Now.ToString("yyyy-MM-dd'T'HH:mm:sszzz"), OnboardingCatalog.VoiceGender(mouth.VoiceIdentifier), Array.Empty<JsonElement>()), ClientCapabilities);
 		byte[] body = JsonSerializer.SerializeToUtf8Bytes(value, CoreJsonContext.Default.RealtimeSessionRequest);
 		for (int attempt = 0; attempt < 2; attempt++)
@@ -368,7 +626,7 @@ public sealed class RealtimeMouth : IAsyncDisposable
 			{
 				throw new WorkerHttpException(statusCode, Encoding.UTF8.GetString(array), "/agent/realtime/session");
 			}
-			return ParseMint(array);
+			return array;
 		}
 		return null;
 	}
@@ -425,10 +683,32 @@ public sealed class RealtimeMouth : IAsyncDisposable
 
 	private async Task SendLineAsync(string line, int lineIndex)
 	{
+		_ = 1;
 		try
 		{
 			Interlocked.Exchange(ref lineSentTicks, Environment.TickCount64);
-			await SendAsync(BuildVerbatimResponseCreate(line, lineIndex), CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
+			GeminiLine geminiLine = null;
+			lock (gate)
+			{
+				if (gemini)
+				{
+					suppressAudioUntilNextResponse = false;
+					currentResponseHadAudio = false;
+					currentResponseAudioBytes = 0L;
+					currentLineIndex = lineIndex;
+					stretcher = ((Math.Abs(playbackRate - 1.0) < 0.01) ? null : new TimeStretcher(audio.SampleRate, playbackRate));
+					geminiTurns.LineSent();
+					geminiLine = (currentGeminiLine = new GeminiLine());
+				}
+			}
+			if (geminiLine != null)
+			{
+				await SpeakGeminiLineAsync(line, lineIndex, geminiLine).ConfigureAwait(continueOnCapturedContext: false);
+			}
+			else
+			{
+				await SendAsync(BuildVerbatimResponseCreate(line, lineIndex), CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
+			}
 		}
 		catch (Exception ex)
 		{
@@ -440,7 +720,7 @@ public sealed class RealtimeMouth : IAsyncDisposable
 				renderings.Remove(lineIndex, out value);
 			}
 			value?.Done.TrySetResult(null);
-			LineGenerated?.Invoke(lineIndex, 0.0);
+			this.LineGenerated?.Invoke(lineIndex, 0.0);
 		}
 	}
 
@@ -464,7 +744,7 @@ public sealed class RealtimeMouth : IAsyncDisposable
 			utf8JsonWriter2.WriteStartArray("output_modalities");
 			utf8JsonWriter2.WriteStringValue("audio");
 			utf8JsonWriter2.WriteEndArray();
-			utf8JsonWriter2.WriteString("instructions", "# Role and Objective\nYou are the voice of Clicky, a friendly companion who draws on the user's screen while explaining. Your only job is to read the given narration line aloud.\n\n# Rules\n- Say exactly the text of the line, word for word, and nothing else.\n- No preamble, no greeting, no filler, no follow-up question.\n- Speak warmly and naturally, at a steady, unhurried pace.\n\nThe user message is a JSON tool result. Output exactly `response_text` and nothing else.");
+			utf8JsonWriter2.WriteString("instructions", "# Role and Objective\nYou are the voice of Clicky, a friendly companion who draws on the user's screen while explaining. Your only job is to read the given narration line aloud.\n\n# Rules\n- Say exactly the text of the line, word for word, and nothing else.\n- No preamble, no greeting, no filler, no follow-up question.\n- Speak warmly and naturally, at a steady, unhurried pace.\n- Speak each line in the language it is written in, with that language's natural native accent and pronunciation.\n\nThe user message is a JSON tool result. Output exactly `response_text` and nothing else.");
 			utf8JsonWriter2.WriteStartArray("input");
 			utf8JsonWriter2.WriteStartObject();
 			utf8JsonWriter2.WriteString("type", "message");
@@ -490,7 +770,7 @@ public sealed class RealtimeMouth : IAsyncDisposable
 	{
 		Task<byte[]> task = BeginRendering(lineIndex);
 		SpeakLine(line, lineIndex);
-		using (ct.Register(() =>
+		using (ct.Register(delegate
 		{
 			EndRendering(lineIndex);
 		}))
@@ -543,8 +823,8 @@ public sealed class RealtimeMouth : IAsyncDisposable
 			enqueuedSecondsSinceFlush += num;
 		}
 		Log.Info("Mouth", $"line {lineIndex}: played from a rendering ({num:0.0} s, no generation wait)");
-		LineAudioQueued?.Invoke(lineIndex, arg);
-		LineGenerated?.Invoke(lineIndex, num);
+		this.LineAudioQueued?.Invoke(lineIndex, arg);
+		this.LineGenerated?.Invoke(lineIndex, num);
 		return true;
 	}
 
@@ -558,6 +838,7 @@ public sealed class RealtimeMouth : IAsyncDisposable
 	{
 		List<Rendering> list = new List<Rendering>();
 		bool cancel;
+		bool flag;
 		lock (gate)
 		{
 			AbandonRenderingsLocked(list);
@@ -566,31 +847,55 @@ public sealed class RealtimeMouth : IAsyncDisposable
 			suppressAudioUntilNextResponse = cancel;
 			responseInFlight = false;
 			enqueuedSecondsSinceFlush = 0.0;
+			flag = gemini;
+			if (flag)
+			{
+				stretcher = null;
+			}
 		}
 		foreach (Rendering item in list)
 		{
 			item.Done.TrySetResult(null);
 		}
 		audio.Flush();
-		if (!IsOpen)
+		if (flag)
 		{
-			return;
+			GeminiLine geminiLine;
+			lock (gate)
+			{
+				geminiLine = currentGeminiLine;
+			}
+			if (geminiTurns.CancelLineInProgress())
+			{
+				FinishResponse(completed: false);
+			}
+			if (geminiLine != null)
+			{
+				EndGeminiLine(geminiLine);
+			}
 		}
-		Task.Run(async () =>
+		else
 		{
-			_ = 1;
-			try
+			if (!IsOpen)
 			{
-				if (cancel)
+				return;
+			}
+			Task.Run(async delegate
+			{
+				_ = 1;
+				try
 				{
-					await SendAsync("{\"type\":\"response.cancel\"}"u8.ToArray(), CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
+					if (cancel)
+					{
+						await SendAsync("{\"type\":\"response.cancel\"}"u8.ToArray(), CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
+					}
+					await SendAsync("{\"type\":\"input_audio_buffer.clear\"}"u8.ToArray(), CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
 				}
-				await SendAsync("{\"type\":\"input_audio_buffer.clear\"}"u8.ToArray(), CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
-			}
-			catch
-			{
-			}
-		});
+				catch
+				{
+				}
+			});
+		}
 	}
 
 	private async Task SendAsync(byte[] payload, CancellationToken ct)
@@ -642,7 +947,7 @@ public sealed class RealtimeMouth : IAsyncDisposable
 				}
 			}
 		}
-		catch (Exception ex) when ((ex is OperationCanceledException || ex is WebSocketException || ex is ObjectDisposedException) ? true : false)
+		catch (Exception ex) when (((ex is OperationCanceledException || ex is WebSocketException || ex is ObjectDisposedException) ? 1 : 0) != 0)
 		{
 			reason = ex.Message;
 		}
@@ -669,42 +974,59 @@ public sealed class RealtimeMouth : IAsyncDisposable
 			{
 				item.Done.TrySetResult(null);
 			}
+			lock (gate)
+			{
+				if (socket == null && !geminiReady)
+				{
+					stretcher = null;
+				}
+			}
 			if (num.HasValue)
 			{
 				int valueOrDefault = num.GetValueOrDefault();
-				LineGenerated?.Invoke(valueOrDefault, 0.0);
+				this.LineGenerated?.Invoke(valueOrDefault, 0.0);
 			}
 			if (!ct.IsCancellationRequested)
 			{
 				Log.Info("Mouth", "mouth session ended: " + reason);
 			}
-			Closed?.Invoke(reason);
+			this.Closed?.Invoke(reason);
 		}
 	}
 
 	internal void HandleServerEvent(ReadOnlySpan<byte> json)
 	{
+		bool flag;
+		lock (gate)
+		{
+			flag = gemini;
+		}
+		if (flag)
+		{
+			HandleGeminiMessage(json);
+			return;
+		}
 		Utf8JsonReader reader = new Utf8JsonReader(json);
 		if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
 		{
 			return;
 		}
-		bool flag = false;
 		bool flag2 = false;
+		bool flag3 = false;
 		while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
 		{
 			if (reader.ValueTextEquals("type"u8))
 			{
 				reader.Read();
-				flag2 = true;
-				flag = reader.ValueTextEquals("response.output_audio.delta"u8) || reader.ValueTextEquals("response.audio.delta"u8);
-				if (!flag)
+				flag3 = true;
+				flag2 = reader.ValueTextEquals("response.output_audio.delta"u8) || reader.ValueTextEquals("response.audio.delta"u8);
+				if (!flag2)
 				{
 					break;
 				}
 				continue;
 			}
-			if (reader.ValueTextEquals("delta"u8) & flag)
+			if (reader.ValueTextEquals("delta"u8) && flag2)
 			{
 				reader.Read();
 				HandleAudioDelta(ref reader);
@@ -713,7 +1035,7 @@ public sealed class RealtimeMouth : IAsyncDisposable
 			reader.Read();
 			reader.Skip();
 		}
-		if (!(!flag2 | flag))
+		if (!(!flag3 || flag2))
 		{
 			HandleControlEvent(json);
 		}
@@ -721,26 +1043,30 @@ public sealed class RealtimeMouth : IAsyncDisposable
 
 	private void HandleAudioDelta(ref Utf8JsonReader reader)
 	{
-		if (reader.TokenType != JsonTokenType.String)
+		if (reader.TokenType == JsonTokenType.String)
 		{
-			return;
+			ReadOnlySpan<byte> utf = (reader.HasValueSequence ? ((ReadOnlySpan<byte>)reader.ValueSequence.ToArray<byte>()) : reader.ValueSpan);
+			if (reader.ValueIsEscaped)
+			{
+				utf = Encoding.UTF8.GetBytes(reader.GetString() ?? "");
+			}
+			int maxDecodedFromUtf8Length = Base64.GetMaxDecodedFromUtf8Length(utf.Length);
+			if (maxDecodedFromUtf8Length > decodeBuffer.Length)
+			{
+				ArrayPool<byte>.Shared.Return(decodeBuffer);
+				decodeBuffer = ArrayPool<byte>.Shared.Rent(maxDecodedFromUtf8Length);
+			}
+			if (Base64.DecodeFromUtf8(utf, decodeBuffer, out var _, out var bytesWritten) == OperationStatus.Done && bytesWritten != 0)
+			{
+				QueueLineAudio(decodeBuffer.AsSpan(0, bytesWritten));
+			}
 		}
-		ReadOnlySpan<byte> utf = (reader.HasValueSequence ? ((ReadOnlySpan<byte>)reader.ValueSequence.ToArray<byte>()) : reader.ValueSpan);
-		if (reader.ValueIsEscaped)
-		{
-			utf = Encoding.UTF8.GetBytes(reader.GetString() ?? "");
-		}
-		int maxDecodedFromUtf8Length = Base64.GetMaxDecodedFromUtf8Length(utf.Length);
-		if (maxDecodedFromUtf8Length > decodeBuffer.Length)
-		{
-			ArrayPool<byte>.Shared.Return(decodeBuffer);
-			decodeBuffer = ArrayPool<byte>.Shared.Rent(maxDecodedFromUtf8Length);
-		}
-		if (Base64.DecodeFromUtf8(utf, decodeBuffer, out var _, out var bytesWritten) != OperationStatus.Done || bytesWritten == 0)
-		{
-			return;
-		}
+	}
+
+	private void QueueLineAudio(ReadOnlySpan<byte> raw, bool lineTail = false)
+	{
 		double arg = 0.0;
+		ReadOnlySpan<byte> readOnlySpan = raw;
 		bool flag;
 		int num;
 		lock (gate)
@@ -749,15 +1075,24 @@ public sealed class RealtimeMouth : IAsyncDisposable
 			{
 				return;
 			}
+			if (stretcher != null && !lineTail)
+			{
+				readOnlySpan = stretcher.Process(raw);
+			}
+			int length = readOnlySpan.Length;
+			if (length == 0)
+			{
+				return;
+			}
 			if (renderings.TryGetValue(currentLineIndex, out Rendering value))
 			{
-				value.Pcm.Write(decodeBuffer, 0, bytesWritten);
-				currentResponseAudioBytes += bytesWritten;
+				value.Pcm.Write(readOnlySpan);
+				currentResponseAudioBytes += length;
 				return;
 			}
 			flag = !currentResponseHadAudio;
 			currentResponseHadAudio = true;
-			currentResponseAudioBytes += bytesWritten;
+			currentResponseAudioBytes += length;
 			num = currentLineIndex;
 			if (flag)
 			{
@@ -768,14 +1103,14 @@ public sealed class RealtimeMouth : IAsyncDisposable
 				}
 				arg = enqueuedSecondsSinceFlush;
 			}
-			audio.Enqueue(decodeBuffer.AsSpan(0, bytesWritten));
-			enqueuedSecondsSinceFlush += (double)bytesWritten / 2.0 / (double)audio.SampleRate;
+			audio.Enqueue(readOnlySpan);
+			enqueuedSecondsSinceFlush += (double)length / 2.0 / (double)audio.SampleRate;
 		}
-		LineAudioChunk?.Invoke(num, decodeBuffer.AsSpan(0, bytesWritten));
+		this.LineAudioChunk?.Invoke(num, readOnlySpan);
 		if (flag)
 		{
 			Log.Info("Mouth", $"line {num}: first audio {Environment.TickCount64 - Interlocked.Read(in lineSentTicks)} ms after response.create");
-			LineAudioQueued?.Invoke(num, arg);
+			this.LineAudioQueued?.Invoke(num, arg);
 		}
 	}
 
@@ -800,48 +1135,105 @@ public sealed class RealtimeMouth : IAsyncDisposable
 			}
 		case "response.done":
 		case "response.cancelled":
-		{
-			(string, int)? tuple = null;
-			int num;
-			double arg;
-			Rendering value6;
-			lock (gate)
-			{
-				num = currentLineIndex;
-				arg = (double)currentResponseAudioBytes / 2.0 / (double)audio.SampleRate;
-				renderings.Remove(num, out value6);
-				completedResponses++;
-				responseInFlight = false;
-				if (queuedLines.Count > 0)
-				{
-					tuple = queuedLines.Dequeue();
-					responseInFlight = true;
-					currentLineIndex = tuple.Value.Item2;
-				}
-			}
-			value6?.Done.TrySetResult((text == "response.done" && value6.Pcm.Length > 0) ? value6.Pcm.ToArray() : null);
-			LineGenerated?.Invoke(num, arg);
-			if (tuple.HasValue)
-			{
-				(string, int) valueOrDefault = tuple.GetValueOrDefault();
-				SendLineAsync(valueOrDefault.Item1, valueOrDefault.Item2);
-			}
-			else
-			{
-				ArmIdleTeardown();
-			}
+			FinishResponse(text == "response.done");
 			break;
-		}
 		case "error":
 		{
 			lock (gate)
 			{
 				responseInFlight = false;
 			}
-			string text2 = ((rootElement.TryGetProperty("error", out var value) && value.TryGetProperty("message", out var value2)) ? value2.GetString() : rootElement.GetRawText());
+			JsonElement value;
+			JsonElement value2;
+			string text2 = ((rootElement.TryGetProperty("error", out value) && value.TryGetProperty("message", out value2)) ? value2.GetString() : rootElement.GetRawText());
 			Log.Warn("Mouth", "realtime error: " + text2);
 			break;
 		}
+		}
+	}
+
+	private void FinishResponse(bool completed)
+	{
+		byte[] array;
+		lock (gate)
+		{
+			array = ((completed && stretcher != null) ? stretcher.Flush() : null);
+			stretcher = null;
+		}
+		if (array != null && array.Length > 0)
+		{
+			QueueLineAudio(array, lineTail: true);
+		}
+		(string, int)? tuple = null;
+		int num;
+		double arg;
+		Rendering value;
+		bool flag;
+		lock (gate)
+		{
+			num = currentLineIndex;
+			arg = (double)currentResponseAudioBytes / 2.0 / (double)audio.SampleRate;
+			renderings.Remove(num, out value);
+			completedResponses++;
+			responseInFlight = false;
+			if (queuedLines.Count > 0)
+			{
+				tuple = queuedLines.Dequeue();
+				responseInFlight = true;
+				currentLineIndex = tuple.Value.Item2;
+			}
+			flag = !tuple.HasValue && closeAfterResponse;
+		}
+		value?.Done.TrySetResult((completed && value.Pcm.Length > 0) ? value.Pcm.ToArray() : null);
+		this.LineGenerated?.Invoke(num, arg);
+		if (tuple.HasValue)
+		{
+			(string, int) valueOrDefault = tuple.GetValueOrDefault();
+			SendLineAsync(valueOrDefault.Item1, valueOrDefault.Item2);
+		}
+		else if (flag)
+		{
+			CloseSocketAsync("expressive voice failed");
+		}
+		else
+		{
+			ArmIdleTeardown();
+		}
+	}
+
+	private void HandleGeminiMessage(ReadOnlySpan<byte> json)
+	{
+		List<GeminiMouthEvent> list;
+		try
+		{
+			list = geminiTurns.Events(json);
+		}
+		catch (JsonException)
+		{
+			return;
+		}
+		foreach (GeminiMouthEvent item in list)
+		{
+			switch (item.Kind)
+			{
+			case GeminiMouthEventKind.Audio:
+			{
+				int num = item.Base64Audio.Length / 4 * 3 + 3;
+				if (num > decodeBuffer.Length)
+				{
+					ArrayPool<byte>.Shared.Return(decodeBuffer);
+					decodeBuffer = ArrayPool<byte>.Shared.Rent(num);
+				}
+				if (Convert.TryFromBase64String(item.Base64Audio, decodeBuffer, out var bytesWritten) && bytesWritten > 0)
+				{
+					QueueLineAudio(decodeBuffer.AsSpan(0, bytesWritten));
+				}
+				break;
+			}
+			case GeminiMouthEventKind.LineDone:
+				FinishResponse(completed: true);
+				break;
+			}
 		}
 	}
 
@@ -858,6 +1250,8 @@ public sealed class RealtimeMouth : IAsyncDisposable
 		List<Rendering> list = new List<Rendering>();
 		ClientWebSocket ws;
 		CancellationTokenSource cancellationTokenSource;
+		bool flag;
+		GeminiLine geminiLine;
 		lock (gate)
 		{
 			ws = socket;
@@ -867,10 +1261,25 @@ public sealed class RealtimeMouth : IAsyncDisposable
 			responseInFlight = false;
 			queuedLines.Clear();
 			AbandonRenderingsLocked(list);
+			flag = geminiReady;
+			geminiReady = false;
+			gemini = false;
+			stretcher = null;
+			geminiLine = currentGeminiLine;
+			currentGeminiLine = null;
 		}
 		foreach (Rendering item in list)
 		{
 			item.Done.TrySetResult(null);
+		}
+		if (geminiLine != null)
+		{
+			EndGeminiLine(geminiLine);
+		}
+		geminiTurns.Reset();
+		if (flag && !(reason == "disposed"))
+		{
+			this.Closed?.Invoke(reason);
 		}
 		cancellationTokenSource?.Cancel();
 		if (ws == null)

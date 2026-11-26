@@ -8,11 +8,14 @@ using HeyClicky.App.Design;
 using HeyClicky.App.Ink;
 using HeyClicky.App.Notch.Surfaces;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
+using HeyClicky.Core.Proactive;
 using HeyClicky.Core.Telemetry;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Windows.Foundation;
 using Windows.UI;
 
 namespace HeyClicky.App.Dock;
@@ -27,6 +30,10 @@ public sealed class ArcCardView : Grid
 
 	private readonly Grid titleBar;
 
+	private readonly TextBlock nameLabel;
+
+	private readonly TextBlock nameDot;
+
 	private readonly TextBlock stateLabel;
 
 	private readonly Grid stateRow;
@@ -34,6 +41,8 @@ public sealed class ArcCardView : Grid
 	private TypingDots? stateDots;
 
 	private readonly CaptionButton closeButton;
+
+	private readonly CaptionButton expandButton;
 
 	private readonly Grid bodyHost = new Grid();
 
@@ -80,6 +89,8 @@ public sealed class ArcCardView : Grid
 
 	private ArcLiveNote? shownNote;
 
+	private Action<bool>? ideasFan;
+
 	private bool footerShowsTourLine;
 
 	public string RailKey => content.RailKey;
@@ -114,13 +125,9 @@ public sealed class ArcCardView : Grid
 	{
 		get
 		{
-			if (isLive && !content.IsFinalizing && content.State != ArcCardState.Pinning)
+			if (isLive && !content.IsFinalizing && content.State != ArcCardState.Pinning && (!content.IsWorking || CanStopWork))
 			{
-				if (content.IsWorking)
-				{
-					return CanStopWork;
-				}
-				return true;
+				return !IsLooksOnly;
 			}
 			return false;
 		}
@@ -138,16 +145,51 @@ public sealed class ArcCardView : Grid
 		}
 	}
 
+	private bool IsLooksOnly => dock.Host.LooksOnly();
+
+	private bool ShowsStop
+	{
+		get
+		{
+			if (CanStopWork)
+			{
+				return !IsLooksOnly;
+			}
+			return false;
+		}
+	}
+
+	private bool CanOpenInWindow
+	{
+		get
+		{
+			bool flag = isLive;
+			if (flag)
+			{
+				ArcCardState state = content.State;
+				bool flag2 = (uint)(state - 8) <= 1u;
+				flag = !flag2;
+			}
+			if (flag)
+			{
+				return !IsLooksOnly;
+			}
+			return false;
+		}
+	}
+
+	private bool IsIdeas => ArcIdeas.IsKey(content.RailKey);
+
 	public ArcCardView(ArcDock dock, ArcCardContent content)
 	{
 		ArcCardView arcCardView = this;
 		this.dock = dock;
 		this.content = content;
-		Width = 494.0;
-		Height = 314.0;
+		base.Width = 494.0;
+		base.Height = 314.0;
 		var (radius, num) = StickyPreviewLayout.CornerRadii();
-		Children.Add(new ShadowLayer(num, DS.Black(0.35), 20.0, 10.0));
-		Children.Add(new Border
+		base.Children.Add(new ShadowLayer(num, DS.Black(0.35), 20.0, 10.0));
+		base.Children.Add(new Border
 		{
 			CornerRadius = new CornerRadius(num),
 			Background = Ui.Vertical((0.0, DS.Rgb(0.16, 0.16, 0.16)), (1.0, DS.Rgb(0.08, 0.08, 0.08))),
@@ -190,8 +232,16 @@ public sealed class ArcCardView : Grid
 			VerticalAlignment = VerticalAlignment.Bottom,
 			Background = Ui.Brush(DS.Black(0.08))
 		});
+		nameLabel = Ui.Text("", 12.5, FontWeights.SemiBold, ArcColors.Ink.WithAlpha(0.85));
+		nameLabel.VerticalAlignment = VerticalAlignment.Center;
+		nameLabel.TextTrimming = TextTrimming.CharacterEllipsis;
+		nameLabel.TextWrapping = TextWrapping.NoWrap;
+		nameDot = Ui.Text("·", 12.5, FontWeights.SemiBold, ArcColors.Ink.WithAlpha(0.35));
+		nameDot.VerticalAlignment = VerticalAlignment.Center;
+		Grid.SetColumn(nameDot, 1);
 		stateLabel = Ui.Text("", 12.5, FontWeights.SemiBold, ArcColors.Ink);
 		stateLabel.VerticalAlignment = VerticalAlignment.Center;
+		Grid.SetColumn(stateLabel, 2);
 		stateRow = new Grid
 		{
 			HorizontalAlignment = HorizontalAlignment.Center,
@@ -199,22 +249,27 @@ public sealed class ArcCardView : Grid
 			ColumnSpacing = 5.0,
 			IsHitTestVisible = false
 		};
-		stateRow.ColumnDefinitions.Add(new ColumnDefinition
+		for (int i = 0; i < 4; i++)
 		{
-			Width = GridLength.Auto
-		});
-		stateRow.ColumnDefinitions.Add(new ColumnDefinition
-		{
-			Width = GridLength.Auto
-		});
+			stateRow.ColumnDefinitions.Add(new ColumnDefinition
+			{
+				Width = GridLength.Auto
+			});
+		}
+		stateRow.Children.Add(nameLabel);
+		stateRow.Children.Add(nameDot);
 		stateRow.Children.Add(stateLabel);
 		titleBar.Children.Add(stateRow);
-		closeButton = new CaptionButton(CaptionButton.Kind.Close, 34.0, ArcColors.Ink.WithAlpha(0.8), "Remove from the dock")
+		titleBar.SizeChanged += delegate
+		{
+			arcCardView.FitName();
+		};
+		closeButton = new CaptionButton(CaptionButton.Kind.Close, 34.0, ArcColors.Ink.WithAlpha(0.8), Strings.Agents.RemoveFromTheDock)
 		{
 			HorizontalAlignment = HorizontalAlignment.Right,
 			VerticalAlignment = VerticalAlignment.Top
 		};
-		closeButton.Click += () =>
+		closeButton.Click += delegate
 		{
 			bool canStopWork = arcCardView.CanStopWork;
 			ArcDock.TrackWindowAction("removed_from_dock", arcCardView.content, new JsonObject { ["stops_work"] = canStopWork });
@@ -225,6 +280,17 @@ public sealed class ArcCardView : Grid
 			dock.RemoveFromDock(arcCardView.content.RailKey);
 		};
 		titleBar.Children.Add(closeButton);
+		expandButton = new CaptionButton(CaptionButton.Kind.Maximize, 34.0, ArcColors.Ink.WithAlpha(0.8), Strings.Notes.OpenInTheHeyclicky)
+		{
+			HorizontalAlignment = HorizontalAlignment.Right,
+			VerticalAlignment = VerticalAlignment.Top
+		};
+		expandButton.Click += delegate
+		{
+			ArcDock.TrackWindowAction("opened_in_window", arcCardView.content);
+			dock.OpenInWindow(arcCardView.content.RailKey);
+		};
+		titleBar.Children.Add(expandButton);
 		screen.Children.Add(titleBar);
 		contentStack = new Grid();
 		contentStack.RowDefinitions.Add(new RowDefinition
@@ -237,9 +303,10 @@ public sealed class ArcCardView : Grid
 		});
 		bodyPress = new Pressable
 		{
-			Children = { (UIElement)bodyHost }
+			Children = { (UIElement)bodyHost },
+			ShowsDefaultHover = false
 		};
-		bodyPress.Click += () =>
+		bodyPress.Click += delegate
 		{
 			if (arcCardView.OpensOnClick)
 			{
@@ -263,7 +330,7 @@ public sealed class ArcCardView : Grid
 		Grid.SetRow(grid2, 1);
 		screen.Children.Add(grid2);
 		Ui.ClipRounded(screen, radius);
-		Children.Add(screen);
+		base.Children.Add(screen);
 		Apply(content, force: true);
 	}
 
@@ -271,14 +338,14 @@ public sealed class ArcCardView : Grid
 	{
 		MenuFlyout menuFlyout = new MenuFlyout();
 		MenuFlyoutItem item = new MenuFlyoutItem();
-		item.Click += (object _, RoutedEventArgs _) =>
+		item.Click += delegate
 		{
 			OpenFullResponse("context_menu");
 		};
 		menuFlyout.Items.Add(item);
-		menuFlyout.Opening += (object? _, object _) =>
+		menuFlyout.Opening += delegate
 		{
-			item.Text = (dock.CanShowFullResponse(content) ? "Full report" : "Show in chat");
+			item.Text = (dock.CanShowFullResponse(content) ? Strings.Common.FullReport : Strings.Agents.ShowInChat);
 		};
 		return menuFlyout;
 	}
@@ -317,7 +384,11 @@ public sealed class ArcCardView : Grid
 
 	public void SetPresentation(bool showsCover, bool isLive, bool animated = true)
 	{
-		bool flag = showsCover != this.showsCover;
+		if (IsIdeas)
+		{
+			showsCover = false;
+		}
+		bool num = showsCover != this.showsCover;
 		this.showsCover = showsCover;
 		if (this.isLive != isLive)
 		{
@@ -327,8 +398,9 @@ public sealed class ArcCardView : Grid
 			{
 				BuildBody();
 			}
+			ideasFan?.Invoke(isLive);
 		}
-		if (flag)
+		if (num)
 		{
 			BuildCover(animated);
 		}
@@ -356,6 +428,12 @@ public sealed class ArcCardView : Grid
 			BuildCover(animated: false);
 			return;
 		}
+		if (IsIdeas && arcCardContent.Summary != next.Summary)
+		{
+			BuildBody();
+			BuildFooter();
+			return;
+		}
 		if (ShowsTourLine() != footerShowsTourLine)
 		{
 			BuildFooter();
@@ -367,29 +445,61 @@ public sealed class ArcCardView : Grid
 		{
 			BuildBody();
 		}
-		else if ((object)shownNote == null && (object)planRows == null && next.IsWorking && (arcCardContent.CurrentStepLine != next.CurrentStepLine || !object.Equals(arcCardContent.LiveLine?.Text, next.LiveLine?.Text)))
+		else if ((object)shownNote == null && (object)planRows == null && next.IsWorking && (arcCardContent.CurrentStepLine != next.CurrentStepLine || !LiveLineLooksSame(arcCardContent.LiveLine, next.LiveLine)))
 		{
-			liveLineRisesIn = (object)next.LiveLine != null && !object.Equals(arcCardContent.LiveLine?.Text, next.LiveLine.Text);
+			liveLineRisesIn = (object)next.LiveLine != null && !object.Equals(arcCardContent.LiveLine?.Text, next.LiveLine.Text) && !IsSameBatch(arcCardContent.LiveLine, next.LiveLine);
 			BuildBody();
 			liveLineRisesIn = false;
 		}
 	}
 
+	private static bool LiveLineLooksSame(ClickyLiveLine? a, ClickyLiveLine? b)
+	{
+		if (object.Equals(a?.Text, b?.Text) && (a?.Icons ?? Array.Empty<ClickyLiveLineIcon>()).SequenceEqual(b?.Icons ?? Array.Empty<ClickyLiveLineIcon>()))
+		{
+			return a?.MoreIcons == b?.MoreIcons;
+		}
+		return false;
+	}
+
+	internal static bool IsSameBatch(ClickyLiveLine? a, ClickyLiveLine? b)
+	{
+		string text = a?.BatchId;
+		if (text != null)
+		{
+			return b?.BatchId == text;
+		}
+		return false;
+	}
+
+	private void FitName()
+	{
+		double num = ((titleBar.ActualWidth > 0.0) ? titleBar.ActualWidth : 480.0);
+		double num2 = 98.0;
+		Size availableSize = new Size(double.PositiveInfinity, double.PositiveInfinity);
+		stateLabel.Measure(availableSize);
+		nameDot.Measure(availableSize);
+		double num3 = stateLabel.DesiredSize.Width + nameDot.DesiredSize.Width + 2.0 * stateRow.ColumnSpacing;
+		if ((object)stateDots != null)
+		{
+			stateDots.Measure(availableSize);
+			num3 += stateDots.DesiredSize.Width + stateRow.ColumnSpacing;
+		}
+		nameLabel.MaxWidth = Math.Max(0.0, num - 2.0 * num2 - num3);
+	}
+
 	private void ApplyTitleBar()
 	{
-		string text;
-		if (IsQuietResult)
-		{
-			text = "Checked";
-		}
-		else
-		{
-			text = (content.IsFinalizing ? "Finalizing" : null);
-		}
+		string text = (IsQuietResult ? Strings.Agents.Checked : (content.IsFinalizing ? ArcCover.FinalizingTitle : (ArcIdeas.IsKey(content.RailKey) ? ArcIdeasWindow.StateTitle() : null)));
 		bool isFinalizing = content.IsFinalizing;
-		Color c = (((text == null) | isFinalizing) ? ArcColors.State(content.State) : ArcColors.Ink.WithAlpha(0.5));
+		Color c = ((text == null || isFinalizing) ? ArcColors.State(content.State) : ArcColors.Ink.WithAlpha(0.5));
 		stateLabel.Text = text ?? ArcCardStates.Title(content.State);
 		stateLabel.Foreground = Ui.Brush(c);
+		string text2 = content.Title.Replace('\n', ' ').Trim();
+		nameLabel.Text = text2;
+		TextBlock textBlock = nameLabel;
+		Visibility visibility = (nameDot.Visibility = ((text2.Length <= 0) ? Visibility.Collapsed : Visibility.Visible));
+		textBlock.Visibility = visibility;
 		bool flag = ArcCardStates.IsBusy(content.State);
 		if (flag && (object)stateDots == null)
 		{
@@ -397,7 +507,7 @@ public sealed class ArcCardView : Grid
 			{
 				Margin = new Thickness(0.0, 2.0, 0.0, 0.0)
 			};
-			Grid.SetColumn(stateDots, 1);
+			Grid.SetColumn(stateDots, 3);
 			stateRow.Children.Add(stateDots);
 		}
 		else if (!flag && (object)stateDots != null)
@@ -405,10 +515,14 @@ public sealed class ArcCardView : Grid
 			stateRow.Children.Remove(stateDots);
 			stateDots = null;
 		}
-		AutomationProperties.SetName(stateRow, stateLabel.Text);
+		AutomationProperties.SetName(stateRow, (text2.Length > 0) ? (text2 + ", " + stateLabel.Text) : stateLabel.Text);
+		FitName();
 		bool canRemoveFromDock = CanRemoveFromDock;
 		closeButton.Visibility = ((!canRemoveFromDock) ? Visibility.Collapsed : Visibility.Visible);
-		string value = (CanStopWork ? "Stop and remove from the dock" : "Remove from the dock");
+		bool canOpenInWindow = CanOpenInWindow;
+		expandButton.Visibility = ((!canOpenInWindow) ? Visibility.Collapsed : Visibility.Visible);
+		expandButton.Margin = new Thickness(0.0, 0.0, canRemoveFromDock ? 46.0 : 0.0, 0.0);
+		string value = (IsIdeas ? Strings.Suggestions.PutTodaysIdeasAway : (CanStopWork ? Strings.Agents.StopAndRemoveFrom : Strings.Agents.RemoveFromTheDock));
 		ToolTipService.SetToolTip(closeButton, value);
 		AutomationProperties.SetName(closeButton, value);
 	}
@@ -418,6 +532,17 @@ public sealed class ArcCardView : Grid
 		bodyHost.Children.Clear();
 		planRows = null;
 		face = null;
+		ideasFan = null;
+		if (IsIdeas)
+		{
+			(FrameworkElement Body, Action<bool> Fan) tuple = ArcIdeasWindow.Body(isLive);
+			FrameworkElement item = tuple.Body;
+			Action<bool> item2 = tuple.Fan;
+			ideasFan = item2;
+			bodyHost.Children.Add(item);
+			shownNote = null;
+			return;
+		}
 		shownNote = BodyNote();
 		if (content.IsWorking)
 		{
@@ -488,7 +613,7 @@ public sealed class ArcCardView : Grid
 	{
 		Grid grid = new Grid();
 		FileCardStack fileCardStack = CardFiles();
-		face = new ResultCardFace(content.Title, answer, content.Paper.Ink, content.Paper.TitleWash, dock.ResultCardWhenLine(content, answer), isDraftCopied, sentChoice, (ClickyAnswer.Choice choice) =>
+		face = new ResultCardFace(content.Title, answer, content.Paper.Ink, content.Paper.TitleWash, dock.ResultCardWhenLine(content, answer), isDraftCopied, sentChoice, delegate(ClickyAnswer.Choice choice)
 		{
 			if (sentChoice == null)
 			{
@@ -496,7 +621,7 @@ public sealed class ArcCardView : Grid
 				face?.Update(isDraftCopied, sentChoice);
 				dock.AnswerResultCardQuestion(content, choice);
 			}
-		}, (string target) =>
+		}, delegate(string target)
 		{
 			TrackArcAction("result_link_opened", new JsonObject { ["artifact_kind"] = ClickyAnalytics.ProductArtifactKind(target) });
 			dock.OpenResultCardTarget(target, content);
@@ -521,7 +646,7 @@ public sealed class ArcCardView : Grid
 
 	private FileCardStack? CardFiles()
 	{
-		return FileCardStack.Make(ArcCardContentSource.CardEntries(content), content.WorkspacePath, (string entry) =>
+		return FileCardStack.Make(ArcCardContentSource.CardEntries(content), content.WorkspacePath, delegate(string entry)
 		{
 			TrackArcAction("file_opened", new JsonObject
 			{
@@ -595,11 +720,11 @@ public sealed class ArcCardView : Grid
 			}
 			else if (content.State == ArcCardState.Pinning)
 			{
-				stackPanel.Children.Add(Ui.Text("Pinning…", 20.0, FontWeights.Medium, ink.WithAlpha(0.6)));
+				stackPanel.Children.Add(Ui.Text(Strings.Agents.Pinning, 20.0, FontWeights.Medium, ink.WithAlpha(0.6)));
 			}
 			else
 			{
-				stackPanel.Children.Add(Ui.Text("Nothing running. Hold the voice keys and give it something to do.", 19.0, FontWeights.Medium, ink.WithAlpha(0.55), TextAlignment.Left, 2));
+				stackPanel.Children.Add(Ui.Text(Strings.Agents.NothingRunningHoldThe, 19.0, FontWeights.Medium, ink.WithAlpha(0.55), TextAlignment.Left, 2));
 			}
 		}
 		return stackPanel;
@@ -632,7 +757,7 @@ public sealed class ArcCardView : Grid
 		}
 		else
 		{
-			TextBlock textBlock = Ui.Text(content.CurrentStepLine ?? "Getting started…", 19.0, FontWeights.Medium, ink.WithAlpha(0.65), TextAlignment.Left, 2);
+			TextBlock textBlock = Ui.Text(content.CurrentStepLine ?? Strings.Common.GettingStarted2, 19.0, FontWeights.Medium, ink.WithAlpha(0.65), TextAlignment.Left, 2);
 			textBlock.VerticalAlignment = VerticalAlignment.Center;
 			textBlock.MaxWidth = 390.0;
 			stackPanel.Children.Add(textBlock);
@@ -679,7 +804,7 @@ public sealed class ArcCardView : Grid
 		};
 		foreach (string entry in readOnlyList.Take(3))
 		{
-			stackPanel.Children.Add(new ArcFileChip(entry, content.WorkspacePath, () =>
+			stackPanel.Children.Add(new ArcFileChip(entry, content.WorkspacePath, delegate
 			{
 				TrackArcAction("file_opened", new JsonObject
 				{
@@ -728,12 +853,20 @@ public sealed class ArcCardView : Grid
 			Background = Ui.Brush(DS.Black(0.09))
 		});
 		FrameworkElement frameworkElement = null;
-		if (content.IsWorking)
+		if (IsIdeas)
+		{
+			frameworkElement = ArcIdeasWindow.Footer(delegate
+			{
+				TrackArcAction("start_now", new JsonObject { ["via"] = "button" });
+				dock.OpenFullResponse(content);
+			});
+		}
+		else if (content.IsWorking)
 		{
 			Grid grid2 = new Grid
 			{
 				ColumnSpacing = 12.0,
-				Padding = new Thickness(22.0, CanStopWork ? 8 : 12, CanStopWork ? 14 : 22, CanStopWork ? 8 : 12)
+				Padding = new Thickness(22.0, ShowsStop ? 8 : 12, ShowsStop ? 14 : 22, ShowsStop ? 8 : 12)
 			};
 			grid2.ColumnDefinitions.Add(new ColumnDefinition
 			{
@@ -748,9 +881,9 @@ public sealed class ArcCardView : Grid
 				VerticalAlignment = VerticalAlignment.Center
 			};
 			grid2.Children.Add(footerProgress);
-			if (CanStopWork)
+			if (ShowsStop)
 			{
-				ArcStopButton arcStopButton = new ArcStopButton(() =>
+				ArcStopButton arcStopButton = new ArcStopButton(delegate
 				{
 					TrackArcAction("stop");
 					dock.StopWork(content);
@@ -770,7 +903,7 @@ public sealed class ArcCardView : Grid
 			else if (footerShowsTourLine)
 			{
 				Color color = DS.Hex(3112182u);
-				Grid grid3 = new Grid
+				Grid obj = new Grid
 				{
 					ColumnSpacing = 7.0,
 					MinHeight = 32.0,
@@ -789,16 +922,16 @@ public sealed class ArcCardView : Grid
 				};
 				FrameworkElement frameworkElement2 = ArcSymbols.Make("clock", 13.0, color);
 				frameworkElement2.VerticalAlignment = VerticalAlignment.Center;
-				grid3.Children.Add(frameworkElement2);
-				FrameworkElement frameworkElement3 = Ui.Shrink(Ui.Text("Start it from your notch after the tour", 14.0, FontWeights.SemiBold, color), HorizontalAlignment.Left, 0.8);
+				obj.Children.Add(frameworkElement2);
+				FrameworkElement frameworkElement3 = Ui.Shrink(Ui.Text(Strings.Agents.StartItFromYour, 14.0, FontWeights.SemiBold, color), HorizontalAlignment.Left, 0.8);
 				frameworkElement3.VerticalAlignment = VerticalAlignment.Center;
 				Grid.SetColumn(frameworkElement3, 1);
-				grid3.Children.Add(frameworkElement3);
-				frameworkElement = grid3;
+				obj.Children.Add(frameworkElement3);
+				frameworkElement = obj;
 			}
 			else if (content.State == ArcCardState.Suggested)
 			{
-				GelButton item = ArcButtons.Gel("Start now", "play.fill", GelAppearance.PrimaryBlue, 32.0, 13.5, GelButton.Sizing.Normal, () =>
+				GelButton item = ArcButtons.Gel(Strings.Agents.StartNow, "play.fill", GelAppearance.PrimaryBlue, 32.0, 13.5, GelButton.Sizing.Normal, delegate
 				{
 					TrackArcAction("start_now", new JsonObject { ["via"] = "button" });
 					dock.OpenFullResponse(content);
@@ -826,7 +959,7 @@ public sealed class ArcCardView : Grid
 				}
 				if (dock.CanShowFullResponse(content))
 				{
-					stackPanel.Children.Add(ArcButtons.Gel("Full report", "doc.text", flag ? GelAppearance.SecondaryWhite : GelAppearance.PrimaryBlue, 32.0, 13.5, GelButton.Sizing.Normal, () =>
+					stackPanel.Children.Add(ArcButtons.Gel(Strings.Common.FullReport, "doc.text", flag ? GelAppearance.SecondaryWhite : GelAppearance.PrimaryBlue, 32.0, 13.5, GelButton.Sizing.Normal, delegate
 					{
 						OpenFullResponse("full_report_button");
 					}));
@@ -845,76 +978,15 @@ public sealed class ArcCardView : Grid
 
 	private FrameworkElement? NextStepButton()
 	{
-		ClickyAnswer clickyAnswer = (content.IsDone ? content.Answer : null);
-		if (clickyAnswer?.Ask != null)
+		return ArcNextStep.Button(dock, content, isDraftCopied, delegate
 		{
-			return ArcButtons.Gel("Type an answer", "keyboard", GelAppearance.SecondaryWhite, 32.0, 13.5, GelButton.Sizing.Normal, () =>
-			{
-				TrackArcAction("next_step", new JsonObject { ["kind"] = "type_answer" });
-				dock.OpenInChat(content);
-				dock.Host.RequestComposerFocus();
-			});
-		}
-		ClickyAnswer.Draft draft = clickyAnswer?.DraftText;
-		if ((object)draft != null)
+			isDraftCopied = true;
+			face?.Update(isDraftCopied, sentChoice);
+			BuildFooter();
+		}, delegate(string action, JsonObject properties)
 		{
-			return ArcButtons.Gel(isDraftCopied ? "Copy again" : "Copy", "doc.on.doc", GelAppearance.PrimaryBlue, 32.0, 13.5, GelButton.Sizing.Normal, () =>
-			{
-				TrackArcAction("next_step", new JsonObject
-				{
-					["kind"] = "copy",
-					["is_repeat"] = isDraftCopied
-				});
-				dock.CopyDraft(content, draft.Text);
-				isDraftCopied = true;
-				face?.Update(isDraftCopied, sentChoice);
-				BuildFooter();
-			});
-		}
-		ClickyAnswer.NextStep next = clickyAnswer?.Next;
-		if ((object)next != null)
-		{
-			bool isLink = next.Open.StartsWith("http", StringComparison.OrdinalIgnoreCase);
-			return ArcButtons.Gel(next.Label, isLink ? "arrow.up.right" : null, GelAppearance.PrimaryBlue, 32.0, 13.5, GelButton.Sizing.Normal, () =>
-			{
-				TrackArcAction("next_step", new JsonObject { ["kind"] = (isLink ? "next_link" : "next_file") });
-				dock.OpenResultCardTarget(next.Open, content);
-			});
-		}
-		CardReadyOutput output = content.ReadyOutput;
-		if ((object)output != null && (!output.OpensFullReplyOnly || !dock.CanShowFullResponse(content)))
-		{
-			string buttonTitle = output.ButtonTitle;
-			string text = output.ButtonSymbol;
-			if (text == null)
-			{
-				CardReadyOutput.Kinds kind = output.Kind;
-				bool flag = ((kind == CardReadyOutput.Kinds.File || kind == CardReadyOutput.Kinds.Several) ? true : false);
-				text = (flag ? output.Symbol : null);
-			}
-			return ArcButtons.Gel(buttonTitle, text, GelAppearance.PrimaryBlue, 32.0, 13.5, GelButton.Sizing.Normal, () =>
-			{
-				TrackArcAction("next_step", new JsonObject
-				{
-					["kind"] = "open_output",
-					["output_kind"] = ArcDockAnalytics.OutputKind(output.Kind)
-				});
-				dock.OpenReadyOutput(content.RailKey, output);
-			});
-		}
-		if ((object)clickyAnswer != null && clickyAnswer.IsQuiet)
-		{
-			string routineId = dock.ResultCardRoutineId(content);
-			if (routineId != null)
-			{
-				return ArcButtons.Gel("Run it now", "arrow.clockwise", GelAppearance.SecondaryWhite, 32.0, 13.5, GelButton.Sizing.Normal, () =>
-				{
-					TrackArcAction("next_step", new JsonObject { ["kind"] = "run_now" });
-					dock.RunRoutineNow(routineId);
-				});
-			}
-		}
-		return null;
+			TrackArcAction(action, properties);
+		});
 	}
 
 	private void BuildCover(bool animated)
@@ -947,7 +1019,7 @@ public sealed class ArcCardView : Grid
 			{
 				Lift(item, off: true, spring);
 			}
-			DockTimer.After(0.45, () =>
+			DockTimer.After(0.45, delegate
 			{
 				if (!showsCover)
 				{
@@ -1012,7 +1084,7 @@ public sealed class ArcCardView : Grid
 		}
 		firstThatFits.Children.Add(new ShrinkToFit(CoverStack(array[^1]), 0.6));
 		grid.Children.Add(firstThatFits);
-		string text = (content.IsFinalizing ? "Finalizing" : ArcCover.Title(content.State));
+		string text = (content.IsFinalizing ? ArcCover.FinalizingTitle : ArcCover.Title(content.State));
 		AutomationProperties.SetName(grid, text + ". " + content.Title);
 		return grid;
 	}
@@ -1047,7 +1119,7 @@ public sealed class ArcCardView : Grid
 		{
 			stackPanel2.Children.Add(ArcSymbols.Make(text, num2 * 0.72, color));
 		}
-		TextBlock textBlock = Ui.Text(content.IsFinalizing ? "Finalizing" : ArcCover.Title(content.State), num2, FontWeights.ExtraBold, color);
+		TextBlock textBlock = Ui.Text(content.IsFinalizing ? ArcCover.FinalizingTitle : ArcCover.Title(content.State), num2, FontWeights.ExtraBold, color);
 		textBlock.FontFamily = DS.Fonts.Display;
 		stackPanel2.Children.Add(Ui.Shrink(textBlock, HorizontalAlignment.Left, 0.6));
 		stackPanel.Children.Add(stackPanel2);

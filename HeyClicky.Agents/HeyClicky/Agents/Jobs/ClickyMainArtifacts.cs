@@ -68,7 +68,7 @@ public static class ClickyMainArtifacts
 
 	public static ISet<string> SupportingPaths(IEnumerable<string> paths)
 	{
-		HashSet<string> hashSet = paths.Where(Path.IsPathFullyQualified).Select(Standardized).ToHashSet(StringComparer.OrdinalIgnoreCase);
+		HashSet<string> hashSet = paths.Where(Path.IsPathFullyQualified).Select(Standardized).ToHashSet<string>(StringComparer.OrdinalIgnoreCase);
 		HashSet<string> supporting = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 		Dictionary<string, HashSet<string>> dictionary = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
 		foreach (string item in hashSet.Where(IsReferencingPage))

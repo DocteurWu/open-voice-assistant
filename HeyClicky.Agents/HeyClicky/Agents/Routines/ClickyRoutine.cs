@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using HeyClicky.Contracts;
 
 namespace HeyClicky.Agents.Routines;
 
@@ -162,20 +163,19 @@ public sealed class ClickyRoutine
 				if (scheduledMinuteOfDay.HasValue)
 				{
 					int valueOrDefault = scheduledMinuteOfDay.GetValueOrDefault();
-					string text = TimeWords(valueOrDefault);
+					string time = TimeWords(valueOrDefault);
 					IReadOnlyList<int> setDays = SetDays;
 					if (setDays != null)
 					{
-						return DaysWords(setDays) + " at " + text;
+						return Strings.Agents.DaysAtTime(DaysWords(setDays), time);
 					}
 					if (IntervalMinutes == 10080)
 					{
 						int num = ScheduledWeekday ?? ((int)(NextRunAt.ToLocalTime().DayOfWeek + 1));
 						string[] dayNames = CultureInfo.CurrentCulture.DateTimeFormat.DayNames;
-						string text2 = ((num >= 1 && num <= 7) ? dayNames[num - 1] : "week");
-						return "Every " + text2 + " at " + text;
+						return Strings.Agents.EveryAt((num >= 1 && num <= 7) ? dayNames[num - 1] : "week", time);
 					}
-					return "Every day at " + text;
+					return Strings.Agents.EveryDayAt(time);
 				}
 			}
 			return CadenceLabel;
@@ -200,9 +200,9 @@ public sealed class ClickyRoutine
 	{
 		if (!string.Equals(jobTitle, title, StringComparison.OrdinalIgnoreCase))
 		{
-			return $"Running your routine: {title} ({jobTitle})";
+			return Strings.Agents.RunningYourRoutineTitle(title, jobTitle);
 		}
-		return "Running your routine: " + title;
+		return Strings.Agents.RunningYourRoutine(title);
 	}
 
 	public DateTimeOffset? NextSetTime(DateTimeOffset date)
@@ -254,30 +254,29 @@ public sealed class ClickyRoutine
 	{
 		DateTimeFormatInfo format = (culture ?? CultureInfo.CurrentCulture).DateTimeFormat;
 		HashSet<int> hashSet = days.ToHashSet();
-		if (hashSet.SetEquals(new _003C_003Ez__ReadOnlyArray<int>(new int[5] { 2, 3, 4, 5, 6 })))
+		if (hashSet.SetEquals(new global::_003C_003Ez__ReadOnlyArray<int>(new int[5] { 2, 3, 4, 5, 6 })))
 		{
-			return "Every weekday";
+			return Strings.Agents.EveryWeekday;
 		}
-		if (hashSet.SetEquals(new _003C_003Ez__ReadOnlyArray<int>(new int[2] { 1, 7 })))
+		if (hashSet.SetEquals(new global::_003C_003Ez__ReadOnlyArray<int>(new int[2] { 1, 7 })))
 		{
-			return "Every weekend";
+			return Strings.Agents.EveryWeekend;
 		}
 		int firstWeekday = (int)(format.FirstDayOfWeek + 1);
 		List<string> list = (from day in (from i in Enumerable.Range(0, 7)
 				select (firstWeekday - 1 + i) % 7 + 1).Where(hashSet.Contains)
 			select format.DayNames[day - 1]).ToList();
-		object obj;
+		object scheduleExpr;
 		if (list.Count <= 1)
 		{
-			obj = list.FirstOrDefault() ?? "";
+			scheduleExpr = list.FirstOrDefault() ?? "";
 		}
 		else
 		{
 			List<string> list2 = list;
-			obj = string.Join(", ", list2.Slice(0, list2.Count - 1)) + " and " + list[list.Count - 1];
+			scheduleExpr = string.Join(", ", list2.Slice(0, list2.Count - 1)) + " and " + list[list.Count - 1];
 		}
-		string text = (string)obj;
-		return "Every " + text;
+		return Strings.Agents.Every(scheduleExpr);
 	}
 
 	public static Schedule NormalizedSchedule(int minutes, int? minuteOfDay, IEnumerable<int>? weekdays)
@@ -362,17 +361,7 @@ public sealed class ClickyRoutine
 		LastRunFinishedAt = now;
 		LastRunFailed = failed;
 		string text = summary?.Trim() ?? "";
-		ClickyRoutine clickyRoutine = this;
-		string? lastRunSummary;
-		if (text.Length != 0)
-		{
-			lastRunSummary = ((text.Length > 500) ? text.Substring(0, 500) : text);
-		}
-		else
-		{
-			lastRunSummary = null;
-		}
-		clickyRoutine.LastRunSummary = lastRunSummary;
+		LastRunSummary = ((text.Length == 0) ? null : ((text.Length > 500) ? text.Substring(0, 500) : text));
 		PendingRetryAt = null;
 		if (!failed)
 		{
@@ -457,10 +446,10 @@ public sealed class ClickyRoutine
 	public static string TaskPromptStrippingLeadingCadence(string taskPrompt)
 	{
 		string text = taskPrompt.Trim();
-		string[] array = new string[2] { "^(every|each)\\s+(\\d+\\s+|other\\s+|few\\s+|couple\\s+of\\s+)?(minutes?|mins?|hours?|hrs?|days?|weeks?|months?|mornings?|afternoons?|evenings?|nights?|weekdays?|weekends?|mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?)(\\s+(at|around|from|between)\\s+[^,.:;]{1,40})?\\s*[,:;.\\-–—]?\\s+", "^(hourly|daily|weekly|nightly|monthly|(once|twice)\\s+(a|per)\\s+(day|week|month|hour))\\s*[,:;.\\-–—]?\\s+" };
+		string[] obj = new string[2] { "^(every|each)\\s+(\\d+\\s+|other\\s+|few\\s+|couple\\s+of\\s+)?(minutes?|mins?|hours?|hrs?|days?|weeks?|months?|mornings?|afternoons?|evenings?|nights?|weekdays?|weekends?|mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?)(\\s+(at|around|from|between)\\s+((\\d{1,2}([:.]\\d{2})?(\\s*[ap]\\.?\\s?m\\.?)?|noon|midnight)(\\s*(-|–|to|and)\\s*(\\d{1,2}([:.]\\d{2})?(\\s*[ap]\\.?\\s?m\\.?)?|noon|midnight))?(\\s+(pacific|eastern|central|mountain|local|utc|gmt|[pecm][sd]?t)(\\s+time)?)?|[^,.:;]{1,40}(?=\\s*[,:;])))?\\s*[,:;.\\-–—]?\\s+", "^(hourly|daily|weekly|nightly|monthly|(once|twice)\\s+(a|per)\\s+(day|week|month|hour))\\s*[,:;.\\-–—]?\\s+" };
 		string text2 = text;
-		string[] array2 = array;
-		foreach (string pattern in array2)
+		string[] array = obj;
+		foreach (string pattern in array)
 		{
 			Match match = Regex.Match(text2, pattern, RegexOptions.IgnoreCase);
 			if (match.Success)

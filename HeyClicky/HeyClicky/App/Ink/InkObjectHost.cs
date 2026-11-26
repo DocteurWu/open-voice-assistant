@@ -14,11 +14,11 @@ public sealed class InkObjectHost : Grid, IInkBaseline
 	{
 		get
 		{
-			if (Children.Count <= 0)
+			if (base.Children.Count <= 0)
 			{
 				return null;
 			}
-			return InkBaseline.First(Children[0]);
+			return InkBaseline.First(base.Children[0]);
 		}
 	}
 
@@ -27,8 +27,8 @@ public sealed class InkObjectHost : Grid, IInkBaseline
 		this.build = build;
 		environment = ClickyInkEnvironment.Current;
 		state.Attach(this);
-		HorizontalAlignment = HorizontalAlignment.Left;
-		Children.Add(build());
+		base.HorizontalAlignment = HorizontalAlignment.Left;
+		base.Children.Add(build());
 	}
 
 	public void Refresh()
@@ -38,7 +38,7 @@ public sealed class InkObjectHost : Grid, IInkBaseline
 		{
 			item = build();
 		}
-		Children.Clear();
-		Children.Add(item);
+		base.Children.Clear();
+		base.Children.Add(item);
 	}
 }

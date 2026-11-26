@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
+using HeyClicky.Contracts;
 
 namespace HeyClicky.App.Portraits;
 
@@ -25,24 +27,24 @@ public sealed record PortraitCharacter(string Name, Hairstyle Hairstyle, Colorwa
 		}
 	}
 
-	public static readonly PortraitCharacter Sprout = new PortraitCharacter("Sprout", Hairstyle.Pixie, Colorway.Mint, "Probably has a plan. Definitely has a cowlick.");
+	public static readonly PortraitCharacter Sprout = new PortraitCharacter("Sprout", Hairstyle.Pixie, Colorway.Mint, Strings.Home.ProbablyHasAPlan);
 
-	public static readonly PortraitCharacter Sunny = new PortraitCharacter("Sunny", Hairstyle.TwinBuns, Colorway.Honey, "Pocket-sized sunshine. Two buns of optimism.");
+	public static readonly PortraitCharacter Sunny = new PortraitCharacter("Sunny", Hairstyle.TwinBuns, Colorway.Honey, Strings.Home.PocketSizedSunshineTwo);
 
-	public static readonly PortraitCharacter EmberCharacter = new PortraitCharacter("Ember", Hairstyle.Curls, Colorway.Ember, "A spark of mischief in every curl.");
+	public static readonly PortraitCharacter EmberCharacter = new PortraitCharacter("Ember", Hairstyle.Curls, Colorway.Ember, Strings.Home.ASparkOfMischief);
 
 	public static readonly IReadOnlyList<PortraitCharacter> Cast = new PortraitCharacter[10]
 	{
-		new PortraitCharacter("Blue", Hairstyle.Bob, Colorway.Blue, "A little curious. Very happy you're here."),
-		new PortraitCharacter("Poppy", Hairstyle.Topknot, Colorway.Coral, "Big ideas. One very small bun."),
+		new PortraitCharacter("Blue", Hairstyle.Bob, Colorway.Blue, Strings.Home.ALittleCuriousVery),
+		new PortraitCharacter("Poppy", Hairstyle.Topknot, Colorway.Coral, Strings.Home.BigIdeasOneVery),
 		Sprout,
 		Sunny,
-		new PortraitCharacter("Lumi", Hairstyle.Waves, Colorway.Violet, "Dreamy hair. Surprisingly good focus."),
+		new PortraitCharacter("Lumi", Hairstyle.Waves, Colorway.Violet, Strings.Home.DreamyHairSurprisinglyGood),
 		EmberCharacter,
-		new PortraitCharacter("Peppy", Hairstyle.Ponytail, Colorway.Rose, "Always up for it. Ponytail included."),
-		new PortraitCharacter("Indie", Hairstyle.Undercut, Colorway.Cobalt, "Quiet confidence. A slightly rebellious fringe."),
-		new PortraitCharacter("Coco", Hairstyle.Braids, Colorway.Peach, "Keeps your loose ends neatly braided."),
-		new PortraitCharacter("Mochi", Hairstyle.Puff, Colorway.Moon, "Cloud-soft hair. An excellent listener.")
+		new PortraitCharacter("Peppy", Hairstyle.Ponytail, Colorway.Rose, Strings.Home.AlwaysUpForIt),
+		new PortraitCharacter("Indie", Hairstyle.Undercut, Colorway.Cobalt, Strings.Home.QuietConfidenceASlightly),
+		new PortraitCharacter("Coco", Hairstyle.Braids, Colorway.Peach, Strings.Home.KeepsYourLooseEnds),
+		new PortraitCharacter("Mochi", Hairstyle.Puff, Colorway.Moon, Strings.Home.CloudSoftHairAn)
 	};
 
 	private static readonly IReadOnlyList<PortraitCharacter> PuffPalsDisplay = Cast.Select((PortraitCharacter c, int i) => i switch
@@ -54,72 +56,72 @@ public sealed record PortraitCharacter(string Name, Hairstyle Hairstyle, Colorwa
 
 	private static readonly IReadOnlyList<PortraitCharacter> ClassicClouds = new PortraitCharacter[10]
 	{
-		new PortraitCharacter("Sky", Hairstyle.ClassicSky, Colorway.Blue, "A familiar little face. A sky full of ideas."),
-		new PortraitCharacter("Peaches", Hairstyle.ClassicPeach, Colorway.Coral, "A warm welcome, every time."),
-		new PortraitCharacter("Meadow", Hairstyle.ClassicMeadow, Colorway.Mint, "A quiet moment and a fresh start."),
-		new PortraitCharacter("Sunbeam", Hairstyle.ClassicSunbeam, Colorway.Honey, "A little sunshine for your day."),
-		new PortraitCharacter("Twilight", Hairstyle.ClassicTwilight, Colorway.Violet, "Good ideas come in soft colors."),
-		new PortraitCharacter("Apricot", Hairstyle.ClassicApricot, Colorway.Ember, "A tiny glow of encouragement."),
-		new PortraitCharacter("Petal", Hairstyle.ClassicPetal, Colorway.Rose, "Gentle company. Thoughtful help."),
-		new PortraitCharacter("Bluebell", Hairstyle.ClassicBluebell, Colorway.Cobalt, "A daydream with a plan."),
-		new PortraitCharacter("Sherbet", Hairstyle.ClassicSherbet, Colorway.Peach, "A little color for the everyday."),
-		new PortraitCharacter("Moonbeam", Hairstyle.ClassicMoonbeam, Colorway.Moon, "Keeping you company, day or night.")
+		new PortraitCharacter("Sky", Hairstyle.ClassicSky, Colorway.Blue, Strings.Home.AFamiliarLittleFace),
+		new PortraitCharacter("Peaches", Hairstyle.ClassicPeach, Colorway.Coral, Strings.Home.AWarmWelcomeEvery),
+		new PortraitCharacter("Meadow", Hairstyle.ClassicMeadow, Colorway.Mint, Strings.Home.AQuietMomentAnd),
+		new PortraitCharacter("Sunbeam", Hairstyle.ClassicSunbeam, Colorway.Honey, Strings.Home.ALittleSunshineFor),
+		new PortraitCharacter("Twilight", Hairstyle.ClassicTwilight, Colorway.Violet, Strings.Home.GoodIdeasComeIn),
+		new PortraitCharacter("Apricot", Hairstyle.ClassicApricot, Colorway.Ember, Strings.Home.ATinyGlowOf),
+		new PortraitCharacter("Petal", Hairstyle.ClassicPetal, Colorway.Rose, Strings.Home.GentleCompanyThoughtfulHelp),
+		new PortraitCharacter("Bluebell", Hairstyle.ClassicBluebell, Colorway.Cobalt, Strings.Home.ADaydreamWithA),
+		new PortraitCharacter("Sherbet", Hairstyle.ClassicSherbet, Colorway.Peach, Strings.Home.ALittleColorFor),
+		new PortraitCharacter("Moonbeam", Hairstyle.ClassicMoonbeam, Colorway.Moon, Strings.Home.KeepingYouCompanyDay)
 	};
 
 	private static readonly IReadOnlyList<PortraitCharacter> CloudClub = new PortraitCharacter[10]
 	{
-		new PortraitCharacter("Nimbus", Hairstyle.CloudCumulus, Colorway.Blue, "The original daydreamer. Always here to help."),
-		new PortraitCharacter("Mallow", Hairstyle.CloudCotton, Colorway.Moon, "Soft landing. Very good listener."),
-		new PortraitCharacter("Dewdrop", Hairstyle.CloudRipple, Colorway.Mint, "A fresh little thought, floating your way."),
-		new PortraitCharacter("Buttercup", Hairstyle.CloudBillow, Colorway.Honey, "A pocket of sunshine on a cloudy day."),
-		new PortraitCharacter("Daydream", Hairstyle.CloudBloom, Colorway.Violet, "Head in the clouds. Heart in the work."),
-		new PortraitCharacter("Sorbet", Hairstyle.CloudTuft, Colorway.Peach, "A tiny swirl of optimism."),
-		new PortraitCharacter("Drift", Hairstyle.CloudDrift, Colorway.Cobalt, "Keeps things moving at a kinder pace."),
-		new PortraitCharacter("Rosie", Hairstyle.CloudPillow, Colorway.Rose, "Small cloud. Warm welcome."),
-		new PortraitCharacter("Blush", Hairstyle.CloudNimbus, Colorway.Coral, "A little bashful. A lot of bright ideas."),
-		new PortraitCharacter("Wisp", Hairstyle.CloudWisp, Colorway.Ember, "Light on the breeze. Quick on the uptake.")
+		new PortraitCharacter("Nimbus", Hairstyle.CloudCumulus, Colorway.Blue, Strings.Home.TheOriginalDaydreamerAlways),
+		new PortraitCharacter("Mallow", Hairstyle.CloudCotton, Colorway.Moon, Strings.Home.SoftLandingVeryGood),
+		new PortraitCharacter("Dewdrop", Hairstyle.CloudRipple, Colorway.Mint, Strings.Home.AFreshLittleThought),
+		new PortraitCharacter("Buttercup", Hairstyle.CloudBillow, Colorway.Honey, Strings.Home.APocketOfSunshine),
+		new PortraitCharacter("Daydream", Hairstyle.CloudBloom, Colorway.Violet, Strings.Home.HeadInTheClouds),
+		new PortraitCharacter("Sorbet", Hairstyle.CloudTuft, Colorway.Peach, Strings.Home.ATinySwirlOf),
+		new PortraitCharacter("Drift", Hairstyle.CloudDrift, Colorway.Cobalt, Strings.Home.KeepsThingsMovingAt),
+		new PortraitCharacter("Rosie", Hairstyle.CloudPillow, Colorway.Rose, Strings.Home.SmallCloudWarmWelcome),
+		new PortraitCharacter("Blush", Hairstyle.CloudNimbus, Colorway.Coral, Strings.Home.ALittleBashfulA),
+		new PortraitCharacter("Wisp", Hairstyle.CloudWisp, Colorway.Ember, Strings.Home.LightOnTheBreeze)
 	};
 
 	private static readonly IReadOnlyList<PortraitCharacter> Storybook = new PortraitCharacter[10]
 	{
-		new PortraitCharacter("Fern", Hairstyle.SeedHood, Colorway.Mint, "Knows a quiet shortcut through the woods.", Outfit.ForestPoncho, Colorway.Mint, Colorway.Honey, HeyClicky.App.Portraits.SkinTone.Sand, Colorway.Peach),
-		new PortraitCharacter("Miri", Hairstyle.RibbonBob, Colorway.Peach, "A small delivery. A whole new adventure.", Outfit.CourierDress, Colorway.Cobalt, Colorway.Coral, HeyClicky.App.Portraits.SkinTone.WarmTan, Colorway.Peach),
-		new PortraitCharacter("Bramble", Hairstyle.SleepyEars, Colorway.Moon, "Carries an extra scarf, just in case.", Outfit.ForestPoncho, Colorway.Moon, Colorway.Ember, HeyClicky.App.Portraits.SkinTone.Porcelain, Colorway.Cobalt),
-		new PortraitCharacter("Tansy", Hairstyle.MeadowHat, Colorway.Honey, "Plants little ideas and remembers to water them.", Outfit.GardenApron, Colorway.Mint, Colorway.Peach, HeyClicky.App.Portraits.SkinTone.Cocoa, Colorway.Honey),
-		new PortraitCharacter("Nori", Hairstyle.CatKerchief, Colorway.Cobalt, "Excellent company for a rainy afternoon.", Outfit.CourierDress, Colorway.Violet, Colorway.Honey, HeyClicky.App.Portraits.SkinTone.Sand, Colorway.Mint),
-		new PortraitCharacter("Solvi", Hairstyle.WindPart, Colorway.Ember, "Keeps a map of places worth getting lost in.", Outfit.TravelCoat, Colorway.Blue, Colorway.Honey, HeyClicky.App.Portraits.SkinTone.Caramel, Colorway.Blue),
-		new PortraitCharacter("Wick", Hairstyle.CandleTuft, Colorway.Ember, "A warm little light when the work runs late.", Outfit.LanternRobe, Colorway.Honey, Colorway.Ember, HeyClicky.App.Portraits.SkinTone.Peach, Colorway.Honey),
-		new PortraitCharacter("Pippa", Hairstyle.BerryBraids, Colorway.Peach, "Big pockets for very small discoveries.", Outfit.GardenApron, Colorway.Coral, Colorway.Mint, HeyClicky.App.Portraits.SkinTone.Deep, Colorway.Peach),
-		new PortraitCharacter("Yarrow", Hairstyle.AcornCap, Colorway.Honey, "Every long journey starts with a tiny seed.", Outfit.TravelCoat, Colorway.Ember, Colorway.Mint, HeyClicky.App.Portraits.SkinTone.Umber, Colorway.Honey),
-		new PortraitCharacter("Lune", Hairstyle.MoonMantle, Colorway.Violet, "Listens to the rain and your unfinished thoughts.", Outfit.LanternRobe, Colorway.Violet, Colorway.Blue, HeyClicky.App.Portraits.SkinTone.Porcelain, Colorway.Violet)
+		new PortraitCharacter("Fern", Hairstyle.SeedHood, Colorway.Mint, Strings.Home.KnowsAQuietShortcut, Outfit.ForestPoncho, Colorway.Mint, Colorway.Honey, HeyClicky.App.Portraits.SkinTone.Sand, Colorway.Peach),
+		new PortraitCharacter("Miri", Hairstyle.RibbonBob, Colorway.Peach, Strings.Home.ASmallDeliveryA, Outfit.CourierDress, Colorway.Cobalt, Colorway.Coral, HeyClicky.App.Portraits.SkinTone.WarmTan, Colorway.Peach),
+		new PortraitCharacter("Bramble", Hairstyle.SleepyEars, Colorway.Moon, Strings.Home.CarriesAnExtraScarf, Outfit.ForestPoncho, Colorway.Moon, Colorway.Ember, HeyClicky.App.Portraits.SkinTone.Porcelain, Colorway.Cobalt),
+		new PortraitCharacter("Tansy", Hairstyle.MeadowHat, Colorway.Honey, Strings.Home.PlantsLittleIdeasAnd, Outfit.GardenApron, Colorway.Mint, Colorway.Peach, HeyClicky.App.Portraits.SkinTone.Cocoa, Colorway.Honey),
+		new PortraitCharacter("Nori", Hairstyle.CatKerchief, Colorway.Cobalt, Strings.Home.ExcellentCompanyForA, Outfit.CourierDress, Colorway.Violet, Colorway.Honey, HeyClicky.App.Portraits.SkinTone.Sand, Colorway.Mint),
+		new PortraitCharacter("Solvi", Hairstyle.WindPart, Colorway.Ember, Strings.Home.KeepsAMapOf, Outfit.TravelCoat, Colorway.Blue, Colorway.Honey, HeyClicky.App.Portraits.SkinTone.Caramel, Colorway.Blue),
+		new PortraitCharacter("Wick", Hairstyle.CandleTuft, Colorway.Ember, Strings.Home.AWarmLittleLight, Outfit.LanternRobe, Colorway.Honey, Colorway.Ember, HeyClicky.App.Portraits.SkinTone.Peach, Colorway.Honey),
+		new PortraitCharacter("Pippa", Hairstyle.BerryBraids, Colorway.Peach, Strings.Home.BigPocketsForVery, Outfit.GardenApron, Colorway.Coral, Colorway.Mint, HeyClicky.App.Portraits.SkinTone.Deep, Colorway.Peach),
+		new PortraitCharacter("Yarrow", Hairstyle.AcornCap, Colorway.Honey, Strings.Home.EveryLongJourneyStarts, Outfit.TravelCoat, Colorway.Ember, Colorway.Mint, HeyClicky.App.Portraits.SkinTone.Umber, Colorway.Honey),
+		new PortraitCharacter("Lune", Hairstyle.MoonMantle, Colorway.Violet, Strings.Home.ListensToTheRain, Outfit.LanternRobe, Colorway.Violet, Colorway.Blue, HeyClicky.App.Portraits.SkinTone.Porcelain, Colorway.Violet)
 	};
 
 	private static readonly IReadOnlyList<PortraitCharacter> Arcade = new PortraitCharacter[10]
 	{
-		new PortraitCharacter("Dash", Hairstyle.HeroCap, Colorway.Coral, "Ready, set, let's make something.", Outfit.Adventurer, Colorway.Blue, null, HeyClicky.App.Portraits.SkinTone.Peach, Colorway.Honey),
-		new PortraitCharacter("Pip", Hairstyle.FoxHood, Colorway.Ember, "Quick paws. Clever ideas.", Outfit.MascotSuit, Colorway.Ember, null, HeyClicky.App.Portraits.SkinTone.Sand, Colorway.Mint),
-		new PortraitCharacter("Rook", Hairstyle.KnightHelm, Colorway.Moon, "Your brave little first line of defense.", Outfit.KnightArmor, Colorway.Moon, null, HeyClicky.App.Portraits.SkinTone.Deep, Colorway.Blue),
-		new PortraitCharacter("Luma", Hairstyle.Crown, Colorway.Honey, "Royal manners. Mischievous plans.", Outfit.RoyalDress, Colorway.Rose, null, HeyClicky.App.Portraits.SkinTone.Caramel, Colorway.Violet),
-		new PortraitCharacter("Bolt", Hairstyle.Robot, Colorway.Mint, "Beep. Boop. Beautifully done.", Outfit.SpaceSuit, Colorway.Mint, null, HeyClicky.App.Portraits.SkinTone.Cocoa, Colorway.Honey),
-		new PortraitCharacter("Moss", Hairstyle.LeafCap, Colorway.Mint, "Takes the scenic route to good ideas.", Outfit.Adventurer, Colorway.Mint, null, HeyClicky.App.Portraits.SkinTone.WarmTan, Colorway.Peach),
-		new PortraitCharacter("Nova", Hairstyle.Pilot, Colorway.Violet, "Every small step is a giant leap.", Outfit.SpaceSuit, Colorway.Violet, null, HeyClicky.App.Portraits.SkinTone.Umber, Colorway.Coral),
-		new PortraitCharacter("Bram", Hairstyle.BearHood, Colorway.Peach, "Big hugs. Surprisingly nimble.", Outfit.MascotSuit, Colorway.Peach, null, HeyClicky.App.Portraits.SkinTone.Porcelain, Colorway.Cobalt),
-		new PortraitCharacter("Jinx", Hairstyle.Jester, Colorway.Rose, "Has a trick or three up each sleeve.", Outfit.RoyalDress, Colorway.Violet, null, HeyClicky.App.Portraits.SkinTone.Deep, Colorway.Moon),
-		new PortraitCharacter("Finn", Hairstyle.Pirate, Colorway.Cobalt, "A pocket-sized captain of possibility.", Outfit.Adventurer, Colorway.Coral, null, HeyClicky.App.Portraits.SkinTone.Sand, Colorway.Ember)
+		new PortraitCharacter("Dash", Hairstyle.HeroCap, Colorway.Coral, Strings.Home.ReadySetLetsMake, Outfit.Adventurer, Colorway.Blue, null, HeyClicky.App.Portraits.SkinTone.Peach, Colorway.Honey),
+		new PortraitCharacter("Pip", Hairstyle.FoxHood, Colorway.Ember, Strings.Home.QuickPawsCleverIdeas, Outfit.MascotSuit, Colorway.Ember, null, HeyClicky.App.Portraits.SkinTone.Sand, Colorway.Mint),
+		new PortraitCharacter("Rook", Hairstyle.KnightHelm, Colorway.Moon, Strings.Home.YourBraveLittleFirst, Outfit.KnightArmor, Colorway.Moon, null, HeyClicky.App.Portraits.SkinTone.Deep, Colorway.Blue),
+		new PortraitCharacter("Luma", Hairstyle.Crown, Colorway.Honey, Strings.Home.RoyalMannersMischievousPlans, Outfit.RoyalDress, Colorway.Rose, null, HeyClicky.App.Portraits.SkinTone.Caramel, Colorway.Violet),
+		new PortraitCharacter("Bolt", Hairstyle.Robot, Colorway.Mint, Strings.Home.BeepBoopBeautifullyDone, Outfit.SpaceSuit, Colorway.Mint, null, HeyClicky.App.Portraits.SkinTone.Cocoa, Colorway.Honey),
+		new PortraitCharacter("Moss", Hairstyle.LeafCap, Colorway.Mint, Strings.Home.TakesTheScenicRoute, Outfit.Adventurer, Colorway.Mint, null, HeyClicky.App.Portraits.SkinTone.WarmTan, Colorway.Peach),
+		new PortraitCharacter("Nova", Hairstyle.Pilot, Colorway.Violet, Strings.Home.EverySmallStepIs, Outfit.SpaceSuit, Colorway.Violet, null, HeyClicky.App.Portraits.SkinTone.Umber, Colorway.Coral),
+		new PortraitCharacter("Bram", Hairstyle.BearHood, Colorway.Peach, Strings.Home.BigHugsSurprisinglyNimble, Outfit.MascotSuit, Colorway.Peach, null, HeyClicky.App.Portraits.SkinTone.Porcelain, Colorway.Cobalt),
+		new PortraitCharacter("Jinx", Hairstyle.Jester, Colorway.Rose, Strings.Home.HasATrickOr, Outfit.RoyalDress, Colorway.Violet, null, HeyClicky.App.Portraits.SkinTone.Deep, Colorway.Moon),
+		new PortraitCharacter("Finn", Hairstyle.Pirate, Colorway.Cobalt, Strings.Home.APocketSizedCaptain, Outfit.Adventurer, Colorway.Coral, null, HeyClicky.App.Portraits.SkinTone.Sand, Colorway.Ember)
 	};
 
 	private static readonly IReadOnlyList<PortraitCharacter> Ki = new PortraitCharacter[10]
 	{
-		new PortraitCharacter("Kiro", Hairstyle.Flame, Colorway.Cobalt, "Small stance. Unreasonably big spirit.", Outfit.Gi, Colorway.Cobalt, null, HeyClicky.App.Portraits.SkinTone.Sand, Colorway.Cobalt),
-		new PortraitCharacter("Sora", Hairstyle.Comet, Colorway.Honey, "Always chasing the next horizon.", Outfit.BattleArmor, Colorway.Honey, Colorway.Blue, HeyClicky.App.Portraits.SkinTone.Cocoa, Colorway.Honey),
-		new PortraitCharacter("Ren", Hairstyle.PartedSpikes, Colorway.Violet, "Cool head. A perfectly timed comeback.", Outfit.TrainingSuit, Colorway.Violet, null, HeyClicky.App.Portraits.SkinTone.Peach, Colorway.Violet),
-		new PortraitCharacter("Aiko", Hairstyle.BladeTail, Colorway.Peach, "A soft smile and a sharp game plan.", Outfit.Gi, Colorway.Peach, null, HeyClicky.App.Portraits.SkinTone.Caramel, Colorway.Peach),
-		new PortraitCharacter("Taro", Hairstyle.Crest, Colorway.Coral, "First to practice. Last to give up.", Outfit.BattleArmor, Colorway.Coral, Colorway.Peach, HeyClicky.App.Portraits.SkinTone.Deep, Colorway.Coral),
-		new PortraitCharacter("Nami", Hairstyle.Crescent, Colorway.Blue, "Makes the hard stuff look effortless.", Outfit.FlightSuit, Colorway.Blue, null, HeyClicky.App.Portraits.SkinTone.Porcelain, Colorway.Blue),
-		new PortraitCharacter("Zeno", Hairstyle.Storm, Colorway.Moon, "Quiet until it's time to power up.", Outfit.TrainingSuit, Colorway.Moon, null, HeyClicky.App.Portraits.SkinTone.Umber, Colorway.Moon),
-		new PortraitCharacter("Kuma", Hairstyle.MonkKnot, Colorway.Ember, "Deep breath. Then one good move.", Outfit.MonkRobe, Colorway.Ember, Colorway.Peach, HeyClicky.App.Portraits.SkinTone.WarmTan, Colorway.Ember),
-		new PortraitCharacter("Rumi", Hairstyle.WindTails, Colorway.Rose, "Twice the energy. Twice the hair ties.", Outfit.Gi, Colorway.Rose, null, HeyClicky.App.Portraits.SkinTone.Sand, Colorway.Rose),
-		new PortraitCharacter("Iona", Hairstyle.HaloBob, Colorway.Mint, "A tiny explorer with cosmic ambition.", Outfit.FlightSuit, Colorway.Mint, null, HeyClicky.App.Portraits.SkinTone.Cocoa, Colorway.Mint)
+		new PortraitCharacter("Kiro", Hairstyle.Flame, Colorway.Cobalt, Strings.Home.SmallStanceUnreasonablyBig, Outfit.Gi, Colorway.Cobalt, null, HeyClicky.App.Portraits.SkinTone.Sand, Colorway.Cobalt),
+		new PortraitCharacter("Sora", Hairstyle.Comet, Colorway.Honey, Strings.Home.AlwaysChasingTheNext, Outfit.BattleArmor, Colorway.Honey, Colorway.Blue, HeyClicky.App.Portraits.SkinTone.Cocoa, Colorway.Honey),
+		new PortraitCharacter("Ren", Hairstyle.PartedSpikes, Colorway.Violet, Strings.Home.CoolHeadAPerfectly, Outfit.TrainingSuit, Colorway.Violet, null, HeyClicky.App.Portraits.SkinTone.Peach, Colorway.Violet),
+		new PortraitCharacter("Aiko", Hairstyle.BladeTail, Colorway.Peach, Strings.Home.ASoftSmileAnd, Outfit.Gi, Colorway.Peach, null, HeyClicky.App.Portraits.SkinTone.Caramel, Colorway.Peach),
+		new PortraitCharacter("Taro", Hairstyle.Crest, Colorway.Coral, Strings.Home.FirstToPracticeLast, Outfit.BattleArmor, Colorway.Coral, Colorway.Peach, HeyClicky.App.Portraits.SkinTone.Deep, Colorway.Coral),
+		new PortraitCharacter("Nami", Hairstyle.Crescent, Colorway.Blue, Strings.Home.MakesTheHardStuff, Outfit.FlightSuit, Colorway.Blue, null, HeyClicky.App.Portraits.SkinTone.Porcelain, Colorway.Blue),
+		new PortraitCharacter("Zeno", Hairstyle.Storm, Colorway.Moon, Strings.Home.QuietUntilItsTime, Outfit.TrainingSuit, Colorway.Moon, null, HeyClicky.App.Portraits.SkinTone.Umber, Colorway.Moon),
+		new PortraitCharacter("Kuma", Hairstyle.MonkKnot, Colorway.Ember, Strings.Home.DeepBreathThenOne, Outfit.MonkRobe, Colorway.Ember, Colorway.Peach, HeyClicky.App.Portraits.SkinTone.WarmTan, Colorway.Ember),
+		new PortraitCharacter("Rumi", Hairstyle.WindTails, Colorway.Rose, Strings.Home.TwiceTheEnergyTwice, Outfit.Gi, Colorway.Rose, null, HeyClicky.App.Portraits.SkinTone.Sand, Colorway.Rose),
+		new PortraitCharacter("Iona", Hairstyle.HaloBob, Colorway.Mint, Strings.Home.ATinyExplorerWith, Outfit.FlightSuit, Colorway.Mint, null, HeyClicky.App.Portraits.SkinTone.Cocoa, Colorway.Mint)
 	};
 
 	public static PortraitCharacter For(string seed)
@@ -144,5 +146,19 @@ public sealed record PortraitCharacter(string Name, Hairstyle Hairstyle, Colorwa
 			PortraitPack.ArcadeAllStars => Arcade, 
 			_ => Ki, 
 		};
+	}
+
+	[CompilerGenerated]
+	private PortraitCharacter(PortraitCharacter original)
+	{
+		Name = original.Name;
+		Hairstyle = original.Hairstyle;
+		Colorway = original.Colorway;
+		Introduction = original.Introduction;
+		OutfitStyle = original.OutfitStyle;
+		OutfitColor = original.OutfitColor;
+		AccentColor = original.AccentColor;
+		SkinTone = original.SkinTone;
+		EyeColor = original.EyeColor;
 	}
 }

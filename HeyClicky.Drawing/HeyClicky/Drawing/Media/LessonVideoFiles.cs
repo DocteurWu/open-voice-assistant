@@ -68,7 +68,7 @@ public static class LessonVideoFiles
 
 	public static string SafeFileName(string title)
 	{
-		string text = string.Join(" ", (title ?? "").Split('/', '\\', ':', '?', '%', '*', '|', '"', '<', '>')).Trim();
+		string text = string.Join(" ", (title ?? "").Split((ReadOnlySpan<char>)new char[10] { '/', '\\', ':', '?', '%', '*', '|', '"', '<', '>' })).Trim();
 		if (text.Length != 0)
 		{
 			return text.Substring(0, Math.Min(80, text.Length));

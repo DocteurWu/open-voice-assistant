@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using HeyClicky.Drawing.Interop;
 using Microsoft.UI.Input;
 using Windows.Graphics;
+using Windows.System;
 using Windows.UI.Composition;
 using Windows.UI.Composition.Desktop;
 
@@ -29,6 +32,16 @@ internal sealed class OverlayWindow : IDisposable
 
 	internal static bool ExcludeFromCapture = true;
 
+	private static readonly object capturePolicyGate = new object();
+
+	private static readonly List<OverlayWindow> live = new List<OverlayWindow>();
+
+	private static bool showInScreenRecordings;
+
+	private static int hiddenFromOwnCaptureCount;
+
+	private readonly DispatcherQueue? ownerQueue = DispatcherQueue.GetForCurrentThread();
+
 	private static readonly int OffscreenShift = ((Environment.GetEnvironmentVariable("HEYCLICKY_OFFSCREEN") == "1") ? (-24000) : 0);
 
 	private readonly DesktopWindowTarget target;
@@ -44,6 +57,45 @@ internal sealed class OverlayWindow : IDisposable
 	private const uint GW_HWNDPREV = 3u;
 
 	private nint shapeCursor;
+
+	private static bool ExcludedNow
+	{
+		get
+		{
+			if (ExcludeFromCapture)
+			{
+				if (showInScreenRecordings)
+				{
+					return hiddenFromOwnCaptureCount > 0;
+				}
+				return true;
+			}
+			return false;
+		}
+	}
+
+	internal static bool ShowInScreenRecordings
+	{
+		get
+		{
+			lock (capturePolicyGate)
+			{
+				return showInScreenRecordings;
+			}
+		}
+		set
+		{
+			lock (capturePolicyGate)
+			{
+				if (showInScreenRecordings == value)
+				{
+					return;
+				}
+				showInScreenRecordings = value;
+			}
+			ApplyCapturePolicyToAllAsync();
+		}
+	}
 
 	public nint Handle { get; }
 
@@ -67,6 +119,70 @@ internal sealed class OverlayWindow : IDisposable
 
 	public event Action? PointerLeft;
 
+	internal static async Task<bool> SetHiddenFromOwnCaptureAsync(bool hidden)
+	{
+		lock (capturePolicyGate)
+		{
+			bool excludedNow = ExcludedNow;
+			hiddenFromOwnCaptureCount = Math.Max(0, hiddenFromOwnCaptureCount + (hidden ? 1 : (-1)));
+			if (excludedNow == ExcludedNow || live.Count == 0)
+			{
+				return false;
+			}
+		}
+		await ApplyCapturePolicyToAllAsync().ConfigureAwait(continueOnCapturedContext: false);
+		return true;
+	}
+
+	private static async Task ApplyCapturePolicyToAllAsync()
+	{
+		List<OverlayWindow> list;
+		lock (capturePolicyGate)
+		{
+			list = live.ToList();
+		}
+		List<Task> list2 = new List<Task>();
+		foreach (OverlayWindow window in list)
+		{
+			DispatcherQueue dispatcherQueue = window.ownerQueue;
+			if ((object)dispatcherQueue == null || dispatcherQueue.HasThreadAccess)
+			{
+				window.ApplyCapturePolicy();
+				continue;
+			}
+			TaskCompletionSource done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+			if (dispatcherQueue.TryEnqueue(DispatcherQueuePriority.High, delegate
+			{
+				window.ApplyCapturePolicy();
+				done.TrySetResult();
+			}))
+			{
+				list2.Add(done.Task);
+			}
+		}
+		if (list2.Count > 0)
+		{
+			await Task.WhenAny(Task.WhenAll(list2), Task.Delay(250)).ConfigureAwait(continueOnCapturedContext: false);
+		}
+	}
+
+	private void ApplyCapturePolicy()
+	{
+		bool excludedNow;
+		lock (capturePolicyGate)
+		{
+			if (!live.Contains(this))
+			{
+				return;
+			}
+			excludedNow = ExcludedNow;
+		}
+		if (!NativeMethods.SetWindowDisplayAffinity(Handle, excludedNow ? 17u : 0u) && excludedNow)
+		{
+			Log.Warn("Drawing", $"SetWindowDisplayAffinity failed ({Marshal.GetLastWin32Error()}); the canvas may show in our own screenshots");
+		}
+	}
+
 	public OverlayWindow(Compositor compositor, string title, bool interactive = false, bool win32Input = false)
 	{
 		this.interactive = interactive;
@@ -81,15 +197,17 @@ internal sealed class OverlayWindow : IDisposable
 		{
 			throw new InvalidOperationException($"CreateWindowEx failed ({Marshal.GetLastWin32Error()})");
 		}
+		NonRudeWindow.Mark(Handle);
 		windows[Handle] = this;
 		if (!interactive)
 		{
 			NativeMethods.SetLayeredWindowAttributes(Handle, 0u, byte.MaxValue, 2u);
 		}
-		if (ExcludeFromCapture && !NativeMethods.SetWindowDisplayAffinity(Handle, 17u))
+		lock (capturePolicyGate)
 		{
-			Log.Warn("Drawing", $"SetWindowDisplayAffinity failed ({Marshal.GetLastWin32Error()}); the canvas may show in our own screenshots");
+			live.Add(this);
 		}
+		ApplyCapturePolicy();
 		target = SystemComposition.CreateWindowTarget(compositor, Handle);
 		pixelRoot = compositor.CreateContainerVisual();
 		pixelRoot.RelativeSizeAdjustment = Vector2.One;
@@ -155,7 +273,7 @@ internal sealed class OverlayWindow : IDisposable
 				break;
 			}
 			int windowTextW = GetWindowTextW(window2, array, array.Length);
-			if (windowTextW != title.Length || !title.SequenceEqual(array.AsSpan(0, windowTextW)))
+			if (windowTextW != title.Length || !title.AsSpan().SequenceEqual(array.AsSpan(0, windowTextW)))
 			{
 				break;
 			}
@@ -236,16 +354,7 @@ internal sealed class OverlayWindow : IDisposable
 			case 32u:
 				if (value != null && value.interactive)
 				{
-					nint cursor;
-					if (value.CustomCursor != IntPtr.Zero)
-					{
-						cursor = value.CustomCursor;
-					}
-					else
-					{
-						cursor = ((value.shapeCursor != IntPtr.Zero) ? value.shapeCursor : NativeMethods.LoadCursorW(IntPtr.Zero, value.ShowsHandCursor ? NativeMethods.IDC_HAND : NativeMethods.IDC_ARROW));
-					}
-					NativeMethods.SetCursor(cursor);
+					NativeMethods.SetCursor((value.CustomCursor != IntPtr.Zero) ? value.CustomCursor : ((value.shapeCursor != IntPtr.Zero) ? value.shapeCursor : NativeMethods.LoadCursorW(IntPtr.Zero, value.ShowsHandCursor ? NativeMethods.IDC_HAND : NativeMethods.IDC_ARROW)));
 					return 1;
 				}
 				break;
@@ -348,15 +457,7 @@ internal sealed class OverlayWindow : IDisposable
 
 	public void SetBelow(nint window, bool isBelow)
 	{
-		nint insertAfter;
-		if (isBelow)
-		{
-			insertAfter = ((window != IntPtr.Zero) ? window : NativeMethods.HWND_NOTTOPMOST);
-		}
-		else
-		{
-			insertAfter = FullscreenGuard.TopmostInsertAfter();
-		}
+		nint insertAfter = ((!isBelow) ? FullscreenGuard.TopmostInsertAfter() : ((window != IntPtr.Zero) ? window : NativeMethods.HWND_NOTTOPMOST));
 		NativeMethods.SetWindowPos(Handle, insertAfter, 0, 0, 0, 0, 531u);
 	}
 
@@ -378,6 +479,10 @@ internal sealed class OverlayWindow : IDisposable
 	public void Dispose()
 	{
 		windows.Remove(Handle);
+		lock (capturePolicyGate)
+		{
+			live.Remove(this);
+		}
 		try
 		{
 			target.Dispose();

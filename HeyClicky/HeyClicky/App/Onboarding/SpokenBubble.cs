@@ -23,7 +23,7 @@ public sealed class SpokenBubble : Grid
 
 	public SpokenBubble(string line)
 	{
-		HorizontalAlignment = HorizontalAlignment.Center;
+		base.HorizontalAlignment = HorizontalAlignment.Center;
 		fill = new Path
 		{
 			Fill = Ui.Vertical((0.0, DS.Hex(16771542u)), (0.42, DS.Hex(16763289u)), (1.0, DS.Hex(16771542u)))
@@ -41,32 +41,42 @@ public sealed class SpokenBubble : Grid
 			Background = Ui.Vertical((0.0, DS.White(0.85)), (1.0, DS.White(0.02))),
 			IsHitTestVisible = false
 		};
-		Path item2 = Icons.PathIcon("M3,10 h2 v4 h-2 z M7,7 h2 v10 h-2 z M11,3 h2 v18 h-2 z M15,6 h2 v12 h-2 z M19,9 h2 v6 h-2 z", 11.0, Colors.Black);
+		Path path = Icons.PathIcon("M3,10 h2 v4 h-2 z M7,7 h2 v10 h-2 z M11,3 h2 v18 h-2 z M15,6 h2 v12 h-2 z M19,9 h2 v6 h-2 z", 11.0, Colors.Black);
 		TextBlock ink = Ui.Text("“" + line + "”", 13.0, FontWeights.SemiBold, Colors.Black, TextAlignment.Center, 0, wrap: true);
-		StackPanel stackPanel = new StackPanel
+		Grid grid = new Grid
 		{
-			Orientation = Orientation.Horizontal,
-			Spacing = 7.0,
+			ColumnSpacing = 7.0,
 			Margin = new Thickness(17.0, 18.0, 17.0, 10.0),
 			VerticalAlignment = VerticalAlignment.Center
 		};
-		stackPanel.Children.Add(item2);
-		stackPanel.Children.Add(Ui.Embossed(ink));
-		Children.Add(new ShadowLayer(16.0, DS.Black(0.11), 5.0, 4.0)
+		grid.ColumnDefinitions.Add(new ColumnDefinition
+		{
+			Width = GridLength.Auto
+		});
+		grid.ColumnDefinitions.Add(new ColumnDefinition
+		{
+			Width = new GridLength(1.0, GridUnitType.Star)
+		});
+		path.VerticalAlignment = VerticalAlignment.Center;
+		Grid grid2 = Ui.Embossed(ink);
+		Grid.SetColumn(grid2, 1);
+		grid.Children.Add(path);
+		grid.Children.Add(grid2);
+		base.Children.Add(new ShadowLayer(16.0, DS.Black(0.11), 5.0, 4.0)
 		{
 			Margin = new Thickness(0.0, 8.0, 0.0, 0.0)
 		});
-		Children.Add(stroke);
-		Children.Add(fill);
-		Children.Add(item);
-		Children.Add(stackPanel);
+		base.Children.Add(stroke);
+		base.Children.Add(fill);
+		base.Children.Add(item);
+		base.Children.Add(grid);
 		fill.Margin = new Thickness(1.3, 1.3, 0.0, 0.0);
-		SizeChanged += (object _, SizeChangedEventArgs _) =>
+		base.SizeChanged += delegate
 		{
-			if (!(ActualWidth < 32.0) && !(ActualHeight < 20.0))
+			if (!(base.ActualWidth < 32.0) && !(base.ActualHeight < 20.0))
 			{
-				stroke.Data = Shape(ActualWidth, ActualHeight, 8.0);
-				fill.Data = Shape(ActualWidth - 2.6, ActualHeight - 2.6, 7.22);
+				stroke.Data = Shape(base.ActualWidth, base.ActualHeight, 8.0);
+				fill.Data = Shape(base.ActualWidth - 2.6, base.ActualHeight - 2.6, 7.22);
 			}
 		};
 	}

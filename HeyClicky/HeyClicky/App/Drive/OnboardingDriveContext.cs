@@ -7,21 +7,21 @@ namespace HeyClicky.App.Drive;
 
 public sealed class OnboardingDriveContext
 {
-	public required Displays.Monitor Display { get; set; }
+	public required Displays.Monitor Display { get; init; }
 
-	public required Color Accent { get; set; }
+	public required Color Accent { get; init; }
 
-	public required Func<string, Task> SpeakLine { get; set; }
+	public required Func<string, Task> SpeakLine { get; init; }
 
-	public required Func<int> AudioPlaybackBeganCount { get; set; }
+	public required Func<int> AudioPlaybackBeganCount { get; init; }
 
-	public required Func<bool> IsResponding { get; set; }
+	public required Func<bool> IsResponding { get; init; }
 
-	public string? FirstName { get; set; }
+	public string? FirstName { get; init; }
 
-	public required Action StepCompleted { get; set; }
+	public required Action StepCompleted { get; init; }
 
-	public required Action<string, double> PlayChime { get; set; }
+	public required Action<string, double> PlayChime { get; init; }
 
-	public Action<string, float>? PlayDrawingSound { get; set; }
+	public Action<string, float>? PlayDrawingSound { get; init; }
 }

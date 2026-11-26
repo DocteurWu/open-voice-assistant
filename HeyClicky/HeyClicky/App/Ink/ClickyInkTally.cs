@@ -1,4 +1,5 @@
 using System;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -12,19 +13,19 @@ public static class ClickyInkTally
 		ClickyInkDocument.Block source = block.Source;
 		ClickyInkTallyReading clickyInkTallyReading = new ClickyInkTallyReading(source, style.LatestEdit);
 		double appear = ClickyInkClock.Progress(clock, block.LandsAt + 0.1, block.LandsAt + 1.0);
-		UIElement[] array = new UIElement[2]
+		UIElement[] obj = new UIElement[2]
 		{
 			ClickyInkTickingNumber.Create(source, clickyInkTallyReading.Key, clock, style, 28.0, 0.3),
 			null
 		};
 		string text = source["goal"] ?? source["of"];
-		array[1] = ((text != null) ? InkDashboardLayout.Fixed(InkTextView.Plain("of " + text, ClickyPaperFonts.Hand(15.0), style.Quiet)) : null);
-		ClickyInkHStack item = InkDashboardLayout.HStack(5.0, InkVerticalAlignment.FirstBaseline, array);
+		obj[1] = ((text != null) ? InkDashboardLayout.Fixed(InkTextView.Plain(Strings.Common.Of(text), ClickyPaperFonts.Hand(15.0), style.Quiet)) : null);
+		ClickyInkHStack item = InkDashboardLayout.HStack(5.0, InkVerticalAlignment.FirstBaseline, obj);
 		StackPanel stackPanel = InkDashboardLayout.Width(new StackPanel
 		{
 			Children = 
 			{
-				(UIElement)ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(18.0)).With((InkTextView t) =>
+				(UIElement)ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(18.0)).With(delegate(InkTextView t)
 				{
 					t.LineLimit = 2;
 				}),
@@ -43,7 +44,7 @@ public static class ClickyInkTally
 		FrameworkElement frameworkElement2 = clickyInkHStack;
 		if (text2.Length > 0)
 		{
-			InkTextView inkTextView = InkTextView.Plain(text2, ClickyPaperFonts.Hand(14.0), style.Fresh).With((InkTextView t) =>
+			InkTextView inkTextView = InkTextView.Plain(text2, ClickyPaperFonts.Hand(14.0), style.Fresh).With(delegate(InkTextView t)
 			{
 				t.LineLimit = 1;
 			});

@@ -23,7 +23,7 @@ public static class ClickyInkTallyMarks
 	public static FrameworkElement Create(int count, int fresh = 0, double progress = 1.0, double appear = 1.0, double markHeight = 20.0, ClickyInkStyle? style = null, int seed = 1, double? width = null, double? height = null)
 	{
 		ClickyInkStyle inkStyle = style ?? new ClickyInkStyle(ClickyInkDashboardPalette.Pencil, ClickyInkDashboardPalette.Pencil.Opacity(0.58));
-		return new ClickyInkDashboardCanvas((PaperDrawing drawing, Size size) =>
+		return new ClickyInkDashboardCanvas(delegate(PaperDrawing drawing, Size size)
 		{
 			Draw(drawing, size, count, fresh, progress, appear, markHeight, inkStyle, seed);
 		}, width, height);

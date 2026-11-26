@@ -7,21 +7,21 @@ namespace HeyClicky.App.Ink;
 
 public sealed class ClickyInkActions
 {
-	public Action<string> Send { get; set; } = (string _) =>
+	public Action<string> Send { get; set; } = delegate
 	{
 	};
 
-	public Action<string> Open { get; set; } = (string _) =>
+	public Action<string> Open { get; set; } = delegate
 	{
 	};
 
 	public Func<string, string> ResolvePath { get; set; } = ClickyInkPaths.ExpandingTilde;
 
-	public Action<string, string> Toggle { get; set; } = (string _, string _) =>
+	public Action<string, string> Toggle { get; set; } = delegate
 	{
 	};
 
-	public Action<ClickyInkNoteAction> Perform { get; set; } = (ClickyInkNoteAction _) =>
+	public Action<ClickyInkNoteAction> Perform { get; set; } = delegate
 	{
 	};
 
@@ -29,17 +29,17 @@ public sealed class ClickyInkActions
 
 	public IReadOnlyList<ClickyInkRoutineControl> Routines { get; set; } = Array.Empty<ClickyInkRoutineControl>();
 
-	public Action<string, bool> SetRoutinePaused { get; set; } = (string _, bool _) =>
+	public Action<string, bool> SetRoutinePaused { get; set; } = delegate
 	{
 	};
 
-	public Action<string, int> SetRoutineInterval { get; set; } = (string _, int _) =>
+	public Action<string, int> SetRoutineInterval { get; set; } = delegate
 	{
 	};
 
 	public Func<string, bool> RunRoutineNow { get; set; } = (string _) => false;
 
-	public Action<string, ClickyInkDocument.Kind, JsonObject> Track { get; set; } = (string _, ClickyInkDocument.Kind _, JsonObject _) =>
+	public Action<string, ClickyInkDocument.Kind, JsonObject> Track { get; set; } = delegate
 	{
 	};
 }

@@ -79,7 +79,7 @@ internal static class SystemComposition
 		nint num = QueryInterface(compositor, ICompositorDesktopInterop);
 		try
 		{
-			nint num2 = default;
+			nint num2 = default(nint);
 			Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, nint, int, nint*, int>)(*(IntPtr*)((nint)(*(IntPtr*)num) + (nint)3 * (nint)sizeof(nint))))(num, window, topmost ? 1 : 0, &num2));
 			try
 			{
@@ -98,13 +98,13 @@ internal static class SystemComposition
 
 	public unsafe static CompositionGraphicsDevice GraphicsDevice(Compositor compositor, CanvasDevice canvasDevice)
 	{
-		return graphicsDevices.GetValue(compositor, (Compositor c) =>
+		return graphicsDevices.GetValue(compositor, delegate(Compositor c)
 		{
 			nint num = QueryInterface(c, ICompositorInterop);
 			nint num2 = NativeResource(canvasDevice, IID_ID2D1Device);
 			try
 			{
-				nint num3 = default;
+				nint num3 = default(nint);
 				Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, nint, nint*, int>)(*(IntPtr*)((nint)(*(IntPtr*)num) + (nint)5 * (nint)sizeof(nint))))(num, num2, &num3));
 				try
 				{
@@ -132,7 +132,8 @@ internal static class SystemComposition
 
 	public static SurfaceDrawing Draw(CompositionDrawingSurface surface)
 	{
-		CanvasDevice device = (surfaceDevices.TryGetValue(surface, out CanvasDevice value) ? value : CanvasDevice.GetSharedDevice());
+		CanvasDevice value;
+		CanvasDevice device = (surfaceDevices.TryGetValue(surface, out value) ? value : CanvasDevice.GetSharedDevice());
 		return new SurfaceDrawing(surface, device);
 	}
 
@@ -156,12 +157,12 @@ internal static class SystemComposition
 		nint num2 = NativeResource(picture, IID_ID2D1Bitmap1);
 		try
 		{
-			delegate* unmanaged[Stdcall]<nint, nint, Guid*, nint*, Point32*, int> obj = (delegate* unmanaged[Stdcall]<nint, nint, Guid*, nint*, Point32*, int>)(*(IntPtr*)((nint)(*(IntPtr*)num) + (nint)3 * (nint)sizeof(nint)));
-			delegate* unmanaged[Stdcall]<nint, int> obj2 = (delegate* unmanaged[Stdcall]<nint, int>)(*(IntPtr*)((nint)(*(IntPtr*)num) + (nint)4 * (nint)sizeof(nint)));
+			delegate* unmanaged[Stdcall]<nint, nint, Guid*, nint*, Point32*, int> delegate_002A = (delegate* unmanaged[Stdcall]<nint, nint, Guid*, nint*, Point32*, int>)(*(IntPtr*)((nint)(*(IntPtr*)num) + (nint)3 * (nint)sizeof(nint)));
+			delegate* unmanaged[Stdcall]<nint, int> delegate_002A2 = (delegate* unmanaged[Stdcall]<nint, int>)(*(IntPtr*)((nint)(*(IntPtr*)num) + (nint)4 * (nint)sizeof(nint)));
 			Guid iID_ID2D1DeviceContext = IID_ID2D1DeviceContext;
-			nint nativePtr = default;
-			Point32 point = default;
-			Marshal.ThrowExceptionForHR(obj(num, IntPtr.Zero, &iID_ID2D1DeviceContext, &nativePtr, &point));
+			nint nativePtr = default(nint);
+			Point32 point = default(Point32);
+			Marshal.ThrowExceptionForHR(delegate_002A(num, IntPtr.Zero, &iID_ID2D1DeviceContext, &nativePtr, &point));
 			try
 			{
 				using ID2D1DeviceContext iD2D1DeviceContext = new ID2D1DeviceContext(nativePtr);
@@ -176,7 +177,7 @@ internal static class SystemComposition
 			}
 			finally
 			{
-				Marshal.ThrowExceptionForHR(obj2(num));
+				Marshal.ThrowExceptionForHR(delegate_002A2(num));
 			}
 		}
 		finally
@@ -197,7 +198,7 @@ internal static class SystemComposition
 		nint num = QueryInterface(win2DObject, ICanvasResourceWrapperNative);
 		try
 		{
-			nint result = default;
+			nint result = default(nint);
 			Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, nint, float, Guid*, nint*, int>)(*(IntPtr*)((nint)(*(IntPtr*)num) + (nint)3 * (nint)sizeof(nint))))(num, IntPtr.Zero, 0f, &iid, &result));
 			return result;
 		}

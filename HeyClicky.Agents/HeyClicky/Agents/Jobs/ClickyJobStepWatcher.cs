@@ -28,7 +28,7 @@ public sealed class ClickyJobStepWatcher : IDisposable
 	public ClickyJobStepWatcher(ClickyJobStore store)
 	{
 		this.store = store;
-		store.Changed += (object? _, EventArgs _) =>
+		store.Changed += delegate
 		{
 			Reconcile();
 		};
@@ -39,7 +39,7 @@ public sealed class ClickyJobStepWatcher : IDisposable
 		DateTimeOffset now = DateTimeOffset.Now;
 		lock (gate)
 		{
-			return store.Jobs.Where((ClickyJob job) =>
+			return store.Jobs.Where(delegate(ClickyJob job)
 			{
 				if (!job.IsDismissed)
 				{
@@ -69,7 +69,7 @@ public sealed class ClickyJobStepWatcher : IDisposable
 			}
 			else if (timer == null)
 			{
-				timer = new Timer((object? _) =>
+				timer = new Timer(delegate
 				{
 					Check();
 				}, null, CheckInterval, CheckInterval);
@@ -120,7 +120,7 @@ public sealed class ClickyJobStepWatcher : IDisposable
 				}
 				if (flag)
 				{
-					StepDone?.Invoke(item.Id, text);
+					this.StepDone?.Invoke(item.Id, text);
 				}
 			}
 		}

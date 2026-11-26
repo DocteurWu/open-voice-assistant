@@ -25,7 +25,7 @@ public sealed class FakePermissionService : IPermissionService
 	public void Set(PermissionKind kind, PermissionStatus s)
 	{
 		status[kind] = s;
-		Changed?.Invoke(this, EventArgs.Empty);
+		this.Changed?.Invoke(this, EventArgs.Empty);
 	}
 
 	public async Task<PermissionStatus> RequestAsync(PermissionKind kind)

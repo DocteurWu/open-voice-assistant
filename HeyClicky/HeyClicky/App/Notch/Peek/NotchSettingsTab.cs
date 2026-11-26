@@ -41,12 +41,12 @@ public sealed class NotchSettingsTab : Grid
 		content = new SettingsContent(host.Services, host.Actions);
 		content.UseNotchGrid(12.0, 12.0);
 		content.Margin = new Thickness(0.0, 6.0, 12.0, 0.0);
-		Children.Add(content);
-		AddHandler(UIElement.PointerPressedEvent, (PointerEventHandler)((object _, PointerRoutedEventArgs _) =>
+		base.Children.Add(content);
+		AddHandler(UIElement.PointerPressedEvent, (PointerEventHandler)delegate
 		{
 			TakeKeyboard();
-		}), handledEventsToo: true);
-		content.PageChanged += (SettingsWindow.Page page) =>
+		}, handledEventsToo: true);
+		content.PageChanged += delegate(SettingsWindow.Page page)
 		{
 			if (!syncing && presenter != null)
 			{
@@ -79,10 +79,10 @@ public sealed class NotchSettingsTab : Grid
 		NotchSettingsSection settingsSection = presenter.Tabs.SettingsSection;
 		content.IsSurfaceSettled = false;
 		int generation = ++settleGeneration;
-		DispatcherQueueTimer dispatcherQueueTimer = DispatcherQueue.CreateTimer().Rooted();
+		DispatcherQueueTimer dispatcherQueueTimer = base.DispatcherQueue.CreateTimer().Rooted();
 		dispatcherQueueTimer.Interval = SettleDelay;
 		dispatcherQueueTimer.IsRepeating = false;
-		dispatcherQueueTimer.Tick += (DispatcherQueueTimer _, object _) =>
+		dispatcherQueueTimer.Tick += delegate
 		{
 			if (generation == settleGeneration)
 			{
@@ -108,7 +108,7 @@ public sealed class NotchSettingsTab : Grid
 	public static void NoteIntegrationCallback(string? toolkit)
 	{
 		integrationCallback = (Pending: true, Toolkit: toolkit);
-		IntegrationCallbackArrived?.Invoke();
+		NotchSettingsTab.IntegrationCallbackArrived?.Invoke();
 	}
 
 	private void DeliverIntegrationCallback()
@@ -116,7 +116,7 @@ public sealed class NotchSettingsTab : Grid
 		if (integrationCallback.Pending)
 		{
 			string item = integrationCallback.Toolkit;
-			integrationCallback = default;
+			integrationCallback = default((bool, string));
 			content.OnIntegrationCallback(item);
 		}
 	}
@@ -148,7 +148,7 @@ public sealed class NotchSettingsTab : Grid
 
 	private void OnTabsChanged()
 	{
-		DispatcherQueue.TryEnqueue(() =>
+		base.DispatcherQueue.TryEnqueue(delegate
 		{
 			if (presenter != null && presenter.Tabs.Selected == NotchTab.Settings)
 			{

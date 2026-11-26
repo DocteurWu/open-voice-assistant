@@ -28,14 +28,14 @@ internal sealed class ShrinkToFit : Panel
 		this.minimumScale = minimumScale;
 		this.maxLines = maxLines;
 		child.RenderTransform = scale;
-		Children.Add(child);
+		base.Children.Add(child);
 		TextBlock text = child as TextBlock;
 		if ((object)text != null && maxLines > 0)
 		{
 			unlimitedProbe = Probe(0);
 			oneLineProbe = Probe(1);
-			Children.Add(unlimitedProbe);
-			Children.Add(oneLineProbe);
+			base.Children.Add(unlimitedProbe);
+			base.Children.Add(oneLineProbe);
 		}
 		TextBlock Probe(int lines)
 		{

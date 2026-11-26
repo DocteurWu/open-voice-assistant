@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using HeyClicky.Contracts;
 
 namespace HeyClicky.Agents.Jobs;
 
@@ -104,27 +105,27 @@ public static class ClickyLinkName
 		case "docs.google.com":
 			if (Has(path, "/spreadsheets"))
 			{
-				return "Google Sheet";
+				return Strings.Notes.GoogleSheet;
 			}
 			if (Has(path, "/presentation"))
 			{
-				return "Google Slides";
+				return Strings.Notes.GoogleSlides;
 			}
 			if (Has(path, "/forms"))
 			{
-				return "Google Form";
+				return Strings.Notes.GoogleForm;
 			}
-			return "Google Doc";
+			return Strings.Notes.GoogleDoc;
 		case "sheets.google.com":
-			return "Google Sheet";
+			return Strings.Notes.GoogleSheet;
 		case "slides.google.com":
-			return "Google Slides";
+			return Strings.Notes.GoogleSlides;
 		case "drive.google.com":
-			return "Drive file";
+			return Strings.Notes.DriveFile;
 		case "mail.google.com":
 			return "email";
 		case "calendar.google.com":
-			return "calendar event";
+			return Strings.Notes.CalendarEvent2;
 		default:
 		{
 			if (host.StartsWith("maps.google.", StringComparison.Ordinal) || (host.StartsWith("google.", StringComparison.Ordinal) && Has(path, "/maps")))
@@ -136,15 +137,15 @@ public static class ClickyLinkName
 			case "github.com":
 				if (Has(path, "/pull/"))
 				{
-					return "pull request";
+					return Strings.Notes.PullRequest;
 				}
 				if (Has(path, "/issues/"))
 				{
-					return "GitHub issue";
+					return Strings.Notes.GithubIssue;
 				}
 				if (Has(path, "/releases"))
 				{
-					return "GitHub release";
+					return Strings.Notes.GithubRelease;
 				}
 				if (Has(path, "/gist"))
 				{
@@ -154,13 +155,13 @@ public static class ClickyLinkName
 				{
 					return null;
 				}
-				return "GitHub repo";
+				return Strings.Notes.GithubRepo;
 			case "gist.github.com":
 				return "gist";
 			case "linear.app":
 				if (Has(path, "/issue/"))
 				{
-					return "Linear issue";
+					return Strings.Notes.LinearIssue;
 				}
 				break;
 			}
@@ -180,17 +181,17 @@ public static class ClickyLinkName
 			{
 				if (!Has(path, "/playlist"))
 				{
-					return "YouTube video";
+					return Strings.Notes.YoutubeVideo;
 				}
-				return "YouTube playlist";
+				return Strings.Notes.YoutubePlaylist;
 			}
 			if (host == "figma.com")
 			{
-				return "Figma file";
+				return Strings.Notes.FigmaFile;
 			}
 			if (host.EndsWith("notion.so", StringComparison.Ordinal) || host.EndsWith("notion.site", StringComparison.Ordinal))
 			{
-				return "Notion page";
+				return Strings.Notes.NotionPage;
 			}
 			if (host.EndsWith("vercel.app", StringComparison.Ordinal) || host.EndsWith("netlify.app", StringComparison.Ordinal) || host.EndsWith("pages.dev", StringComparison.Ordinal))
 			{
@@ -198,39 +199,39 @@ public static class ClickyLinkName
 			}
 			if (Has(path, "/cart", "/basket", "/bag"))
 			{
-				return site + " cart";
+				return Strings.Notes.Cart(site);
 			}
 			if (Has(path, "/checkout"))
 			{
-				return site + " checkout";
+				return Strings.Notes.Checkout(site);
 			}
 			if (Has(path, "/wishlist", "/registry"))
 			{
-				return site + " wishlist";
+				return Strings.Notes.Wishlist(site);
 			}
 			if (Has(path, "/order", "/your-orders"))
 			{
-				return site + " order";
+				return Strings.Notes.Order(site);
 			}
 			if (Has(path, "/dp/", "/gp/product/", "/product", "/itm/", "/item", "/listing/", "/p/"))
 			{
-				return site + " product";
+				return Strings.Notes.Product(site);
 			}
 			if (Has(path, "/search", "/s/") || query.Contains("q=") || query.Contains("k=") || host.StartsWith("search.", StringComparison.Ordinal))
 			{
-				return site + " search";
+				return Strings.Notes.Search(site);
 			}
 			if (Has(path, "/rooms/", "/listing"))
 			{
-				return site + " listing";
+				return Strings.Notes.Listing(site);
 			}
 			if (Has(path, "/booking", "/reservation", "/hotel"))
 			{
-				return site + " booking";
+				return Strings.Notes.Booking(site);
 			}
 			if (Has(path, "/flights"))
 			{
-				return site + " flights";
+				return Strings.Notes.Flights(site);
 			}
 			if (Has(path, "/maps", "/place/", "/dir/"))
 			{

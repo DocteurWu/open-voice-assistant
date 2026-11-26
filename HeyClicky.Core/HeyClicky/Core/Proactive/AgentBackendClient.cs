@@ -20,6 +20,8 @@ public sealed class AgentBackendClient
 
 	public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(60L);
 
+	public const string ErrorCodeDataKey = "error_code";
+
 	public const string FixInstruction = "Fix this remote task. Use the run error, logs, result, current source, and HeyClicky scheduled cron APIs to update the task so the next run succeeds. Show the proposed source/scope changes before deploying if a destructive or permission-expanding change is needed.";
 
 	public const string FixLaunchContext = "The user tapped Fix the Task with HeyClicky Agent on a failed Remote Task notification, so HeyClicky is launching a Codex agent with the task source, run logs, and failure result.";
@@ -98,12 +100,12 @@ public sealed class AgentBackendClient
 		int attempt = 0;
 		while (true)
 		{
-			string text = await agentToken(attempt > 0, ct).ConfigureAwait(continueOnCapturedContext: false);
-			if (text == null)
+			string obj = await agentToken(attempt > 0, ct).ConfigureAwait(continueOnCapturedContext: false);
+			if (obj == null)
 			{
 				break;
 			}
-			string parameter = text;
+			string parameter = obj;
 			using (HttpRequestMessage request = new HttpRequestMessage(method, http.WorkerUrl(path)))
 			{
 				request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", parameter);
@@ -124,16 +126,27 @@ public sealed class AgentBackendClient
 				}
 				if (statusCode != 401 || attempt != 0)
 				{
+					string text = null;
 					string message;
 					try
 					{
-						message = JsonNode.Parse(array)?["error"]?.GetValue<string>() ?? $"HTTP {statusCode}";
+						JsonNode? jsonNode = JsonNode.Parse(array);
+						message = jsonNode?["error"]?.GetValue<string>() ?? $"HTTP {statusCode}";
+						if (jsonNode?["error_code"] is JsonValue jsonValue && jsonValue.TryGetValue<string>(out string value))
+						{
+							text = value;
+						}
 					}
 					catch (JsonException)
 					{
 						message = $"HTTP {statusCode}";
 					}
-					throw new HttpRequestException(message, null, response.StatusCode);
+					HttpRequestException ex2 = new HttpRequestException(message, null, response.StatusCode);
+					if (text != null)
+					{
+						ex2.Data["error_code"] = text;
+					}
+					throw ex2;
 				}
 			}
 			attempt++;

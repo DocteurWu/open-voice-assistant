@@ -26,7 +26,7 @@ public static class ClickyInkDay
 			{
 				clickyInkHStack.Children.Add(textBlock);
 			}
-			clickyInkHStack.Children.Add(ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(20.0)).With((InkTextView t) =>
+			clickyInkHStack.Children.Add(ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(20.0)).With(delegate(InkTextView t)
 			{
 				t.LineLimit = 1;
 			}));
@@ -60,7 +60,7 @@ public static class ClickyInkDay
 		string caption = clickyInkDayLabel.Caption;
 		if (caption != null)
 		{
-			InkTextView inkTextView = InkTextView.Plain(caption, ClickyPaperFonts.Hand(13.0), style.Quiet).With((InkTextView t) =>
+			InkTextView inkTextView = InkTextView.Plain(caption, ClickyPaperFonts.Hand(13.0), style.Quiet).With(delegate(InkTextView t)
 			{
 				t.LineLimit = 2;
 				t.TextAlignment = TextAlignment.Center;
@@ -75,7 +75,7 @@ public static class ClickyInkDay
 
 	private static FrameworkElement Band(string text, PaperFont font, Color color, double tracking, Color fill, double height)
 	{
-		InkTextView inkTextView = InkTextView.Plain(text, font, color).With((InkTextView t) =>
+		InkTextView inkTextView = InkTextView.Plain(text, font, color).With(delegate(InkTextView t)
 		{
 			t.Tracking = tracking;
 			t.LineLimit = 1;
@@ -107,7 +107,7 @@ public static class ClickyInkDay
 			FrameworkElement frameworkElement;
 			if (flag)
 			{
-				InkTextView inkTextView = InkTextView.Plain((item.Source.Cells.Count > 0) ? item.Source.Cells[0] : "", ClickyInkObjectFonts.Rounded(11.5, FontWeights.SemiBold), style.Fresh).With((InkTextView t) =>
+				InkTextView inkTextView = InkTextView.Plain((item.Source.Cells.Count > 0) ? item.Source.Cells[0] : "", ClickyInkObjectFonts.Rounded(11.5, FontWeights.SemiBold), style.Fresh).With(delegate(InkTextView t)
 				{
 					t.LineLimit = 1;
 					t.TextAlignment = TextAlignment.Right;

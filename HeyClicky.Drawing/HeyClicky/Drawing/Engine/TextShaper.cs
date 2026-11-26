@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text;
+using HeyClicky.Contracts;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Geometry;
 using Microsoft.Graphics.Canvas.Text;
@@ -18,24 +19,26 @@ internal sealed class TextShaper
 {
 	public sealed class ShapedLine
 	{
-		public required double Advance { get; set; }
+		public required double Advance { get; init; }
 
-		public required double LayoutAdvance { get; set; }
+		public required double LayoutAdvance { get; init; }
 
-		public required Glyph[] Glyphs { get; set; }
+		public required Glyph[] Glyphs { get; init; }
 
-		public bool HasOutlines { get; set; }
+		public bool HasOutlines { get; init; }
+
+		public bool IsRightToLeft { get; init; }
 	}
 
 	public sealed class Glyph
 	{
-		public CanvasGeometry? Outline { get; set; }
+		public CanvasGeometry? Outline { get; init; }
 
-		public required double X { get; set; }
+		public required double X { get; init; }
 
-		public required double Advance { get; set; }
+		public required double Advance { get; init; }
 
-		public ColorGlyph? Color { get; set; }
+		public ColorGlyph? Color { get; init; }
 	}
 
 	public sealed record ColorGlyph(CanvasFontFace Face, float Size, ushort Index, float Advance, string Text);
@@ -44,15 +47,15 @@ internal sealed class TextShaper
 
 	public sealed class Font
 	{
-		public required CanvasFontFace Face { get; set; }
+		public required CanvasFontFace Face { get; init; }
 
-		public required float Size { get; set; }
+		public required float Size { get; init; }
 
-		public required FontMetrics Metrics { get; set; }
+		public required FontMetrics Metrics { get; init; }
 
-		public required string Key { get; set; }
+		public required string Key { get; init; }
 
-		public required CanvasFontFace[] Fallbacks { get; set; }
+		public required CanvasFontFace[] Fallbacks { get; init; }
 	}
 
 	private sealed class BundledFace
@@ -83,7 +86,7 @@ internal sealed class TextShaper
 	public TextShaper(CanvasDevice device, string fontsDirectory)
 	{
 		this.device = device;
-		(string, int, string)[] array = new (string, int, string)[4]
+		(string, int, string)[] array = new(string, int, string)[4]
 		{
 			("patrick hand", 400, "ClickyDraw-PatrickHand.ttf"),
 			("barlow", 400, "ClickyDraw-Barlow-Regular.ttf"),
@@ -129,7 +132,7 @@ internal sealed class TextShaper
 		string[] array = cssFamilyList.Split(',');
 		for (int i = 0; i < array.Length; i++)
 		{
-			string text = array[i].Trim().Trim(new char[2] { '\'', '"' }).ToLowerInvariant();
+			string text = array[i].Trim().Trim('\'', '"').ToLowerInvariant();
 			if (text.Length > 0)
 			{
 				yield return text;
@@ -139,13 +142,13 @@ internal sealed class TextShaper
 
 	public Font GetFont(string cssFamilyList, double size, int weight)
 	{
-		_003C_003Ey__InlineArray5<string> buffer = default;
-		buffer[0] = cssFamilyList;
-		buffer[1] = "|";
-		buffer[2] = size.ToString("R", CultureInfo.InvariantCulture);
-		buffer[3] = "|";
-		buffer[4] = weight.ToString();
-		string key = string.Concat((ReadOnlySpan<string?>)buffer);
+		global::_003C_003Ey__InlineArray5<string> buffer = default(global::_003C_003Ey__InlineArray5<string>);
+		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray5<string>, string>(ref buffer, 0) = cssFamilyList;
+		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray5<string>, string>(ref buffer, 1) = "|";
+		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray5<string>, string>(ref buffer, 2) = size.ToString("R", CultureInfo.InvariantCulture);
+		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray5<string>, string>(ref buffer, 3) = "|";
+		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray5<string>, string>(ref buffer, 4) = weight.ToString();
+		string key = string.Concat(global::_003CPrivateImplementationDetails_003E.InlineArrayAsReadOnlySpan<global::_003C_003Ey__InlineArray5<string>, string>(in buffer, 5));
 		if (fontCache.TryGetValue(key, out Font value))
 		{
 			return value;
@@ -252,7 +255,11 @@ internal sealed class TextShaper
 			return symbolFallbacks;
 		}
 		List<CanvasFontFace> list = new List<CanvasFontFace>();
-		string[] array = new string[5] { "Segoe UI Variable Text", "Segoe UI", "Segoe UI Symbol", "Segoe UI Emoji", "Arial" };
+		string[] array = new string[12]
+		{
+			"Segoe UI Variable Text", "Segoe UI", "Segoe UI Symbol", "Segoe UI Emoji", "Arial", "Nirmala UI", "Leelawadee UI", "Yu Gothic UI", "Microsoft YaHei UI", "Malgun Gothic",
+			"Microsoft JhengHei UI", "Ebrima"
+		};
 		foreach (string family in array)
 		{
 			CanvasFontFace canvasFontFace = SystemFace(family, 400);
@@ -322,6 +329,10 @@ internal sealed class TextShaper
 				LayoutAdvance = 0.0,
 				Glyphs = Array.Empty<Glyph>()
 			};
+		}
+		if (BidiLayout.ContainsRightToLeft(text))
+		{
+			return ShapeBidirectional(text, font);
 		}
 		bool flag = !NeedsWholeRunShaping(text);
 		List<(int, int, CanvasFontFace)> list = new List<(int, int, CanvasFontFace)>();
@@ -412,7 +423,7 @@ internal sealed class TextShaper
 				(CanvasFontFace, ushort, float, float, Vector2, int, bool) value = list2[l];
 				value.Item3 += num7;
 				bool flag2 = l + 1 < list2.Count && IsSpace(list2[l + 1].Item6);
-				if (IsSpace(value.Item6) | flag2)
+				if (IsSpace(value.Item6) || flag2)
 				{
 					float num8 = NominalAdvance(value.Item1, value.Item2, font.Size);
 					num7 += num8 - value.Item4;
@@ -489,6 +500,177 @@ internal sealed class TextShaper
 			}
 			return flag3;
 		}
+	}
+
+	private ShapedLine ShapeBidirectional(string text, Font font)
+	{
+		bool flag = BidiLayout.IsRightToLeftParagraph(text);
+		CanvasTextAnalyzer canvasTextAnalyzer = new CanvasTextAnalyzer(text, flag ? CanvasTextDirection.RightToLeftThenTopToBottom : CanvasTextDirection.LeftToRightThenTopToBottom);
+		IReadOnlyList<KeyValuePair<CanvasCharacterRange, CanvasAnalyzedBidi>> bidi = canvasTextAnalyzer.GetBidi();
+		IReadOnlyList<KeyValuePair<CanvasCharacterRange, CanvasAnalyzedScript>> script = canvasTextAnalyzer.GetScript();
+		List<(int, int, int, CanvasAnalyzedScript, CanvasFontFace)> list = new List<(int, int, int, CanvasAnalyzedScript, CanvasFontFace)>();
+		foreach (KeyValuePair<CanvasCharacterRange, CanvasAnalyzedBidi> item5 in bidi)
+		{
+			int resolvedLevel = (int)item5.Value.ResolvedLevel;
+			int val = item5.Key.CharacterIndex + item5.Key.CharacterCount;
+			foreach (KeyValuePair<CanvasCharacterRange, CanvasAnalyzedScript> item6 in script)
+			{
+				int num = Math.Max(item5.Key.CharacterIndex, item6.Key.CharacterIndex);
+				int num2 = Math.Min(val, item6.Key.CharacterIndex + item6.Key.CharacterCount);
+				int units;
+				for (int i = num; i < num2; i += units)
+				{
+					int codepoint = CodepointAt(text, i, out units);
+					CanvasFontFace canvasFontFace = FaceFor(codepoint, font);
+					if (list.Count > 0)
+					{
+						if ((object)list[list.Count - 1].Item5 == canvasFontFace)
+						{
+							if (list[list.Count - 1].Item3 == resolvedLevel)
+							{
+								if (list[list.Count - 1].Item1 + list[list.Count - 1].Item2 == i)
+								{
+									if (list[list.Count - 1].Item4.ScriptIdentifier == item6.Value.ScriptIdentifier)
+									{
+										int index = list.Count - 1;
+										(int, int, int, CanvasAnalyzedScript, CanvasFontFace) value = list[list.Count - 1];
+										value.Item2 = list[list.Count - 1].Item2 + units;
+										list[index] = value;
+										continue;
+									}
+								}
+							}
+						}
+					}
+					list.Add((i, units, resolvedLevel, item6.Value, canvasFontFace));
+				}
+			}
+		}
+		List<(CanvasGlyph[], int[], bool)> list2 = new List<(CanvasGlyph[], int[], bool)>();
+		foreach (var item7 in list)
+		{
+			bool flag2 = (item7.Item3 & 1) == 1;
+			try
+			{
+				int[] clusterMapIndicesElements;
+				bool[] isShapedAloneGlyphsElements;
+				CanvasGlyphShaping[] glyphShapingResultsElements;
+				CanvasGlyph[] glyphs = canvasTextAnalyzer.GetGlyphs(new CanvasCharacterRange
+				{
+					CharacterIndex = item7.Item1,
+					CharacterCount = item7.Item2
+				}, item7.Item5, font.Size, isSideways: false, flag2, item7.Item4, "en-us", null, null, out clusterMapIndicesElements, out isShapedAloneGlyphsElements, out glyphShapingResultsElements);
+				list2.Add((glyphs, clusterMapIndicesElements, flag2));
+			}
+			catch (Exception ex)
+			{
+				Log.Warn("Drawing", "text shaping failed for a right-to-left run: " + ex.Message);
+				list2.Add((Array.Empty<CanvasGlyph>(), Array.Empty<int>(), flag2));
+			}
+		}
+		int[] array = new int[list.Count];
+		for (int j = 0; j < array.Length; j++)
+		{
+			array[j] = list[j].Item3;
+		}
+		float[] array2 = new float[list.Count];
+		float num3 = 0f;
+		int[] array3 = BidiLayout.VisualOrder(array);
+		foreach (int num4 in array3)
+		{
+			array2[num4] = num3;
+			CanvasGlyph[] item = list2[num4].Item1;
+			for (int l = 0; l < item.Length; l++)
+			{
+				CanvasGlyph canvasGlyph = item[l];
+				num3 += canvasGlyph.Advance;
+			}
+		}
+		List<Glyph> list3 = new List<Glyph>();
+		bool hasOutlines = false;
+		for (int m = 0; m < list.Count; m++)
+		{
+			(CanvasGlyph[], int[], bool) tuple = list2[m];
+			CanvasGlyph[] item2 = tuple.Item1;
+			int[] item3 = tuple.Item2;
+			bool item4 = tuple.Item3;
+			float num5 = 0f;
+			CanvasGlyph[] item = item2;
+			for (int k = 0; k < item.Length; k++)
+			{
+				CanvasGlyph canvasGlyph2 = item[k];
+				num5 += canvasGlyph2.Advance;
+			}
+			float num6 = (item4 ? (array2[m] + num5) : array2[m]);
+			bool isColor = IsColorFace(list[m].Item5);
+			for (int n = 0; n < item2.Length; n++)
+			{
+				float num7 = (item4 ? (num6 - item2[n].Advance) : num6);
+				num6 = (item4 ? num7 : (num6 + item2[n].Advance));
+				int character = list[m].Item1 + Math.Max(0, Array.IndexOf(item3, n));
+				list3.Add(MakeBidirectionalGlyph(text, character, list[m].Item5, font, item2[n], num7, item4, isColor, ref hasOutlines));
+			}
+		}
+		return new ShapedLine
+		{
+			Advance = num3,
+			LayoutAdvance = num3,
+			Glyphs = list3.ToArray(),
+			HasOutlines = hasOutlines,
+			IsRightToLeft = flag
+		};
+	}
+
+	private Glyph MakeBidirectionalGlyph(string text, int character, CanvasFontFace face, Font font, CanvasGlyph glyph, float left, bool rightToLeft, bool isColor, ref bool hasOutlines)
+	{
+		if (isColor)
+		{
+			int num = Math.Min(text.Length, character + ((!char.IsHighSurrogate(text[character])) ? 1 : 2));
+			Glyph obj = new Glyph
+			{
+				X = left,
+				Advance = glyph.Advance
+			};
+			obj.Color = new ColorGlyph(face, font.Size, (ushort)glyph.Index, glyph.Advance, text.Substring(character, num - character));
+			return obj;
+		}
+		CanvasGeometry outline = null;
+		if (!IsWhiteSpace(text, character))
+		{
+			try
+			{
+				CanvasGlyph[] glyphs = new CanvasGlyph[1]
+				{
+					new CanvasGlyph
+					{
+						Index = glyph.Index,
+						Advance = glyph.Advance,
+						AdvanceOffset = (rightToLeft ? (0f - glyph.AdvanceOffset) : glyph.AdvanceOffset),
+						AscenderOffset = glyph.AscenderOffset
+					}
+				};
+				CanvasGeometry canvasGeometry = CanvasGeometry.CreateGlyphRun(device, new Vector2(left, 0f), face, font.Size, glyphs, isSideways: false, 0u, CanvasTextMeasuringMode.Natural, CanvasGlyphOrientation.Upright);
+				Rect rect = canvasGeometry.ComputeBounds();
+				if (rect.Width > 0.0 || rect.Height > 0.0)
+				{
+					outline = canvasGeometry;
+					hasOutlines = true;
+				}
+				else
+				{
+					canvasGeometry.Dispose();
+				}
+			}
+			catch
+			{
+			}
+		}
+		return new Glyph
+		{
+			Outline = outline,
+			X = left,
+			Advance = glyph.Advance
+		};
 	}
 
 	private static bool IsColorFace(CanvasFontFace face)
@@ -572,12 +754,13 @@ internal sealed class TextShaper
 		int num;
 		for (num = 0; num < runText.Length; num++)
 		{
-			int item = CodepointAt(runText, num, out var units);
+			int units;
+			int item = CodepointAt(runText, num, out units);
 			list.Add((uint)item);
 			num += units - 1;
 		}
 		int[] glyphIndices = face.GetGlyphIndices(list.ToArray());
-		if (Enumerable.Contains(glyphIndices, 0))
+		if (glyphIndices.Contains(0))
 		{
 			double num2 = 0.0;
 			for (int i = 0; i < shapedGlyphs.Length; i++)

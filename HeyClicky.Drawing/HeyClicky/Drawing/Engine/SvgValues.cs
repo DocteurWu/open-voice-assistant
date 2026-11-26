@@ -27,7 +27,7 @@ internal static class SvgValues
 		{
 			return 0.0;
 		}
-		ReadOnlySpan<char> readOnlySpan = MemoryExtensions.Trim(value);
+		ReadOnlySpan<char> readOnlySpan = value.AsSpan().Trim();
 		if (readOnlySpan.EndsWith("px"))
 		{
 			readOnlySpan = readOnlySpan.Slice(0, readOnlySpan.Length - 2);
@@ -44,7 +44,7 @@ internal static class SvgValues
 		number = 0.0;
 		if (value != null)
 		{
-			return double.TryParse(MemoryExtensions.Trim(value), NumberStyles.Float, CultureInfo.InvariantCulture, out number);
+			return double.TryParse(value.AsSpan().Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out number);
 		}
 		return false;
 	}
@@ -73,10 +73,10 @@ internal static class SvgValues
 	}
 
 	[GeneratedRegex("(matrix|translate|scale|rotate|skewX|skewY)\\s*\\(([^)]*)\\)")]
-	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.404")]
+	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.2218")]
 	private static Regex TransformPattern()
 	{
-		return _003CRegexGenerator_g_003EF7C8BB8B5E79EEEE34E168490248938F190086F5F90CCAF509676A92ED563A9EA__TransformPattern_0.Instance;
+		return _003CRegexGenerator_g_003EF575C50909719CA6618BA1DE539C7912AF253A8374E7AA1CD09719F559EADA23E__TransformPattern_0.Instance;
 	}
 
 	public static Matrix3x2? Transform(string? value)

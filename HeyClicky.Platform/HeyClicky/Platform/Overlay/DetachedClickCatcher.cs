@@ -69,7 +69,7 @@ internal sealed class DetachedClickCatcher : IDisposable
 		if (hovered != value)
 		{
 			hovered = value;
-			HoverChanged?.Invoke(value);
+			this.HoverChanged?.Invoke(value);
 		}
 	}
 

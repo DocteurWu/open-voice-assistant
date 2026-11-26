@@ -22,7 +22,7 @@ public sealed class PointerMoveFeed : IDisposable, ILowLevelInputSink
 	{
 		this.onMove = onMove;
 		minimumIntervalTicks = (long)((double)Stopwatch.Frequency / Math.Max(1.0, maximumRateHz));
-		deliveryTimer = new Timer((object? _) =>
+		deliveryTimer = new Timer(delegate
 		{
 			Deliver();
 		}, null, -1, -1);

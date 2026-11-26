@@ -147,7 +147,7 @@ internal static class PInvoke
 		return LocalExternFunction(hwnd, dwAttribute, pvAttribute, cbAttribute);
 		[DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute", ExactSpelling = true)]
 		[DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-		unsafe static extern HRESULT LocalExternFunction(HWND hwnd, [MarshalAs(UnmanagedType.U4)] DWMWINDOWATTRIBUTE dwAttribute, void* pvAttribute, uint cbAttribute);
+		static extern unsafe HRESULT LocalExternFunction(HWND hwnd, [MarshalAs(UnmanagedType.U4)] DWMWINDOWATTRIBUTE dwAttribute, void* pvAttribute, uint cbAttribute);
 	}
 
 	[DllImport("GDI32.dll", ExactSpelling = true)]
@@ -447,7 +447,7 @@ internal static class PInvoke
 		return LocalExternFunction(pvReserved, dwCoInit);
 		[DllImport("OLE32.dll", EntryPoint = "CoInitializeEx", ExactSpelling = true)]
 		[DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-		unsafe static extern HRESULT LocalExternFunction([Optional] void* pvReserved, [MarshalAs(UnmanagedType.U4)] COINIT dwCoInit);
+		static extern unsafe HRESULT LocalExternFunction([Optional] void* pvReserved, [MarshalAs(UnmanagedType.U4)] COINIT dwCoInit);
 	}
 
 	[DllImport("OLE32.dll", ExactSpelling = true)]

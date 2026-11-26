@@ -61,7 +61,7 @@ public static class ProtocolRegistration
 	{
 		foreach (string arg in args)
 		{
-			if (Uri.TryCreate(arg, UriKind.Absolute, out Uri result) && Schemes.Contains(result.Scheme, StringComparer.OrdinalIgnoreCase))
+			if (Uri.TryCreate(arg, UriKind.Absolute, out Uri result) && Schemes.Contains<string>(result.Scheme, StringComparer.OrdinalIgnoreCase))
 			{
 				return result;
 			}

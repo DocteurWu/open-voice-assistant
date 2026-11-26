@@ -2,9 +2,14 @@ using System.Text;
 
 namespace HeyClicky.App.Ink;
 
-public struct ClickyPaperRandom(ulong seed)
+public struct ClickyPaperRandom
 {
-	private ulong state = (ulong)(((long)seed * -7046029254386353131L) | 1);
+	private ulong state;
+
+	public ClickyPaperRandom(ulong seed)
+	{
+		state = (ulong)(((long)seed * -7046029254386353131L) | 1);
+	}
 
 	public ulong Next()
 	{

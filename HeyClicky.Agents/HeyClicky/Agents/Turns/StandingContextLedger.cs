@@ -12,7 +12,8 @@ internal static class StandingContextLedger
 		UserMemory,
 		AgentInstructions,
 		ActiveSkills,
-		LearnedHowTos
+		LearnedHowTos,
+		Routines
 	}
 
 	private sealed class Ledger
@@ -40,6 +41,7 @@ internal static class StandingContextLedger
 			Section.UserMemory => "userMemory", 
 			Section.AgentInstructions => "agentInstructions", 
 			Section.ActiveSkills => "activeSkills", 
+			Section.Routines => "routines", 
 			_ => "learnedHowTos", 
 		};
 	}

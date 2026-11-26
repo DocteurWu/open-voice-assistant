@@ -13,7 +13,7 @@ public static class ClickyInkDeltaTag
 		string text = ClickyInkDashboardViewMath.DeltaWordsWithoutAChange(given);
 		if (text != null)
 		{
-			InkTextView inkTextView = InkTextView.Plain(text + suffix, ClickyPaperFonts.Rounded(size, FontWeights.Medium), ClickyInkDashboardPalette.Level).With((InkTextView t) =>
+			InkTextView inkTextView = InkTextView.Plain(text + suffix, ClickyPaperFonts.Rounded(size, FontWeights.Medium), ClickyInkDashboardPalette.Level).With(delegate(InkTextView t)
 			{
 				t.LineLimit = 1;
 				t.MinimumScale = (shrinksToFit ? 0.8 : 1.0);
@@ -29,7 +29,7 @@ public static class ClickyInkDeltaTag
 			PaperFont font = ClickyPaperFonts.Rounded(size, FontWeights.SemiBold);
 			Color color = ClickyInkDashboardPalette.DeltaColor(valueOrDefault.Item2, block);
 			FrameworkElement frameworkElement = InkDashboardLayout.Fixed(InkTextView.Plain(ClickyInkDashboardViewMath.DeltaArrow(valueOrDefault.Item2), font, color));
-			InkTextView inkTextView2 = InkTextView.Plain(ClickyInkDashboardViewMath.DeltaWords(valueOrDefault.Item1) + suffix, font, color).With((InkTextView t) =>
+			InkTextView inkTextView2 = InkTextView.Plain(ClickyInkDashboardViewMath.DeltaWords(valueOrDefault.Item1) + suffix, font, color).With(delegate(InkTextView t)
 			{
 				t.LineLimit = 1;
 				t.MinimumScale = (shrinksToFit ? 0.8 : 1.0);

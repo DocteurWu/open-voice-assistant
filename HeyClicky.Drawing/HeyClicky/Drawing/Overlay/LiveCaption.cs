@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Numerics;
 using System.Text.RegularExpressions;
+using HeyClicky.Contracts;
 using HeyClicky.Drawing.Painter;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Text;
@@ -159,7 +160,7 @@ internal sealed class LiveCaption
 		isShowing = true;
 		ShownText = text;
 		int generation = hideGeneration;
-		thread.ScheduleTimer(DrawingThread.Now + Math.Max(1.5, holdSeconds), () =>
+		thread.ScheduleTimer(DrawingThread.Now + Math.Max(1.5, holdSeconds), delegate
 		{
 			if (generation == hideGeneration)
 			{
@@ -283,7 +284,7 @@ internal sealed class LiveCaption
 		{
 			return;
 		}
-		thread.ScheduleTimer(DrawingThread.Now + delay + duration + 0.02, () =>
+		thread.ScheduleTimer(DrawingThread.Now + delay + duration + 0.02, delegate
 		{
 			try
 			{
@@ -317,7 +318,8 @@ internal sealed class LiveCaption
 			FontSize = 18f,
 			FontWeight = FontWeights.Medium,
 			HorizontalAlignment = CanvasHorizontalAlignment.Center,
-			WordWrapping = CanvasWordWrapping.Wrap
+			WordWrapping = CanvasWordWrapping.Wrap,
+			Direction = (BidiLayout.IsRightToLeftParagraph(text) ? CanvasTextDirection.RightToLeftThenTopToBottom : CanvasTextDirection.LeftToRightThenTopToBottom)
 		})
 		{
 			float requestedWidth = Math.Max(40f, maxWidth - 44f);

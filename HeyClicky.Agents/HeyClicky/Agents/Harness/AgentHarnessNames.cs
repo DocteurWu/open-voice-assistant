@@ -1,9 +1,14 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
+using HeyClicky.Contracts;
 
 namespace HeyClicky.Agents.Harness;
 
 public static class AgentHarnessNames
 {
+	public static IReadOnlyList<AgentHarnessModel> AllModels { get; } = Enum.GetValues<AgentHarnessModel>();
+
 	public static string RawValue(this AgentHarness harness)
 	{
 		return harness switch
@@ -24,19 +29,9 @@ public static class AgentHarnessNames
 		};
 	}
 
-	public static string Detail(this AgentHarness harness)
-	{
-		return harness switch
-		{
-			AgentHarness.Codex => "The bundled Codex app-server on this PC, or Codex in a cloud box.", 
-			AgentHarness.Pi => "pi-coding-agent 0.87.1: on this PC with the job's skills and connected apps, or in a cloud box.", 
-			_ => "The default: H1 on this PC (the app's own runner), or the lab Worker in the cloud with the device helper.", 
-		};
-	}
-
 	public static IReadOnlyList<AgentHarnessPlace> Places(this AgentHarness harness)
 	{
-		return new _003C_003Ez__ReadOnlyArray<AgentHarnessPlace>(new AgentHarnessPlace[2]
+		return new global::_003C_003Ez__ReadOnlyArray<AgentHarnessPlace>(new AgentHarnessPlace[2]
 		{
 			AgentHarnessPlace.Mac,
 			AgentHarnessPlace.Cloud
@@ -47,7 +42,7 @@ public static class AgentHarnessNames
 	{
 		return raw?.Trim().ToLowerInvariant() switch
 		{
-			"codex" => (AgentHarness?)AgentHarness.Codex, 
+			"codex" => AgentHarness.Codex, 
 			"pi" => AgentHarness.Pi, 
 			"h1" => AgentHarness.H1, 
 			_ => null, 
@@ -67,9 +62,9 @@ public static class AgentHarnessNames
 	{
 		if (place != AgentHarnessPlace.Cloud)
 		{
-			return "On this PC";
+			return Strings.Agents.OnThisMac;
 		}
-		return "In the cloud";
+		return Strings.Agents.InTheCloud;
 	}
 
 	public static AgentHarnessPlace? ParsePlace(string? raw)
@@ -90,7 +85,13 @@ public static class AgentHarnessNames
 	{
 		return model switch
 		{
+			AgentHarnessModel.Astra => "gpt-6-astra", 
+			AgentHarnessModel.Sol => "gpt-6.1-sol", 
+			AgentHarnessModel.Terra => "gpt-6.1-terra", 
 			AgentHarnessModel.Luna => "gpt-6-luna", 
+			AgentHarnessModel.Fable => "claude-fable-5-1", 
+			AgentHarnessModel.Opus => "claude-opus-5-5", 
+			AgentHarnessModel.Sonnet => "claude-sonnet-5-5", 
 			AgentHarnessModel.Haiku => "claude-haiku-5-5", 
 			_ => "default", 
 		};
@@ -100,27 +101,29 @@ public static class AgentHarnessNames
 	{
 		return model switch
 		{
+			AgentHarnessModel.Astra => "GPT-6 Astra", 
+			AgentHarnessModel.Sol => "GPT-6.1 Sol", 
+			AgentHarnessModel.Terra => "GPT-6.1 Terra", 
 			AgentHarnessModel.Luna => "GPT-6 Luna", 
+			AgentHarnessModel.Fable => "Claude Fable 5.1", 
+			AgentHarnessModel.Opus => "Claude Opus 5.5", 
+			AgentHarnessModel.Sonnet => "Claude Sonnet 5.5", 
 			AgentHarnessModel.Haiku => "Claude Haiku 5.5", 
-			_ => "Default", 
+			_ => Strings.Agents.Default, 
 		};
 	}
 
 	public static bool IsClaude(this AgentHarnessModel model)
 	{
-		return model == AgentHarnessModel.Haiku;
+		if ((uint)(model - 5) <= 3u)
+		{
+			return true;
+		}
+		return false;
 	}
 
 	public static AgentHarnessModel ParseModel(string? raw)
 	{
-		if (!(raw == "gpt-6-luna"))
-		{
-			if (raw == "claude-haiku-5-5")
-			{
-				return AgentHarnessModel.Haiku;
-			}
-			return AgentHarnessModel.Standard;
-		}
-		return AgentHarnessModel.Luna;
+		return AllModels.FirstOrDefault((AgentHarnessModel model) => model.RawValue() == raw);
 	}
 }

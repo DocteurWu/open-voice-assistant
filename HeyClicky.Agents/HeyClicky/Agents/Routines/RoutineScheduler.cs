@@ -6,6 +6,7 @@ using System.Net.NetworkInformation;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using HeyClicky.Contracts;
 
 namespace HeyClicky.Agents.Routines;
 
@@ -67,7 +68,7 @@ public sealed class RoutineScheduler : IDisposable
 	{
 		try
 		{
-			ProductEvent?.Invoke(productEvent, clickySlug, properties);
+			this.ProductEvent?.Invoke(productEvent, clickySlug, properties);
 		}
 		catch (Exception ex)
 		{
@@ -124,7 +125,7 @@ public sealed class RoutineScheduler : IDisposable
 			change(clickyRoutine);
 			SaveLocked();
 		}
-		Changed?.Invoke(this, EventArgs.Empty);
+		this.Changed?.Invoke(this, EventArgs.Empty);
 	}
 
 	public IReadOnlyList<ClickyRoutine> ForClicky(string slug)
@@ -168,7 +169,7 @@ public sealed class RoutineScheduler : IDisposable
 			routines.RemoveAll((ClickyRoutine r) => r.JobId != null);
 			SaveLocked();
 		}
-		Changed?.Invoke(this, EventArgs.Empty);
+		this.Changed?.Invoke(this, EventArgs.Empty);
 	}
 
 	private bool IsOwnerBusy(ClickyRoutine r)
@@ -186,7 +187,7 @@ public sealed class RoutineScheduler : IDisposable
 		if (timer == null)
 		{
 			SettleOverdue(DateTimeOffset.Now);
-			timer = new Timer((object? _) =>
+			timer = new Timer(delegate(object? _)
 			{
 				_ = EvaluateAsync();
 			}, null, TimeSpan.FromSeconds(5L), PollInterval);
@@ -278,7 +279,7 @@ public sealed class RoutineScheduler : IDisposable
 		}
 		if (flag)
 		{
-			Changed?.Invoke(this, EventArgs.Empty);
+			this.Changed?.Invoke(this, EventArgs.Empty);
 		}
 		List<string> list2;
 		lock (gate)
@@ -312,6 +313,7 @@ public sealed class RoutineScheduler : IDisposable
 				return;
 			}
 			MoveClickyRoutinesOntoJobs();
+			host.BackfillWorkReportsIfNeeded();
 			DateTimeOffset now = DateTimeOffset.Now;
 			ReconcileUnfinishedRuns(now);
 			List<ClickyRoutine> list;
@@ -362,7 +364,7 @@ public sealed class RoutineScheduler : IDisposable
 		}
 		foreach (ClickyRoutine item in list)
 		{
-			Mutate(item.Id, (ClickyRoutine x) =>
+			Mutate(item.Id, delegate(ClickyRoutine x)
 			{
 				x.NoteWaitingForNetwork(now);
 			});
@@ -406,7 +408,7 @@ public sealed class RoutineScheduler : IDisposable
 		List<ClickyRoutine> list;
 		lock (gate)
 		{
-			list = routines.Where((ClickyRoutine r) =>
+			list = routines.Where(delegate(ClickyRoutine r)
 			{
 				DateTimeOffset? lastRunStartedAt = r.LastRunStartedAt;
 				if (lastRunStartedAt.HasValue)
@@ -424,9 +426,9 @@ public sealed class RoutineScheduler : IDisposable
 		{
 			if (!IsOwnerBusy(item))
 			{
-				Mutate(item.Id, (ClickyRoutine x) =>
+				Mutate(item.Id, delegate(ClickyRoutine x)
 				{
-					x.RecordOutcome(now, "The previous run ended before its result was saved.", failed: true, shouldRetry: true);
+					x.RecordOutcome(now, Strings.Agents.ThePreviousRunEnded, failed: true, shouldRetry: true);
 				});
 			}
 		}
@@ -451,7 +453,7 @@ public sealed class RoutineScheduler : IDisposable
 		if (!host.ClickyExists(routine.ClickySlug))
 		{
 			Log.Info("Routines", $"routine {routineId} paused: its Clicky {routine.ClickySlug} is gone");
-			Mutate(routineId, (ClickyRoutine r) =>
+			Mutate(routineId, delegate(ClickyRoutine r)
 			{
 				r.IsPaused = true;
 			});
@@ -459,7 +461,7 @@ public sealed class RoutineScheduler : IDisposable
 		}
 		if (host.IsClickyBusy(routine.ClickySlug) || host.IsClickyAwaitingExtraUsage(routine.ClickySlug))
 		{
-			Mutate(routineId, (ClickyRoutine r) =>
+			Mutate(routineId, delegate(ClickyRoutine r)
 			{
 				r.NextRunAt = now + BlockedRetryDelay;
 			});
@@ -479,7 +481,7 @@ public sealed class RoutineScheduler : IDisposable
 		}
 		if (taskId != null)
 		{
-			Mutate(routineId, (ClickyRoutine r) =>
+			Mutate(routineId, delegate(ClickyRoutine r)
 			{
 				r.RecordDispatch(now, taskId);
 			});
@@ -492,7 +494,7 @@ public sealed class RoutineScheduler : IDisposable
 			});
 			return true;
 		}
-		Mutate(routineId, (ClickyRoutine r) =>
+		Mutate(routineId, delegate(ClickyRoutine r)
 		{
 			r.ScheduleRetry(now);
 		});
@@ -504,7 +506,7 @@ public sealed class RoutineScheduler : IDisposable
 		if (!host.JobExists(jobId))
 		{
 			Log.Info("Routines", $"routine {routine.Id} paused — its job {jobId} is gone");
-			Mutate(routine.Id, (ClickyRoutine r) =>
+			Mutate(routine.Id, delegate(ClickyRoutine r)
 			{
 				r.IsPaused = true;
 			});
@@ -513,7 +515,7 @@ public sealed class RoutineScheduler : IDisposable
 		if (host.IsJobBusy(jobId))
 		{
 			Log.Info("Routines", $"routine {routine.Id} skipped — job {jobId} is busy; retrying next tick");
-			Mutate(routine.Id, (ClickyRoutine r) =>
+			Mutate(routine.Id, delegate(ClickyRoutine r)
 			{
 				r.NextRunAt = now + BlockedRetryDelay;
 			});
@@ -521,7 +523,7 @@ public sealed class RoutineScheduler : IDisposable
 		}
 		if (host.IsJobAwaitingExtraUsage(jobId))
 		{
-			Mutate(routine.Id, (ClickyRoutine r) =>
+			Mutate(routine.Id, delegate(ClickyRoutine r)
 			{
 				r.NextRunAt = now + BlockedRetryDelay;
 			});
@@ -547,7 +549,7 @@ public sealed class RoutineScheduler : IDisposable
 				["is_job"] = true,
 				["trigger"] = (scheduled ? "scheduled" : "manual")
 			});
-			Mutate(routine.Id, (ClickyRoutine r) =>
+			Mutate(routine.Id, delegate(ClickyRoutine r)
 			{
 				r.RecordDispatch(now, taskId);
 			});
@@ -555,7 +557,7 @@ public sealed class RoutineScheduler : IDisposable
 			return true;
 		}
 		Log.Info("Routines", $"routine {routine.Id} launch refused for job {jobId} (scheduled={scheduled}, signedIn={host.IsSignedIn})");
-		Mutate(routine.Id, (ClickyRoutine r) =>
+		Mutate(routine.Id, delegate(ClickyRoutine r)
 		{
 			r.ScheduleRetry(now);
 		});
@@ -604,7 +606,7 @@ public sealed class RoutineScheduler : IDisposable
 			routines.Add(clickyRoutine);
 			SaveLocked();
 		}
-		Changed?.Invoke(this, EventArgs.Empty);
+		this.Changed?.Invoke(this, EventArgs.Empty);
 		TrackCreated(clickyRoutine, runImmediately);
 		Log.Info("Routines", $"created routine {clickyRoutine.Id} for {clickyRoutine.OwnerLogName} {clickyRoutine.CadenceLabel}");
 		if (runImmediately)
@@ -648,7 +650,7 @@ public sealed class RoutineScheduler : IDisposable
 			["previous_interval_minutes"] = clickyRoutine.IntervalMinutes,
 			["source"] = source
 		});
-		Mutate(routineId, (ClickyRoutine r) =>
+		Mutate(routineId, delegate(ClickyRoutine r)
 		{
 			r.IntervalSeconds = clamped * 60;
 			if (!r.HasSetTime)
@@ -684,7 +686,7 @@ public sealed class RoutineScheduler : IDisposable
 				["day_count"] = schedule.Weekdays?.Count ?? (schedule.Weekday.HasValue ? 1 : 0),
 				["source"] = source
 			});
-			Mutate(routineId, (ClickyRoutine r) =>
+			Mutate(routineId, delegate(ClickyRoutine r)
 			{
 				r.IntervalSeconds = schedule.Minutes * 60;
 				r.ScheduledMinuteOfDay = schedule.MinuteOfDay;
@@ -743,7 +745,7 @@ public sealed class RoutineScheduler : IDisposable
 				["changed_task"] = trimmedTask != clickyRoutine.TaskPrompt,
 				["source"] = source
 			});
-			Mutate(routineId, (ClickyRoutine r) =>
+			Mutate(routineId, delegate(ClickyRoutine r)
 			{
 				r.Title = trimmedTitle;
 				r.TaskPrompt = trimmedTask;
@@ -766,7 +768,7 @@ public sealed class RoutineScheduler : IDisposable
 		ClickyRoutine clickyRoutine2 = ((jobId == null) ? ForClicky(clickySlug).FirstOrDefault((ClickyRoutine r) => string.Equals(r.Title, title, StringComparison.OrdinalIgnoreCase)) : null);
 		if (clickyRoutine2 != null)
 		{
-			Mutate(clickyRoutine2.Id, (ClickyRoutine r) =>
+			Mutate(clickyRoutine2.Id, delegate(ClickyRoutine r)
 			{
 				r.TaskPrompt = taskPrompt;
 				r.IntervalSeconds = seconds;
@@ -792,7 +794,7 @@ public sealed class RoutineScheduler : IDisposable
 			routines.Add(clickyRoutine3);
 			SaveLocked();
 		}
-		Changed?.Invoke(this, EventArgs.Empty);
+		this.Changed?.Invoke(this, EventArgs.Empty);
 		TrackCreated(clickyRoutine3, runImmediately: false);
 		Log.Info("Routines", $"approved suggestion registered routine {clickyRoutine3.Id} on {clickyRoutine3.OwnerLogName} ({clickyRoutine3.CadenceLabel})");
 		return clickyRoutine3;
@@ -814,7 +816,7 @@ public sealed class RoutineScheduler : IDisposable
 				["source"] = source
 			});
 		}
-		Mutate(routineId, (ClickyRoutine r) =>
+		Mutate(routineId, delegate(ClickyRoutine r)
 		{
 			r.IsPaused = paused;
 			if (!paused)
@@ -845,7 +847,7 @@ public sealed class RoutineScheduler : IDisposable
 				["source"] = source
 			});
 		}
-		Changed?.Invoke(this, EventArgs.Empty);
+		this.Changed?.Invoke(this, EventArgs.Empty);
 	}
 
 	public async Task<bool> RunNowAsync(string routineId)
@@ -876,7 +878,7 @@ public sealed class RoutineScheduler : IDisposable
 
 	private static IReadOnlyList<string> RoutinePromptLines(IReadOnlyList<ClickyRoutine> routines)
 	{
-		return routines.Select((ClickyRoutine r) =>
+		return routines.Select(delegate(ClickyRoutine r)
 		{
 			string value = string.Join(' ', from l in r.TaskPrompt.Split('\n')
 				select l.Trim() into l
@@ -905,7 +907,7 @@ public sealed class RoutineScheduler : IDisposable
 		ClickyRoutine clickyRoutine;
 		lock (gate)
 		{
-			clickyRoutine = routines.FirstOrDefault((ClickyRoutine r) =>
+			clickyRoutine = routines.FirstOrDefault(delegate(ClickyRoutine r)
 			{
 				bool num;
 				if (jobId == null)
@@ -948,14 +950,14 @@ public sealed class RoutineScheduler : IDisposable
 		string text = summary;
 		bool flag = ((text == "Codex disconnected while background agent tasks were still running." || text == "HeyClicky stopped before the agent task finished.") ? true : false);
 		bool flag2 = flag;
-		bool shouldRetry = !awaitingExtraUsage && (!interrupted | flag2);
+		bool shouldRetry = !awaitingExtraUsage && (!interrupted || flag2);
 		bool paused = false;
 		int failedInARow = 0;
 		if (hitAgentMessageLimit)
 		{
 			DateTimeOffset? resetsAt = AgentAllowanceResetsAt?.Invoke();
-			DateTimeOffset next = default;
-			Mutate(clickyRoutine.Id, (ClickyRoutine r) =>
+			DateTimeOffset next = default(DateTimeOffset);
+			Mutate(clickyRoutine.Id, delegate(ClickyRoutine r)
 			{
 				r.RecordAgentMessageLimit(DateTimeOffset.Now, summary, resetsAt);
 				next = r.NextRunAt;
@@ -963,7 +965,7 @@ public sealed class RoutineScheduler : IDisposable
 			Log.Info("Routines", $"routine {clickyRoutine.Id} out of agent messages; next run {next:yyyy-MM-dd HH:mm} (allowance resets {resetsAt?.ToString("yyyy-MM-dd HH:mm") ?? "unknown"})");
 			return;
 		}
-		Mutate(clickyRoutine.Id, (ClickyRoutine r) =>
+		Mutate(clickyRoutine.Id, delegate(ClickyRoutine r)
 		{
 			paused = r.RecordOutcome(DateTimeOffset.Now, summary, failed, shouldRetry, !transientConnectivityFailure);
 			failedInARow = r.ConsecutiveFailedRunCount;

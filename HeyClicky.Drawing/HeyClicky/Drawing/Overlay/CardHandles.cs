@@ -152,16 +152,16 @@ internal sealed class CardHandles : IDisposable
 			window.Root.Children.InsertAtTop(buttonsVisual);
 			downloadVisual = compositor.CreateContainerVisual();
 			window.Root.Children.InsertAtTop(downloadVisual);
-			window.PointerMoved += (int x, int y) =>
+			window.PointerMoved += delegate(int x, int y)
 			{
 				Moved(Point(x, y));
 			};
 			window.PointerLeft += Left;
-			window.PointerPressed += (int x, int y) =>
+			window.PointerPressed += delegate(int x, int y)
 			{
 				Pressed(Point(x, y));
 			};
-			window.PointerReleased += (int x, int y) =>
+			window.PointerReleased += delegate(int x, int y)
 			{
 				Released(Point(x, y));
 			};
@@ -329,7 +329,7 @@ internal sealed class CardHandles : IDisposable
 			if (layout.IsFullScreen)
 			{
 				press = ((!layout.CardRect.Contains(p)) ? Press.OutsideFullScreenCard : Press.None);
-				if ((press == Press.None) & flag)
+				if (press == Press.None && flag)
 				{
 					Rect? titleBar = layout.TitleBar;
 					if (titleBar.HasValue && titleBar.GetValueOrDefault().Contains(p))
@@ -384,10 +384,10 @@ internal sealed class CardHandles : IDisposable
 			}
 			case Press.Download:
 			{
-				bool flag = downloadPressedUnderPointer;
+				bool num2 = downloadPressedUnderPointer;
 				downloadPressedUnderPointer = false;
 				DrawDownload();
-				if (flag && !savingDownload)
+				if (num2 && !savingDownload)
 				{
 					NativeEngine.DraggableCard card3 = Card;
 					if ((object)card3 != null)
@@ -417,13 +417,13 @@ internal sealed class CardHandles : IDisposable
 				return;
 			}
 			savingDownload = true;
-			bool flag = owner.Download(card);
+			bool num = owner.Download(card);
 			savingDownload = false;
-			if (flag)
+			if (num)
 			{
 				showsDownloadDone = true;
 				DrawDownload();
-				owner.After?.Invoke(1.6, () =>
+				owner.After?.Invoke(1.6, delegate
 				{
 					showsDownloadDone = false;
 					DrawDownload();
@@ -775,7 +775,7 @@ internal sealed class CardHandles : IDisposable
 		if ((object)window != null && window.IsFullScreen)
 		{
 			ToggleFullScreen(card);
-			pinned.After(0.45, () =>
+			pinned.After(0.45, delegate
 			{
 				NativeEngine.DraggableCard draggableCard = engine.DraggableCards().FirstOrDefault((NativeEngine.DraggableCard c) => c.Marks.ToHashSet().SetEquals(card.Marks));
 				if ((object)draggableCard != null)

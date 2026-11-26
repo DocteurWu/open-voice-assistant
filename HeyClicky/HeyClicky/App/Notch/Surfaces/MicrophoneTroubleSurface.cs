@@ -1,6 +1,7 @@
 using System;
 using HeyClicky.App.Design;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Notch;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -18,35 +19,35 @@ public sealed class MicrophoneTroubleSurface : NotchSurface
 	public MicrophoneTroubleSurface(NotchLiveEvent.MicrophoneTrouble e)
 	{
 		Grid tile = CardParts.IconTile(e.ShowsMicrophoneSettingsAction ? "\uf781" : "\uec71", 14.0, DS.Hex(2450411u));
-		StackPanel lines = CardParts.TwoLines(e.Message, e.Subtitle ?? "HeyClicky can't hear your microphone", smallShrinks: true);
+		StackPanel lines = CardParts.TwoLines(e.Message, e.Subtitle ?? Strings.Voice.HeyclickyCantHearYour, smallShrinks: true);
 		GelActionButton gelActionButton = null;
 		if (e.ShowsMicrophoneSettingsAction)
 		{
-			gelActionButton = new GelActionButton("Mic settings", null, GelAppearance.PrimaryBlue, 30.0, 14.0).Tip("Open microphone settings to pick a working mic");
-			gelActionButton.Click += () =>
+			gelActionButton = new GelActionButton(Strings.Common.MicSettings, null, GelAppearance.PrimaryBlue, 30.0, 14.0).Tip(Strings.Voice.OpenMicrophoneSettingsTo);
+			gelActionButton.Click += delegate
 			{
-				Host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.MicrophoneTrouble));
-				if (Host.Actions is AppHost appHost)
+				base.Host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.MicrophoneTrouble));
+				if (base.Host.Actions is AppHost appHost)
 				{
 					appHost.OpenMicrophoneSettings();
 				}
 				else
 				{
-					Host.Services.Permissions.OpenSystemSettings(PermissionKind.Microphone);
+					base.Host.Services.Permissions.OpenSystemSettings(PermissionKind.Microphone);
 				}
 			};
 		}
 		close = new RingCloseButton(showRing: true);
-		close.Click += () =>
+		close.Click += delegate
 		{
-			Host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.MicrophoneTrouble));
+			base.Host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.MicrophoneTrouble));
 		};
 		view = CardParts.HeadsUpRow(tile, lines, gelActionButton, close);
 	}
 
 	protected override void OnAttached()
 	{
-		if (Host.Services.Presenter is NotchPresenter notchPresenter)
+		if (base.Host.Services.Presenter is NotchPresenter notchPresenter)
 		{
 			(TimeSpan, TimeSpan)? tuple = notchPresenter.LiveEventCountdown(typeof(NotchLiveEvent.MicrophoneTrouble));
 			if (tuple.HasValue)

@@ -86,9 +86,12 @@ public static class IntegrationUse
 				return;
 			}
 		}
-		foreach (var (key, node2) in jsonObject)
+		foreach (KeyValuePair<string, JsonNode> item3 in jsonObject)
 		{
-			string item = Normalized(key);
+			item3.Deconstruct(out var key, out var value);
+			string key2 = key;
+			JsonNode node2 = value;
+			string item = Normalized(key2);
 			if (!SkippedKeys.Contains(item))
 			{
 				if (keys.Contains(item))

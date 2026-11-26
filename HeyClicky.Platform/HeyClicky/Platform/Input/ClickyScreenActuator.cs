@@ -119,7 +119,7 @@ public static class ClickyScreenActuator
 		public int Y;
 	}
 
-	private static readonly (ClickyModifierKeys Flag, ushort VirtualKey)[] ModifierKeys = new (ClickyModifierKeys, ushort)[4]
+	private static readonly (ClickyModifierKeys Flag, ushort VirtualKey)[] ModifierKeys = new(ClickyModifierKeys, ushort)[4]
 	{
 		(ClickyModifierKeys.Control, 162),
 		(ClickyModifierKeys.Alt, 164),
@@ -184,7 +184,7 @@ public static class ClickyScreenActuator
 
 	public static Task GlideAsync(PointD target, double seconds = 0.45, CancellationToken ct = default(CancellationToken))
 	{
-		return Task.Run(() =>
+		return Task.Run(delegate
 		{
 			PointD currentPointer = CurrentPointer;
 			int num = Math.Max(8, (int)(seconds * 60.0));
@@ -224,7 +224,7 @@ public static class ClickyScreenActuator
 		{
 			return ClickyActuation.Refused;
 		}
-		return await HoldingModifiersAsync(modifiers, async () =>
+		return await HoldingModifiersAsync(modifiers, async delegate
 		{
 			MoveTo(point);
 			for (int clickNumber = 1; clickNumber <= Math.Max(1, count); clickNumber++)
@@ -534,7 +534,8 @@ public static class ClickyScreenActuator
 
 	private static bool SendKeys(ReadOnlySpan<Input> events)
 	{
-		uint num = InputSystem.Send(events, out var error);
+		int error;
+		uint num = InputSystem.Send(events, out error);
 		for (int i = 0; i < (int)num; i++)
 		{
 			if (events[i].IsVirtualKey)
@@ -592,7 +593,8 @@ public static class ClickyScreenActuator
 			return true;
 		}
 		Input[] array = list.Select((ushort key) => KeyEvent(key, keyUp: true)).ToArray();
-		uint num = InputSystem.Send(array, out var error);
+		int error;
+		uint num = InputSystem.Send(array, out error);
 		if (num == array.Length)
 		{
 			return true;
@@ -650,7 +652,7 @@ public static class ClickyScreenActuator
 			started = actionsStarted;
 		}
 		Log.Warn("Actuator", $"{when}: a key HeyClicky pressed is still refused; trying again every {500} ms");
-		Task.Run(async () =>
+		Task.Run(async delegate
 		{
 			try
 			{
@@ -719,7 +721,7 @@ public static class ClickyScreenActuator
 		list.AddRange(array);
 		list.Add(KeyEvent(virtualKey, keyUp: false));
 		list.Add(KeyEvent(virtualKey, keyUp: true));
-		list.AddRange(from down in Enumerable.Reverse(array)
+		list.AddRange(from down in array.Reverse()
 			select KeyEvent(down.Keyboard.VirtualKey, keyUp: true));
 		return list.ToArray();
 	}
@@ -800,7 +802,8 @@ public static class ClickyScreenActuator
 		value2 = Math.Clamp(value2, systemMetrics2, systemMetrics2 + systemMetrics4 - 1);
 		int dx = (int)(((long)(value - systemMetrics) * 65536L + systemMetrics3 / 2) / Math.Max(1, systemMetrics3));
 		int dy = (int)(((long)(value2 - systemMetrics2) * 65536L + systemMetrics4 / 2) / Math.Max(1, systemMetrics4));
-		SendInputs(new ReadOnlySpan<Input>(MouseInput(49153u, dx, dy, 0)));
+		Input reference = MouseInput(49153u, dx, dy, 0);
+		SendInputs(new ReadOnlySpan<Input>(in reference));
 		GetCursorPos(out var point2);
 		if (point2.X != value || point2.Y != value2)
 		{
@@ -810,7 +813,8 @@ public static class ClickyScreenActuator
 
 	private static bool SendMouse(uint flags, int data = 0)
 	{
-		return SendInputs(new ReadOnlySpan<Input>(MouseInput(flags, 0, 0, data)));
+		Input reference = MouseInput(flags, 0, 0, data);
+		return SendInputs(new ReadOnlySpan<Input>(in reference));
 	}
 
 	private static Input KeyEvent(ushort virtualKey, bool keyUp)
@@ -879,7 +883,8 @@ public static class ClickyScreenActuator
 
 	private static bool SendInputs(ReadOnlySpan<Input> inputs)
 	{
-		uint num = InputSystem.Send(inputs, out var error);
+		int error;
+		uint num = InputSystem.Send(inputs, out error);
 		if (num == inputs.Length)
 		{
 			return true;

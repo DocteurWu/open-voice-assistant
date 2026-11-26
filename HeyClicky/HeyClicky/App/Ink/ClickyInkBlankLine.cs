@@ -33,10 +33,11 @@ public sealed class ClickyInkBlankLine : Grid
 
 	public ClickyInkBlankLine(string placeholder, Color ink, PaperFont? font = null)
 	{
-		Height = 24.0;
+		base.Height = 24.0;
 		PaperFont paperFont = font ?? ClickyPaperFonts.Typed(13.0);
 		box = new TextBox
 		{
+			TextReadingOrder = TextReadingOrder.DetectFromContent,
 			PlaceholderText = placeholder,
 			FontFamily = paperFont.Family,
 			FontSize = paperFont.Size,
@@ -74,23 +75,23 @@ public sealed class ClickyInkBlankLine : Grid
 		resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0.0);
 		resources["TextControlThemePadding"] = new Thickness(0.0);
 		resources["TextControlThemeMinHeight"] = 0.0;
-		box.TextChanged += (object _, TextChangedEventArgs _) =>
+		box.TextChanged += delegate
 		{
-			TextChanged?.Invoke(box.Text);
+			this.TextChanged?.Invoke(box.Text);
 		};
-		box.KeyDown += (object _, KeyRoutedEventArgs e) =>
+		box.KeyDown += delegate(object _, KeyRoutedEventArgs e)
 		{
 			if (e.Key == VirtualKey.Enter)
 			{
 				e.Handled = true;
-				Submitted?.Invoke();
+				this.Submitted?.Invoke();
 			}
 		};
-		Children.Add(box);
+		base.Children.Add(box);
 		ClickyShapeView clickyShapeView = ClickyShapeView.Stroke(new ClickyInkBlankLeader(), new PaperStroke(ink.Opacity(0.4), 1.2, PenLineCap.Round, PenLineJoin.Miter, new double[2] { 0.1, 3.5 }));
 		clickyShapeView.Height = 1.5;
 		clickyShapeView.VerticalAlignment = VerticalAlignment.Bottom;
-		Children.Add(clickyShapeView);
+		base.Children.Add(clickyShapeView);
 		AutomationProperties.SetName(box, placeholder);
 	}
 

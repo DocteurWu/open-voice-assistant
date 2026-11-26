@@ -22,6 +22,8 @@ public static class NotchExtensions
 
 	public static IReadOnlyList<string> ShowcaseSampleIntegrationIds { get; set; } = Array.Empty<string>();
 
+	public static Func<bool> IsIntroReelNotch { get; set; } = () => false;
+
 	public static IReadOnlyList<INotchDocumentRenderer> DocumentRenderers => renderers;
 
 	public static event Action? RestingMarkChanged;
@@ -30,12 +32,12 @@ public static class NotchExtensions
 
 	public static void RaiseRestingMarkChanged()
 	{
-		RestingMarkChanged?.Invoke();
+		NotchExtensions.RestingMarkChanged?.Invoke();
 	}
 
 	public static void RaiseShowcaseChanged()
 	{
-		ShowcaseChanged?.Invoke();
+		NotchExtensions.ShowcaseChanged?.Invoke();
 	}
 
 	public static void RegisterDocumentRenderer(INotchDocumentRenderer renderer)

@@ -23,7 +23,7 @@ public sealed class MarkdownViewerFileWatcher : IDisposable
 		debounce = dq.CreateTimer();
 		debounce.Interval = TimeSpan.FromSeconds(0.15);
 		debounce.IsRepeating = false;
-		debounce.Tick += (DispatcherQueueTimer _, object _) =>
+		debounce.Tick += delegate
 		{
 			onFileChanged();
 		};
@@ -34,28 +34,28 @@ public sealed class MarkdownViewerFileWatcher : IDisposable
 				NotifyFilter = (NotifyFilters.FileName | NotifyFilters.Size | NotifyFilters.LastWrite | NotifyFilters.CreationTime),
 				IncludeSubdirectories = false
 			};
-			watcher.Changed += (object _, FileSystemEventArgs e) =>
+			watcher.Changed += delegate(object _, FileSystemEventArgs e)
 			{
 				if (Matches(e.Name))
 				{
 					Schedule();
 				}
 			};
-			watcher.Created += (object _, FileSystemEventArgs e) =>
+			watcher.Created += delegate(object _, FileSystemEventArgs e)
 			{
 				if (Matches(e.Name))
 				{
 					Schedule();
 				}
 			};
-			watcher.Deleted += (object _, FileSystemEventArgs e) =>
+			watcher.Deleted += delegate(object _, FileSystemEventArgs e)
 			{
 				if (Matches(e.Name))
 				{
 					Schedule();
 				}
 			};
-			watcher.Renamed += (object _, RenamedEventArgs e) =>
+			watcher.Renamed += delegate(object _, RenamedEventArgs e)
 			{
 				if (Matches(e.Name) || Matches(e.OldName))
 				{
@@ -63,22 +63,22 @@ public sealed class MarkdownViewerFileWatcher : IDisposable
 				}
 			};
 			watcher.EnableRaisingEvents = true;
-			bool Matches(string? changed)
-			{
-				return string.Equals(changed, name, StringComparison.OrdinalIgnoreCase);
-			}
-			void Schedule()
-			{
-				dq.TryEnqueue(() =>
-				{
-					markdownViewerFileWatcher.debounce.Stop();
-					markdownViewerFileWatcher.debounce.Start();
-				});
-			}
 		}
 		catch (Exception ex)
 		{
 			Log.Warn("markdown", "watch " + name + ": " + ex.Message);
+		}
+		bool Matches(string? changed)
+		{
+			return string.Equals(changed, name, StringComparison.OrdinalIgnoreCase);
+		}
+		void Schedule()
+		{
+			dq.TryEnqueue(delegate
+			{
+				markdownViewerFileWatcher.debounce.Stop();
+				markdownViewerFileWatcher.debounce.Start();
+			});
 		}
 	}
 

@@ -6,7 +6,6 @@ using Microsoft.Graphics.Canvas.Effects;
 using Microsoft.Graphics.Canvas.Geometry;
 using Microsoft.Graphics.Canvas.UI.Xaml;
 using Microsoft.UI;
-using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
@@ -54,7 +53,7 @@ public sealed class InkPaperSheet : Grid
 	{
 		get
 		{
-			double? num = XamlRoot?.RasterizationScale;
+			double? num = base.XamlRoot?.RasterizationScale;
 			if (num.HasValue)
 			{
 				double valueOrDefault = num.GetValueOrDefault();
@@ -76,14 +75,14 @@ public sealed class InkPaperSheet : Grid
 		this.shadows = shadows ?? Array.Empty<PaperShadow>();
 		this.outline = outline;
 		this.wash = wash;
-		IsHitTestVisible = false;
+		base.IsHitTestVisible = false;
 		canvas.Children.Add(image);
-		Children.Add(canvas);
-		SizeChanged += (object _, SizeChangedEventArgs _) =>
+		base.Children.Add(canvas);
+		base.SizeChanged += delegate
 		{
 			Draw();
 		};
-		Loaded += (object _, RoutedEventArgs _) =>
+		base.Loaded += delegate
 		{
 			Draw();
 		};
@@ -91,8 +90,8 @@ public sealed class InkPaperSheet : Grid
 
 	private void Draw()
 	{
-		double actualWidth = ActualWidth;
-		double actualHeight = ActualHeight;
+		double actualWidth = base.ActualWidth;
+		double actualHeight = base.ActualHeight;
 		if (actualWidth <= 0.0 || actualHeight <= 0.0)
 		{
 			return;

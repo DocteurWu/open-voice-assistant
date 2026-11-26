@@ -1,11 +1,13 @@
 using System;
-using System.Globalization;
+using System.Collections.Generic;
 using System.Numerics;
 using HeyClicky.App.Design;
 using HeyClicky.App.OneBrain;
 using HeyClicky.App.Portraits;
 using HeyClicky.App.Proactive;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
+using HeyClicky.Core.Proactive;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -17,6 +19,22 @@ namespace HeyClicky.App.Notch.Surfaces;
 public sealed class MorningSuggestionsSurface : NotchSurface
 {
 	private readonly Grid view;
+
+	private readonly bool showsDeck;
+
+	private int deckCount;
+
+	public static bool ShowsDeck
+	{
+		get
+		{
+			if (MorningDeckPanel.LiveCards().Count <= 0)
+			{
+				return MorningDeckPanel.Shared.IsShowing;
+			}
+			return true;
+		}
+	}
 
 	public static bool ShowsPaper
 	{
@@ -39,6 +57,17 @@ public sealed class MorningSuggestionsSurface : NotchSurface
 
 	public MorningSuggestionsSurface(NotchLiveEvent.MorningSuggestions e)
 	{
+		IReadOnlyList<ProactiveSuggestionCard> readOnlyList = (MorningDeckPanel.Shared.IsShowing ? MorningDeckPanel.Shared.Cards : MorningDeckPanel.LiveCards());
+		if (readOnlyList.Count > 0)
+		{
+			showsDeck = true;
+			deckCount = readOnlyList.Count;
+			view = new Grid
+			{
+				Children = { (UIElement)MorningDeckHeader.Build(deckCount) }
+			};
+			return;
+		}
 		Canvas constellation = new Canvas
 		{
 			Width = 161.2,
@@ -54,7 +83,7 @@ public sealed class MorningSuggestionsSurface : NotchSurface
 		string text = PaperHeadline();
 		if (text != null)
 		{
-			TextBlock textBlock = Ui.Text(("This " + DateTime.Now.ToString("dddd", CultureInfo.GetCultureInfo("en-US")) + " morning").ToUpperInvariant(), 10.0, FontWeights.SemiBold, DS.Colors.TextSecondary, TextAlignment.Left, 1);
+			TextBlock textBlock = Ui.Text(Strings.Notch.ThisMorning(DateTime.Now.ToString("dddd", Loc.Culture)).ToUpperInvariant(), 10.0, FontWeights.SemiBold, DS.Colors.TextSecondary, TextAlignment.Left, 1);
 			textBlock.CharacterSpacing = 80;
 			textBlock.Margin = new Thickness(0.0, 0.0, 0.0, 4.0);
 			TextBlock textBlock2 = Ui.Text(text, 15.0, FontWeights.SemiBold, DS.Colors.TextPrimary, TextAlignment.Left, 2, wrap: true);
@@ -76,8 +105,8 @@ public sealed class MorningSuggestionsSurface : NotchSurface
 				textBlock3.TextTrimming = TextTrimming.CharacterEllipsis;
 				stackPanel.Children.Add(textBlock3);
 			}
-			GelButton gelButton = new GelButton("Read it", GelAppearance.PrimaryBlue, GelButton.Sizing.Normal, 100.0, "\ue736");
-			gelButton.Click += () =>
+			GelButton gelButton = new GelButton(Strings.Notch.ReadIt, GelAppearance.PrimaryBlue, GelButton.Sizing.Normal, 100.0, "\ue736");
+			gelButton.Click += delegate
 			{
 				ProactiveCoordinator current = ProactiveCoordinator.Current;
 				if (current != null)
@@ -86,12 +115,12 @@ public sealed class MorningSuggestionsSurface : NotchSurface
 				}
 				else
 				{
-					Host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.MorningSuggestions));
+					base.Host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.MorningSuggestions));
 				}
 			};
-			AutomationProperties.SetHelpText(gelButton, "Draws this morning's paper on your screen.");
-			GelButton gelButton2 = new GelButton("Not now", GelAppearance.SecondaryOutline, GelButton.Sizing.Normal, 100.0);
-			gelButton2.Click += () =>
+			AutomationProperties.SetHelpText(gelButton, Strings.Notch.DrawsThisMorningsPaper);
+			GelButton gelButton2 = new GelButton(Strings.Common.NotNow, GelAppearance.SecondaryOutline, GelButton.Sizing.Normal, 100.0);
+			gelButton2.Click += delegate
 			{
 				ProactiveCoordinator current = ProactiveCoordinator.Current;
 				if (current != null)
@@ -100,10 +129,10 @@ public sealed class MorningSuggestionsSurface : NotchSurface
 				}
 				else
 				{
-					Host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.MorningSuggestions));
+					base.Host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.MorningSuggestions));
 				}
 			};
-			AutomationProperties.SetHelpText(gelButton2, "Closes this card. Today's ideas stay in Suggestions.");
+			AutomationProperties.SetHelpText(gelButton2, Strings.Notch.ClosesThisCardTodays);
 			StackPanel stackPanel2 = Ui.H(8.0, gelButton, gelButton2);
 			stackPanel2.Margin = new Thickness(0.0, 10.0, 0.0, 0.0);
 			stackPanel.Children.Add(stackPanel2);
@@ -117,13 +146,12 @@ public sealed class MorningSuggestionsSurface : NotchSurface
 			};
 			return;
 		}
-		int count = e.Count;
-		FrameworkElement frameworkElement = Ui.Shrink(Ui.Text((count == 1) ? "I can do 1 thing for you today" : $"I can do {count} things for you today", 14.0, FontWeights.SemiBold, DS.Colors.TextPrimary, TextAlignment.Left, 1));
+		FrameworkElement frameworkElement = Ui.Shrink(Ui.Text(Strings.Notch.ICanDoThings(e.Count), 14.0, FontWeights.SemiBold, DS.Colors.TextPrimary, TextAlignment.Left, 1));
 		frameworkElement.Margin = new Thickness(0.0, 0.0, 0.0, 2.0);
-		TextBlock textBlock4 = Ui.Text("Pick what you'd like me to take on.", 11.0, FontWeights.Normal, DS.Colors.TextSecondary, TextAlignment.Left, 1);
+		TextBlock textBlock4 = Ui.Text(Strings.Notch.PickWhatYoudLike, 11.0, FontWeights.Normal, DS.Colors.TextSecondary, TextAlignment.Left, 1);
 		textBlock4.Margin = new Thickness(0.0, 0.0, 0.0, 7.0);
-		GelButton gelButton3 = new GelButton("Dismiss", GelAppearance.SecondaryOutline, GelButton.Sizing.Normal, 100.0);
-		gelButton3.Click += () =>
+		GelButton gelButton3 = new GelButton(Strings.Common.Dismiss, GelAppearance.SecondaryOutline, GelButton.Sizing.Normal, 100.0);
+		gelButton3.Click += delegate
 		{
 			ProactiveCoordinator current = ProactiveCoordinator.Current;
 			if (current != null)
@@ -132,11 +160,11 @@ public sealed class MorningSuggestionsSurface : NotchSurface
 			}
 			else
 			{
-				Host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.MorningSuggestions));
+				base.Host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.MorningSuggestions));
 			}
 		};
-		GelButton gelButton4 = new GelButton("Show me", GelAppearance.PrimaryBlue, GelButton.Sizing.Normal, 100.0, "\ue82f");
-		gelButton4.Click += () =>
+		GelButton gelButton4 = new GelButton(Strings.Common.ShowMe, GelAppearance.PrimaryBlue, GelButton.Sizing.Normal, 100.0, "\ue82f");
+		gelButton4.Click += delegate
 		{
 			ProactiveCoordinator current = ProactiveCoordinator.Current;
 			if (current != null)
@@ -145,7 +173,7 @@ public sealed class MorningSuggestionsSurface : NotchSurface
 			}
 			else
 			{
-				Host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.MorningSuggestions));
+				base.Host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.MorningSuggestions));
 			}
 		};
 		StackPanel stackPanel4 = new StackPanel
@@ -226,7 +254,7 @@ public sealed class MorningSuggestionsSurface : NotchSurface
 		{
 			return null;
 		}
-		return "Your morning paper is ready";
+		return Strings.Notch.YourMorningPaperIs;
 	}
 
 	private static string? PaperSubtitle()
@@ -237,6 +265,42 @@ public sealed class MorningSuggestionsSurface : NotchSurface
 			return null;
 		}
 		return GoodMorningBrief.TodaysHeadline(current.CoreSettings, current.UserId)?.Line;
+	}
+
+	public override bool CanUpdate(NotchPresentation p)
+	{
+		if (showsDeck && p is NotchPresentation.LiveEvent liveEvent && liveEvent.Event is NotchLiveEvent.MorningSuggestions)
+		{
+			return ShowsDeck;
+		}
+		return false;
+	}
+
+	public override void Update(NotchPresentation p)
+	{
+		int count = MorningDeckPanel.Shared.Cards.Count;
+		if (count != 0 && count != deckCount)
+		{
+			deckCount = count;
+			view.Children.Clear();
+			view.Children.Add(MorningDeckHeader.Build(count));
+		}
+	}
+
+	protected override void OnAttached()
+	{
+		if (showsDeck && base.Host is NotchView notchView)
+		{
+			MorningDeckPanel.Shared.Show(notchView, MorningDeckHeader.PanelSize(60.0).H);
+		}
+	}
+
+	public override void Detached()
+	{
+		if (showsDeck)
+		{
+			MorningDeckPanel.Shared.Hide();
+		}
 	}
 
 	private static void Arrive(UIElement e, double w, double h, double fromY, double delay)

@@ -35,7 +35,7 @@ public sealed class ClickyAppStore
 
 	public string FolderPath(string slug)
 	{
-		string text = new string(slug.Select((char c) =>
+		string text = new string(slug.Select(delegate(char c)
 		{
 			bool flag = char.IsAsciiLetterOrDigit(c);
 			if (!flag)
@@ -159,7 +159,7 @@ public sealed class ClickyAppStore
 		}
 		try
 		{
-			Changed?.Invoke(slug);
+			this.Changed?.Invoke(slug);
 		}
 		catch (Exception ex)
 		{
@@ -170,7 +170,7 @@ public sealed class ClickyAppStore
 	private void Save(string slug, List<ClickyWorkPiece> works)
 	{
 		string folder = FolderPath(slug);
-		Task.Run(() =>
+		Task.Run(delegate
 		{
 			try
 			{
@@ -185,6 +185,38 @@ public sealed class ClickyAppStore
 				Log.Warn("Agents", "works.json for " + slug + " not saved: " + ex.Message);
 			}
 		});
+	}
+
+	public void ForgetAll()
+	{
+		List<string> list;
+		lock (gate)
+		{
+			list = worksBySlug.Keys.ToList();
+			worksBySlug.Clear();
+			loadedSlugs.Clear();
+		}
+		try
+		{
+			Directory.Delete(rootFolder, recursive: true);
+		}
+		catch (DirectoryNotFoundException)
+		{
+		}
+		catch (Exception ex2)
+		{
+			Log.Warn("Agents", "forget all works: " + ex2.Message);
+		}
+		foreach (string item in list)
+		{
+			try
+			{
+				this.Changed?.Invoke(item);
+			}
+			catch
+			{
+			}
+		}
 	}
 
 	public void Forget(string slug)
@@ -207,7 +239,7 @@ public sealed class ClickyAppStore
 		}
 		try
 		{
-			Changed?.Invoke(slug);
+			this.Changed?.Invoke(slug);
 		}
 		catch
 		{

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using HeyClicky.Platform.Input;
 using HeyClicky.Platform.Win32;
@@ -76,7 +77,7 @@ internal sealed class OverlayHost
 				waitTotal = (waitMax = (workTotal = (workMax = 0.0)));
 				double num4 = (double)num / Math.Max(0.001, totalSeconds);
 				bool flag = num4 >= 45.0 && num2 <= 50.0 && num3 <= 50.0;
-				if (ReportEveryRunForTests || (!((totalSeconds < 0.5) | flag) && !(Stopwatch.GetElapsedTime(lastReport).TotalSeconds < 5.0)))
+				if (ReportEveryRunForTests || (!(totalSeconds < 0.5 || flag) && !(Stopwatch.GetElapsedTime(lastReport).TotalSeconds < 5.0)))
 				{
 					lastReport = Stopwatch.GetTimestamp();
 					Log.Info("Overlay", $"animated {totalSeconds:0.0} s at {num4:0} frames a second: waiting for the display {value:0} ms on average ({num2:0} at most), drawing {value2:0} ms ({num3:0} at most); GPU frames waited {host.GpuWaits - gpuWaitsAtStart}, slowest GPU frame {host.LongestGpuFrameMs:0} ms");
@@ -123,7 +124,7 @@ internal sealed class OverlayHost
 
 	private readonly List<IOverlayLayer> layers = new List<IOverlayLayer>();
 
-	private bool windowVisible;
+	private volatile bool windowVisible;
 
 	private int visibleContentRequests;
 
@@ -132,6 +133,16 @@ internal sealed class OverlayHost
 	public long FramesRendered;
 
 	private int managedThreadId;
+
+	private Timer? stackWatch;
+
+	private const int StackWatchIntervalMs = 300;
+
+	private nint lastWindowTakenTopFrom;
+
+	private const uint GW_HWNDPREV = 3u;
+
+	private const uint GW_HWNDNEXT = 2u;
 
 	private bool framesRequested;
 
@@ -245,12 +256,12 @@ internal sealed class OverlayHost
 		{
 			return function();
 		}
-		T result = default;
+		T result = default(T);
 		Exception failure = null;
 		ManualResetEventSlim done = new ManualResetEventSlim(initialState: false);
 		try
 		{
-			Post(() =>
+			Post(delegate
 			{
 				try
 				{
@@ -304,7 +315,7 @@ internal sealed class OverlayHost
 			windowVisible = flag;
 			if (flag)
 			{
-				PInvoke.SetWindowPos(windowHandle, new HWND(FullscreenGuard.TopmostInsertAfter()), 0, 0, 0, 0, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW);
+				PInvoke.SetWindowPos(windowHandle, new HWND(FullscreenGuard.TopmostInsertAfterForCursor()), 0, 0, 0, 0, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW);
 			}
 			else
 			{
@@ -317,9 +328,116 @@ internal sealed class OverlayHost
 	{
 		if (windowVisible)
 		{
-			PInvoke.SetWindowPos(windowHandle, new HWND(FullscreenGuard.TopmostInsertAfter()), 0, 0, 0, 0, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE);
+			PInvoke.SetWindowPos(windowHandle, new HWND(FullscreenGuard.TopmostInsertAfterForCursor()), 0, 0, 0, 0, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE);
+			KeepCompanionUnder();
 		}
 	}
+
+	private void KeepCompanionUnder()
+	{
+		nint cursorCompanionWindow = FullscreenGuard.CursorCompanionWindow;
+		if (cursorCompanionWindow != 0 && IsWindowVisible(cursorCompanionWindow))
+		{
+			PInvoke.SetWindowPos(new HWND(cursorCompanionWindow), windowHandle, 0, 0, 0, 0, SET_WINDOW_POS_FLAGS.SWP_ASYNCWINDOWPOS | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE);
+		}
+	}
+
+	private void StartStackWatch()
+	{
+		stackWatch = new Timer(delegate
+		{
+			CheckStack();
+		}, null, 300, 300);
+	}
+
+	private void CheckStack()
+	{
+		if (shuttingDown || !windowVisible || windowHandle.IsNull)
+		{
+			return;
+		}
+		nint above = OwnWindowAbove((nint)windowHandle);
+		nint cursorCompanionWindow = FullscreenGuard.CursorCompanionWindow;
+		nint overCompanion = ((above == 0 && cursorCompanionWindow != 0 && IsWindowVisible(cursorCompanionWindow)) ? OwnWindowBetween((nint)windowHandle, cursorCompanionWindow) : 0);
+		if (above == 0 && overCompanion == 0)
+		{
+			return;
+		}
+		Post(delegate
+		{
+			BringToTop();
+			nint num = ((above != 0) ? above : overCompanion);
+			if (num != lastWindowTakenTopFrom)
+			{
+				lastWindowTakenTopFrom = num;
+				Log.Info("Overlay", (above != 0) ? ("cursor back on top of HeyClicky's \"" + WindowTitle(above) + "\"") : ("the cursor's video card back over HeyClicky's \"" + WindowTitle(overCompanion) + "\""));
+			}
+		});
+	}
+
+	private static nint OwnWindowBetween(nint top, nint lower)
+	{
+		uint processId = (uint)Environment.ProcessId;
+		nint num = 0;
+		int num2 = 0;
+		nint window = GetWindow(top, 2u);
+		while (window != 0 && num2++ < 1000)
+		{
+			if (window == lower)
+			{
+				return num;
+			}
+			if (num == 0 && IsWindowVisible(window))
+			{
+				GetWindowThreadProcessId(window, out var processId2);
+				if (processId2 == processId && window != FullscreenGuard.TestGameWindow)
+				{
+					num = window;
+				}
+			}
+			window = GetWindow(window, 2u);
+		}
+		return 0;
+	}
+
+	private static nint OwnWindowAbove(nint hwnd)
+	{
+		uint processId = (uint)Environment.ProcessId;
+		int num = 0;
+		nint window = GetWindow(hwnd, 3u);
+		while (window != 0 && num++ < 1000)
+		{
+			if (IsWindowVisible(window))
+			{
+				GetWindowThreadProcessId(window, out var processId2);
+				if (processId2 == processId && window != FullscreenGuard.TestGameWindow)
+				{
+					return window;
+				}
+			}
+			window = GetWindow(window, 3u);
+		}
+		return 0;
+	}
+
+	private static string WindowTitle(nint hwnd)
+	{
+		StringBuilder stringBuilder = new StringBuilder(96);
+		GetWindowText(hwnd, stringBuilder, 96);
+		return stringBuilder.ToString();
+	}
+
+	[DllImport("user32.dll")]
+	private static extern nint GetWindow(nint hwnd, uint cmd);
+
+	[DllImport("user32.dll")]
+	private static extern bool IsWindowVisible(nint hwnd);
+
+	[DllImport("user32.dll")]
+	private static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);
+
+	[DllImport("user32.dll", CharSet = CharSet.Unicode)]
+	private static extern int GetWindowText(nint hwnd, StringBuilder text, int max);
 
 	public void RequestCommit()
 	{
@@ -351,6 +469,7 @@ internal sealed class OverlayHost
 		ready.Set();
 		LowLevelInputHub.Shared.SetMouseMoveWaker(wakeEvent);
 		LowLevelInputHub.Shared.Acquire();
+		StartStackWatch();
 		try
 		{
 			RunLoop();
@@ -361,11 +480,13 @@ internal sealed class OverlayHost
 		}
 		finally
 		{
+			stackWatch?.Dispose();
 			LowLevelInputHub.Shared.SetMouseMoveWaker(null);
 			LowLevelInputHub.Shared.Release();
 			DestroyGraphics();
 			if (!windowHandle.IsNull)
 			{
+				CaptureExclusion.UnregisterCursorChrome(WindowHandle);
 				PInvoke.DestroyWindow(windowHandle);
 			}
 		}
@@ -445,7 +566,7 @@ internal sealed class OverlayHost
 			{
 				FenceDrawing();
 			}
-			if (flag | flag3)
+			if (flag || flag3)
 			{
 				frameTiming.NoteWork(Stopwatch.GetElapsedTime(timestamp).TotalMilliseconds, timestamp, this);
 			}
@@ -466,7 +587,7 @@ internal sealed class OverlayHost
 	private bool PumpMessages()
 	{
 		MSG lpMsg;
-		while ((bool)PInvoke.PeekMessage(out lpMsg, default, 0u, 0u, PEEK_MESSAGE_REMOVE_TYPE.PM_REMOVE))
+		while ((bool)PInvoke.PeekMessage(out lpMsg, default(HWND), 0u, 0u, PEEK_MESSAGE_REMOVE_TYPE.PM_REMOVE))
 		{
 			if (lpMsg.message == 18)
 			{
@@ -522,8 +643,10 @@ internal sealed class OverlayHost
 		{
 			throw new InvalidOperationException($"CreateWindowEx failed ({Marshal.GetLastWin32Error()})");
 		}
+		FullscreenGuard.CursorOverlayWindow = (nint)windowHandle.Value;
 		PInvoke.SetLayeredWindowAttributes(windowHandle, new COLORREF(0u), byte.MaxValue, LAYERED_WINDOW_ATTRIBUTES_FLAGS.LWA_ALPHA);
-		CaptureExclusion.Apply((nint)windowHandle);
+		CaptureExclusion.RegisterCursorChrome((nint)windowHandle.Value, Post);
+		NonRudeWindow.Mark((nint)windowHandle.Value);
 		ScreenCaptureYield.Register((nint)windowHandle.Value);
 	}
 
@@ -551,7 +674,7 @@ internal sealed class OverlayHost
 	{
 		Displays = DisplayEnumerator.GetDisplays();
 		VirtualScreenPx = DisplayEnumerator.VirtualScreenPx(Displays);
-		PInvoke.SetWindowPos(windowHandle, new HWND(FullscreenGuard.TopmostInsertAfter()), (int)VirtualScreenPx.X + OffscreenShift, (int)VirtualScreenPx.Y + OffscreenShift, (int)VirtualScreenPx.Width, (int)VirtualScreenPx.Height, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
+		PInvoke.SetWindowPos(windowHandle, new HWND(FullscreenGuard.TopmostInsertAfterForCursor()), (int)VirtualScreenPx.X + OffscreenShift, (int)VirtualScreenPx.Y + OffscreenShift, (int)VirtualScreenPx.Width, (int)VirtualScreenPx.Height, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
 		foreach (IOverlayLayer layer in layers)
 		{
 			layer.OnDisplaysChanged(Displays, VirtualScreenPx);
@@ -637,7 +760,7 @@ internal sealed class OverlayHost
 			fenceOutstanding = true;
 			fenceSubmittedAt = Stopwatch.GetTimestamp();
 			long submittedAt = fenceSubmittedAt;
-			ThreadPool.RegisterWaitForSingleObject(gpuIdle, (object? _, bool _) =>
+			ThreadPool.RegisterWaitForSingleObject(gpuIdle, delegate
 			{
 				NoteGpuFrame(submittedAt);
 			}, null, 5000, executeOnlyOnce: true);

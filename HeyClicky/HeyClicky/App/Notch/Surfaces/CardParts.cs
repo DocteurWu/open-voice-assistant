@@ -1,6 +1,7 @@
 using System;
 using HeyClicky.App.Design;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -22,7 +23,7 @@ public static class CardParts
 
 	public static Grid Tile(UIElement content, double size = 34.0)
 	{
-		Grid grid = new Grid
+		Grid obj = new Grid
 		{
 			Width = size,
 			Height = size,
@@ -44,8 +45,8 @@ public static class CardParts
 			frameworkElement.HorizontalAlignment = HorizontalAlignment.Center;
 			frameworkElement.VerticalAlignment = VerticalAlignment.Center;
 		}
-		grid.Children.Add(content);
-		return grid;
+		obj.Children.Add(content);
+		return obj;
 	}
 
 	public static Grid IconTile(string glyph, double glyphSize, Color color)
@@ -55,9 +56,13 @@ public static class CardParts
 		return Tile(textBlock);
 	}
 
-	public static Pressable PlainClose(Action onClick, string tip = "Dismiss")
+	public static Pressable PlainClose(Action onClick, string? tip = null)
 	{
-		Pressable pressable = new Pressable
+		if (tip == null)
+		{
+			tip = Strings.Common.Dismiss;
+		}
+		Pressable obj = new Pressable
 		{
 			Width = 20.0,
 			Height = 20.0,
@@ -72,10 +77,10 @@ public static class CardParts
 		};
 		TextBlock textBlock = Icons.Glyph("\ue711", 8.5, DS.Colors.TextSecondary);
 		textBlock.FontWeight = FontWeights.Bold;
-		pressable.Children.Add(textBlock);
-		pressable.Click += onClick;
-		pressable.WithIconHover(20.0);
-		return pressable.Tip(tip);
+		obj.Children.Add(textBlock);
+		obj.Click += onClick;
+		obj.WithIconHover(20.0);
+		return obj.Tip(tip);
 	}
 
 	public static StackPanel TwoLines(string small, string bold, bool smallShrinks = false)

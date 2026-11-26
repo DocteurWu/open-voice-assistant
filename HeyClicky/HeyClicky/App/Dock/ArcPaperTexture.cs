@@ -23,7 +23,7 @@ internal static class ArcPaperTexture
 		{
 			IsHitTestVisible = false
 		};
-		host.Loaded += (object _, RoutedEventArgs _) =>
+		host.Loaded += delegate
 		{
 			if (host.Children.Count <= 0)
 			{

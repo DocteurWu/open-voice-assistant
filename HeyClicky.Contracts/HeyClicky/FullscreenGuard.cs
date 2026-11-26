@@ -37,7 +37,17 @@ public static class FullscreenGuard
 
 	private const long WS_EX_TOPMOST = 8L;
 
+	private const uint GW_HWNDPREV = 3u;
+
+	private const long WS_EX_TRANSPARENT = 32L;
+
+	private const int DWMWA_CLOAKED = 14;
+
 	public static nint TestGameWindow { get; set; }
+
+	public static nint CursorOverlayWindow { get; set; }
+
+	public static nint CursorCompanionWindow { get; set; }
 
 	public static nint GameWindow()
 	{
@@ -51,12 +61,66 @@ public static class FullscreenGuard
 
 	public static nint TopmostInsertAfter()
 	{
+		return TopmostInsertAfterFor(0);
+	}
+
+	public static nint TopmostInsertAfterFor(nint window)
+	{
+		nint num = GameWindow();
+		if (num != 0)
+		{
+			return num;
+		}
+		nint cursorCompanionWindow = CursorCompanionWindow;
+		if (window != cursorCompanionWindow && IsOverOtherApps(cursorCompanionWindow))
+		{
+			return cursorCompanionWindow;
+		}
+		nint cursorOverlayWindow = CursorOverlayWindow;
+		if (window == cursorOverlayWindow || !IsOverOtherApps(cursorOverlayWindow))
+		{
+			return Topmost;
+		}
+		return cursorOverlayWindow;
+	}
+
+	private static bool IsOverOtherApps(nint hwnd)
+	{
+		if (hwnd != 0 && IsWindowVisible(hwnd) && (GetWindowLongPtr(hwnd, -20) & 8) != 0L)
+		{
+			return !OtherAppAbove(hwnd);
+		}
+		return false;
+	}
+
+	public static nint TopmostInsertAfterForCursor()
+	{
 		nint num = GameWindow();
 		if (num == 0)
 		{
 			return Topmost;
 		}
 		return num;
+	}
+
+	private static bool OtherAppAbove(nint hwnd)
+	{
+		uint processId = (uint)Environment.ProcessId;
+		int num = 0;
+		nint window = GetWindow(hwnd, 3u);
+		while (window != 0 && num++ < 1000)
+		{
+			if (IsWindowVisible(window))
+			{
+				GetWindowThreadProcessId(window, out var pid);
+				if (pid != processId && (GetWindowLongPtr(window, -20) & 0x20) == 0L && (DwmGetWindowAttribute(window, 14, out var value, 4) != 0 || value == 0) && GetWindowRect(window, out var rect) && rect.Right - rect.Left >= 8 && rect.Bottom - rect.Top >= 8)
+				{
+					return true;
+				}
+			}
+			window = GetWindow(window, 3u);
+		}
+		return false;
 	}
 
 	private static nint Find()
@@ -148,6 +212,12 @@ public static class FullscreenGuard
 			_ => "shell: unknown", 
 		};
 	}
+
+	[DllImport("user32.dll")]
+	private static extern nint GetWindow(nint hwnd, uint cmd);
+
+	[DllImport("dwmapi.dll")]
+	private static extern int DwmGetWindowAttribute(nint hwnd, int attribute, out int value, int size);
 
 	[DllImport("user32.dll")]
 	private static extern nint GetForegroundWindow();

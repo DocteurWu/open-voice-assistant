@@ -1,3 +1,4 @@
+using HeyClicky.Contracts;
 using Windows.UI;
 
 namespace HeyClicky.App.Ink;
@@ -83,11 +84,11 @@ public static class ClickyThingStatusStyle
 	{
 		return status switch
 		{
-			ClickyThingStatus.NeedsYou => "NEEDS YOU", 
+			ClickyThingStatus.NeedsYou => Strings.Notes.NeedsYou, 
 			ClickyThingStatus.Working => "WRITING", 
 			ClickyThingStatus.Watching => "WATCHING", 
 			ClickyThingStatus.Ready => "READY", 
-			ClickyThingStatus.Done => "DONE", 
+			ClickyThingStatus.Done => Strings.Notes.Done, 
 			_ => "PAUSED", 
 		};
 	}

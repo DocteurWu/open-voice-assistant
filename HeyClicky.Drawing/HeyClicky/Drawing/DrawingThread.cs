@@ -180,7 +180,7 @@ internal sealed class DrawingThread : IDisposable
 
 	public void Post(Action action)
 	{
-		if (!Queue.TryEnqueue(DispatcherQueuePriority.Normal, () =>
+		if (!Queue.TryEnqueue(DispatcherQueuePriority.Normal, delegate
 		{
 			Guard(action);
 		}))
@@ -195,12 +195,12 @@ internal sealed class DrawingThread : IDisposable
 		{
 			return function();
 		}
-		T result = default;
+		T result = default(T);
 		ExceptionDispatchInfo failure = null;
 		ManualResetEventSlim done = new ManualResetEventSlim(initialState: false);
 		try
 		{
-			if (!Queue.TryEnqueue(DispatcherQueuePriority.Normal, () =>
+			if (!Queue.TryEnqueue(DispatcherQueuePriority.Normal, delegate
 			{
 				try
 				{
@@ -233,7 +233,7 @@ internal sealed class DrawingThread : IDisposable
 
 	public void Invoke(Action action)
 	{
-		Invoke(() =>
+		Invoke(delegate
 		{
 			action();
 			return true;

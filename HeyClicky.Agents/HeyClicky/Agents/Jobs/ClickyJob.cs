@@ -1,57 +1,73 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 
 namespace HeyClicky.Agents.Jobs;
 
 public sealed record ClickyJob
 {
-	public required string Id { get; set; }
+	public required string Id { get; init; }
 
-	public required string Title { get; set; }
+	public required string Title { get; init; }
 
-	public required string Prompt { get; set; }
+	public required string Prompt { get; init; }
 
-	public string? ThreadId { get; set; }
+	public string? ThreadId { get; init; }
 
-	public required string FolderPath { get; set; }
+	public required string FolderPath { get; init; }
 
-	public DateTimeOffset CreatedAt { get; set; }
+	public DateTimeOffset CreatedAt { get; init; }
 
-	public DateTimeOffset? FinishedAt { get; set; }
+	public DateTimeOffset? FinishedAt { get; init; }
 
-	public ClickyJobOutcome Outcome { get; set; }
+	public ClickyJobOutcome Outcome { get; init; }
 
-	public string? Summary { get; set; }
+	public string? Summary { get; init; }
 
-	public string? ReplyText { get; set; }
+	public string? ReplyText { get; init; }
 
-	public IReadOnlyList<string> ArtifactEntries { get; set; } = Array.Empty<string>();
+	public IReadOnlyList<string> ArtifactEntries { get; init; } = Array.Empty<string>();
 
-	public IReadOnlyList<string>? LatestReplyArtifactEntries { get; set; }
+	public IReadOnlyList<string>? LatestReplyArtifactEntries { get; init; }
 
-	public bool IsSeen { get; set; }
+	public bool IsSeen { get; init; }
 
-	public bool IsDismissed { get; set; }
+	public bool IsDismissed { get; init; }
 
-	public bool? FollowedUpOnLaterDay { get; set; }
+	public bool? FollowedUpOnLaterDay { get; init; }
 
-	public bool? IsArchived { get; set; }
+	public bool? IsArchived { get; init; }
 
-	public string? CloudColorName { get; set; }
+	public string? CloudColorName { get; init; }
 
-	public Guid? SuggestionCardId { get; set; }
+	public Guid? SuggestionCardId { get; init; }
 
-	public bool? WaitsForChrome { get; set; }
+	public bool? WaitsForChrome { get; init; }
 
-	public bool? SkipsChrome { get; set; }
+	public bool? SkipsChrome { get; init; }
 
-	public IReadOnlyList<ClickyJobRun>? Runs { get; set; }
+	public IReadOnlyList<ClickyJobRun>? Runs { get; init; }
 
-	public ClickyJobUserStep? WaitingStep { get; set; }
+	public ClickyJobUserStep? WaitingStep { get; init; }
 
-	public ClickyAnswer? ResultCard { get; set; }
+	[JsonIgnore]
+	public ClickyJobUserStep? ActiveWaitingStep
+	{
+		get
+		{
+			ClickyJobUserStep waitingStep = WaitingStep;
+			if ((object)waitingStep == null || !waitingStep.IsStillWaiting())
+			{
+				return null;
+			}
+			return waitingStep;
+		}
+	}
+
+	public ClickyAnswer? ResultCard { get; init; }
 
 	[JsonIgnore]
 	public bool IsWaitingToStart
@@ -84,7 +100,8 @@ public sealed record ClickyJob
 	{
 		get
 		{
-			List<string> list = (Runs ?? Array.Empty<ClickyJobRun>()).Select((ClickyJobRun r) => r.ThreadId).OfType<string>().ToList();
+			List<string> list = (Runs ?? Array.Empty<ClickyJobRun>()).Select((ClickyJobRun r) => r.ThreadId).OfType<string>().Distinct()
+				.ToList();
 			string threadId = ThreadId;
 			if (threadId != null && !list.Contains(threadId))
 			{
@@ -96,6 +113,21 @@ public sealed record ClickyJob
 
 	[JsonIgnore]
 	public string RailKey => "job:" + Id;
+
+	public string? Nickname { get; init; }
+
+	[JsonIgnore]
+	public string DisplayName
+	{
+		get
+		{
+			if (!string.IsNullOrWhiteSpace(Nickname))
+			{
+				return Nickname.Trim();
+			}
+			return Title;
+		}
+	}
 
 	[JsonIgnore]
 	public bool IsFinished => Outcome != ClickyJobOutcome.Working;
@@ -129,5 +161,39 @@ public sealed record ClickyJob
 		}
 		int length = "job:".Length;
 		return railKey.Substring(length, railKey.Length - length);
+	}
+
+	[CompilerGenerated]
+	[SetsRequiredMembers]
+	private ClickyJob(ClickyJob original)
+	{
+		Id = original.Id;
+		Title = original.Title;
+		Prompt = original.Prompt;
+		ThreadId = original.ThreadId;
+		FolderPath = original.FolderPath;
+		CreatedAt = original.CreatedAt;
+		FinishedAt = original.FinishedAt;
+		Outcome = original.Outcome;
+		Summary = original.Summary;
+		ReplyText = original.ReplyText;
+		ArtifactEntries = original.ArtifactEntries;
+		LatestReplyArtifactEntries = original.LatestReplyArtifactEntries;
+		IsSeen = original.IsSeen;
+		IsDismissed = original.IsDismissed;
+		FollowedUpOnLaterDay = original.FollowedUpOnLaterDay;
+		IsArchived = original.IsArchived;
+		CloudColorName = original.CloudColorName;
+		SuggestionCardId = original.SuggestionCardId;
+		WaitsForChrome = original.WaitsForChrome;
+		SkipsChrome = original.SkipsChrome;
+		Runs = original.Runs;
+		WaitingStep = original.WaitingStep;
+		ResultCard = original.ResultCard;
+		Nickname = original.Nickname;
+	}
+
+	public ClickyJob()
+	{
 	}
 }

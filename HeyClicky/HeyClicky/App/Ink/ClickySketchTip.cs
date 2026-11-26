@@ -6,6 +6,6 @@ public sealed class ClickySketchTip : Grid
 {
 	public ClickySketchTip(string text, ClickySketchTone tone = ClickySketchTone.Blue1)
 	{
-		Children.Add(new ClickyHandText(text, 16.0, 1.25).WithForeground(tone.SoftWords()));
+		base.Children.Add(new ClickyHandText(text, 16.0, 1.25).WithForeground(tone.SoftWords()));
 	}
 }

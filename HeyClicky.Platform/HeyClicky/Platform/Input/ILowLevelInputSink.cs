@@ -18,4 +18,8 @@ internal interface ILowLevelInputSink
 	void OnRawMouse(ushort buttonFlags, bool isPhysical, nuint extraInfo)
 	{
 	}
+
+	void OnWheel(bool isSideways, short delta, int x, int y)
+	{
+	}
 }

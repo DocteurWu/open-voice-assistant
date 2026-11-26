@@ -1,5 +1,7 @@
 using System;
 using System.CodeDom.Compiler;
+using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
@@ -54,10 +56,23 @@ public static class QuietContext
 
 	private const string MicrophoneConsentStore = "Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\microphone";
 
+	private const string WebcamConsentStore = "Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\webcam";
+
+	private static readonly HashSet<string> RecordingExecutables = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+	{
+		"audacity", "obs64", "obs32", "obs", "reaper", "reaper64", "fl", "fl64", "protools", "ocenaudio",
+		"adobe audition", "bitwig studio", "studio one", "streamlabs obs", "streamlabs desktop", "voicemeeter", "voicemeeterpro", "voicemeeter8", "voicemeeter8x64", "wavelab",
+		"sound forge pro"
+	};
+
+	private static readonly string[] RecordingExecutablePrefixes = new string[6] { "ableton live", "cubase", "nuendo", "izotope rx", "camtasia", "wavelab " };
+
+	private static readonly HashSet<string> RecordingPackages = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Microsoft.WindowsSoundRecorder", "Clipchamp.Clipchamp", "Microsoft.ScreenSketch" };
+
 	public static readonly bool IgnoredForTests = Environment.GetEnvironmentVariable("HEYCLICKY_IGNORE_QUIET_CONTEXT") == "1";
 
 	[LibraryImport("shell32.dll")]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	private unsafe static int SHQueryUserNotificationState(out int state)
 	{
@@ -69,7 +84,7 @@ public static class QuietContext
 		}
 		return result;
 		[DllImport("shell32.dll", EntryPoint = "SHQueryUserNotificationState", ExactSpelling = true)]
-		unsafe static extern int __PInvoke(int* __state_native);
+		static extern unsafe int __PInvoke(int* __state_native);
 	}
 
 	public static NotificationState QueryNotificationState()
@@ -108,12 +123,12 @@ public static class QuietContext
 	private static extern nint GetDesktopWindow();
 
 	[LibraryImport("user32.dll")]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	[return: MarshalAs(UnmanagedType.Bool)]
 	private unsafe static bool GetWindowRect(nint hwnd, out RECT rect)
 	{
-		rect = default;
+		rect = default(RECT);
 		int num;
 		fixed (RECT* _rect_native = &rect)
 		{
@@ -121,7 +136,7 @@ public static class QuietContext
 		}
 		return num != 0;
 		[DllImport("user32.dll", EntryPoint = "GetWindowRect", ExactSpelling = true)]
-		unsafe static extern int __PInvoke(nint __hwnd_native, RECT* __rect_native);
+		static extern unsafe int __PInvoke(nint __hwnd_native, RECT* __rect_native);
 	}
 
 	[DllImport("user32.dll", ExactSpelling = true)]
@@ -129,7 +144,7 @@ public static class QuietContext
 	private static extern nint MonitorFromWindow(nint hwnd, uint flags);
 
 	[LibraryImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	[return: MarshalAs(UnmanagedType.Bool)]
 	private unsafe static bool GetMonitorInfo(nint monitor, ref MONITORINFO info)
@@ -141,11 +156,11 @@ public static class QuietContext
 		}
 		return num != 0;
 		[DllImport("user32.dll", EntryPoint = "GetMonitorInfoW", ExactSpelling = true)]
-		unsafe static extern int __PInvoke(nint __monitor_native, MONITORINFO* __info_native);
+		static extern unsafe int __PInvoke(nint __monitor_native, MONITORINFO* __info_native);
 	}
 
 	[LibraryImport("user32.dll", EntryPoint = "GetClassNameW", StringMarshalling = StringMarshalling.Utf16)]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	private unsafe static int GetClassName(nint hwnd, [Out] char[] name, int max)
 	{
@@ -157,11 +172,11 @@ public static class QuietContext
 		}
 		return result;
 		[DllImport("user32.dll", EntryPoint = "GetClassNameW", ExactSpelling = true)]
-		unsafe static extern int __PInvoke(nint __hwnd_native, char* __name_native, int __max_native);
+		static extern unsafe int __PInvoke(nint __hwnd_native, char* __name_native, int __max_native);
 	}
 
 	[LibraryImport("user32.dll")]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	private unsafe static uint GetWindowThreadProcessId(nint hwnd, out uint processId)
 	{
@@ -173,11 +188,11 @@ public static class QuietContext
 		}
 		return result;
 		[DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId", ExactSpelling = true)]
-		unsafe static extern uint __PInvoke(nint __hwnd_native, uint* __processId_native);
+		static extern unsafe uint __PInvoke(nint __hwnd_native, uint* __processId_native);
 	}
 
 	[LibraryImport("user32.dll")]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	[return: MarshalAs(UnmanagedType.Bool)]
 	private static bool IsWindowVisible(nint hwnd)
@@ -268,7 +283,7 @@ public static class QuietContext
 	}
 
 	[LibraryImport("ntdll.dll")]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	private unsafe static int NtQueryWnfStateData(ulong* stateName, nint typeId, nint explicitScope, out uint changeStamp, void* buffer, ref uint bufferSize)
 	{
@@ -283,7 +298,7 @@ public static class QuietContext
 		}
 		return result;
 		[DllImport("ntdll.dll", EntryPoint = "NtQueryWnfStateData", ExactSpelling = true)]
-		unsafe static extern int __PInvoke(ulong* __stateName_native, nint __typeId_native, nint __explicitScope_native, uint* __changeStamp_native, void* __buffer_native, uint* __bufferSize_native);
+		static extern unsafe int __PInvoke(ulong* __stateName_native, nint __typeId_native, nint __explicitScope_native, uint* __changeStamp_native, void* __buffer_native, uint* __bufferSize_native);
 	}
 
 	public unsafe static bool IsDoNotDisturbOn()
@@ -304,9 +319,19 @@ public static class QuietContext
 
 	public static bool IsAnotherAppUsingMicrophone()
 	{
+		return IsAnotherAppUsing("Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\microphone", skipsRecordingApps: true);
+	}
+
+	public static bool IsAnotherAppUsingCamera()
+	{
+		return IsAnotherAppUsing("Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\webcam", skipsRecordingApps: false);
+	}
+
+	private static bool IsAnotherAppUsing(string consentStore, bool skipsRecordingApps)
+	{
 		try
 		{
-			using RegistryKey registryKey = Registry.CurrentUser.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\microphone");
+			using RegistryKey registryKey = Registry.CurrentUser.OpenSubKey(consentStore);
 			if (registryKey == null)
 			{
 				return false;
@@ -317,32 +342,36 @@ public static class QuietContext
 			{
 				if (text == "NonPackaged")
 				{
-					using (RegistryKey registryKey2 = registryKey.OpenSubKey(text))
+					using RegistryKey registryKey2 = registryKey.OpenSubKey(text);
+					if (registryKey2 == null)
 					{
-						if (registryKey2 == null)
+						continue;
+					}
+					string[] subKeyNames2 = registryKey2.GetSubKeyNames();
+					foreach (string text2 in subKeyNames2)
+					{
+						if (text2.Equals(value, StringComparison.OrdinalIgnoreCase) || text2.Contains("HeyClicky", StringComparison.OrdinalIgnoreCase) || (skipsRecordingApps && IsRecordingApp(text2, packaged: false)))
 						{
 							continue;
 						}
-						string[] subKeyNames2 = registryKey2.GetSubKeyNames();
-						foreach (string text2 in subKeyNames2)
+						using RegistryKey key = registryKey2.OpenSubKey(text2);
+						if (InUse(key))
 						{
-							if (text2.Equals(value, StringComparison.OrdinalIgnoreCase) || text2.Contains("HeyClicky", StringComparison.OrdinalIgnoreCase))
-							{
-								continue;
-							}
-							using RegistryKey key = registryKey2.OpenSubKey(text2);
-							if (InUse(key))
-							{
-								return true;
-							}
+							return true;
 						}
 					}
-					continue;
 				}
-				using RegistryKey key2 = registryKey.OpenSubKey(text);
-				if (InUse(key2))
+				else
 				{
-					return true;
+					if (skipsRecordingApps && IsRecordingApp(text, packaged: true))
+					{
+						continue;
+					}
+					using RegistryKey key2 = registryKey.OpenSubKey(text);
+					if (InUse(key2))
+					{
+						return true;
+					}
 				}
 			}
 		}
@@ -360,11 +389,39 @@ public static class QuietContext
 		}
 	}
 
+	public static bool IsRecordingApp(string consentStoreKeyName, bool packaged)
+	{
+		if (packaged)
+		{
+			int num = consentStoreKeyName.LastIndexOf('_');
+			return RecordingPackages.Contains((num > 0) ? consentStoreKeyName.Substring(0, num) : consentStoreKeyName);
+		}
+		string text = consentStoreKeyName;
+		int num2 = Math.Max(consentStoreKeyName.LastIndexOf('#'), consentStoreKeyName.LastIndexOf('\\')) + 1;
+		string text2 = text.Substring(num2, text.Length - num2);
+		string text3;
+		if (!text2.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+		{
+			text3 = text2;
+		}
+		else
+		{
+			text = text2;
+			text3 = text.Substring(0, text.Length - 4);
+		}
+		string name = text3;
+		if (!RecordingExecutables.Contains(name))
+		{
+			return RecordingExecutablePrefixes.Any((string prefix) => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+		}
+		return true;
+	}
+
 	public static bool IsQuiet()
 	{
 		if (!IgnoredForTests)
 		{
-			if (!IsAnotherAppUsingMicrophone())
+			if (!IsAnotherAppUsingMicrophone() && !IsAnotherAppUsingCamera())
 			{
 				return IsDoNotDisturbOn();
 			}
@@ -374,7 +431,7 @@ public static class QuietContext
 	}
 
 	[LibraryImport("user32.dll")]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	[return: MarshalAs(UnmanagedType.Bool)]
 	private unsafe static bool GetLastInputInfo(ref LASTINPUTINFO info)
@@ -386,7 +443,7 @@ public static class QuietContext
 		}
 		return num != 0;
 		[DllImport("user32.dll", EntryPoint = "GetLastInputInfo", ExactSpelling = true)]
-		unsafe static extern int __PInvoke(LASTINPUTINFO* __info_native);
+		static extern unsafe int __PInvoke(LASTINPUTINFO* __info_native);
 	}
 
 	public static double SecondsSinceLastInput()

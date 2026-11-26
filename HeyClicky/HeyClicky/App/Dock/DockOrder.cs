@@ -33,7 +33,7 @@ public static class DockOrder
 			}
 		}
 		list.Sort(((DockWindowKey Window, DockRecency Recency, int Order) a, (DockWindowKey Window, DockRecency Recency, int Order) b) => (!(a.Recency != b.Recency)) ? a.Order.CompareTo(b.Order) : b.Recency.CompareTo(a.Recency));
-		return list.Select(((DockWindowKey Window, DockRecency Recency, int Order) w) => w.Window).ToList();
+		return list.Select<(DockWindowKey, DockRecency, int), DockWindowKey>(((DockWindowKey Window, DockRecency Recency, int Order) w) => w.Window).ToList();
 	}
 
 	public static IReadOnlyList<DockWindowKey> DeckOrder(IReadOnlyList<string> clickySlugs, IReadOnlyList<ClickyJob> jobs, Func<string, DockRecency> recency)

@@ -5,23 +5,22 @@ using System.Numerics;
 using System.Threading.Tasks;
 using HeyClicky.App.Design;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Billing;
 using HeyClicky.Core.Telemetry;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.UI;
-using Windows.UI.Text;
 
 namespace HeyClicky.App.Billing;
 
-public sealed class PaywallCard : StackPanel
+public sealed class PaywallCard : StackPanel, IScrollableCard
 {
 	private readonly PaywallPayload payload;
 
@@ -31,7 +30,13 @@ public sealed class PaywallCard : StackPanel
 
 	private readonly string currentTier;
 
+	private readonly string? currentInterval;
+
+	private readonly string? accountResetPriceDisplay;
+
 	private readonly IPaywallCardHost host;
+
+	private readonly bool sellsMonthlyAllowance;
 
 	private ReferralPaywallDiscount? referral;
 
@@ -39,88 +44,133 @@ public sealed class PaywallCard : StackPanel
 
 	private string? launchErrorText;
 
-	private string? launchingPlanKey;
-
 	private bool isLaunchingCheckout;
 
-	private readonly List<GelButton> planButtons = new List<GelButton>();
+	private bool isLaunchingReset;
 
-	private const string GiftPath = "M3,8 h18 v4 h-18 z M4,13 h7 v8 h-7 z M13,13 h7 v8 h-7 z M11,8 h2 v13 h-2 z M12,7.5 C10.5,4 7.5,3 6.6,4.6 C5.7,6.2 8,7.6 12,7.5 Z M12,7.5 C13.5,4 16.5,3 17.4,4.6 C18.3,6.2 16,7.6 12,7.5 Z";
+	private readonly List<GelButton> actionButtons = new List<GelButton>();
 
-	private bool OffersFreeOption => source.OffersFreeOption();
+	private readonly PlanCardContext planContext;
+
+	private readonly PaywallCase paywallCase;
+
+	private readonly PaywallCaseWords words;
+
+	private readonly bool isPreview;
+
+	private readonly string accountTier;
+
+	private readonly Grid header = new Grid();
+
+	private FrameworkElement? headerSwitch;
+
+	private readonly StackPanel body = new StackPanel
+	{
+		Spacing = 22.0
+	};
+
+	private readonly ScrollableCardBody scrollBody;
+
+	private FrameworkElement? referralBanner;
+
+	private PaywallPlansPage? plansPage;
+
+	public ScrollableCardBody ScrollBody => scrollBody;
+
+	public bool ShowsResetCard
+	{
+		get
+		{
+			if (IsPlansPage)
+			{
+				return (object)ProResetCardOffer() != null;
+			}
+			return false;
+		}
+	}
+
+	private bool ShowsFreeCard => source.ShowsFreeOption();
+
+	private IReadOnlyList<PaywallPlanOption>? OfferedPlans => payload.PlanOptions ?? payload.Plans;
+
+	private bool IsPlansPage
+	{
+		get
+		{
+			if (!payload.IsPaymentProblem)
+			{
+				IReadOnlyList<PaywallPlanOption> offeredPlans = OfferedPlans;
+				if (offeredPlans != null)
+				{
+					return offeredPlans.Count > 0;
+				}
+				return false;
+			}
+			return false;
+		}
+	}
 
 	private ReferralPaywallDiscount? ReferralDiscount
 	{
 		get
 		{
-			if (!payload.IsPaymentProblem)
+			if (!IsPlansPage || !(currentTier == "free"))
 			{
-				IReadOnlyList<PaywallPlanOption> plans = payload.Plans;
-				if (plans != null && plans.Count > 0 && currentTier == "free")
-				{
-					return referral;
-				}
+				return null;
 			}
-			return null;
+			return referral;
 		}
 	}
 
 	public string? LaunchErrorText => launchErrorText;
 
-	private bool ShouldShowEyebrow
+	private bool ShowsIntervalSwitch
 	{
 		get
 		{
-			if (!payload.IsPaymentProblem)
+			if (IsPlansPage)
 			{
-				IReadOnlyList<PaywallPlanOption> plans = payload.Plans;
-				if (plans != null)
-				{
-					return plans.Count == 0;
-				}
-				return false;
+				return payload.SupportsYearly;
 			}
-			return true;
+			return false;
 		}
 	}
 
-	private string EyebrowText
+	public PaywallCard(PaywallPayload payload, PaywallSource source, PaywallPalette palette, string currentTier, ReferralPaywallDiscount? referral, IPaywallCardHost host, bool plansUseCredits = false, PlanCardContext? planContext = null, string? currentInterval = null, string? accountResetPriceDisplay = null, string? accountTier = null, bool isPreview = false)
 	{
-		get
-		{
-			if (payload.IsPaymentProblem)
-			{
-				return "Update your payment method to keep HeyClicky running.";
-			}
-			IReadOnlyList<PaywallPlanOption> plans = payload.Plans;
-			if (plans != null)
-			{
-				if (plans.Count == 0)
-				{
-					return "You're on our biggest plan, HeyClicky Max.";
-				}
-				if (plans.Count == 1 && plans[0].Key == "max")
-				{
-					return "Upgrade to HeyClicky Max to keep it going!";
-				}
-				return "Upgrade HeyClicky to keep it going!";
-			}
-			return "Upgrade to HeyClicky Pro to keep it going!";
-		}
-	}
-
-	public PaywallCard(PaywallPayload payload, PaywallSource source, PaywallPalette palette, string currentTier, ReferralPaywallDiscount? referral, IPaywallCardHost host)
-	{
+		this.isPreview = isPreview;
+		this.accountTier = accountTier ?? currentTier;
+		this.planContext = planContext ?? new PlanCardContext(plansUseCredits || (object)payload.Credits != null);
+		paywallCase = PaywallDesign.CaseFor(payload, source, currentTier, this.planContext.FreeCountsPerDay);
+		words = PaywallDesign.WordsFor(paywallCase, payload, this.planContext.FreeCountsPerDay);
 		this.payload = payload;
+		sellsMonthlyAllowance = plansUseCredits || (object)payload.Credits != null;
 		this.source = source;
 		pal = palette;
 		this.currentTier = currentTier;
+		this.currentInterval = currentInterval;
+		this.accountResetPriceDisplay = accountResetPriceDisplay;
 		this.host = host;
 		this.referral = referral;
-		selectedInterval = payload.DefaultInterval ?? "month";
-		Orientation = Orientation.Vertical;
-		Spacing = 22.0;
-		Build();
+		selectedInterval = ((IsPlansPage && payload.SupportsYearly) ? "year" : (payload.DefaultInterval ?? "month"));
+		base.Orientation = Orientation.Vertical;
+		base.Spacing = 22.0;
+		if (paywallCase == PaywallCase.MaxOutOfUsage)
+		{
+			BuildMaxedOutHeader();
+		}
+		else if (payload.IsPaymentProblem)
+		{
+			BuildPaymentProblemHeader();
+		}
+		else
+		{
+			BuildHeader();
+		}
+		BuildBody();
+		scrollBody = new ScrollableCardBody(body);
+		base.Children.Add(header);
+		base.Children.Add(scrollBody);
 	}
 
 	public void SetReferral(ReferralPaywallDiscount? discount)
@@ -128,605 +178,263 @@ public sealed class PaywallCard : StackPanel
 		if (!(discount == referral))
 		{
 			referral = discount;
-			Build();
+			RefreshReferralBanner();
+			plansPage?.SetReferralDiscount(ReferralDiscount);
 			host.ContentResized();
 		}
 	}
 
-	private void Build()
+	private void RefreshReferralBanner()
 	{
-		Children.Clear();
-		planButtons.Clear();
-		Children.Add(Header());
+		if ((object)referralBanner != null)
+		{
+			body.Children.Remove(referralBanner);
+		}
 		ReferralPaywallDiscount referralDiscount = ReferralDiscount;
-		if ((object)referralDiscount != null)
+		referralBanner = (((object)referralDiscount != null) ? ReferralBanner(referralDiscount) : null);
+		if ((object)referralBanner != null)
 		{
-			Children.Add(ReferralBanner(referralDiscount));
+			body.Children.Insert(0, referralBanner);
 		}
-		if (ShouldShowEyebrow)
+	}
+
+	public void ToggleCompareForTesting()
+	{
+		plansPage?.ToggleCompare();
+	}
+
+	private void BuildHeader()
+	{
+		header.ColumnDefinitions.Add(new ColumnDefinition
 		{
-			TextBlock item = Ui.Text(EyebrowText, 14.0, FontWeights.SemiBold, pal.Secondary, TextAlignment.Left, 0, wrap: true);
-			Children.Add(item);
+			Width = new GridLength(1.0, GridUnitType.Star)
+		});
+		header.ColumnDefinitions.Add(new ColumnDefinition
+		{
+			Width = GridLength.Auto
+		});
+		header.ColumnDefinitions.Add(new ColumnDefinition
+		{
+			Width = GridLength.Auto
+		});
+		BrandMark item = PaywallV3Parts.BlinkingBrandMark(pal);
+		StackPanel stackPanel = new StackPanel
+		{
+			Spacing = 3.0,
+			VerticalAlignment = VerticalAlignment.Center
+		};
+		TextBlock textBlock = Ui.Text(words.Title, IsPlansPage ? 22 : 20, FontWeights.Bold, pal.Primary, TextAlignment.Left, 0, wrap: true);
+		if (IsPlansPage)
+		{
+			textBlock.CharacterSpacing = PaywallV3Parts.Kerning(-0.2, 22.0);
 		}
-		foreach (FrameworkElement item2 in ContentSection())
+		stackPanel.Children.Add(textBlock);
+		string line = words.Line;
+		if (line != null && line.Length > 0)
 		{
-			Children.Add(item2);
+			stackPanel.Children.Add(Ui.Text(line, 12.5, FontWeights.Medium, pal.Secondary, TextAlignment.Left, 0, wrap: true));
+		}
+		Grid grid = new Grid
+		{
+			ColumnSpacing = 12.0,
+			VerticalAlignment = VerticalAlignment.Top
+		};
+		grid.ColumnDefinitions.Add(new ColumnDefinition
+		{
+			Width = GridLength.Auto
+		});
+		grid.ColumnDefinitions.Add(new ColumnDefinition
+		{
+			Width = new GridLength(1.0, GridUnitType.Star)
+		});
+		grid.Children.Add(item);
+		Grid.SetColumn(stackPanel, 1);
+		grid.Children.Add(stackPanel);
+		header.Children.Add(grid);
+		if (ShowsIntervalSwitch)
+		{
+			SetHeaderSwitch();
+		}
+		GelIconButton gelIconButton = PaywallV3Parts.CloseButton(pal, delegate
+		{
+			ClickyAnalytics.TrackPaywallDismissed(source.WireName());
+			host.Close(PaywallCloseKind.Dismissed);
+		});
+		gelIconButton.VerticalAlignment = VerticalAlignment.Top;
+		gelIconButton.Margin = new Thickness(ShowsIntervalSwitch ? 12 : 32, 0.0, 0.0, 0.0);
+		Grid.SetColumn(gelIconButton, 2);
+		header.Children.Add(gelIconButton);
+	}
+
+	private void SetHeaderSwitch()
+	{
+		if ((object)headerSwitch != null)
+		{
+			header.Children.Remove(headerSwitch);
+		}
+		headerSwitch = PaywallV3Parts.IntervalSwitch(pal, selectedInterval, payload.YearlySavingsLabel, ChooseInterval);
+		headerSwitch.VerticalAlignment = VerticalAlignment.Top;
+		headerSwitch.Margin = new Thickness(32.0, 0.0, 0.0, 0.0);
+		Grid.SetColumn(headerSwitch, 1);
+		header.Children.Add(headerSwitch);
+	}
+
+	private void BuildMaxedOutHeader()
+	{
+		header.Children.Add(PaywallSmallWindowParts.Header(pal, PaywallPaperGlyph.Star, 3.0, words.Title, words.Line, delegate
+		{
+			ClickyAnalytics.TrackPaywallDismissed(source.WireName());
+			host.Close(PaywallCloseKind.Dismissed);
+		}));
+	}
+
+	private void BuildPaymentProblemHeader()
+	{
+		string plan = accountTier switch
+		{
+			"mini" => Strings.Billing.Mini, 
+			"pro" => Strings.Billing.Pro, 
+			"max" => Strings.Billing.Max, 
+			_ => Strings.Billing.YourPlan, 
+		};
+		header.Children.Add(PaywallSmallWindowParts.Header(pal, PaywallPaperGlyph.Card, -3.0, Strings.Billing.YourPaymentDidntGoThrough, Strings.Billing.UpdateYourCardToKeepPlan(plan), delegate
+		{
+			ClickyAnalytics.TrackPaywallDismissed(source.WireName());
+			host.Close(PaywallCloseKind.Dismissed);
+		}));
+	}
+
+	private void ChooseInterval(string interval)
+	{
+		if (!(selectedInterval == interval))
+		{
+			selectedInterval = interval;
+			ClickyAnalytics.TrackPaywallIntervalToggled(payload.Surface, interval, payload.DefaultInterval ?? "month", source.WireName());
+			if (!(headerSwitch is PaywallIntervalSwitch paywallIntervalSwitch) || paywallIntervalSwitch.Selected != interval)
+			{
+				SetHeaderSwitch();
+			}
+			ReferralPaywallDiscount referralDiscount = ReferralDiscount;
+			if ((object)referralDiscount != null && referralDiscount.AppliesToYearlyPlans)
+			{
+				RefreshReferralBanner();
+			}
+			plansPage?.SetInterval(interval);
+			host.ContentResized();
+		}
+	}
+
+	private void BuildBody()
+	{
+		body.Children.Clear();
+		actionButtons.Clear();
+		ReferralPaywallDiscount referralDiscount = ReferralDiscount;
+		referralBanner = (((object)referralDiscount != null) ? ReferralBanner(referralDiscount) : null);
+		if ((object)referralBanner != null)
+		{
+			body.Children.Add(referralBanner);
+		}
+		foreach (FrameworkElement item in ContentSection())
+		{
+			body.Children.Add(item);
 		}
 		string text = launchErrorText;
 		if (text != null)
 		{
-			Children.Add(ErrorRow(text));
+			body.Children.Add(ErrorRow(text));
 		}
-	}
-
-	private FrameworkElement Header()
-	{
-		Grid grid = new Grid
-		{
-			Width = 44.0,
-			Height = 34.0,
-			VerticalAlignment = VerticalAlignment.Center
-		};
-		grid.Children.Add(new BrandMark(44.0, pal.Primary)
-		{
-			HorizontalAlignment = HorizontalAlignment.Center,
-			VerticalAlignment = VerticalAlignment.Center
-		});
-		TextBlock textBlock = Ui.Text(OffersFreeOption ? "Choose your HeyClicky plan" : payload.Title, 19.0, FontWeights.Bold, pal.Primary, TextAlignment.Left, 2, wrap: true);
-		textBlock.VerticalAlignment = VerticalAlignment.Center;
-		Grid grid2 = new Grid
-		{
-			ColumnSpacing = 12.0,
-			ColumnDefinitions = 
-			{
-				new ColumnDefinition
-				{
-					Width = GridLength.Auto
-				},
-				new ColumnDefinition
-				{
-					Width = new GridLength(1.0, GridUnitType.Star)
-				},
-				new ColumnDefinition
-				{
-					Width = GridLength.Auto
-				}
-			},
-			Children = { (UIElement)grid }
-		};
-		Grid.SetColumn(textBlock, 1);
-		grid2.Children.Add(textBlock);
-		GelIconButton gelIconButton = new GelIconButton("\ue711", GelAppearance.SecondaryOutline, 9.0, 24.0, "Close")
-		{
-			VerticalAlignment = VerticalAlignment.Center,
-			Margin = new Thickness(8.0, 0.0, 0.0, 0.0)
-		};
-		if (!pal.IsDark)
-		{
-			TextBlock textBlock2 = gelIconButton.Children.OfType<TextBlock>().FirstOrDefault();
-			if ((object)textBlock2 != null)
-			{
-				textBlock2.Foreground = Ui.Brush(DS.Black(0.55));
-			}
-		}
-		gelIconButton.Click += () =>
-		{
-			ClickyAnalytics.TrackPaywallDismissed(source.WireName());
-			host.Close(PaywallCloseKind.Dismissed);
-		};
-		Grid.SetColumn(gelIconButton, 2);
-		grid2.Children.Add(gelIconButton);
-		return grid2;
-	}
-
-	private FrameworkElement ReferralBanner(ReferralPaywallDiscount d)
-	{
-		StackPanel stackPanel = new StackPanel
-		{
-			Orientation = Orientation.Horizontal,
-			Spacing = 8.0
-		};
-		stackPanel.Children.Add(Icons.PathIcon("M3,8 h18 v4 h-18 z M4,13 h7 v8 h-7 z M13,13 h7 v8 h-7 z M11,8 h2 v13 h-2 z M12,7.5 C10.5,4 7.5,3 6.6,4.6 C5.7,6.2 8,7.6 12,7.5 Z M12,7.5 C13.5,4 16.5,3 17.4,4.6 C18.3,6.2 16,7.6 12,7.5 Z", 12.0, pal.Accent));
-		TextBlock textBlock = Ui.Text("", 12.5, FontWeights.Medium, pal.Primary);
-		textBlock.Inlines.Add(new Run
-		{
-			Text = "You're getting "
-		});
-		textBlock.Inlines.Add(new Run
-		{
-			Text = d.PercentText + " off",
-			FontWeight = FontWeights.Bold
-		});
-		textBlock.Inlines.Add(new Run
-		{
-			Text = " " + d.PeriodText + " from"
-		});
-		textBlock.VerticalAlignment = VerticalAlignment.Center;
-		stackPanel.Children.Add(textBlock);
-		string referrerFirstName = d.ReferrerFirstName;
-		if (referrerFirstName != null)
-		{
-			Grid grid = new Grid
-			{
-				Width = 20.0,
-				Height = 20.0,
-				VerticalAlignment = VerticalAlignment.Center
-			};
-			grid.Children.Add(new Ellipse
-			{
-				Fill = Ui.Brush(pal.Accent)
-			});
-			grid.Children.Add(Ui.Text(referrerFirstName.Substring(0, 1).ToUpperInvariant(), 10.0, FontWeights.Bold, Colors.White).Center());
-			string referrerAvatarUrl = d.ReferrerAvatarUrl;
-			if (referrerAvatarUrl != null)
-			{
-				Ellipse item = new Ellipse
-				{
-					Fill = new ImageBrush
-					{
-						ImageSource = new BitmapImage(new Uri(referrerAvatarUrl)),
-						Stretch = Stretch.UniformToFill
-					}
-				};
-				grid.Children.Add(item);
-			}
-			grid.Children.Add(new Ellipse
-			{
-				Stroke = Ui.Brush(DS.White(0.8)),
-				StrokeThickness = 1.0
-			});
-			TextBlock textBlock2 = Ui.Text("", 12.5, FontWeights.Medium, pal.Primary);
-			textBlock2.Inlines.Add(new Run
-			{
-				Text = referrerFirstName,
-				FontWeight = FontWeights.Bold
-			});
-			textBlock2.Inlines.Add(new Run
-			{
-				Text = "'s invite"
-			});
-			textBlock2.VerticalAlignment = VerticalAlignment.Center;
-			stackPanel.Children.Add(new StackPanel
-			{
-				Orientation = Orientation.Horizontal,
-				Spacing = 5.0,
-				Children = 
-				{
-					(UIElement)grid,
-					(UIElement)textBlock2
-				}
-			});
-		}
-		else
-		{
-			TextBlock textBlock3 = Ui.Text("a friend's invite", 12.5, FontWeights.Medium, pal.Primary);
-			textBlock3.VerticalAlignment = VerticalAlignment.Center;
-			stackPanel.Children.Add(textBlock3);
-		}
-		return new Border
-		{
-			Child = stackPanel,
-			Padding = new Thickness(12.0, 9.0, 12.0, 9.0),
-			CornerRadius = new CornerRadius(12.0),
-			Background = Ui.Brush(pal.Accent.WithAlpha(0.1)),
-			BorderBrush = Ui.Brush(pal.Accent.WithAlpha(0.25)),
-			BorderThickness = new Thickness(0.5)
-		};
 	}
 
 	private IEnumerable<FrameworkElement> ContentSection()
 	{
-		if (payload.IsPaymentProblem)
+		if (IsPlansPage)
 		{
-			yield return OfferStack();
-			yield return CtaButton();
-			yield break;
-		}
-		IReadOnlyList<PaywallPlanOption> plans = payload.Plans;
-		if (plans != null)
-		{
-			if (plans.Count == 0)
-			{
-				yield return MaxedOutSection();
-				yield break;
-			}
 			StackPanel stackPanel = new StackPanel
 			{
 				Spacing = 14.0
 			};
-			if (payload.SupportsYearly)
+			plansPage = new PaywallPlansPage(pal, new PaywallPlansPage.Setup(OfferedPlans, payload.SupportsYearly, currentTier, currentInterval, planContext, sellsMonthlyAllowance, ShowsFreeCard, source.OffersFreeOption(), currentTier == "free", AllowsDowngrade: true, accountResetPriceDisplay, ReferralDiscount, paywallCase, ((object)ProResetCardOffer() != null) ? Strings.Billing.AnythingYouDontUseDoesnt : words.Footnote, host.OpenLink, OfferedPlans.Any((PaywallPlanOption p) => p.Key == "pro") ? "pro" : OfferedPlans.FirstOrDefault()?.Key, TagsCurrentPlan: false, ProResetCardOffer()), selectedInterval);
+			plansPage.PlanChosen += delegate(PaywallPlanOption plan)
 			{
-				stackPanel.Children.Add(IntervalToggle());
+				OnTapPlanAsync(plan);
+			};
+			plansPage.FreeChosen += delegate
+			{
+				ClickyAnalytics.TrackPaywallFreeSelected(source.WireName());
+				host.Close(PaywallCloseKind.FreeChosen);
+			};
+			plansPage.CompareToggled += host.ContentResizedKeepingTop;
+			stackPanel.Children.Add(plansPage);
+			FrameworkElement frameworkElement = CreditsAction();
+			if ((object)frameworkElement != null)
+			{
+				stackPanel.Children.Add(frameworkElement);
 			}
-			stackPanel.Children.Add(PlansRow(plans));
 			yield return stackPanel;
+		}
+		else if (paywallCase == PaywallCase.MaxOutOfUsage)
+		{
+			FrameworkElement frameworkElement2 = MaxOutOfUsageActions();
+			if ((object)frameworkElement2 != null)
+			{
+				yield return frameworkElement2;
+			}
+		}
+		else if (paywallCase == PaywallCase.MaxedOut)
+		{
+			yield return BenefitRow(Loc.Server(payload.Body), ((object)payload.Credits != null) ? Strings.Billing.YourUsageResetsEach : Strings.Billing.YourAgentMessagesRefresh);
+			FrameworkElement frameworkElement3 = CreditsAction();
+			if ((object)frameworkElement3 != null)
+			{
+				yield return frameworkElement3;
+			}
 		}
 		else
 		{
-			yield return OfferStack();
 			yield return CtaButton();
 		}
 	}
 
-	private FrameworkElement PlansRow(IReadOnlyList<PaywallPlanOption> plans)
+	private PaywallResetCardOffer? ProResetCardOffer()
 	{
-		Grid grid = new Grid
+		if (currentTier != "pro" || source != PaywallSource.LimitHit || paywallCase != PaywallCase.ProOutOfUsage)
 		{
-			ColumnSpacing = 12.0
-		};
-		List<FrameworkElement> list = new List<FrameworkElement>();
-		if (OffersFreeOption)
-		{
-			list.Add(FreeOptionCard());
+			return null;
 		}
-		foreach (PaywallPlanOption plan in plans)
+		string text = payload.Credits?.Reset?.PriceDisplay;
+		object obj;
+		if (text == null || text.Length <= 0)
 		{
-			list.Add(PlanOptionCard(plan));
-		}
-		for (int i = 0; i < list.Count; i++)
-		{
-			grid.ColumnDefinitions.Add(new ColumnDefinition
-			{
-				Width = new GridLength(1.0, GridUnitType.Star)
-			});
-			Grid.SetColumn(list[i], i);
-			grid.Children.Add(list[i]);
-		}
-		return grid;
-	}
-
-	private Border CardFrame(FrameworkElement top, FrameworkElement cta)
-	{
-		Grid grid = new Grid();
-		grid.RowDefinitions.Add(new RowDefinition
-		{
-			Height = GridLength.Auto
-		});
-		grid.RowDefinitions.Add(new RowDefinition
-		{
-			Height = new GridLength(1.0, GridUnitType.Star),
-			MinHeight = 24.0
-		});
-		grid.RowDefinitions.Add(new RowDefinition
-		{
-			Height = GridLength.Auto
-		});
-		grid.Children.Add(top);
-		Grid.SetRow(cta, 2);
-		grid.Children.Add(cta);
-		return new Border
-		{
-			Child = grid,
-			Padding = new Thickness(18.0),
-			CornerRadius = new CornerRadius(16.0),
-			Background = Ui.Brush(pal.BenefitSurface),
-			BorderBrush = Ui.Brush(pal.BenefitBorder),
-			BorderThickness = new Thickness(0.5),
-			VerticalAlignment = VerticalAlignment.Stretch
-		};
-	}
-
-	private FrameworkElement Rule()
-	{
-		return new Border
-		{
-			Height = 1.0,
-			Background = Ui.Brush(pal.BenefitBorder.WithAlpha(0.4)),
-			HorizontalAlignment = HorizontalAlignment.Stretch
-		};
-	}
-
-	private FrameworkElement Description(string text)
-	{
-		TextBlock textBlock = Ui.Text(text, 11.5, FontWeights.Normal, pal.Secondary, TextAlignment.Left, 0, wrap: true);
-		textBlock.MinHeight = 30.590000000000003;
-		return textBlock;
-	}
-
-	private FrameworkElement FreeOptionCard()
-	{
-		StackPanel stackPanel = new StackPanel
-		{
-			Spacing = 16.0
-		};
-		stackPanel.Children.Add(Ui.Text("Free", 16.0, FontWeights.SemiBold, pal.Primary));
-		StackPanel stackPanel2 = new StackPanel
-		{
-			Spacing = 2.0
-		};
-		stackPanel2.Children.Add(Ui.Text("$0", 30.0, FontWeights.Bold, pal.Primary));
-		if (payload.SupportsYearly || (object)ReferralDiscount != null)
-		{
-			stackPanel2.Children.Add(Caption("No credit card needed", pal.Secondary));
-		}
-		stackPanel.Children.Add(stackPanel2);
-		stackPanel.Children.Add(Description("Get to know HeyClicky. Upgrade whenever you are ready."));
-		stackPanel.Children.Add(Rule());
-		stackPanel.Children.Add(Features(("25 talk messages a month", "Includes your free monthly message allowance."), ("plenty of dictation", "Includes your free monthly dictation allowance."), ("25 agent messages a month", "Includes your free agent message allowance. Upgrade for more.")));
-		GelButton gelButton = new GelButton("Use HeyClicky for free", GelAppearance.PrimaryBlue, GelButton.Sizing.Large, 100.0)
-		{
-			HorizontalAlignment = HorizontalAlignment.Stretch
-		};
-		gelButton.Click += () =>
-		{
-			if (launchingPlanKey == null)
-			{
-				ClickyAnalytics.TrackPaywallFreeSelected(source.WireName());
-				host.Close(PaywallCloseKind.FreeChosen);
-			}
-		};
-		planButtons.Add(gelButton);
-		return CardFrame(stackPanel, gelButton);
-	}
-
-	private FrameworkElement PlanOptionCard(PaywallPlanOption plan)
-	{
-		bool flag = selectedInterval == "year" && plan.SupportsYearly;
-		(string amount, string period) tuple = SplitPriceDisplay(flag ? (plan.YearlyPriceDisplay ?? plan.PriceDisplay) : plan.PriceDisplay);
-		string item = tuple.amount;
-		string item2 = tuple.period;
-		ReferralPaywallDiscount referralDiscount = ReferralDiscount;
-		string text = (((object)referralDiscount != null && (!flag || referralDiscount.AppliesToYearlyPlans)) ? referralDiscount.DiscountedAmountText(item) : null);
-		string text2 = ((text == null || (object)referralDiscount == null) ? null : ((flag ? "First year" : ((referralDiscount.Months == 1) ? "First month" : $"First {referralDiscount.Months} months")) + ", then " + item + item2));
-		StackPanel stackPanel = new StackPanel
-		{
-			Spacing = 16.0
-		};
-		StackPanel stackPanel2 = new StackPanel
-		{
-			Orientation = Orientation.Horizontal,
-			Spacing = 6.0
-		};
-		stackPanel2.Children.Add(Ui.Text((plan.Key == "pro") ? "Pro" : "Max", 16.0, FontWeights.SemiBold, pal.Primary));
-		if (plan.Recommended)
-		{
-			stackPanel2.Children.Add(PopularBadge());
-		}
-		stackPanel.Children.Add(stackPanel2);
-		StackPanel stackPanel3 = new StackPanel
-		{
-			Spacing = 2.0
-		};
-		StackPanel stackPanel4 = new StackPanel
-		{
-			Orientation = Orientation.Horizontal,
-			Spacing = 3.0
-		};
-		if (text != null)
-		{
-			TextBlock textBlock = Ui.Text(item, 17.0, FontWeights.SemiBold, pal.Secondary);
-			textBlock.TextDecorations = TextDecorations.Strikethrough;
-			textBlock.Margin = new Thickness(0.0, 0.0, 3.0, 0.0);
-			textBlock.VerticalAlignment = VerticalAlignment.Bottom;
-			textBlock.Padding = new Thickness(0.0, 0.0, 0.0, 5.0);
-			stackPanel4.Children.Add(textBlock);
-			stackPanel4.Children.Add(BigPrice(text));
+			string text2 = accountResetPriceDisplay;
+			obj = ((text2 != null && text2.Length > 0) ? text2 : (isPreview ? "$10" : null));
 		}
 		else
 		{
-			stackPanel4.Children.Add(BigPrice(item));
+			obj = text;
 		}
-		TextBlock textBlock2 = Ui.Text(item2, 12.0, FontWeights.Medium, pal.Secondary);
-		textBlock2.VerticalAlignment = VerticalAlignment.Bottom;
-		textBlock2.Padding = new Thickness(0.0, 0.0, 0.0, 7.0);
-		stackPanel4.Children.Add(textBlock2);
-		stackPanel3.Children.Add(stackPanel4);
-		if (payload.SupportsYearly || (object)referralDiscount != null)
+		string text3 = (string)obj;
+		if (text3 == null)
 		{
-			stackPanel3.Children.Add(Caption(text2 ?? (flag ? (plan.YearlyBilledSummary ?? "") : ""), (text2 != null) ? pal.Accent : pal.Secondary));
+			return null;
 		}
-		stackPanel.Children.Add(stackPanel3);
-		stackPanel.Children.Add(Description((plan.Key == "pro") ? "Great for everyday HeyClicky use." : "For power users who lean on agents."));
-		stackPanel.Children.Add(Rule());
-		stackPanel.Children.Add(Features(("Unlimited talk", "Ask, point and talk without watching the meter."), ("Unlimited dictation", "Hold to dictate as much as you want, everywhere."), ($"{plan.AgentsCap} agent messages a month", "Handoff your work, build and automate work.")));
-		GelButton cta = new GelButton(plan.CtaLabel, (OffersFreeOption || !plan.Recommended) ? GelAppearance.SecondaryWhite : GelAppearance.PrimaryBlue, GelButton.Sizing.Large, 100.0)
+		return new PaywallResetCardOffer(text3, IsFree: false, delegate
 		{
-			HorizontalAlignment = HorizontalAlignment.Stretch
-		};
-		cta.IsLoading = launchingPlanKey == plan.Key;
-		cta.Click += () =>
-		{
-			OnTapPlanAsync(plan, cta);
-		};
-		planButtons.Add(cta);
-		return CardFrame(stackPanel, cta);
-	}
-
-	private TextBlock BigPrice(string amount)
-	{
-		return Ui.Text(amount, 30.0, FontWeights.Bold, pal.Primary);
-	}
-
-	private FrameworkElement Caption(string text, Color color)
-	{
-		TextBlock textBlock = Ui.Text(text, 10.5, FontWeights.Medium, color);
-		textBlock.Height = 13.0;
-		textBlock.MaxLines = 1;
-		return textBlock;
-	}
-
-	private FrameworkElement PopularBadge()
-	{
-		return new Grid
-		{
-			VerticalAlignment = VerticalAlignment.Center,
-			Children = 
+			if (!isPreview)
 			{
-				(UIElement)new GelSurface(GelAppearance.PrimaryBlue, 100.0),
-				(UIElement)Ui.Text("Popular", 8.5, FontWeights.Bold, pal.ActionInk).Pad(6.0, 2.0, 6.0, 2.0)
+				ResetAsync();
 			}
-		};
-	}
-
-	private FrameworkElement Features(params (string text, string tip)[] rows)
-	{
-		StackPanel stackPanel = new StackPanel
-		{
-			Spacing = 9.0
-		};
-		for (int i = 0; i < rows.Length; i++)
-		{
-			var (text, tip) = rows[i];
-			stackPanel.Children.Add(FeatureRow(text, tip));
-		}
-		return stackPanel;
-	}
-
-	private FrameworkElement FeatureRow(string text, string tip)
-	{
-		Grid grid = new Grid
-		{
-			Width = 12.0,
-			Height = 12.0,
-			VerticalAlignment = VerticalAlignment.Center
-		};
-		grid.Children.Add(new Ellipse
-		{
-			Fill = Ui.Brush(pal.Accent)
 		});
-		TextBlock textBlock = Icons.Glyph("\ue73e", 7.0, pal.CardSurface);
-		textBlock.FontWeight = FontWeights.Bold;
-		grid.Children.Add(textBlock);
-		TextBlock textBlock2 = Ui.Text(text, 11.5, FontWeights.Medium, pal.Primary, TextAlignment.Left, 0, wrap: true);
-		textBlock2.VerticalAlignment = VerticalAlignment.Center;
-		return new StackPanel
-		{
-			Orientation = Orientation.Horizontal,
-			Spacing = 7.0,
-			Children = 
-			{
-				(UIElement)grid,
-				(UIElement)textBlock2,
-				(UIElement)InfoTip(tip)
-			}
-		};
 	}
 
-	private FrameworkElement InfoTip(string tip)
+	private async Task OnTapPlanAsync(PaywallPlanOption plan)
 	{
-		Pressable button = new Pressable
+		PaywallPlansPage page = plansPage;
+		if ((object)page != null && !isLaunchingReset && !isPreview)
 		{
-			Width = 14.0,
-			Height = 14.0,
-			VerticalAlignment = VerticalAlignment.Center
-		};
-		TextBlock glyph = Icons.Glyph("\ue946", 11.0, pal.Secondary);
-		glyph.Opacity = 0.6;
-		button.Children.Add(glyph);
-		button.HoverChanged += (bool h) =>
-		{
-			glyph.Opacity = (h ? 1.0 : 0.6);
-		};
-		button.Tip(tip);
-		Flyout flyout = new Flyout
-		{
-			Placement = FlyoutPlacementMode.Bottom,
-			Content = new TextBlock
-			{
-				Text = tip,
-				FontSize = 12.0,
-				TextWrapping = TextWrapping.WrapWholeWords,
-				Width = 200.0,
-				IsTextScaleFactorEnabled = false
-			}
-		};
-		button.Click += () =>
-		{
-			flyout.ShowAt(button);
-		};
-		return button;
-	}
-
-	private static (string amount, string period) SplitPriceDisplay(string price)
-	{
-		int num = price.IndexOf('/');
-		if (num >= 0)
-		{
-			string item = price.Substring(0, num).Trim();
-			int num2 = num;
-			return (amount: item, period: price.Substring(num2, price.Length - num2));
-		}
-		return (amount: price, period: "");
-	}
-
-	private FrameworkElement IntervalToggle()
-	{
-		StackPanel stackPanel = new StackPanel
-		{
-			Orientation = Orientation.Horizontal,
-			Spacing = 4.0
-		};
-		stackPanel.Children.Add(IntervalSegment("month", "Monthly", null));
-		stackPanel.Children.Add(IntervalSegment("year", "Yearly", payload.YearlySavingsLabel));
-		return new Border
-		{
-			Child = stackPanel,
-			Padding = new Thickness(3.0),
-			CornerRadius = new CornerRadius(100.0),
-			Background = Ui.Brush(pal.BenefitSurface),
-			BorderBrush = Ui.Brush(pal.BenefitBorder),
-			BorderThickness = new Thickness(0.5),
-			HorizontalAlignment = HorizontalAlignment.Left
-		}.Capsule();
-	}
-
-	private FrameworkElement IntervalSegment(string interval, string label, string? badge)
-	{
-		bool flag = selectedInterval == interval;
-		Color color = (flag ? pal.ActionInk : pal.Primary.WithAlpha(0.6));
-		StackPanel stackPanel = new StackPanel
-		{
-			Orientation = Orientation.Horizontal,
-			Spacing = 5.0,
-			Padding = new Thickness(12.0, 6.0, 12.0, 6.0),
-			VerticalAlignment = VerticalAlignment.Center
-		};
-		stackPanel.Children.Add(Ui.Text(label, 11.5, FontWeights.SemiBold, color).Center());
-		if (badge != null)
-		{
-			Color c = (flag ? pal.ActionInk.WithAlpha(0.12) : pal.Accent.WithAlpha(0.12));
-			Grid grid = new Grid
-			{
-				VerticalAlignment = VerticalAlignment.Center
-			};
-			grid.Children.Add(new ShadowLayer(100.0, DS.Black(0.18), 1.25, 1.0));
-			grid.Children.Add(new Border
-			{
-				CornerRadius = new CornerRadius(100.0),
-				Background = Ui.Brush(c)
-			}.Capsule());
-			grid.Children.Add(Ui.Text(badge, 9.5, FontWeights.ExtraBold, flag ? pal.ActionInk : pal.Accent).Pad(6.0, 2.5, 6.0, 2.5));
-			stackPanel.Children.Add(grid);
-		}
-		Pressable pressable = new Pressable();
-		if (flag)
-		{
-			pressable.Children.Add(new GelSurface(GelAppearance.PrimaryBlue, 100.0));
-		}
-		pressable.Children.Add(stackPanel);
-		pressable.Click += () =>
-		{
-			if (!(selectedInterval == interval))
-			{
-				selectedInterval = interval;
-				ClickyAnalytics.TrackPaywallIntervalToggled(payload.Surface, interval, payload.DefaultInterval ?? "month", source.WireName());
-				Sounds.Play((interval == "year") ? "skill-up" : "skill-down", 0.18);
-				Build();
-				host.ContentResized();
-			}
-		};
-		return pressable;
-	}
-
-	private async Task OnTapPlanAsync(PaywallPlanOption plan, GelButton button)
-	{
-		if (launchingPlanKey == null)
-		{
-			launchingPlanKey = plan.Key;
-			button.IsLoading = true;
-			SetPlanButtonsEnabled(on: false);
+			page.SetLaunchingPlan(plan.Key);
+			SetActionButtonsEnabled(on: false);
 			SetError(null);
-			string interval = ((selectedInterval == "year" && plan.SupportsYearly) ? "year" : "month");
+			string interval = page.IntervalFor(plan);
 			ClickyAnalytics.TrackPaywallCTAClicked(payload.Surface, plan.Key, interval, source.WireName());
 			string text;
 			try
@@ -737,9 +445,8 @@ public sealed class PaywallCard : StackPanel
 			{
 				text = ex.Message;
 			}
-			launchingPlanKey = null;
-			button.IsLoading = false;
-			SetPlanButtonsEnabled(on: true);
+			page.SetLaunchingPlan(null);
+			SetActionButtonsEnabled(on: true);
 			if (text == null)
 			{
 				host.Close(PaywallCloseKind.HandedOff);
@@ -751,25 +458,116 @@ public sealed class PaywallCard : StackPanel
 		}
 	}
 
-	private void SetPlanButtonsEnabled(bool on)
+	private FrameworkElement? CreditsAction()
 	{
-		foreach (GelButton planButton in planButtons)
+		PaywallCredits credits = payload.Credits;
+		if ((object)credits == null)
 		{
-			planButton.IsEnabledGel = on;
+			return null;
+		}
+		PaywallCreditReset reset = credits.Reset;
+		if ((object)reset != null)
+		{
+			if (paywallCase != PaywallCase.ProOutOfUsage)
+			{
+				return ResetButton(reset);
+			}
+			return null;
+		}
+		string contactEmail = credits.ContactEmail;
+		if (contactEmail != null && contactEmail.Length > 0)
+		{
+			return EmailUsButton(contactEmail);
+		}
+		return null;
+	}
+
+	private FrameworkElement ResetButton(PaywallCreditReset reset)
+	{
+		string title = Strings.Billing.OrResetThisMonth(reset.PriceDisplay);
+		Color? outlineInk = (pal.IsDark ? ((Color?)null) : new Color?(DS.Black(0.7)));
+		GelButton gelButton = new GelButton(title, GelAppearance.SecondaryOutline, GelButton.Sizing.Normal, 100.0, null, null, null, outlineInk)
+		{
+			HorizontalAlignment = HorizontalAlignment.Stretch
+		};
+		gelButton.Click += delegate
+		{
+			ResetAsync();
+		};
+		actionButtons.Add(gelButton);
+		return gelButton;
+	}
+
+	private async Task ResetAsync()
+	{
+		if (isLaunchingReset || isPreview)
+		{
+			return;
+		}
+		SetError(null);
+		if (!host.ShowCreditResetCard())
+		{
+			isLaunchingReset = true;
+			plansPage?.SetButtonsEnabled(on: false);
+			SetActionButtonsEnabled(on: false);
+			Log.Info("Billing", $"paywall: reset clicked (surface={payload.Surface}, source={source.WireName()})");
+			string text;
+			try
+			{
+				text = await host.StartCreditResetAsync(payload.Surface, source);
+			}
+			catch (Exception ex)
+			{
+				text = ex.Message;
+			}
+			isLaunchingReset = false;
+			plansPage?.SetButtonsEnabled(on: true);
+			SetActionButtonsEnabled(on: true);
+			if (text == null)
+			{
+				host.Close(PaywallCloseKind.HandedOff);
+			}
+			else
+			{
+				SetError(text);
+			}
+		}
+	}
+
+	private FrameworkElement EmailUsButton(string email)
+	{
+		GelButton gelButton = new GelButton(Strings.Billing.NeedMoreEmailUs, GelAppearance.SecondaryWhite, GelButton.Sizing.Large, 100.0)
+		{
+			HorizontalAlignment = HorizontalAlignment.Stretch
+		};
+		gelButton.Click += delegate
+		{
+			Log.Info("Billing", "paywall: email us clicked (surface=" + payload.Surface + ")");
+			host.EmailForMoreUsage(email);
+			host.Close(PaywallCloseKind.HandedOff);
+		};
+		actionButtons.Add(gelButton);
+		return gelButton;
+	}
+
+	private void SetActionButtonsEnabled(bool on)
+	{
+		foreach (GelButton actionButton in actionButtons)
+		{
+			actionButton.IsEnabledGel = on;
 		}
 	}
 
 	private FrameworkElement CtaButton()
 	{
-		string iconGlyph = (payload.IsPaymentProblem ? "\ue8c7" : "\uf4a5");
-		GelButton cta = new GelButton(payload.CtaLabel, GelAppearance.PrimaryBlue, GelButton.Sizing.Large, 100.0, iconGlyph)
+		GelButton cta = (payload.IsPaymentProblem ? PaywallSmallWindowParts.Button(Strings.Billing.UpdateCard, GelAppearance.PrimaryBlue) : new GelButton(payload.CtaLabel, GelAppearance.PrimaryBlue, GelButton.Sizing.Large, 100.0, "\uf4a5")
 		{
 			HorizontalAlignment = HorizontalAlignment.Stretch
-		};
+		});
 		cta.IsLoading = isLaunchingCheckout;
-		cta.Click += async () =>
+		cta.Click += async delegate
 		{
-			if (!isLaunchingCheckout)
+			if (!isLaunchingCheckout && !isPreview)
 			{
 				isLaunchingCheckout = true;
 				cta.IsLoading = true;
@@ -809,18 +607,18 @@ public sealed class PaywallCard : StackPanel
 			return;
 		}
 		launchErrorText = error;
-		if (Children.Count > 0)
+		if (body.Children.Count > 0)
 		{
-			UIElementCollection children = Children;
+			UIElementCollection children = body.Children;
 			if (children[children.Count - 1] is FrameworkElement { Tag: string tag } frameworkElement && tag == "error")
 			{
-				Children.Remove(frameworkElement);
+				body.Children.Remove(frameworkElement);
 			}
 		}
 		if (error != null)
 		{
 			FrameworkElement frameworkElement2 = ErrorRow(error);
-			Children.Add(frameworkElement2);
+			body.Children.Add(frameworkElement2);
 			if (!Anim.Instant)
 			{
 				frameworkElement2.Opacity = 0.0;
@@ -836,9 +634,9 @@ public sealed class PaywallCard : StackPanel
 	{
 		TextBlock textBlock = Icons.Glyph("\ue7ba", 10.0, pal.ErrorText);
 		textBlock.VerticalAlignment = VerticalAlignment.Top;
-		textBlock.Margin = new Thickness(0.0, 2.0, 0.0, 0.0);
+		textBlock.Margin = new Thickness(0.0, 1.0, 0.0, 0.0);
 		TextBlock textBlock2 = Ui.Text(text, 11.0, FontWeights.Normal, pal.ErrorText, TextAlignment.Left, 0, wrap: true);
-		Grid grid = new Grid
+		Grid obj = new Grid
 		{
 			ColumnSpacing = 6.0,
 			Tag = "error",
@@ -856,32 +654,110 @@ public sealed class PaywallCard : StackPanel
 			Children = { (UIElement)textBlock }
 		};
 		Grid.SetColumn(textBlock2, 1);
-		grid.Children.Add(textBlock2);
-		return grid;
+		obj.Children.Add(textBlock2);
+		return obj;
 	}
 
-	private FrameworkElement MaxedOutSection()
+	private FrameworkElement ReferralBanner(ReferralPaywallDiscount d)
 	{
-		return BenefitRow(payload.Body, "Your agent messages refresh each month");
-	}
-
-	private FrameworkElement OfferStack()
-	{
-		StackPanel stackPanel = new StackPanel
+		Grid row = new Grid
 		{
-			Spacing = 8.0
+			ColumnSpacing = 8.0
 		};
-		if (payload.IsPaymentProblem)
+		Path path = Icons.PathIcon("M3,8 h18 v4 h-18 z M4,13 h7 v8 h-7 z M13,13 h7 v8 h-7 z M11,8 h2 v13 h-2 z M12,7.5 C10.5,4 7.5,3 6.6,4.6 C5.7,6.2 8,7.6 12,7.5 Z M12,7.5 C13.5,4 16.5,3 17.4,4.6 C18.3,6.2 16,7.6 12,7.5 Z", 12.0, pal.Accent);
+		path.VerticalAlignment = VerticalAlignment.Center;
+		Part(path, GridLength.Auto);
+		string referrerFirstName = d.ReferrerFirstName;
+		if (referrerFirstName != null)
 		{
-			stackPanel.Children.Add(BenefitRow(payload.Body, "Your subscription is paused until payment succeeds"));
+			Grid grid = new Grid
+			{
+				Width = 20.0,
+				Height = 20.0,
+				VerticalAlignment = VerticalAlignment.Center
+			};
+			grid.Children.Add(new Ellipse
+			{
+				Fill = Ui.Brush(pal.Accent)
+			});
+			grid.Children.Add(Ui.Text(referrerFirstName.Substring(0, 1).ToUpperInvariant(), 10.0, FontWeights.Bold, Colors.White).Center());
+			string referrerAvatarUrl = d.ReferrerAvatarUrl;
+			if (referrerAvatarUrl != null)
+			{
+				Ellipse item = new Ellipse
+				{
+					FlowDirection = FlowDirection.LeftToRight,
+					Fill = new ImageBrush
+					{
+						ImageSource = new BitmapImage(new Uri(referrerAvatarUrl)),
+						Stretch = Stretch.UniformToFill
+					}
+				};
+				grid.Children.Add(item);
+			}
+			grid.Children.Add(new Ellipse
+			{
+				Stroke = Ui.Brush(DS.White(0.8)),
+				StrokeThickness = 1.0
+			});
+			Part(grid, GridLength.Auto);
 		}
-		else
+		TextBlock textBlock = Ui.Text("", 12.5, FontWeights.Medium, pal.Primary);
+		textBlock.VerticalAlignment = VerticalAlignment.Center;
+		textBlock.TextWrapping = TextWrapping.NoWrap;
+		textBlock.TextTrimming = TextTrimming.CharacterEllipsis;
+		string[] array = d.InviteSentenceFor(payload.SupportsYearly && selectedInterval == "year").Split("**");
+		for (int i = 0; i < array.Length; i++)
 		{
-			stackPanel.Children.Add(BenefitRow("Unlimited talk to HeyClicky.", "Ask, point and talk without watching the meter"));
-			stackPanel.Children.Add(BenefitRow("Unlimited dictation.", "Hold to dictate as much as you want, everywhere"));
-			stackPanel.Children.Add(BenefitRow(payload.Body, "Handoff your work, build and automate work"));
+			textBlock.Inlines.Add((i % 2 == 1) ? new Run
+			{
+				Text = array[i],
+				FontWeight = FontWeights.Bold
+			} : new Run
+			{
+				Text = array[i]
+			});
 		}
-		return stackPanel;
+		Part(textBlock, new GridLength(1.0, GridUnitType.Star));
+		return new Border
+		{
+			Child = row,
+			Padding = new Thickness(11.5, 8.5, 11.5, 8.5),
+			CornerRadius = new CornerRadius(12.0),
+			Background = Ui.Brush(pal.Accent.WithAlpha(0.1)),
+			BorderBrush = Ui.Brush(pal.Accent.WithAlpha(0.25)),
+			BorderThickness = new Thickness(0.5)
+		};
+		void Part(FrameworkElement part, GridLength width)
+		{
+			row.ColumnDefinitions.Add(new ColumnDefinition
+			{
+				Width = width
+			});
+			Grid.SetColumn(part, row.ColumnDefinitions.Count - 1);
+			row.Children.Add(part);
+		}
+	}
+
+	private FrameworkElement? MaxOutOfUsageActions()
+	{
+		string email = payload.Credits?.ContactEmail;
+		if (email == null || email.Length <= 0)
+		{
+			return null;
+		}
+		GelButton gelButton = new GelButton(Strings.Common.EmailUs, GelAppearance.PrimaryBlue, GelButton.Sizing.Large, 100.0)
+		{
+			HorizontalAlignment = HorizontalAlignment.Stretch
+		};
+		gelButton.Click += delegate
+		{
+			Log.Info("Billing", "paywall: email us clicked (surface=" + payload.Surface + ")");
+			host.EmailForMoreUsage(email);
+			host.Close(PaywallCloseKind.HandedOff);
+		};
+		actionButtons.Add(gelButton);
+		return gelButton;
 	}
 
 	private FrameworkElement BenefitRow(string title, string subtitle)
@@ -898,8 +774,10 @@ public sealed class PaywallCard : StackPanel
 		{
 			Spacing = 2.0
 		};
-		stackPanel.Children.Add(Ui.Text(title, 14.0, FontWeights.SemiBold, pal.Primary, TextAlignment.Left, 2, wrap: true));
-		stackPanel.Children.Add(Ui.Text(subtitle, 11.0, FontWeights.Normal, pal.Secondary, TextAlignment.Left, 2, wrap: true));
+		stackPanel.Children.Add(Ui.Text(title, 14.0, FontWeights.SemiBold, pal.Primary, TextAlignment.Left, 0, wrap: true));
+		TextBlock textBlock = Ui.Text(subtitle, 11.0, FontWeights.Normal, pal.Secondary, TextAlignment.Left, 2, wrap: true);
+		textBlock.TextTrimming = TextTrimming.CharacterEllipsis;
+		stackPanel.Children.Add(textBlock);
 		Grid grid = new Grid
 		{
 			ColumnSpacing = 11.0
@@ -918,7 +796,7 @@ public sealed class PaywallCard : StackPanel
 		return new Border
 		{
 			Child = grid,
-			Padding = new Thickness(12.0, 10.0, 12.0, 10.0),
+			Padding = new Thickness(11.5, 9.5, 11.5, 9.5),
 			CornerRadius = new CornerRadius(12.0),
 			Background = Ui.Brush(pal.BenefitSurface),
 			BorderBrush = Ui.Brush(pal.BenefitBorder),

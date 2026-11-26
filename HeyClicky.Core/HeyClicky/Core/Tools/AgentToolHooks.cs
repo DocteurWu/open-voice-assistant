@@ -21,6 +21,10 @@ public static class AgentToolHooks
 
 	public static volatile Func<string?, string, Task<string?>>? AnswerChromeSetup;
 
+	public static volatile Func<string>? ChromeSetupBrowserName;
+
+	public static volatile Func<string, string>? JobIdForThread;
+
 	public static volatile bool JobsEnabled = true;
 
 	public static bool BrainAskedAboutChrome(IEnumerable<string> spokenLines)

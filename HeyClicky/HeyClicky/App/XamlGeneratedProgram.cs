@@ -14,7 +14,7 @@ internal static class XamlGeneratedProgram
 	internal static void XamlGeneratedMain()
 	{
 		ComWrappersSupport.InitializeComWrappers();
-		Application.Start((ApplicationInitializationCallbackParams p) =>
+		Application.Start(delegate
 		{
 			SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
 			App.XamlGeneratedCreateApplicationInstance();

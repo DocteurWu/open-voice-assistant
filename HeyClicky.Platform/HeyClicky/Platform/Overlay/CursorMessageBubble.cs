@@ -6,6 +6,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
+using HeyClicky.Contracts;
 using SharpGen.Runtime;
 using Vortice;
 using Vortice.DCommon;
@@ -74,7 +75,13 @@ internal sealed class CursorMessageBubble : IDisposable
 
 	private const float TopFromAnchor = 18f;
 
-	private const string WelcomeMessage = "hi, im heyclicky";
+	private const float AnchorFromPointerX = 35f;
+
+	private const float AnchorFromPointerY = 25f;
+
+	private const float GapFromPointer = 12f;
+
+	private string welcomeMessage = Strings.Notch.HiImHeyclicky;
 
 	private readonly OverlayHost host;
 
@@ -136,7 +143,7 @@ internal sealed class CursorMessageBubble : IDisposable
 
 	private int pixelHeight;
 
-	private Color4 tint = new Color4(0.2f, 128f / 255f, 1f);
+	private Color4 tint = new Color4(0.2f, 0.5019608f, 1f);
 
 	private Kind kind;
 
@@ -185,6 +192,8 @@ internal sealed class CursorMessageBubble : IDisposable
 	private double targetWidth;
 
 	private double targetHeight;
+
+	private CursorAdjacentPlacement.Sides sides;
 
 	private TaskCompletionSource? completion;
 
@@ -294,6 +303,7 @@ internal sealed class CursorMessageBubble : IDisposable
 		Finish();
 		completion = done;
 		kind = Kind.Welcome;
+		welcomeMessage = Strings.Notch.HiImHeyclicky;
 		words.Clear();
 		allWords.Clear();
 		welcomeText = "";
@@ -376,12 +386,12 @@ internal sealed class CursorMessageBubble : IDisposable
 		{
 			if (kind == Kind.Welcome)
 			{
-				while (now >= nextChunkTime && welcomeText.Length < "hi, im heyclicky".Length)
+				while (now >= nextChunkTime && welcomeText.Length < welcomeMessage.Length)
 				{
-					welcomeText = "hi, im heyclicky".Substring(0, welcomeText.Length + 1);
+					welcomeText = welcomeMessage.Substring(0, welcomeText.Length + 1);
 					nextChunkTime += 0.03;
 				}
-				if (welcomeText.Length == "hi, im heyclicky".Length)
+				if (welcomeText.Length == welcomeMessage.Length)
 				{
 					phase = Phase.Holding;
 					holdUntil = now + holdSeconds;
@@ -456,7 +466,7 @@ internal sealed class CursorMessageBubble : IDisposable
 			num4 = 0;
 		}
 		bool flag2 = (byte)num4 != 0;
-		if (!((phase != Phase.Holding) | flag | flag2))
+		if (!(phase != Phase.Holding || flag || flag2))
 		{
 			return opacity != opacityTo;
 		}
@@ -477,7 +487,7 @@ internal sealed class CursorMessageBubble : IDisposable
 		return true;
 	}
 
-	public void Present(PointD anchorPx, double displayScale, RectD virtualScreenPx, double now)
+	public void Present(PointD anchorPx, double displayScale, RectD virtualScreenPx, RectD workAreaPx, double now)
 	{
 		if (phase != Phase.None)
 		{
@@ -491,10 +501,24 @@ internal sealed class CursorMessageBubble : IDisposable
 				DrawText(now);
 			}
 			float num = (float)scale;
-			double num2 = anchorPx.X + (double)(10f * num) - (double)(20f * num);
-			double num3 = ((kind == Kind.Welcome) ? (anchorPx.Y + (double)(18f * num) - (double)((float)height / 2f * num) - (double)(20f * num)) : (anchorPx.Y + (double)(18f * num) - (double)(20f * num)));
-			visual.SetOffsetX((float)Math.Round(num2 - virtualScreenPx.X));
-			visual.SetOffsetY((float)Math.Round(num3 - virtualScreenPx.Y));
+			double num2;
+			double num3;
+			if (kind == Kind.Welcome)
+			{
+				num2 = anchorPx.X + (double)(10f * num);
+				num3 = anchorPx.Y + (double)(18f * num) - (double)((float)height / 2f * num);
+			}
+			else
+			{
+				double num4 = anchorPx.X - (double)(35f * num);
+				double num5 = anchorPx.Y - (double)(25f * num);
+				CursorAdjacentPlacement.Placed placed = CursorAdjacentPlacement.Place(sides, anchorPx.X + (double)(10f * num), anchorPx.Y + (double)(18f * num), num4 - (double)(12f * num), num5 - (double)(12f * num), width * (double)num, height * (double)num, 316f * num, height * (double)num, workAreaPx, num);
+				sides = placed.Sides;
+				num2 = placed.Left;
+				num3 = placed.Top;
+			}
+			visual.SetOffsetX((float)Math.Round(num2 - (double)(20f * num) - virtualScreenPx.X));
+			visual.SetOffsetY((float)Math.Round(num3 - (double)(20f * num) - virtualScreenPx.Y));
 			PlacePlateAndWords(now);
 			host.RequestCommit();
 		}
@@ -666,6 +690,24 @@ internal sealed class CursorMessageBubble : IDisposable
 				num = num4;
 			}
 		}
+		MirrorRightToLeftLines();
+	}
+
+	private void MirrorRightToLeftLines()
+	{
+		if (!BidiLayout.IsRightToLeftParagraph(string.Join(' ', pendingChunks)))
+		{
+			return;
+		}
+		foreach (IGrouping<float, Word> item in from word in allWords
+			group word by word.Y)
+		{
+			float num = item.Max((Word word) => word.X + word.Width);
+			foreach (Word item2 in item)
+			{
+				item2.X = num - item2.X - item2.Width;
+			}
+		}
 	}
 
 	private void Layout(out double w, out double h)
@@ -734,7 +776,8 @@ internal sealed class CursorMessageBubble : IDisposable
 
 	private void DrawTint()
 	{
-		ID2D1DeviceContext iD2D1DeviceContext = OverlayHost.BeginDraw(tintSurface, null, out var _);
+		Int2 offset;
+		ID2D1DeviceContext iD2D1DeviceContext = OverlayHost.BeginDraw(tintSurface, null, out offset);
 		try
 		{
 			iD2D1DeviceContext.Clear(tint);
@@ -771,10 +814,11 @@ internal sealed class CursorMessageBubble : IDisposable
 			num2 = 15f;
 		}
 		float num3 = num2;
-		float num4 = ((kind == Kind.Welcome) ? (MeasureWord("hi, im heyclicky") + 4f) : 300f);
+		float num4 = ((kind == Kind.Welcome) ? (MeasureWord(welcomeMessage) + 4f) : 300f);
 		textSurface?.Dispose();
 		textSurface = host.CompositionDevice.CreateSurface((uint)Math.Ceiling(num4 * num) + (uint)(2 * textMarginPx), (uint)Math.Ceiling(num3 * num) + (uint)(2 * textMarginPx), Format.B8G8R8A8_UNorm, Vortice.DXGI.AlphaMode.Premultiplied);
-		ID2D1DeviceContext iD2D1DeviceContext = OverlayHost.BeginDraw(textSurface, null, out var offset);
+		Int2 offset;
+		ID2D1DeviceContext iD2D1DeviceContext = OverlayHost.BeginDraw(textSurface, null, out offset);
 		try
 		{
 			iD2D1DeviceContext.Clear(new Color4(0f, 0f, 0f, 0f));
@@ -782,15 +826,15 @@ internal sealed class CursorMessageBubble : IDisposable
 			textBrush.Opacity = 1f;
 			if (kind == Kind.Welcome)
 			{
-				iD2D1DeviceContext.DrawText("hi, im heyclicky", format, new RawRectF(0f, 0f, 1000f, 15f), textBrush, DrawTextOptions.None);
-				using IDWriteTextLayout iDWriteTextLayout = host.DWriteFactory.CreateTextLayout("hi, im heyclicky", format, 1000f, 15f);
-				welcomeCarets = new float["hi, im heyclicky".Length + 1];
-				for (int i = 0; i < "hi, im heyclicky".Length; i++)
+				iD2D1DeviceContext.DrawText(welcomeMessage, format, new RawRectF(0f, 0f, 1000f, 15f), textBrush, DrawTextOptions.None);
+				using IDWriteTextLayout iDWriteTextLayout = host.DWriteFactory.CreateTextLayout(welcomeMessage, format, 1000f, 15f);
+				welcomeCarets = new float[welcomeMessage.Length + 1];
+				for (int i = 0; i < welcomeMessage.Length; i++)
 				{
 					iDWriteTextLayout.HitTestTextPosition((uint)i, false, out var pointX, out var _, out var _);
 					welcomeCarets[i] = pointX;
 				}
-				welcomeCarets["hi, im heyclicky".Length] = iDWriteTextLayout.Metrics.WidthIncludingTrailingWhitespace;
+				welcomeCarets[welcomeMessage.Length] = iDWriteTextLayout.Metrics.WidthIncludingTrailingWhitespace;
 			}
 			else
 			{

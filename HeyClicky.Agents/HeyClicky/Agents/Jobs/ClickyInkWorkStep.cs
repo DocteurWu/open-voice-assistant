@@ -1,8 +1,10 @@
 using System;
+using System.Runtime.CompilerServices;
+using HeyClicky.Contracts;
 
 namespace HeyClicky.Agents.Jobs;
 
-public sealed record ClickyInkWorkStep(ClickyInkWorkStep.StepKind Kind, string? Object, DateTimeOffset At)
+public sealed record ClickyInkWorkStep(StepKind Kind, string? Object, DateTimeOffset At)
 {
 	public enum StepKind
 	{
@@ -18,26 +20,26 @@ public sealed record ClickyInkWorkStep(ClickyInkWorkStep.StepKind Kind, string? 
 
 	public string Present => Kind switch
 	{
-		StepKind.Search => "searching " + (Object ?? "the web"), 
-		StepKind.Read => "reading " + (Object ?? "a page"), 
-		StepKind.Look => "looking through the page", 
-		StepKind.Math => "doing the math", 
-		StepKind.Note => "writing the note", 
-		StepKind.File => "working on " + (Object ?? "a file"), 
-		StepKind.Apps => "checking " + (Object ?? "your apps"), 
-		_ => "using your PC", 
+		StepKind.Search => Strings.Common.Searching(Object ?? Strings.Common.TheWeb), 
+		StepKind.Read => Strings.Common.Reading(Object ?? Strings.Common.APage), 
+		StepKind.Look => Strings.Notes.LookingThroughThePage, 
+		StepKind.Math => Strings.Notes.DoingTheMath, 
+		StepKind.Note => Strings.Notes.WritingTheNote, 
+		StepKind.File => Strings.Common.WorkingOn(Object ?? Strings.Common.AFile), 
+		StepKind.Apps => Strings.Common.CheckingObject(Object ?? Strings.Common.YourApps), 
+		_ => Strings.Notes.UsingYourMac, 
 	};
 
 	public string Past => Kind switch
 	{
-		StepKind.Search => "searched " + (Object ?? "the web"), 
-		StepKind.Read => "read " + (Object ?? "a page"), 
-		StepKind.Look => "looked through the page", 
-		StepKind.Math => "did the math", 
-		StepKind.Note => "wrote the note", 
-		StepKind.File => "worked on " + (Object ?? "a file"), 
-		StepKind.Apps => "checked " + (Object ?? "your apps"), 
-		_ => "used your PC", 
+		StepKind.Search => Strings.Common.Searched(Object ?? Strings.Common.TheWeb), 
+		StepKind.Read => Strings.Common.Read(Object ?? Strings.Common.APage), 
+		StepKind.Look => Strings.Notes.LookedThroughThePage, 
+		StepKind.Math => Strings.Notes.DidTheMath, 
+		StepKind.Note => Strings.Notes.WroteTheNote, 
+		StepKind.File => Strings.Common.WorkedOn(Object ?? Strings.Common.AFile), 
+		StepKind.Apps => Strings.Common.Checked(Object ?? Strings.Common.YourApps), 
+		_ => Strings.Notes.UsedYourMac, 
 	};
 
 	public string Symbol => Kind switch
@@ -61,5 +63,13 @@ public sealed record ClickyInkWorkStep(ClickyInkWorkStep.StepKind Kind, string? 
 			return Object == other.Object;
 		}
 		return false;
+	}
+
+	[CompilerGenerated]
+	private ClickyInkWorkStep(ClickyInkWorkStep original)
+	{
+		Kind = original.Kind;
+		Object = original.Object;
+		At = original.At;
 	}
 }

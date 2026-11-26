@@ -22,7 +22,7 @@ public static class GpuScheduling
 	private static extern int D3DKMTSetProcessSchedulingPriorityClass(nint process, int priority);
 
 	[LibraryImport("gdi32.dll")]
-	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.404")]
+	[GeneratedCode("Microsoft.Interop.LibraryImportGenerator", "9.0.15.2218")]
 	[SkipLocalsInit]
 	private unsafe static int D3DKMTGetProcessSchedulingPriorityClass(nint process, out int priority)
 	{
@@ -34,7 +34,7 @@ public static class GpuScheduling
 		}
 		return result;
 		[DllImport("gdi32.dll", EntryPoint = "D3DKMTGetProcessSchedulingPriorityClass", ExactSpelling = true)]
-		unsafe static extern int __PInvoke(nint __process_native, int* __priority_native);
+		static extern unsafe int __PInvoke(nint __process_native, int* __priority_native);
 	}
 
 	public static void RaiseForProcess()
@@ -43,18 +43,18 @@ public static class GpuScheduling
 		{
 			nint process = -1;
 			int num = D3DKMTSetProcessSchedulingPriorityClass(process, 4);
-			string text;
+			object obj;
 			if (D3DKMTGetProcessSchedulingPriorityClass(process, out var priority) != 0)
 			{
-				text = "unknown";
+				obj = "unknown";
 			}
 			else
 			{
 				PriorityClass priorityClass = (PriorityClass)priority;
-				text = priorityClass.ToString();
+				obj = priorityClass.ToString();
 			}
-			string text2 = text;
-			Log.Info("gpu", (num == 0) ? ("GPU scheduling priority: " + text2) : $"GPU scheduling priority left at {text2} (status 0x{num:X8})");
+			string text = (string)obj;
+			Log.Info("gpu", (num == 0) ? ("GPU scheduling priority: " + text) : $"GPU scheduling priority left at {text} (status 0x{num:X8})");
 		}
 		catch (Exception ex)
 		{

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using HeyClicky.Contracts;
 
 namespace HeyClicky.Agents.Jobs;
 
@@ -29,7 +30,7 @@ public sealed class ClickyLiveSteps
 	{
 		try
 		{
-			Changed?.Invoke(key);
+			this.Changed?.Invoke(key);
 		}
 		catch (Exception ex)
 		{
@@ -67,6 +68,28 @@ public sealed class ClickyLiveSteps
 			plans.Remove(key);
 		}
 		RaiseChanged(key);
+	}
+
+	public void NoteBatch(ClickyProgramBatch batch, string key, DateTimeOffset? at = null)
+	{
+		DateTimeOffset at2 = at ?? DateTimeOffset.Now;
+		ClickyLiveLine clickyLiveLine = ClickyLiveLine.FromBatch(batch, at2);
+		if ((object)clickyLiveLine == null)
+		{
+			return;
+		}
+		ClickyInkWorkStep clickyInkWorkStep = batch.WorkStep(at2);
+		if ((object)clickyInkWorkStep != null)
+		{
+			lock (gate)
+			{
+				if (!steps.TryGetValue(key, out ClickyInkWorkStep value) || !value.IsSame(clickyInkWorkStep))
+				{
+					steps[key] = clickyInkWorkStep;
+				}
+			}
+		}
+		Offer(clickyLiveLine, key);
 	}
 
 	public ClickyArcPlan? Plan(string key)
@@ -131,10 +154,27 @@ public sealed class ClickyLiveSteps
 		TimeSpan timeSpan;
 		lock (gate)
 		{
-			if (lines.TryGetValue(key, out ClickyLiveLine value) && value.Kind == line.Kind && value.StepKind == line.StepKind && value.Text == line.Text)
+			if (lines.TryGetValue(key, out ClickyLiveLine value) && value.Kind == line.Kind && value.StepKind == line.StepKind && value.Text == line.Text && value.Icons.SequenceEqual(line.Icons) && value.MoreIcons == line.MoreIcons)
 			{
 				return;
 			}
+			if ((object)value == null)
+			{
+				goto IL_0113;
+			}
+			string batchId = line.BatchId;
+			if (batchId == null || !(value.BatchId == batchId))
+			{
+				goto IL_0113;
+			}
+			lines[key] = line with
+			{
+				ShownAt = value.ShownAt
+			};
+			flag = false;
+			timeSpan = TimeSpan.Zero;
+			goto end_IL_0025;
+			IL_0113:
 			if (!lines.TryGetValue(key, out value) || now - value.ShownAt >= LineHold)
 			{
 				lines[key] = line with
@@ -154,13 +194,14 @@ public sealed class ClickyLiveSteps
 				}
 				timeSpan = LineHold - (now - value.ShownAt);
 			}
+			end_IL_0025:;
 		}
 		if (!flag)
 		{
 			RaiseChanged(key);
 			return;
 		}
-		Task.Delay((timeSpan < TimeSpan.Zero) ? TimeSpan.Zero : timeSpan).ContinueWith((Task _) =>
+		Task.Delay((timeSpan < TimeSpan.Zero) ? TimeSpan.Zero : timeSpan).ContinueWith(delegate
 		{
 			lock (gate)
 			{
@@ -279,11 +320,11 @@ public sealed class ClickyLiveSteps
 	{
 		if (Has(new string[3] { "gmail", "outlook", "mail" }))
 		{
-			return make(ClickyInkWorkStep.StepKind.Apps, "your email");
+			return make(ClickyInkWorkStep.StepKind.Apps, Strings.Common.YourEmail);
 		}
 		if (Has(new string[1] { "calendar" }))
 		{
-			return make(ClickyInkWorkStep.StepKind.Apps, "your calendar");
+			return make(ClickyInkWorkStep.StepKind.Apps, Strings.Common.YourCalendar);
 		}
 		if (Has(new string[9] { "screenshot", "window", "click", "type text", "launch app", "scroll", "hotkey", "press key", "desktop" }))
 		{
@@ -317,7 +358,7 @@ public sealed class ClickyLiveSteps
 		}
 		bool flag = query.Any(char.IsDigit);
 		bool flag2 = query.IndexOfAny(new char[7] { '+', '*', '/', '×', '÷', '=', '^' }) >= 0;
-		if (flag & flag2)
+		if (flag && flag2)
 		{
 			return query.All((char c) => "0123456789.,+-*/×÷x%=()^ $".Contains(c));
 		}

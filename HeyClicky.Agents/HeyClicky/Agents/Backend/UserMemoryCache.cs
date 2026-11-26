@@ -4,11 +4,15 @@ using System.Threading;
 
 namespace HeyClicky.Agents.Backend;
 
-public sealed class UserMemoryCache(string stateDirectory)
+public sealed class UserMemoryCache
 {
 	private readonly string directory = Path.Combine(stateDirectory, "user-memory");
 
 	private readonly Lock gate = new Lock();
+
+	public UserMemoryCache(string stateDirectory)
+	{
+	}
 
 	public string? Resolve(string? userId, UserMemoryFetchStatus status, string? markdown)
 	{
@@ -112,7 +116,7 @@ public sealed class UserMemoryCache(string stateDirectory)
 		{
 			return null;
 		}
-		string text = new string(userId.Where((char c) =>
+		string text = new string(userId.Where(delegate(char c)
 		{
 			bool flag = char.IsAsciiLetterOrDigit(c);
 			if (!flag)

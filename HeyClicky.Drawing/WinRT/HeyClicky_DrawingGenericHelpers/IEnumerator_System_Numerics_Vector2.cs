@@ -14,7 +14,7 @@ internal static class IEnumerator_System_Numerics_Vector2
 
 	private unsafe static bool Init()
 	{
-		return IEnumeratorMethods<Vector2, Vector2>.InitCcw((delegate* unmanaged[Stdcall]<nint, Vector2*, int>)(&Do_Abi_get_Current_0), (delegate* unmanaged[Stdcall]<nint, byte*, int>)(&Do_Abi_get_HasCurrent_1), (delegate* unmanaged[Stdcall]<nint, byte*, int>)(&Do_Abi_MoveNext_2), (delegate* unmanaged[Stdcall]<nint, int, nint, uint*, int>)(&Do_Abi_GetMany_3));
+		return IEnumeratorMethods<Vector2, Vector2>.InitCcw((delegate* unmanaged[Stdcall]<nint, Vector2*, int>)(delegate*<nint, Vector2*, int>)(&Do_Abi_get_Current_0), (delegate* unmanaged[Stdcall]<nint, byte*, int>)(delegate*<nint, byte*, int>)(&Do_Abi_get_HasCurrent_1), (delegate* unmanaged[Stdcall]<nint, byte*, int>)(delegate*<nint, byte*, int>)(&Do_Abi_MoveNext_2), (delegate* unmanaged[Stdcall]<nint, int, nint, uint*, int>)(delegate*<nint, int, nint, uint*, int>)(&Do_Abi_GetMany_3));
 	}
 
 	[UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvStdcall) })]
@@ -58,8 +58,8 @@ internal static class IEnumerator_System_Numerics_Vector2
 	[UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvStdcall) })]
 	private unsafe static int Do_Abi_get_Current_0(nint thisPtr, Vector2* __return_value__)
 	{
-		Vector2 vector = default;
-		*__return_value__ = default;
+		Vector2 vector = default(Vector2);
+		*__return_value__ = default(Vector2);
 		try
 		{
 			vector = IEnumeratorMethods<Vector2>.Abi_get_Current_0(thisPtr);

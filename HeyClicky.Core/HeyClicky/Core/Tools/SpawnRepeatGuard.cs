@@ -37,7 +37,7 @@ public static class SpawnRepeatGuard
 		{
 			return text;
 		}
-		string text2 = new string(text.ToLowerInvariant().Where((char c) =>
+		string text2 = new string(text.ToLowerInvariant().Where(delegate(char c)
 		{
 			switch (c)
 			{

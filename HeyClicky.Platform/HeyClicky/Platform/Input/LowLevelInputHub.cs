@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading;
 using Windows.Win32;
+using Windows.Win32.Foundation;
 using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace HeyClicky.Platform.Input;
@@ -83,7 +84,7 @@ internal sealed class LowLevelInputHub
 
 	private const int RawHeaderSize = 24;
 
-	private readonly byte[] rawBuffer = GC.AllocateUninitializedArray<byte>(64, pinned: true);
+	private readonly byte[] rawBuffer = GC.AllocateUninitializedArray<byte>(1024, pinned: true);
 
 	private long rawBaseline;
 
@@ -154,7 +155,7 @@ internal sealed class LowLevelInputHub
 				};
 				hookThread.Start();
 				hookThreadReady.Wait(2000);
-				watchdogTimer = new Timer((object? _) =>
+				watchdogTimer = new Timer(delegate
 				{
 					WatchdogProbe();
 				}, null, WatchdogInterval, WatchdogInterval);
@@ -179,7 +180,7 @@ internal sealed class LowLevelInputHub
 		uint num = hookThreadId;
 		if (num != 0)
 		{
-			PInvoke.PostThreadMessage(num, 32771u, default, default);
+			PInvoke.PostThreadMessage(num, 32771u, default(WPARAM), default(LPARAM));
 		}
 	}
 
@@ -188,20 +189,20 @@ internal sealed class LowLevelInputHub
 		uint num = hookThreadId;
 		if (num != 0)
 		{
-			PInvoke.PostThreadMessage(num, 32769u, (nuint)reason, default);
+			PInvoke.PostThreadMessage(num, 32769u, (nuint)reason, default(LPARAM));
 		}
 	}
 
 	private void HookThreadMain()
 	{
 		hookThreadId = PInvoke.GetCurrentThreadId();
-		PInvoke.PeekMessage(out var _, default, 0u, 0u, PEEK_MESSAGE_REMOVE_TYPE.PM_NOREMOVE);
+		PInvoke.PeekMessage(out var _, default(HWND), 0u, 0u, PEEK_MESSAGE_REMOVE_TYPE.PM_NOREMOVE);
 		WarmUpSinks();
 		InstallHooks(InstallReason.HookThreadStarted);
 		StartRawInput();
 		hookThreadReady.Set();
 		MSG lpMsg2;
-		while ((bool)PInvoke.GetMessage(out lpMsg2, default, 0u, 0u))
+		while ((bool)PInvoke.GetMessage(out lpMsg2, default(HWND), 0u, 0u))
 		{
 			if (lpMsg2.message == 255)
 			{
@@ -277,7 +278,7 @@ internal sealed class LowLevelInputHub
 	private unsafe void InstallHooks(InstallReason reason, string? detail = null)
 	{
 		nint moduleHandleW = NativeHooks.GetModuleHandleW(null);
-		keyboardHook = NativeHooks.SetWindowsHookExW(13, (delegate* unmanaged<int, nuint, nint, nint>)(&KeyboardHookProc), moduleHandleW, 0u);
+		keyboardHook = NativeHooks.SetWindowsHookExW(13, (delegate* unmanaged<int, nuint, nint, nint>)(delegate*<int, nuint, nint, nint>)(&KeyboardHookProc), moduleHandleW, 0u);
 		if (keyboardHook == 0)
 		{
 			int lastPInvokeError = Marshal.GetLastPInvokeError();
@@ -320,7 +321,7 @@ internal sealed class LowLevelInputHub
 			Log.Error("InputHooks", $"raw input window failed (error {Marshal.GetLastPInvokeError()})");
 			return;
 		}
-		RawInputDevice* devices = stackalloc RawInputDevice[2]
+		if (!NativeHooks.RegisterRawInputDevices(stackalloc RawInputDevice[2]
 		{
 			new RawInputDevice
 			{
@@ -336,8 +337,7 @@ internal sealed class LowLevelInputHub
 				Flags = 256u,
 				Target = rawInputWindow
 			}
-		};
-		if (!NativeHooks.RegisterRawInputDevices(devices, 2u, (uint)sizeof(RawInputDevice)))
+		}, 2u, (uint)sizeof(RawInputDevice)))
 		{
 			Log.Error("InputHooks", $"RegisterRawInputDevices failed (error {Marshal.GetLastPInvokeError()})");
 		}
@@ -349,6 +349,23 @@ internal sealed class LowLevelInputHub
 		{
 			ApplyRawKeyboard();
 		}
+		if (!NativeHooks.RegisterRawInputDevices(stackalloc RawInputDevice[1]
+		{
+			new RawInputDevice
+			{
+				UsagePage = 13,
+				Usage = 5,
+				Flags = 256u,
+				Target = rawInputWindow
+			}
+		}, 1u, (uint)sizeof(RawInputDevice)))
+		{
+			Log.Warn("InputHooks", $"raw touchpad input failed (error {Marshal.GetLastPInvokeError()})");
+		}
+		else
+		{
+			PrecisionTouchpad.ReadDevicesNow();
+		}
 	}
 
 	public void SetRawKeyboardSuspended(bool suspended)
@@ -357,7 +374,7 @@ internal sealed class LowLevelInputHub
 		uint num = hookThreadId;
 		if (num != 0)
 		{
-			PInvoke.PostThreadMessage(num, 32772u, default, default);
+			PInvoke.PostThreadMessage(num, 32772u, default(WPARAM), default(LPARAM));
 		}
 	}
 
@@ -365,7 +382,7 @@ internal sealed class LowLevelInputHub
 	{
 		if (rawInputWindow != 0)
 		{
-			RawInputDevice* devices = stackalloc RawInputDevice[1] { rawKeyboardSuspended ? new RawInputDevice
+			if (!NativeHooks.RegisterRawInputDevices(stackalloc RawInputDevice[1] { rawKeyboardSuspended ? new RawInputDevice
 			{
 				UsagePage = 1,
 				Usage = 6,
@@ -376,8 +393,7 @@ internal sealed class LowLevelInputHub
 				Usage = 6,
 				Flags = 256u,
 				Target = rawInputWindow
-			} };
-			if (!NativeHooks.RegisterRawInputDevices(devices, 1u, (uint)sizeof(RawInputDevice)))
+			} }, 1u, (uint)sizeof(RawInputDevice)))
 			{
 				Log.Warn("InputHooks", $"raw keyboard {(rawKeyboardSuspended ? "off" : "on")} failed (error {Marshal.GetLastPInvokeError()})");
 			}
@@ -392,7 +408,7 @@ internal sealed class LowLevelInputHub
 	{
 		if (rawInputWindow != 0)
 		{
-			RawInputDevice* devices = stackalloc RawInputDevice[2]
+			NativeHooks.RegisterRawInputDevices(stackalloc RawInputDevice[3]
 			{
 				new RawInputDevice
 				{
@@ -405,9 +421,14 @@ internal sealed class LowLevelInputHub
 					UsagePage = 1,
 					Usage = 6,
 					Flags = 1u
+				},
+				new RawInputDevice
+				{
+					UsagePage = 13,
+					Usage = 5,
+					Flags = 1u
 				}
-			};
-			NativeHooks.RegisterRawInputDevices(devices, 2u, (uint)sizeof(RawInputDevice));
+			}, 3u, (uint)sizeof(RawInputDevice));
 			NativeHooks.DestroyWindow(rawInputWindow);
 			rawInputWindow = 0;
 		}
@@ -417,6 +438,7 @@ internal sealed class LowLevelInputHub
 	{
 		uint size = (uint)rawBuffer.Length;
 		ushort num;
+		short delta;
 		fixed (byte* ptr = rawBuffer)
 		{
 			if (NativeHooks.GetRawInputData(rawInputHandle, 268435459u, ptr, ref size, 24u) == uint.MaxValue)
@@ -425,6 +447,9 @@ internal sealed class LowLevelInputHub
 			}
 			switch (*(uint*)ptr)
 			{
+			case 2u:
+				PrecisionTouchpad.Read(*(nint*)(ptr + 8), ptr + 24, size - 24);
+				return;
 			case 1u:
 			{
 				if (((uint*)(ptr + 24))[3] == 1212369995)
@@ -460,6 +485,7 @@ internal sealed class LowLevelInputHub
 			case 0u:
 			{
 				num = ((ushort*)(ptr + 24))[2];
+				delta = ((short*)(ptr + 24))[3];
 				bool flag = *(IntPtr*)(ptr + 8) != (IntPtr)0;
 				nuint extraInfo = ((uint*)(ptr + 24))[5];
 				ILowLevelInputSink[] array = sinks;
@@ -473,7 +499,7 @@ internal sealed class LowLevelInputHub
 					{
 					}
 				}
-				if ((((num != 0) & flag) && ClickyUserInputBlocker.HoldsPhysicalMouse) || (num != 0 && ((uint*)(ptr + 24))[5] == 1212369995))
+				if ((num != 0 && flag && ClickyUserInputBlocker.HoldsPhysicalMouse) || (num != 0 && ((uint*)(ptr + 24))[5] == 1212369995))
 				{
 					return;
 				}
@@ -488,14 +514,35 @@ internal sealed class LowLevelInputHub
 			{
 				mouseMoveWaker?.Set();
 			}
+			return;
 		}
-		else
+		DeliverMouseButton(num, 1, LowLevelMouseButtonKind.Left);
+		DeliverMouseButton(num, 4, LowLevelMouseButtonKind.Right);
+		DeliverMouseButton(num, 16, LowLevelMouseButtonKind.Middle);
+		DeliverMouseButton(num, 320, LowLevelMouseButtonKind.XButton);
+		DeliverMouseButton(num, 3072, LowLevelMouseButtonKind.Wheel);
+		if ((num & 0xC00) != 0)
 		{
-			DeliverMouseButton(num, 1, LowLevelMouseButtonKind.Left);
-			DeliverMouseButton(num, 4, LowLevelMouseButtonKind.Right);
-			DeliverMouseButton(num, 16, LowLevelMouseButtonKind.Middle);
-			DeliverMouseButton(num, 320, LowLevelMouseButtonKind.XButton);
-			DeliverMouseButton(num, 3072, LowLevelMouseButtonKind.Wheel);
+			DeliverWheel(num, delta);
+		}
+	}
+
+	private void DeliverWheel(ushort buttonFlags, short delta)
+	{
+		bool num = (buttonFlags & 0x800) != 0 && (buttonFlags & 0x400) == 0;
+		bool flag = (PInvoke.GetAsyncKeyState(16) & 0x8000) != 0;
+		bool isSideways = num || ((buttonFlags & 0x400) != 0 && flag);
+		PInvoke.GetCursorPos(out var lpPoint);
+		ILowLevelInputSink[] array = sinks;
+		for (int i = 0; i < array.Length; i++)
+		{
+			try
+			{
+				array[i].OnWheel(isSideways, delta, lpPoint.X, lpPoint.Y);
+			}
+			catch
+			{
+			}
 		}
 	}
 
@@ -526,16 +573,16 @@ internal sealed class LowLevelInputHub
 			return null;
 		}
 		bool flag = (num2 & 2) != 0;
-		uint virtualKey = num3 switch
+		int virtualKey = num3 switch
 		{
-			17 => flag ? 163u : 162u, 
-			18 => flag ? 165u : 164u, 
-			16 => (num == 54) ? 161u : 160u, 
+			17 => flag ? 163 : 162, 
+			18 => flag ? 165 : 164, 
+			16 => (num == 54) ? 161 : 160, 
 			_ => num3, 
 		};
 		bool flag2 = (num2 & 1) == 0;
 		uint flags = (flag ? 1u : 0u) | (uint)((device == 0) ? 16 : 0) | (uint)((!flag2) ? 128 : 0);
-		return new LowLevelKeyEvent(virtualKey, num, flags, (uint)PInvoke.GetMessageTime(), flag2, num4);
+		return new LowLevelKeyEvent((uint)virtualKey, num, flags, (uint)PInvoke.GetMessageTime(), flag2, num4);
 	}
 
 	private void CheckHookAlive()
@@ -600,7 +647,7 @@ internal sealed class LowLevelInputHub
 		TimeSpan totalPauseDuration = GC.GetTotalPauseDuration();
 		TimeSpan timeSpan = totalPauseDuration - gcPauseAtProbe;
 		gcPauseAtProbe = totalPauseDuration;
-		if ((num3 >= 150) | flag)
+		if (num3 >= 150 || flag)
 		{
 			Log.Info("InputHooks", $"hook timing: slowest key callback {num3} ms after the key, GC paused {timeSpan.TotalMilliseconds:0} ms in the last 3 s (gen2 {GC.CollectionCount(2)}){(flag ? ", hook dropped" : "")}");
 		}

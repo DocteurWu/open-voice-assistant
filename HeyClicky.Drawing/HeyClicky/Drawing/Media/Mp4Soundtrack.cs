@@ -20,12 +20,12 @@ public static class Mp4Soundtrack
 			MF.Check(((delegate* unmanaged<nint, uint, int, int>)MF.V(reader)[4])(reader, 4294967292u, 1), "SetStreamSelection(video)");
 			MF.Check(((delegate* unmanaged<nint, uint, nint*, int>)MF.V(reader)[6])(reader, 4294967292u, &num), "GetCurrentMediaType(video)");
 			MF.Check(MF.MFCreateSinkWriterFromURL(outputPath, 0, 0, out writer), "MFCreateSinkWriterFromURL");
-			uint num4 = default;
+			uint num4 = default(uint);
 			MF.Check(((delegate* unmanaged<nint, nint, uint*, int>)MF.V(writer)[3])(writer, num, &num4), "AddStream(video)");
 			num2 = MF.CreateType(MF.MediaTypeAudio, MF.AudioFormatAac);
 			SetAudio(num2, 48000);
 			MF.SetUInt32(num2, MF.AudioAvgBytesPerSecond, 24000u);
-			uint num5 = default;
+			uint num5 = default(uint);
 			MF.Check(((delegate* unmanaged<nint, nint, uint*, int>)MF.V(writer)[3])(writer, num2, &num5), "AddStream(audio)");
 			num3 = MF.CreateType(MF.MediaTypeAudio, MF.AudioFormatPcm);
 			SetAudio(num3, 48000);
@@ -39,10 +39,10 @@ public static class Mp4Soundtrack
 			nint num7 = writer;
 			uint num8 = num4;
 			uint stream = num5;
-			uint num10 = default;
-			uint num11 = default;
-			long num12 = default;
-			long num13 = default;
+			uint num10 = default(uint);
+			uint num11 = default(uint);
+			long num12 = default(long);
+			long num13 = default(long);
 			do
 			{
 				nint num9 = 0;
@@ -107,9 +107,9 @@ public static class Mp4Soundtrack
 		try
 		{
 			MF.Check(MF.MFCreateMemoryBuffer((uint)num, out buffer), "MFCreateMemoryBuffer");
-			byte* pointer = default;
-			uint num2 = default;
-			uint num3 = default;
+			byte* pointer = default(byte*);
+			uint num2 = default(uint);
+			uint num3 = default(uint);
 			MF.Check(((delegate* unmanaged<nint, byte**, uint*, uint*, int>)MF.V(buffer)[3])(buffer, &pointer, &num2, &num3), "Lock");
 			MemoryMarshal.AsBytes(pcm).CopyTo(new Span<byte>(pointer, num));
 			((delegate* unmanaged<nint, int>)MF.V(buffer)[4])(buffer);

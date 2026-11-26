@@ -40,7 +40,7 @@ internal sealed class ChromeSetupJobs(AgentService agents, Action<string> presen
 
 	public bool SkipsChrome(string jobId)
 	{
-		return agents.Jobs.Job(jobId)?.SkipsChrome.GetValueOrDefault() ?? false;
+		return (agents.Jobs.Job(jobId)?.SkipsChrome == true) ?? false;
 	}
 
 	public void PresentNeedsYou(string jobId)
@@ -59,8 +59,8 @@ internal sealed class ChromeSetupJobs(AgentService agents, Action<string> presen
 		{
 			return;
 		}
-		string context = "The voice started this as background work while their Chrome wasn't connected." + (withoutChrome ? " They chose not to connect Chrome for this job: don't ask about Chrome again. For a step on a website they're signed into, call mac_step and HeyClicky does it on their screen while they watch." : "");
-		Task.Run(async () =>
+		string context = "HeyClicky started this as background work while their Chrome wasn't connected." + (withoutChrome ? " They chose not to connect Chrome for this job: don't ask about Chrome again. For a step on a website they're signed into, call mac_step and HeyClicky does it on their screen while they watch." : "");
+		Task.Run(async delegate
 		{
 			try
 			{

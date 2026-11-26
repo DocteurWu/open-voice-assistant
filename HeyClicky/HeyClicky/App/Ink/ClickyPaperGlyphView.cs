@@ -8,9 +8,9 @@ public sealed class ClickyPaperGlyphView : Grid
 {
 	public ClickyPaperGlyphView(ClickyPaperGlyph glyph, Color color, double size = 17.0, double lineWidth = 1.8)
 	{
-		Width = (Height = size);
-		IsHitTestVisible = false;
+		base.Width = (base.Height = size);
+		base.IsHitTestVisible = false;
 		double num2 = size / 24.0;
-		Children.Add(new PaperDrawing().Stroke(glyph.Path().Transformed(num2, num2), new PaperStroke(color, lineWidth, PenLineCap.Round, PenLineJoin.Round)));
+		base.Children.Add(new PaperDrawing().Stroke(glyph.Path().Transformed(num2, num2), new PaperStroke(color, lineWidth, PenLineCap.Round, PenLineJoin.Round)));
 	}
 }

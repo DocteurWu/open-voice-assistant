@@ -240,7 +240,7 @@ public static class HighlightTextHarvester
 
 	private static string ComposeSummary(List<Harvested> elements)
 	{
-		IEnumerable<string> values = elements.Select((Harvested e) =>
+		IEnumerable<string> values = elements.Select(delegate(Harvested e)
 		{
 			string text = "a " + e.RoleNoun;
 			if (!string.IsNullOrEmpty(e.Label))

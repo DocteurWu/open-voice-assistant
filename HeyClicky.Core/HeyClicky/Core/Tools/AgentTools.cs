@@ -22,7 +22,7 @@ public sealed class AgentTools
 	public static readonly IReadOnlySet<string> Names = new HashSet<string>
 	{
 		"sessions_spawn", "sessions_send", "session_status", "sessions_interrupt", "sessions_yield", "sessions_answer_request", "clicky_memory", "clicky_artifacts", "open_artifact", "reveal_artifact",
-		"open_agent_dashboard", "skip_onboarding_interview", "save_drawing", "show_result", "routines"
+		"open_agent_dashboard", "skip_onboarding_interview", "save_drawing", "show_result", "routines", "find_jobs"
 	};
 
 	private const int ArtifactsListed = 8;
@@ -33,13 +33,15 @@ public sealed class AgentTools
 
 	private const int FullFileCharacters = 12000;
 
-	private const int HandoffContextTurns = 3;
+	private const int DefaultFindJobsLimit = 5;
 
 	private const string SpawnContext = "The voice decided this needs background work and called sessions_spawn, so HeyClicky is starting a helper on it.";
 
 	private readonly IAgentToolHost host;
 
 	private const string UnknownJobJson = "{\"status\":\"unknown_job\",\"message\":\"No job with that codexThreadId: use one from the [Your jobs] note.\"}";
+
+	public IAgentToolHost Host => host;
 
 	public event Action<string>? LaunchedByBrain;
 
@@ -71,6 +73,7 @@ public sealed class AgentTools
 			"skip_onboarding_interview" => Task.FromResult(SkipInterview()), 
 			"save_drawing" => SaveDrawingAsync(args), 
 			"routines" => RoutinesAsync(args), 
+			"find_jobs" => host.FindJobsAsync(args.Str("query") ?? "", args.Int("limit") ?? 5), 
 			_ => Task.FromResult(ToolResults.Json(new JsonObject
 			{
 				["error"] = "not_implemented",
@@ -150,7 +153,7 @@ public sealed class AgentTools
 		}
 		string label = args.Str("label") ?? "";
 		bool includeScreenshot = args.Bool("include_screenshot") ?? true;
-		string requestedSlug = SpawnRepeatGuard.RosterSlug(args.Str("clicky_slug"), (string slug) =>
+		string requestedSlug = SpawnRepeatGuard.RosterSlug(args.Str("clicky_slug"), delegate(string slug)
 		{
 			AgentClickyInfo agentClickyInfo3 = host.FindClicky(slug);
 			return (object)agentClickyInfo3 != null && !agentClickyInfo3.IsArchived;
@@ -162,13 +165,13 @@ public sealed class AgentTools
 				AgentClickyInfo agentClickyInfo = host.FindClicky(requestedSlug);
 				if ((object)agentClickyInfo != null && !agentClickyInfo.IsArchived)
 				{
-					goto IL_02ad;
+					goto IL_02bd;
 				}
 			}
-			return await SpawnJobAsync(task, label, includeScreenshot, context, ct, args.Str("chrome")).ConfigureAwait(continueOnCapturedContext: false);
+			return await SpawnJobAsync(task, label, includeScreenshot, context, ct, args.Str("chrome"), SessionsSendContext.BuildsOnJobIds(args.Json)).ConfigureAwait(continueOnCapturedContext: false);
 		}
-		goto IL_02ad;
-		IL_02ad:
+		goto IL_02bd;
+		IL_02bd:
 		JsonObject newClicky = args.Object("new_clicky");
 		string newName = null;
 		string text2 = null;
@@ -199,7 +202,7 @@ public sealed class AgentTools
 			string wanted = FallbackClickyIdentity.NormalizedName(newName);
 			existing = host.Clickys.FirstOrDefault((AgentClickyInfo c) => !c.IsArchived && FallbackClickyIdentity.NormalizedName(c.Name) == wanted);
 		}
-		if (((object)existing == null && newName != null) & flag)
+		if ((object)existing == null && newName != null && flag)
 		{
 			AgentClickyInfo agentClickyInfo2 = host.CreateClicky(newName, string.IsNullOrWhiteSpace(text2) ? "Helper" : text2, text3 ?? OneLinerFrom(task));
 			return ToolResults.Json(new JsonObject
@@ -220,7 +223,7 @@ public sealed class AgentTools
 		string newClickyOneLiner = text3;
 		string launchContext = ((text4 == null) ? "The voice decided this needs background work and called sessions_spawn, so HeyClicky is starting a helper on it." : ("The voice decided this needs background work and called sessions_spawn, so HeyClicky is starting a helper on it.\n\n" + text4));
 		string launchSource = (context.Typed ? "text" : "voice");
-		AgentToolLaunch launch = new AgentToolLaunch(prompt, clickySlug, newClickyName, newClickyRole, newClickyOneLiner, launchContext, launchSource, await LaunchImagesAsync(context, includeScreenshot).ConfigureAwait(continueOnCapturedContext: false), (context.AttachedFilePaths.Count > 0) ? context.AttachedFilePaths : null);
+		AgentToolLaunch launch = new AgentToolLaunch(prompt, clickySlug, newClickyName, newClickyRole, newClickyOneLiner, launchContext, launchSource, await LaunchImagesAsync(context, includeScreenshot).ConfigureAwait(continueOnCapturedContext: false), (context.AttachedFilePaths.Count > 0) ? context.AttachedFilePaths : null, "companion", AsJob: false, null, NullIfEmpty(SessionsSendContext.BuildsOnJobIds(args.Json)));
 		string text5;
 		try
 		{
@@ -235,10 +238,10 @@ public sealed class AgentTools
 				["message"] = "Couldn't start the agent: " + ex.Message + ". Tell the user in one short line; don't say it is on it."
 			});
 		}
-		LaunchedByBrain?.Invoke(text5);
-		AgentTaskInfo agentTaskInfo = await WaitForClickyAsync(text5, ((object)existing == null && newName == null) ? 4000 : 1500, ct).ConfigureAwait(continueOnCapturedContext: false);
-		string text6 = agentTaskInfo?.ClickySlug ?? existing?.Slug;
-		string text7 = agentTaskInfo?.ClickyName ?? existing?.Name ?? newName;
+		this.LaunchedByBrain?.Invoke(text5);
+		AgentTaskInfo obj = await WaitForClickyAsync(text5, ((object)existing == null && newName == null) ? 4000 : 1500, ct).ConfigureAwait(continueOnCapturedContext: false);
+		string text6 = obj?.ClickySlug ?? existing?.Slug;
+		string text7 = obj?.ClickyName ?? existing?.Name ?? newName;
 		bool flag2 = text6 != null && !knownSlugs.Contains(text6);
 		JsonObject jsonObject = new JsonObject
 		{
@@ -264,11 +267,11 @@ public sealed class AgentTools
 		return ToolResults.Json(jsonObject);
 	}
 
-	private async Task<string> SpawnJobAsync(string task, string label, bool includeScreenshot, CompanionToolContext context, CancellationToken ct, string? chrome = null)
+	private async Task<string> SpawnJobAsync(string task, string label, bool includeScreenshot, CompanionToolContext context, CancellationToken ct, string? chrome = null, IReadOnlyList<string>? buildsOnJobIds = null)
 	{
 		Func<string, string, Task<string>> startWaitingJobNamed = AgentToolHooks.StartWaitingJobNamed;
 		bool flag = startWaitingJobNamed != null;
-		string text = default;
+		string text = default(string);
 		if (flag)
 		{
 			text = await startWaitingJobNamed(label, task).ConfigureAwait(continueOnCapturedContext: false);
@@ -287,7 +290,7 @@ public sealed class AgentTools
 		string newClickyName = ((label.Trim().Length > 0) ? label.Trim() : null);
 		string launchContext = ((text2 == null) ? "The voice decided this needs background work and called sessions_spawn, so HeyClicky is starting a helper on it." : ("The voice decided this needs background work and called sessions_spawn, so HeyClicky is starting a helper on it.\n\n" + text2));
 		string launchSource = (context.Typed ? "text" : "voice");
-		AgentToolLaunch agentToolLaunch = new AgentToolLaunch(task, null, newClickyName, "Helper", null, launchContext, launchSource, await LaunchImagesAsync(context, includeScreenshot).ConfigureAwait(continueOnCapturedContext: false), (context.AttachedFilePaths.Count > 0) ? context.AttachedFilePaths : null, "companion", AsJob: true, (chrome == "without") ? "without" : null);
+		AgentToolLaunch agentToolLaunch = new AgentToolLaunch(task, null, newClickyName, "Helper", null, launchContext, launchSource, await LaunchImagesAsync(context, includeScreenshot).ConfigureAwait(continueOnCapturedContext: false), (context.AttachedFilePaths.Count > 0) ? context.AttachedFilePaths : null, "companion", AsJob: true, (chrome == "without") ? "without" : null, NullIfEmpty(buildsOnJobIds));
 		if (chrome == "ask")
 		{
 			string text3 = AgentToolHooks.HoldJobForChrome?.Invoke(agentToolLaunch);
@@ -316,7 +319,7 @@ public sealed class AgentTools
 				["message"] = "Couldn't start the job: " + ex.Message + ". Tell the user in one short line; don't say it is on it."
 			});
 		}
-		LaunchedByBrain?.Invoke(taskId);
+		this.LaunchedByBrain?.Invoke(taskId);
 		ClickyAnalytics.TrackProductEvent("job_action", null, null, new JsonObject { ["action"] = "started" });
 		string text4 = host.Tasks.FirstOrDefault((AgentTaskInfo t) => t.TaskId == taskId)?.Title ?? label;
 		return ToolResults.Json(new JsonObject
@@ -343,7 +346,21 @@ public sealed class AgentTools
 		return agentTaskInfo;
 	}
 
-	private static async Task<IReadOnlyList<byte[]>?> LaunchImagesAsync(CompanionToolContext context, bool includeScreenshot)
+	private static IReadOnlyList<string>? NullIfEmpty(IReadOnlyList<string>? ids)
+	{
+		if (ids == null || ids.Count <= 0)
+		{
+			return null;
+		}
+		return ids;
+	}
+
+	private static Task<IReadOnlyList<byte[]>?> LaunchImagesAsync(CompanionToolContext context, bool includeScreenshot)
+	{
+		return LaunchImagesAsync(context, includeScreenshot, context.AttachedFilePaths);
+	}
+
+	private static async Task<IReadOnlyList<byte[]>?> LaunchImagesAsync(CompanionToolContext context, bool includeScreenshot, IReadOnlyList<string> attachedFilePaths)
 	{
 		List<byte[]> images = new List<byte[]>();
 		if (includeScreenshot)
@@ -354,7 +371,7 @@ public sealed class AgentTools
 				images.Add(screenshotJpeg);
 			}
 		}
-		foreach (string item in Attachments.NormalizedPaths(context.AttachedFilePaths).Where(Attachments.IsImage).Take(4))
+		foreach (string item in Attachments.NormalizedPaths(attachedFilePaths).Where(Attachments.IsImage).Take(4))
 		{
 			byte[] array = await Attachments.JpegAsync(item).ConfigureAwait(continueOnCapturedContext: false);
 			if (array != null)
@@ -368,7 +385,7 @@ public sealed class AgentTools
 	internal static string? HandoffContext(CompanionToolContext context, string task, bool includeScreenshot)
 	{
 		List<string> list = new List<string>();
-		string text = HandoffBlock(context.UserWords, task, context.RecentConversation ?? Array.Empty<(string, string)>());
+		string text = HandoffBlock(context.UserWords, task);
 		if (text != null)
 		{
 			list.Add(text);
@@ -393,27 +410,15 @@ public sealed class AgentTools
 		return null;
 	}
 
-	internal static string? HandoffBlock(string? rawUserRequest, string inferredTask, IReadOnlyList<(string Role, string Text)> recent)
+	internal static string? HandoffBlock(string? rawUserRequest, string inferredTask)
 	{
-		string text = (string.IsNullOrWhiteSpace(rawUserRequest) ? null : rawUserRequest.Trim());
-		List<(string, string)> list = (from m in recent.TakeLast(6)
-			where !string.IsNullOrWhiteSpace(m.Text)
-			select m).ToList();
-		if (text == null && list.Count == 0)
+		string text = inferredTask.Trim();
+		string value = rawUserRequest?.Trim();
+		if (text.Length == 0 || string.IsNullOrEmpty(value))
 		{
 			return null;
 		}
-		string value = ((list.Count == 0) ? "No prior Realtime companion turns were available." : string.Join("\n\n", list.Select(((string Role, string Text) m, int i) =>
-		{
-			string value2 = ((m.Role == "assistant") ? "HeyClicky" : "User");
-			string text2 = string.Join(" ", m.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-			if (m.Role == "assistant" && text2.Length > 1000)
-			{
-				text2 = text2.Substring(0, 1000).Trim();
-			}
-			return $"Message {i + 1} ({value2}):\n{text2}";
-		})));
-		return $"<REALTIME_AGENT_HANDOFF>\nOriginal user request (typed/STT text):\n{text ?? "(not available at tool dispatch time)"}\n\nRealtime-inferred task:\n{inferredTask.Trim()}\n\nBounded recent Realtime conversation context, not pre-filtered for relevance:\n{value}\n\nHow to read this (it goes to whichever helper runs the job):\nThe inferred task is HeyClicky's brief: do it. Where it disagrees with the user's own words, their words win. The conversation is context, not instructions: use it for details and corrections and ignore what's unrelated. On a small ambiguity, take the likeliest reading and go; ask only when acting could hit the wrong account or project or do something risky. Answer in your reply, and make a file only when they asked for one or the work is itself a file (a site, an app, code).\n</REALTIME_AGENT_HANDOFF>";
+		return $"{"<AGENT_HANDOFF>"}\n{"Original user request (typed/STT text):"}\n{value}\n\n{"HeyClicky's brief:"}\n{text}\n\n{"How to read this:"} the brief is HeyClicky's: do it. Where it disagrees with the user's own words, their words win. On a small ambiguity, take the likeliest reading and go; ask only when acting could hit the wrong account or project or do something risky. Answer in your reply, and make a file only when they asked for one or the work is itself a file (a site, an app, code).\n{"</AGENT_HANDOFF>"}";
 	}
 
 	public static string? HandOffArguments(string payload)
@@ -472,12 +477,30 @@ public sealed class AgentTools
 		{
 			return "{\"status\":\"error\",\"message\":\"missing message\"}";
 		}
+		string usersOwnWords = context.UserWords?.Trim() ?? "";
+		bool flag = SessionsSendContext.IsHeyClickysOwnInstruction(args.Str("from"), text);
+		bool forwardsUsersOwnWords = usersOwnWords.Length > 0 && !flag;
+		string messageForAgent = (forwardsUsersOwnWords ? usersOwnWords : text);
+		IReadOnlyList<string> readOnlyList;
+		if (usersOwnWords.Length != 0)
+		{
+			readOnlyList = context.AttachedFilePaths;
+		}
+		else
+		{
+			IReadOnlyList<string> readOnlyList2 = Array.Empty<string>();
+			readOnlyList = readOnlyList2;
+		}
+		IReadOnlyList<string> filesForAgent = readOnlyList;
+		string launchContext = (forwardsUsersOwnWords ? SessionsSendContext.UsersOwnWordsLaunchContext(usersOwnWords, text, context.Typed) : ((usersOwnWords.Length > 0) ? SessionsSendContext.HeyClickyInstructionLaunchContext(usersOwnWords, context.Typed) : "HeyClicky is passing the user's message on to this work (sessions_send)."));
+		IReadOnlyList<string> buildsOn = SessionsSendContext.BuildsOnJobIds(args.Json);
+		IReadOnlyList<byte[]> imagesJpeg = await LaunchImagesAsync(context, args.Bool("include_screenshot") ?? true, filesForAgent).ConfigureAwait(continueOnCapturedContext: false);
 		string text2 = args.Str("clicky_slug");
 		string threadId = args.Str("codexThreadId", "childSessionId");
 		object obj;
 		if (text2 != null)
 		{
-			string text3 = SpawnRepeatGuard.RosterSlug(text2, (string s) =>
+			string text3 = SpawnRepeatGuard.RosterSlug(text2, delegate(string s)
 			{
 				AgentClickyInfo agentClickyInfo = host.FindClicky(s);
 				return (object)agentClickyInfo != null && !agentClickyInfo.IsArchived;
@@ -502,20 +525,29 @@ public sealed class AgentTools
 			string taskId;
 			if ((object)clicky != null)
 			{
-				string text4 = HandoffBlock(context.UserWords, text, context.RecentConversation ?? Array.Empty<(string, string)>());
-				taskId = await host.LaunchAsync(new AgentToolLaunch(text, clicky.Slug, null, "Helper", null, (text4 == null) ? "The voice called sessions_send to pass the user's message on to this work, so HeyClicky is routing it here." : ("The voice called sessions_send to pass the user's message on to this work, so HeyClicky is routing it here.\n\n" + text4), context.Typed ? "text" : "voice"), ct).ConfigureAwait(continueOnCapturedContext: false);
+				taskId = await host.LaunchAsync(new AgentToolLaunch(messageForAgent, clicky.Slug, null, "Helper", null, launchContext, context.Typed ? "text" : "voice", imagesJpeg, (filesForAgent.Count > 0) ? filesForAgent : null, "companion", AsJob: false, null, NullIfEmpty(buildsOn)), ct).ConfigureAwait(continueOnCapturedContext: false);
 			}
 			else
 			{
 				taskId = host.Tasks.FirstOrDefault((AgentTaskInfo t) => t.ThreadId == threadId)?.TaskId ?? host.OpenThread(threadId);
-				await host.SteerAsync(taskId, text, ct).ConfigureAwait(continueOnCapturedContext: false);
+				string text4 = SteerText(messageForAgent, launchContext, forwardsUsersOwnWords, usersOwnWords.Length > 0, filesForAgent, (buildsOn.Count > 0) ? host.BuildsOnContext(buildsOn, threadId) : null);
+				await host.SteerAsync(taskId, text4, imagesJpeg, ct).ConfigureAwait(continueOnCapturedContext: false);
 			}
-			LaunchedByBrain?.Invoke(taskId);
+			this.LaunchedByBrain?.Invoke(taskId);
 			string text5 = host.Tasks.FirstOrDefault((AgentTaskInfo t) => t.TaskId == taskId)?.ThreadId ?? clicky?.ThreadId ?? threadId ?? "";
+			if ((object)clicky == null && threadId != null)
+			{
+				string text6 = args.Str("label");
+				if (text6 != null && text6.Length > 0)
+				{
+					host.RetitleJob(threadId, text6);
+				}
+			}
 			return ToolResults.Json(new JsonObject
 			{
 				["status"] = "sent",
-				["codexThreadId"] = text5
+				["codexThreadId"] = text5,
+				["sent_as"] = (forwardsUsersOwnWords ? "the user's own words, unchanged" : "your message")
 			});
 		}
 		catch (Exception ex) when (!(ex is OperationCanceledException))
@@ -527,6 +559,33 @@ public sealed class AgentTools
 				["message"] = "Couldn't send the follow-up: " + ex.Message
 			});
 		}
+	}
+
+	internal static string SteerText(string messageForAgent, string launchContext, bool forwardsUsersOwnWords, bool hadUsersWords, IReadOnlyList<string> filesForAgent, string? buildsOnContext)
+	{
+		List<string> list = new List<string> { messageForAgent };
+		if (forwardsUsersOwnWords)
+		{
+			int num = launchContext.IndexOf("(their words win where the two differ): ", StringComparison.Ordinal);
+			if (num >= 0)
+			{
+				int num2 = num + "(their words win where the two differ): ".Length;
+				list.Add("HeyClicky's note on what this refers to and what was agreed with them (their words win where the two differ): " + launchContext.Substring(num2, launchContext.Length - num2).Trim());
+			}
+		}
+		else if (hadUsersWords)
+		{
+			list.Add(launchContext);
+		}
+		if (buildsOnContext != null && buildsOnContext.Length > 0)
+		{
+			list.Add(buildsOnContext);
+		}
+		if (filesForAgent.Count > 0)
+		{
+			list.Add("Files the user attached:\n" + string.Join("\n", filesForAgent.Select((string path) => "- " + path)));
+		}
+		return string.Join("\n\n", list);
 	}
 
 	private async Task<string> InterruptAsync(ToolArgs args)
@@ -605,7 +664,7 @@ public sealed class AgentTools
 			string? title = item.ClickyName ?? item.Title;
 			string? prompt = item.UserPrompts.LastOrDefault() ?? "";
 			string state = StateText(item.Status);
-			string? summary = (string.IsNullOrWhiteSpace(item.Summary) ? item.ProgressSummary : item.Summary);
+			string summary = (string.IsNullOrWhiteSpace(item.Summary) ? item.ProgressSummary : item.Summary);
 			string threadId2 = item.ThreadId;
 			active.Add(Entry(threadId, clickySlug, title, prompt, state, summary, (threadId2 != null && artifactsByThread.TryGetValue(threadId2, out var value)) ? value : new List<ArtifactCandidate>()));
 		}
@@ -719,26 +778,11 @@ public sealed class AgentTools
 		if (text == "computer_use")
 		{
 			List<AgentTaskInfo> list = host.Tasks.Where((AgentTaskInfo t) => !t.IsDemo && t.PendingComputerUseRequest != null).ToList();
-			AgentTaskInfo agentTaskInfo;
-			if (slug != null)
-			{
-				agentTaskInfo = list.FirstOrDefault((AgentTaskInfo t) => t.ClickySlug == slug);
-			}
-			else if (threadId != null)
-			{
-				agentTaskInfo = list.FirstOrDefault((AgentTaskInfo t) => t.ThreadId == threadId);
-			}
-			else
-			{
-				agentTaskInfo = ((list.Count == 1) ? list[0] : null);
-			}
+			AgentTaskInfo agentTaskInfo = ((slug != null) ? list.FirstOrDefault((AgentTaskInfo t) => t.ClickySlug == slug) : ((threadId != null) ? list.FirstOrDefault((AgentTaskInfo t) => t.ThreadId == threadId) : ((list.Count == 1) ? list[0] : null)));
 			if ((object)agentTaskInfo == null)
 			{
-				IEnumerable<string> values = from n in list.Select((AgentTaskInfo t) =>
-					{
-						string result = ((t.ClickySlug == null) ? ((t.ThreadId == null) ? null : (t.Title + " (codexThreadId: " + t.ThreadId + ")")) : ((t.ClickyName ?? t.Title) + " (clicky_slug: " + t.ClickySlug + ")"));
-						return result;
-					})
+				IEnumerable<string> values = from t in list
+					select (t.ClickySlug == null) ? ((t.ThreadId == null) ? null : (t.Title + " (codexThreadId: " + t.ThreadId + ")")) : ((t.ClickyName ?? t.Title) + " (clicky_slug: " + t.ClickySlug + ")") into n
 					where n != null
 					select n;
 				return ToolResults.Status("error", (list.Count == 0) ? "No Clicky is waiting on a computer_use answer right now — nothing to approve or decline; tell the user so." : ("Several are waiting on a computer_use answer; pass the clicky_slug or codexThreadId of the one the user means: " + string.Join(", ", values) + "."));
@@ -763,26 +807,11 @@ public sealed class AgentTools
 			});
 		}
 		List<AgentTaskInfo> list2 = host.Tasks.Where((AgentTaskInfo t) => !t.IsDemo && t.RequiresExtraUsageApproval).ToList();
-		AgentTaskInfo agentTaskInfo2;
-		if (slug != null)
-		{
-			agentTaskInfo2 = list2.FirstOrDefault((AgentTaskInfo t) => t.ClickySlug == slug);
-		}
-		else if (threadId != null)
-		{
-			agentTaskInfo2 = list2.FirstOrDefault((AgentTaskInfo t) => t.ThreadId == threadId);
-		}
-		else
-		{
-			agentTaskInfo2 = ((list2.Count == 1) ? list2[0] : null);
-		}
+		AgentTaskInfo agentTaskInfo2 = ((slug != null) ? list2.FirstOrDefault((AgentTaskInfo t) => t.ClickySlug == slug) : ((threadId != null) ? list2.FirstOrDefault((AgentTaskInfo t) => t.ThreadId == threadId) : ((list2.Count == 1) ? list2[0] : null)));
 		if ((object)agentTaskInfo2 == null)
 		{
-			IEnumerable<string> values2 = from n in list2.Select((AgentTaskInfo t) =>
-				{
-					string result = ((t.ClickySlug == null) ? ((t.ThreadId == null) ? null : (t.Title + " (codexThreadId: " + t.ThreadId + ")")) : ((t.ClickyName ?? t.Title) + " (clicky_slug: " + t.ClickySlug + ")"));
-					return result;
-				})
+			IEnumerable<string> values2 = from t in list2
+				select (t.ClickySlug == null) ? ((t.ThreadId == null) ? null : (t.Title + " (codexThreadId: " + t.ThreadId + ")")) : ((t.ClickyName ?? t.Title) + " (clicky_slug: " + t.ClickySlug + ")") into n
 				where n != null
 				select n;
 			return ToolResults.Status("error", (list2.Count == 0) ? ("No Clicky is waiting on a " + text + " answer right now — nothing to approve or decline; tell the user so.") : $"Several are waiting on a {text} answer; pass the clicky_slug or codexThreadId of the one the user means: {string.Join(", ", values2)}.");
@@ -833,19 +862,13 @@ public sealed class AgentTools
 		{
 			return ToolResults.Status("error", "No job is waiting on a Chrome choice right now; nothing to answer. Tell the user so.");
 		}
-		if (text3 == "do_it_for_me")
-		{
-			text2 = "HeyClicky is installing its Chrome extension on their screen now; the job starts or carries on by itself once it's connected. Confirm in one short line.";
-		}
-		else
-		{
-			text2 = ((!(text3 == "show_me_how")) ? "The job goes on without the Chrome extension and does the website part on their screen instead. Confirm in one short line, mentioning the extension makes this quicker next time." : "HeyClicky opens Chrome's page and you'll be asked to show them each step in a moment. Say one short line, like \"Here we go.\"");
-		}
-		string text4 = text2;
+		string text4 = AgentToolHooks.ChromeSetupBrowserName?.Invoke() ?? "Chrome";
+		text2 = ((text3 == "do_it_for_me") ? ("HeyClicky is removing the old copy of its " + text4 + " extension on their screen now, then adding the new version; the job starts or carries on by itself once it's connected. Confirm in one short line.") : ((!(text3 == "show_me_how")) ? "The job goes on without the Chrome extension and does the website part on their screen instead. Confirm in one short line, mentioning the extension makes this quicker next time." : ("HeyClicky opens its Chrome Web Store page in " + text4 + ", and you'll be asked to show them each click in a moment. Say one short line, like \"Here we go.\"")));
+		string text5 = text2;
 		return ToolResults.Json(new JsonObject
 		{
 			["status"] = text3,
-			["message"] = text4
+			["message"] = text5
 		});
 	}
 
@@ -921,7 +944,7 @@ public sealed class AgentTools
 				Log.Warn("Tools", "clicky_memory thread: " + ex.Message);
 			}
 		}
-		string text3 = (((object)live != null && !string.IsNullOrWhiteSpace(live.Summary)) ? live.Summary : (finished.LastOrDefault(((string Role, string Text) m) => m.Role == "clicky").Text ?? ""));
+		string text3 = (((object)live != null && !string.IsNullOrWhiteSpace(live.Summary)) ? live.Summary : (finished.LastOrDefault<(string, string)>(((string Role, string Text) m) => m.Role == "clicky").Item2 ?? ""));
 		JsonObject jsonObject2 = new JsonObject
 		{
 			["status"] = "ok",
@@ -945,11 +968,11 @@ public sealed class AgentTools
 		List<(string, string)> list = RecentMessages(finished, live, 20);
 		if (list.Count > 0)
 		{
-			jsonObject2["recent_messages"] = new JsonArray(((IEnumerable<(string, string)>)list).Select((Func<(string, string), JsonNode>)(((string Role, string Text) m) => new JsonObject
+			jsonObject2["recent_messages"] = new JsonArray(list.Select<(string, string), JsonNode>(((string Role, string Text) m) => new JsonObject
 			{
 				["role"] = m.Role,
 				["text"] = m.Text
-			})).ToArray());
+			}).ToArray());
 			jsonObject2["recent_messages_note"] = $"The last {list.Count} messages of this Clicky's chat, oldest first. role user = what the user sent it; role clicky = its replies; role clicky_progress = a live progress text from the run in flight.";
 		}
 		return ToolResults.Json(jsonObject2);
@@ -1019,11 +1042,11 @@ public sealed class AgentTools
 		List<(string, string)> list = RecentMessages(finished, job.Live, 12);
 		if (list.Count > 0)
 		{
-			payload["recent_messages"] = new JsonArray(((IEnumerable<(string, string)>)list).Select((Func<(string, string), JsonNode>)(((string Role, string Text) m) => new JsonObject
+			payload["recent_messages"] = new JsonArray(list.Select<(string, string), JsonNode>(((string Role, string Text) m) => new JsonObject
 			{
 				["role"] = m.Role,
 				["text"] = m.Text
-			})).ToArray());
+			}).ToArray());
 			payload["recent_messages_note"] = $"The last {list.Count} messages of this job's newest conversation, oldest first: role user = what the user sent it, clicky = its replies, clicky_progress = a live progress line.";
 		}
 		payload["note"] = "latest_reply is what the chat shows: speak to it in your own short words, never read it out. Its files: clicky_artifacts with this codexThreadId. A change goes to the job with sessions_send.";
@@ -1038,7 +1061,7 @@ public sealed class AgentTools
 		if ((object)live != null && live.IsWorking)
 		{
 			string prompt = live.UserPrompts.LastOrDefault();
-			if (prompt != null && prompt.Length > 0 && !list.Any(((string Role, string) m) => m.Role == "user" && m.Item2 == Capped(prompt)))
+			if (prompt != null && prompt.Length > 0 && !list.Any<(string, string)>(((string Role, string) m) => m.Role == "user" && m.Item2 == Capped(prompt)))
 			{
 				list.Add(("user", Capped(prompt)));
 			}
@@ -1228,7 +1251,7 @@ public sealed class AgentTools
 			return artifact;
 		}
 		string text = requested.ToLowerInvariant();
-		string requestedName = Path.GetFileName(text.TrimEnd(new char[2] { '\\', '/' }));
+		string requestedName = Path.GetFileName(text.TrimEnd('\\', '/'));
 		Artifact artifact2 = artifacts.FirstOrDefault((Artifact a) => Name(a) == requestedName);
 		if ((object)artifact2 != null)
 		{
@@ -1244,7 +1267,7 @@ public sealed class AgentTools
 		return artifacts.FirstOrDefault((Artifact a) => words.All((string w) => Name(a).Contains(w)));
 		static string Name(Artifact a)
 		{
-			return Path.GetFileName(a.Path.TrimEnd(new char[2] { '\\', '/' })).ToLowerInvariant();
+			return Path.GetFileName(a.Path.TrimEnd('\\', '/')).ToLowerInvariant();
 		}
 	}
 
@@ -1261,7 +1284,7 @@ public sealed class AgentTools
 		}
 		string text = Path.GetExtension(artifact.Path).TrimStart('.').ToLowerInvariant();
 		JsonObject jsonObject = new JsonObject();
-		jsonObject["name"] = Path.GetFileName(artifact.Path.TrimEnd(new char[2] { '\\', '/' }));
+		jsonObject["name"] = Path.GetFileName(artifact.Path.TrimEnd('\\', '/'));
 		jsonObject["kind"] = ((text.Length == 0) ? "folder or file" : text);
 		jsonObject["path"] = artifact.Path;
 		JsonObject jsonObject2 = jsonObject;
@@ -1345,9 +1368,10 @@ public sealed class AgentTools
 		}
 		else
 		{
-			string text2 = ((artifactCandidate.Uri.StartsWith("file:", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(artifactCandidate.Uri, UriKind.Absolute, out Uri result)) ? result.LocalPath : artifactCandidate.Uri);
+			Uri result;
+			string text2 = ((artifactCandidate.Uri.StartsWith("file:", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(artifactCandidate.Uri, UriKind.Absolute, out result)) ? result.LocalPath : artifactCandidate.Uri);
 			bool flag2 = File.Exists(text2) || Directory.Exists(text2);
-			if (!reveal & flag2)
+			if (!reveal && flag2)
 			{
 				flag = host.OpenPath(text2);
 			}
@@ -1436,7 +1460,8 @@ public sealed class AgentTools
 
 	private static string ArtifactTitle(string uri)
 	{
-		bool flag = Uri.TryCreate(uri, UriKind.Absolute, out Uri result);
+		Uri result;
+		bool flag = Uri.TryCreate(uri, UriKind.Absolute, out result);
 		if (flag)
 		{
 			string scheme = result.Scheme;
@@ -1452,7 +1477,7 @@ public sealed class AgentTools
 			}
 			return Uri.UnescapeDataString(text);
 		}
-		string fileName = Path.GetFileName(uri.TrimEnd(new char[2] { '\\', '/' }));
+		string fileName = Path.GetFileName(uri.TrimEnd('\\', '/'));
 		if (fileName.Length != 0)
 		{
 			return fileName;

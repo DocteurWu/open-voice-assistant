@@ -23,7 +23,8 @@ public static class DrawingTimelineReport
 				return null;
 			}
 			StringBuilder stringBuilder = new StringBuilder("timeline (seconds on the drawing's clock):");
-			List<JsonElement> list = ((rootElement.TryGetProperty("statements", out var value) && value.ValueKind == JsonValueKind.Array) ? value.EnumerateArray().ToList() : new List<JsonElement>());
+			JsonElement value;
+			List<JsonElement> list = ((rootElement.TryGetProperty("statements", out value) && value.ValueKind == JsonValueKind.Array) ? value.EnumerateArray().ToList() : new List<JsonElement>());
 			if (rootElement.TryGetProperty("lines", out var value2) && value2.ValueKind == JsonValueKind.Array)
 			{
 				foreach (JsonElement item in value2.EnumerateArray())
@@ -42,7 +43,8 @@ public static class DrawingTimelineReport
 					int num3 = num2;
 					double? value3 = Number(item, "start");
 					double? value4 = Number(item, "length");
-					string value5 = ((item.TryGetProperty("text", out var value6) && value6.ValueKind == JsonValueKind.String) ? value6.GetString() : "");
+					JsonElement value6;
+					string value5 = ((item.TryGetProperty("text", out value6) && value6.ValueKind == JsonValueKind.String) ? value6.GetString() : "");
 					StringBuilder stringBuilder2 = stringBuilder;
 					StringBuilder stringBuilder3 = stringBuilder2;
 					StringBuilder.AppendInterpolatedStringHandler handler = new StringBuilder.AppendInterpolatedStringHandler(22, 4, stringBuilder2);
@@ -68,10 +70,11 @@ public static class DrawingTimelineReport
 						{
 							continue;
 						}
-						string value7 = ((item2.TryGetProperty("label", out var value8) && value8.ValueKind == JsonValueKind.String) ? value8.GetString() : "?");
+						JsonElement value8;
+						string value7 = ((item2.TryGetProperty("label", out value8) && value8.ValueKind == JsonValueKind.String) ? value8.GetString() : "?");
 						num = Number(item2, "first");
 						double valueOrDefault3;
-						string text;
+						object obj;
 						if (num.HasValue)
 						{
 							valueOrDefault3 = num.GetValueOrDefault();
@@ -83,12 +86,12 @@ public static class DrawingTimelineReport
 									double valueOrDefault5 = value4.GetValueOrDefault();
 									if (valueOrDefault3 > valueOrDefault4 + valueOrDefault5)
 									{
-										text = string.Format(CultureInfo.InvariantCulture, "  << started {0:0.00}s after its beat ended", valueOrDefault3 - (valueOrDefault4 + valueOrDefault5));
+										obj = string.Format(CultureInfo.InvariantCulture, "  << started {0:0.00}s after its beat ended", valueOrDefault3 - (valueOrDefault4 + valueOrDefault5));
 										goto IL_02c8;
 									}
 								}
 							}
-							text = "";
+							obj = "";
 							goto IL_02c8;
 						}
 						stringBuilder2 = stringBuilder;
@@ -100,7 +103,7 @@ public static class DrawingTimelineReport
 						stringBuilder4.Append(ref handler);
 						continue;
 						IL_02c8:
-						string value9 = text;
+						string value9 = (string)obj;
 						stringBuilder2 = stringBuilder;
 						StringBuilder stringBuilder5 = stringBuilder2;
 						handler = new StringBuilder.AppendInterpolatedStringHandler(8, 4, stringBuilder2);

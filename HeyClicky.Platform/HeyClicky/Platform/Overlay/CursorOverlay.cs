@@ -59,17 +59,17 @@ public sealed class CursorOverlay : ICursorOverlay, IDisposable
 	public CursorOverlay()
 	{
 		host = OverlayHost.Acquire();
-		(layer, clickTarget) = host.Invoke(() =>
+		(layer, clickTarget) = host.Invoke(delegate
 		{
 			CursorLayer item = new CursorLayer(host)
 			{
-				DetachedClicked = () =>
+				DetachedClicked = delegate
 				{
-					Task.Run(() =>
+					Task.Run(delegate
 					{
 						try
 						{
-							DetachedCursorClicked?.Invoke();
+							this.DetachedCursorClicked?.Invoke();
 						}
 						catch (Exception ex)
 						{
@@ -77,13 +77,13 @@ public sealed class CursorOverlay : ICursorOverlay, IDisposable
 						}
 					});
 				},
-				DetachBegan = () =>
+				DetachBegan = delegate
 				{
-					Task.Run(() =>
+					Task.Run(delegate
 					{
 						try
 						{
-							CursorDetached?.Invoke();
+							this.CursorDetached?.Invoke();
 						}
 						catch (Exception ex)
 						{
@@ -91,13 +91,13 @@ public sealed class CursorOverlay : ICursorOverlay, IDisposable
 						}
 					});
 				},
-				DetachAutoReattached = () =>
+				DetachAutoReattached = delegate
 				{
-					Task.Run(() =>
+					Task.Run(delegate
 					{
 						try
 						{
-							DetachedCursorAutoReattached?.Invoke();
+							this.DetachedCursorAutoReattached?.Invoke();
 						}
 						catch (Exception ex)
 						{
@@ -126,7 +126,7 @@ public sealed class CursorOverlay : ICursorOverlay, IDisposable
 	public void SetColor(string hex)
 	{
 		Color4 color = ParseHexColor(hex);
-		host.Post(() =>
+		host.Post(delegate
 		{
 			layer.SetTint(color);
 			clickTarget.SetTint(color, hex);
@@ -146,21 +146,21 @@ public sealed class CursorOverlay : ICursorOverlay, IDisposable
 	public Task PointAtAsync(PointD screenPx, string? label, CancellationToken ct = default(CancellationToken))
 	{
 		TaskCompletionSource completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-		host.Post(() =>
+		host.Post(delegate
 		{
 			layer.PointAt(screenPx, label, completion);
 		});
 		if (ct.CanBeCanceled)
 		{
-			CancellationTokenRegistration registration = ct.Register(() =>
+			CancellationTokenRegistration registration = ct.Register(delegate
 			{
-				host.Post(() =>
+				host.Post(delegate
 				{
 					layer.ReturnToCursor();
 					completion.TrySetCanceled(ct);
 				});
 			});
-			completion.Task.ContinueWith((Task _) =>
+			completion.Task.ContinueWith(delegate
 			{
 				registration.Dispose();
 			}, TaskScheduler.Default);
@@ -175,7 +175,7 @@ public sealed class CursorOverlay : ICursorOverlay, IDisposable
 
 	public void SetHoverDwell(double? seconds)
 	{
-		host.Post(() =>
+		host.Post(delegate
 		{
 			layer.SetHoverDwell(seconds);
 		});
@@ -190,7 +190,7 @@ public sealed class CursorOverlay : ICursorOverlay, IDisposable
 	{
 		if (strokes.Count != 0)
 		{
-			host.Post(() =>
+			host.Post(delegate
 			{
 				layer.RidePen(strokes);
 			});
@@ -204,7 +204,7 @@ public sealed class CursorOverlay : ICursorOverlay, IDisposable
 
 	public void ShowClickTarget(ClickTargetRing ring)
 	{
-		host.Post(() =>
+		host.Post(delegate
 		{
 			clickTarget.Show(ring);
 		});
@@ -215,6 +215,22 @@ public sealed class CursorOverlay : ICursorOverlay, IDisposable
 		host.Post(clickTarget.Hide);
 	}
 
+	public void MoveClickTarget(ClickTargetRing ring)
+	{
+		host.Post(delegate
+		{
+			clickTarget.Move(ring);
+		});
+	}
+
+	public void SetClickTargetOutOfSight(bool isOutOfSight)
+	{
+		host.Post(delegate
+		{
+			clickTarget.SetOutOfSight(isOutOfSight);
+		});
+	}
+
 	public Task ShowMessageAsync(string text, bool streamed = true, double holdSeconds = 6.0, CancellationToken ct = default(CancellationToken))
 	{
 		if (string.IsNullOrWhiteSpace(text))
@@ -222,20 +238,20 @@ public sealed class CursorOverlay : ICursorOverlay, IDisposable
 			return Task.CompletedTask;
 		}
 		TaskCompletionSource completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-		host.Post(() =>
+		host.Post(delegate
 		{
 			layer.ShowMessage(text.Trim(), streamed, holdSeconds, completion);
 		});
 		if (ct.CanBeCanceled)
 		{
-			CancellationTokenRegistration registration = ct.Register(() =>
+			CancellationTokenRegistration registration = ct.Register(delegate
 			{
-				host.Post(() =>
+				host.Post(delegate
 				{
 					layer.HideMessageIfOwnedBy(completion);
 				});
 			});
-			completion.Task.ContinueWith((Task _) =>
+			completion.Task.ContinueWith(delegate
 			{
 				registration.Dispose();
 			}, TaskScheduler.Default);
@@ -245,7 +261,7 @@ public sealed class CursorOverlay : ICursorOverlay, IDisposable
 
 	public void HideMessage()
 	{
-		host.Post(() =>
+		host.Post(delegate
 		{
 			layer.HideMessage();
 		});
@@ -254,7 +270,7 @@ public sealed class CursorOverlay : ICursorOverlay, IDisposable
 	public Task PlayWelcomeAsync()
 	{
 		TaskCompletionSource completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-		host.Post(() =>
+		host.Post(delegate
 		{
 			layer.PlayWelcome(completion);
 		});
@@ -281,7 +297,7 @@ public sealed class CursorOverlay : ICursorOverlay, IDisposable
 	public Task DockAsync(PointD anchorPx)
 	{
 		TaskCompletionSource completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-		host.Post(() =>
+		host.Post(delegate
 		{
 			layer.Dock(completion);
 		});
@@ -291,7 +307,7 @@ public sealed class CursorOverlay : ICursorOverlay, IDisposable
 	public Task SayGoodbyeAndDockAsync(string text)
 	{
 		TaskCompletionSource completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-		host.Post(() =>
+		host.Post(delegate
 		{
 			layer.SayGoodbyeThenDock(text, completion);
 		});
@@ -301,7 +317,7 @@ public sealed class CursorOverlay : ICursorOverlay, IDisposable
 	public Task UndockAsync(PointD anchorPx)
 	{
 		TaskCompletionSource completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-		host.Post(() =>
+		host.Post(delegate
 		{
 			layer.Undock(anchorPx, completion);
 		});
@@ -315,7 +331,7 @@ public sealed class CursorOverlay : ICursorOverlay, IDisposable
 
 	public void SnapshotMessagePng(string path, string backgroundHex = "#F5F5F0")
 	{
-		host.Invoke(() =>
+		host.Invoke(delegate
 		{
 			layer.SnapshotMessagePng(path, ParseHexColor(backgroundHex));
 			return 0;
@@ -329,7 +345,7 @@ public sealed class CursorOverlay : ICursorOverlay, IDisposable
 
 	public void SnapshotClickTargetPng(string path, string backgroundHex = "#F5F5F0")
 	{
-		host.Invoke(() =>
+		host.Invoke(delegate
 		{
 			clickTarget.SnapshotPng(path, ParseHexColor(backgroundHex));
 			return 0;
@@ -343,7 +359,7 @@ public sealed class CursorOverlay : ICursorOverlay, IDisposable
 
 	public void SnapshotClusterPng(string path, string backgroundHex = "#F5F5F0")
 	{
-		host.Invoke(() =>
+		host.Invoke(delegate
 		{
 			layer.SnapshotPng(path, ParseHexColor(backgroundHex));
 			return 0;
@@ -360,7 +376,7 @@ public sealed class CursorOverlay : ICursorOverlay, IDisposable
 		if (!disposed)
 		{
 			disposed = true;
-			host.Invoke(() =>
+			host.Invoke(delegate
 			{
 				host.RemoveLayer(layer);
 				layer.Dispose();
@@ -379,6 +395,6 @@ public sealed class CursorOverlay : ICursorOverlay, IDisposable
 		{
 			return new Color4((float)((result >> 16) & 0xFF) / 255f, (float)((result >> 8) & 0xFF) / 255f, (float)(result & 0xFF) / 255f);
 		}
-		return new Color4(0.2f, 128f / 255f, 1f);
+		return new Color4(0.2f, 0.5019608f, 1f);
 	}
 }

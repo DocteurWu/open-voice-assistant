@@ -21,14 +21,14 @@ internal sealed class ScreenshotSampler
 			return null;
 		}
 		using IRandomAccessStream stream = new MemoryStream(jpeg).AsRandomAccessStream();
-		BitmapDecoder bitmapDecoder = await BitmapDecoder.CreateAsync(stream);
+		BitmapDecoder obj = await BitmapDecoder.CreateAsync(stream);
 		BitmapTransform transform = new BitmapTransform
 		{
 			ScaledWidth = (uint)width,
 			ScaledHeight = (uint)height,
 			InterpolationMode = BitmapInterpolationMode.Fant
 		};
-		return ((await bitmapDecoder.GetPixelDataAsync(BitmapPixelFormat.Rgba8, BitmapAlphaMode.Premultiplied, transform, ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage)).DetachPixelData(), width, height);
+		return ((await obj.GetPixelDataAsync(BitmapPixelFormat.Rgba8, BitmapAlphaMode.Premultiplied, transform, ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage)).DetachPixelData(), width, height);
 	}
 
 	public void Set((byte[] Pixels, int Width, int Height)? decoded)

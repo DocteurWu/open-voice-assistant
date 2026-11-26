@@ -5,6 +5,5 @@ internal enum TurnOutcome
 	Completed,
 	Failed,
 	Interrupted,
-	ExtraEffortRequired,
-	Disconnected
+	ExtraEffortRequired
 }

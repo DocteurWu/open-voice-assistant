@@ -114,15 +114,15 @@ internal sealed class PinnedCards : IDisposable
 			window.Root.Children.InsertAtTop(body);
 			window.Root.Opacity = 0f;
 			owner.AnimateOpacity(window.Root, 1f, AnimationsAreReduced ? 0.0 : 0.22);
-			window.PointerMoved += (int x, int y) =>
+			window.PointerMoved += delegate(int x, int y)
 			{
 				Moved(Local(x, y));
 			};
-			window.PointerPressed += (int x, int y) =>
+			window.PointerPressed += delegate(int x, int y)
 			{
 				Pressed(Local(x, y));
 			};
-			window.PointerReleased += (int x, int y) =>
+			window.PointerReleased += delegate(int x, int y)
 			{
 				Released(Local(x, y));
 			};
@@ -375,7 +375,7 @@ internal sealed class PinnedCards : IDisposable
 		LayOut(animated: true, card);
 		card.Frame = (card.From = (card.To = TuckedFrame(card, 0)));
 		RectInt32 destinationPx = ScreenRect(card.Frame);
-		Fly(card, sourceRectPx, destinationPx, () =>
+		Fly(card, sourceRectPx, destinationPx, delegate
 		{
 			if (cards.Contains(card))
 			{
@@ -424,19 +424,19 @@ internal sealed class PinnedCards : IDisposable
 			Body = containerVisual,
 			ButtonsVisual = containerVisual2
 		};
-		overlayWindow.PointerMoved += (int x, int y) =>
+		overlayWindow.PointerMoved += delegate(int x, int y)
 		{
 			Moved(card, LocalPoint(card, x, y));
 		};
-		overlayWindow.PointerLeft += () =>
+		overlayWindow.PointerLeft += delegate
 		{
 			Left(card);
 		};
-		overlayWindow.PointerPressed += (int x, int y) =>
+		overlayWindow.PointerPressed += delegate(int x, int y)
 		{
 			Pressed(card, LocalPoint(card, x, y));
 		};
-		overlayWindow.PointerReleased += (int x, int y) =>
+		overlayWindow.PointerReleased += delegate(int x, int y)
 		{
 			Released(card, LocalPoint(card, x, y));
 		};
@@ -459,7 +459,7 @@ internal sealed class PinnedCards : IDisposable
 			card.MoveStart = (AnimationsAreReduced ? (-1.0) : DrawingThread.Now);
 			departing.Add(card);
 			LayOut(animated: true);
-			After(AnimationsAreReduced ? 0.0 : 0.24, () =>
+			After(AnimationsAreReduced ? 0.0 : 0.24, delegate
 			{
 				departing.Remove(card);
 				DisposeCard(card);
@@ -745,10 +745,10 @@ internal sealed class PinnedCards : IDisposable
 		{
 			return false;
 		}
-		double num = list.Min(((double X, double Y, double Width, double Height) r) => r.X) - 4.0;
-		double num2 = list.Min(((double X, double Y, double Width, double Height) r) => r.Y) - 4.0;
-		double num3 = list.Max(((double X, double Y, double Width, double Height) r) => r.X + r.Width) + 4.0;
-		double num4 = list.Max(((double X, double Y, double Width, double Height) r) => r.Y + r.Height) + 4.0;
+		double num = list.Min<(double, double, double, double)>(((double X, double Y, double Width, double Height) r) => r.X) - 4.0;
+		double num2 = list.Min<(double, double, double, double)>(((double X, double Y, double Width, double Height) r) => r.Y) - 4.0;
+		double num3 = list.Max<(double, double, double, double)>(((double X, double Y, double Width, double Height) r) => r.X + r.Width) + 4.0;
+		double num4 = list.Max<(double, double, double, double)>(((double X, double Y, double Width, double Height) r) => r.Y + r.Height) + 4.0;
 		if ((double)point.X >= num && (double)point.X <= num3 && (double)point.Y >= num2)
 		{
 			return (double)point.Y <= num4;
@@ -763,13 +763,13 @@ internal sealed class PinnedCards : IDisposable
 		{
 			return;
 		}
-		ShapeVisual shapeVisual = this.compositor.CreateShapeVisual();
+		ShapeVisual shapeVisual = compositor.CreateShapeVisual();
 		shapeVisual.RelativeSizeAdjustment = Vector2.One;
 		foreach (var item3 in ButtonRects(card.Buttons, card.Body.Size))
 		{
 			int item = item3.Kind;
 			(double, double, double, double) item2 = item3.Rect;
-			Compositor compositor = this.compositor;
+			Compositor obj = compositor;
 			CompositionShapeCollection shapes = shapeVisual.Shapes;
 			bool pressed = card.PressedButton == item;
 			int showsGlyph;
@@ -782,7 +782,7 @@ internal sealed class PinnedCards : IDisposable
 			{
 				showsGlyph = 1;
 			}
-			WindowButtonShapes.Add(compositor, shapes, item, item2, pressed, (byte)showsGlyph != 0, pointsInward: false, isPinned: true);
+			WindowButtonShapes.Add(obj, shapes, item, item2, pressed, (byte)showsGlyph != 0, pointsInward: false, isPinned: true);
 		}
 		card.ButtonsVisual.Children.InsertAtTop(shapeVisual);
 	}
@@ -917,7 +917,7 @@ internal sealed class PinnedCards : IDisposable
 		picture.Dispose();
 		CompositionSurfaceBrush brush = compositor.CreateSurfaceBrush(surface);
 		brush.Stretch = CompositionStretch.Fill;
-		Fly(brush, onDisplay, sourcePx, destinationPx, 0.75, vanishes: true, () =>
+		Fly(brush, onDisplay, sourcePx, destinationPx, 0.75, vanishes: true, delegate
 		{
 			brush.Dispose();
 			surface.Dispose();
@@ -984,7 +984,7 @@ internal sealed class PinnedCards : IDisposable
 			sprite.StartAnimation("Opacity", scalarKeyFrameAnimation);
 			dropShadow.StartAnimation("Opacity", scalarKeyFrameAnimation2);
 		}
-		After(duration, () =>
+		After(duration, delegate
 		{
 			try
 			{

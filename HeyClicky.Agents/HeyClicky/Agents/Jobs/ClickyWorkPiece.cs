@@ -1,35 +1,38 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using HeyClicky.Contracts;
 
 namespace HeyClicky.Agents.Jobs;
 
 public sealed record ClickyWorkPiece
 {
-	public required string Id { get; set; }
+	public required string Id { get; init; }
 
-	public required string Slug { get; set; }
+	public required string Slug { get; init; }
 
-	public string? ThreadId { get; set; }
+	public string? ThreadId { get; init; }
 
-	public string? ClientTurnKey { get; set; }
+	public string? ClientTurnKey { get; init; }
 
-	public string Ask { get; set; } = "";
+	public string Ask { get; init; } = "";
 
-	public string Title { get; set; } = "";
+	public string Title { get; init; } = "";
 
-	public string Summary { get; set; } = "";
+	public string Summary { get; init; } = "";
 
-	public string Reply { get; set; } = "";
+	public string Reply { get; init; } = "";
 
-	public IReadOnlyList<string> ArtifactPaths { get; set; } = Array.Empty<string>();
+	public IReadOnlyList<string> ArtifactPaths { get; init; } = Array.Empty<string>();
 
-	public DateTimeOffset FinishedAt { get; set; }
+	public DateTimeOffset FinishedAt { get; init; }
 
-	public bool Failed { get; set; }
+	public bool Failed { get; init; }
 
-	public bool IsRoutineRun { get; set; }
+	public bool IsRoutineRun { get; init; }
 
 	public string DisplayTitle
 	{
@@ -41,7 +44,7 @@ public sealed record ClickyWorkPiece
 				{
 					return Ask;
 				}
-				return "Work";
+				return Strings.Agents.Work;
 			}
 			return Title;
 		}
@@ -81,5 +84,27 @@ public sealed record ClickyWorkPiece
 	public override int GetHashCode()
 	{
 		return HashCode.Combine(Id, Reply, FinishedAt);
+	}
+
+	[CompilerGenerated]
+	[SetsRequiredMembers]
+	private ClickyWorkPiece(ClickyWorkPiece original)
+	{
+		Id = original.Id;
+		Slug = original.Slug;
+		ThreadId = original.ThreadId;
+		ClientTurnKey = original.ClientTurnKey;
+		Ask = original.Ask;
+		Title = original.Title;
+		Summary = original.Summary;
+		Reply = original.Reply;
+		ArtifactPaths = original.ArtifactPaths;
+		FinishedAt = original.FinishedAt;
+		Failed = original.Failed;
+		IsRoutineRun = original.IsRoutineRun;
+	}
+
+	public ClickyWorkPiece()
+	{
 	}
 }

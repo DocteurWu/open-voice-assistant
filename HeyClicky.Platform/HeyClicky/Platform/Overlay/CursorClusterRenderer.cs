@@ -27,7 +27,7 @@ internal sealed class CursorClusterRenderer : IDisposable
 
 		public void Dispose()
 		{
-			Surface.Dispose();
+			surface.Dispose();
 		}
 	}
 
@@ -101,7 +101,7 @@ internal sealed class CursorClusterRenderer : IDisposable
 
 	private int pixelHeight;
 
-	private Color4 tint = new Color4(0.2f, 128f / 255f, 1f);
+	private Color4 tint = new Color4(0.2f, 0.5019608f, 1f);
 
 	public long RenderCount;
 
@@ -202,6 +202,12 @@ internal sealed class CursorClusterRenderer : IDisposable
 	private LabelText? shownLabel;
 
 	private int labelMarginPx;
+
+	private PointD? clusterAnchorScreenPx;
+
+	private RectD clusterWorkAreaPx;
+
+	private CursorAdjacentPlacement.Sides bubbleSides;
 
 	public double Scale => scale;
 
@@ -348,6 +354,12 @@ internal sealed class CursorClusterRenderer : IDisposable
 		ringAtlasDrawn = false;
 	}
 
+	public void SetScreenPlacement(PointD anchorScreenPx, RectD workAreaPx)
+	{
+		clusterAnchorScreenPx = anchorScreenPx;
+		clusterWorkAreaPx = workAreaPx;
+	}
+
 	public void PlacePieces(in CursorClusterPose pose)
 	{
 		if ((object)triangleSurface == null)
@@ -373,15 +385,7 @@ internal sealed class CursorClusterRenderer : IDisposable
 			double num4 = (num3 - (double)GlowLevels[i]) / (double)(GlowLevels[i + 1] - GlowLevels[i]);
 			for (int j = 0; j < GlowLevels.Length; j++)
 			{
-				double num5;
-				if (j == i)
-				{
-					num5 = 1.0 - num4;
-				}
-				else
-				{
-					num5 = ((j == i + 1) ? num4 : 0.0);
-				}
+				double num5 = ((j == i) ? (1.0 - num4) : ((j == i + 1) ? num4 : 0.0));
 				glowVisuals[j].SetTransform(transform);
 				glowVisuals3[j]?.SetOpacity((float)(pose.TriangleOpacity * num5));
 			}
@@ -416,7 +420,7 @@ internal sealed class CursorClusterRenderer : IDisposable
 	{
 		bool flag = pose.StopSquareOpacity > 0.001;
 		bool flag2 = !flag && pose.DwellRingOpacity > 0.001;
-		if (!(flag | flag2) || !ringAtlasDrawn)
+		if (!(flag || flag2) || !ringAtlasDrawn)
 		{
 			ringVisual3?.SetOpacity(0f);
 			return;
@@ -462,24 +466,38 @@ internal sealed class CursorClusterRenderer : IDisposable
 		{
 			float num = (float)scale;
 			Vector2 vector = Anchor * num;
-			float num2 = labelText.Carets[Math.Min(pose.BubbleText.Length, labelText.Carets.Length - 1)];
+			float num2 = labelText.carets[Math.Min(pose.BubbleText.Length, labelText.carets.Length - 1)];
 			float num3 = (num2 + 16f) * num;
-			float num4 = labelText.HeightPoints * num;
-			float num5 = MathF.Round(vector.X + 10f * num);
-			float num6 = MathF.Round(vector.Y + 18f * num - num4 / 2f);
-			float num7 = (float)pose.BubbleScale;
-			bubbleRoot.SetTransform(Matrix3x2.CreateTranslation((0f - num3) / 2f, (0f - num4) / 2f) * Matrix3x2.CreateScale(num7) * Matrix3x2.CreateTranslation(num5 + num3 / 2f, num6 + num4 / 2f));
+			float num4 = labelText.heightPoints * num;
+			float num5 = vector.X + 10f * num;
+			float num6 = vector.Y + 18f * num - num4 / 2f;
+			PointD? pointD = clusterAnchorScreenPx;
+			if (pointD.HasValue)
+			{
+				PointD valueOrDefault = pointD.GetValueOrDefault();
+				double num7 = valueOrDefault.X - (double)vector.X;
+				double num8 = valueOrDefault.Y - (double)vector.Y;
+				float num9 = (labelText.carets[^1] + 16f) * num;
+				CursorAdjacentPlacement.Placed placed = CursorAdjacentPlacement.Place(bubbleSides, (double)num5 + num7, (double)num6 + num8, valueOrDefault.X - (double)(10f * num), valueOrDefault.Y - (double)(18f * num) + (double)(num4 / 2f), num3, num4, num9, num4, clusterWorkAreaPx, num);
+				bubbleSides = placed.Sides;
+				num5 = (float)(placed.Left - num7);
+				num6 = (float)(placed.Top - num8);
+			}
+			num5 = MathF.Round(num5);
+			num6 = MathF.Round(num6);
+			float num10 = (float)pose.BubbleScale;
+			bubbleRoot.SetTransform(Matrix3x2.CreateTranslation((0f - num3) / 2f, (0f - num4) / 2f) * Matrix3x2.CreateScale(num10) * Matrix3x2.CreateTranslation(num5 + num3 / 2f, num6 + num4 / 2f));
 			SetRoundedClip(bubbleBodyClip, num3, num4, 6f * num);
 			if (shownLabel != labelText)
 			{
-				bubbleTextVisual.SetContent(labelText.Surface);
+				bubbleTextVisual.SetContent(labelText.surface);
 				bubbleTextVisual.SetOffsetX(8f * num - (float)labelMarginPx);
 				bubbleTextVisual.SetOffsetY(4f * num - (float)labelMarginPx);
 				shownLabel = labelText;
 			}
-			bubbleTextVisual.SetClip(new RawRectF(0f, 0f, (float)labelMarginPx + num2 * num, labelText.HeightPx));
-			double num8 = 1.0 - pose.BubbleScale;
-			SetGlow(bubbleShadowEffect, (6.0 + num8 * 16.0) * (double)num / Math.Max(0.05, num7), Math.Min(1.0, 0.5 + num8));
+			bubbleTextVisual.SetClip(new RawRectF(0f, 0f, (float)labelMarginPx + num2 * num, labelText.heightPx));
+			double num11 = 1.0 - pose.BubbleScale;
+			SetGlow(bubbleShadowEffect, (6.0 + num11 * 16.0) * (double)num / Math.Max(0.05, num10), Math.Min(1.0, 0.5 + num11));
 			bubbleRoot3?.SetOpacity((float)pose.BubbleOpacity);
 		}
 	}
@@ -513,12 +531,12 @@ internal sealed class CursorClusterRenderer : IDisposable
 	{
 		string whole = ((pose.BubbleLabel.Length >= pose.BubbleText.Length && pose.BubbleLabel.StartsWith(pose.BubbleText, StringComparison.Ordinal)) ? pose.BubbleLabel : pose.BubbleText);
 		PrepareLabel(whole);
-		return labelTexts.Find((LabelText label) => label.Text == whole);
+		return labelTexts.Find((LabelText label) => label.text == whole);
 	}
 
 	public bool PrepareLabel(string text)
 	{
-		if ((object)tintSurface == null || (object)bubbleTextFormat == null || text.Length == 0 || labelTexts.Exists((LabelText label) => label.Text == text))
+		if ((object)tintSurface == null || (object)bubbleTextFormat == null || text.Length == 0 || labelTexts.Exists((LabelText label) => label.text == text))
 		{
 			return false;
 		}
@@ -535,7 +553,8 @@ internal sealed class CursorClusterRenderer : IDisposable
 		int width = (int)Math.Ceiling(array[text.Length] * num) + 2 * labelMarginPx;
 		int num3 = (int)Math.Ceiling(metrics.Height * num) + 2 * labelMarginPx;
 		IDCompositionSurface iDCompositionSurface = host.CompositionDevice.CreateSurface((uint)width, (uint)num3, Format.B8G8R8A8_UNorm, Vortice.DXGI.AlphaMode.Premultiplied);
-		ID2D1DeviceContext iD2D1DeviceContext = OverlayHost.BeginDraw(iDCompositionSurface, null, out var offset);
+		Int2 offset;
+		ID2D1DeviceContext iD2D1DeviceContext = OverlayHost.BeginDraw(iDCompositionSurface, null, out offset);
 		try
 		{
 			iD2D1DeviceContext.Clear(new Color4(0f, 0f, 0f, 0f));
@@ -606,7 +625,7 @@ internal sealed class CursorClusterRenderer : IDisposable
 		if (!dotPieceDrawn)
 		{
 			float half2 = (float)dotPiecePx / 2f;
-			DrawPiece(d2DContext, dotLayer, dotSurface, 8f * s, (ID2D1DeviceContext piece) =>
+			DrawPiece(d2DContext, dotLayer, dotSurface, 8f * s, delegate(ID2D1DeviceContext piece)
 			{
 				piece.Transform = Matrix3x2.Identity;
 				piece.FillEllipse(new Ellipse(new Vector2(half2, half2), 2.3f * s, 2.3f * s), tintBrush);
@@ -640,7 +659,7 @@ internal sealed class CursorClusterRenderer : IDisposable
 		for (int num = 0; num <= 32; num++)
 		{
 			int step = num;
-			DrawPiece(d2DContext, ringLayer, ringAtlas, 6f * s, (ID2D1DeviceContext piece) =>
+			DrawPiece(d2DContext, ringLayer, ringAtlas, 6f * s, delegate(ID2D1DeviceContext piece)
 			{
 				piece.Transform = Matrix3x2.CreateScale(s) * Matrix3x2.CreateTranslation(half3, half3);
 				if (step == 32)
@@ -684,7 +703,8 @@ internal sealed class CursorClusterRenderer : IDisposable
 		context.Target = null;
 		pieceShadow.SetInput(0u, layer, true);
 		ConfigureShadow(pieceShadow, glowPx, glowOpacity);
-		ID2D1DeviceContext iD2D1DeviceContext = OverlayHost.BeginDraw(pieceSurface, updateRect, out var offset);
+		Int2 offset;
+		ID2D1DeviceContext iD2D1DeviceContext = OverlayHost.BeginDraw(pieceSurface, updateRect, out offset);
 		try
 		{
 			iD2D1DeviceContext.Clear(new Color4(0f, 0f, 0f, 0f));
@@ -871,8 +891,8 @@ internal sealed class CursorClusterRenderer : IDisposable
 		d2DContext.Transform = Matrix3x2.Identity;
 		d2DContext.EndDraw();
 		bool num11 = pose.BubbleOpacity > 0.001 && pose.BubbleText.Length > 0;
-		Vector2 vector = default;
-		Matrix3x2 transform = default;
+		Vector2 vector = default(Vector2);
+		Matrix3x2 transform = default(Matrix3x2);
 		if (num11)
 		{
 			TextMetrics metrics = GetBubbleLayout(pose.BubbleText).Metrics;

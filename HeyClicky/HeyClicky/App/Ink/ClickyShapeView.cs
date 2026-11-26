@@ -70,13 +70,13 @@ public sealed class ClickyShapeView : Grid
 		this.fill = fill;
 		this.stroke = stroke;
 		this.strokeBorder = strokeBorder;
-		IsHitTestVisible = false;
-		Children.Add(new Canvas
+		base.IsHitTestVisible = false;
+		base.Children.Add(new Canvas
 		{
 			IsHitTestVisible = false,
 			Children = { (UIElement)path }
 		});
-		SizeChanged += (object _, SizeChangedEventArgs _) =>
+		base.SizeChanged += delegate
 		{
 			Rebuild();
 		};
@@ -110,18 +110,18 @@ public sealed class ClickyShapeView : Grid
 
 	private void Apply()
 	{
-		this.path.Fill = fill;
+		path.Fill = fill;
 		PaperStroke paperStroke = stroke;
 		if ((object)paperStroke != null)
 		{
-			this.path.Stroke = Ui.Brush(paperStroke.Color);
-			this.path.StrokeThickness = paperStroke.Width;
-			Path path = this.path;
-			Path path2 = this.path;
-			PenLineCap penLineCap = (this.path.StrokeDashCap = paperStroke.Cap);
-			PenLineCap strokeStartLineCap = (path2.StrokeEndLineCap = penLineCap);
-			path.StrokeStartLineCap = strokeStartLineCap;
-			this.path.StrokeLineJoin = paperStroke.Join;
+			path.Stroke = Ui.Brush(paperStroke.Color);
+			path.StrokeThickness = paperStroke.Width;
+			Path obj = path;
+			Path obj2 = path;
+			PenLineCap penLineCap = (path.StrokeDashCap = paperStroke.Cap);
+			PenLineCap strokeStartLineCap = (obj2.StrokeEndLineCap = penLineCap);
+			obj.StrokeStartLineCap = strokeStartLineCap;
+			path.StrokeLineJoin = paperStroke.Join;
 			double[] dash = paperStroke.Dash;
 			if (dash != null)
 			{
@@ -131,43 +131,27 @@ public sealed class ClickyShapeView : Grid
 				{
 					doubleCollection.Add(num / Math.Max(paperStroke.Width, 0.0001));
 				}
-				this.path.StrokeDashArray = doubleCollection;
+				path.StrokeDashArray = doubleCollection;
 			}
 			else
 			{
-				this.path.StrokeDashArray = null;
+				path.StrokeDashArray = null;
 			}
 		}
 		else
 		{
-			this.path.Stroke = null;
+			path.Stroke = null;
 		}
 	}
 
 	private void Rebuild()
 	{
-		if (ActualWidth <= 0.0 && ActualHeight <= 0.0 && double.IsNaN(Width))
+		if (base.ActualWidth <= 0.0 && base.ActualHeight <= 0.0 && double.IsNaN(base.Width))
 		{
 			return;
 		}
-		double num;
-		if (ActualWidth > 0.0)
-		{
-			num = ActualWidth;
-		}
-		else
-		{
-			num = (double.IsNaN(Width) ? 0.0 : Width);
-		}
-		double num2;
-		if (ActualHeight > 0.0)
-		{
-			num2 = ActualHeight;
-		}
-		else
-		{
-			num2 = (double.IsNaN(Height) ? 0.0 : Height);
-		}
+		double num = ((base.ActualWidth > 0.0) ? base.ActualWidth : (double.IsNaN(base.Width) ? 0.0 : base.Width));
+		double num2 = ((base.ActualHeight > 0.0) ? base.ActualHeight : (double.IsNaN(base.Height) ? 0.0 : base.Height));
 		Rect rect = new Rect(0.0, 0.0, num, num2);
 		if (strokeBorder)
 		{

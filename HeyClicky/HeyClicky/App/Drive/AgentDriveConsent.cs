@@ -16,6 +16,12 @@ public sealed class AgentDriveConsent
 
 	private readonly MacStepWaiters waiters;
 
+	public const string MacStepResultLaunchContext = "HeyClicky did the step on their PC you asked for and is passing on what happened (the user didn't type this message).";
+
+	public const string MacStepAnswerLaunchContext = "HeyClicky is passing on the user's answer to your request for a step on their PC (they chose it on HeyClicky's card; they didn't type this message).";
+
+	public Action<string>? ShowCursorLine { get; set; }
+
 	public bool AgentClickyDriveIsAvailable => drive.IsAvailable();
 
 	public bool IsPcStepMomentInProgress
@@ -95,7 +101,7 @@ public sealed class AgentDriveConsent
 			Report(AgentDriveReports.Unavailable(request));
 			return;
 		}
-		bool flag = drive.DriveForAgent(request, name, askingLease, (AgentDriveOutcome outcome) =>
+		bool flag = drive.DriveForAgent(request, name, askingLease, delegate(AgentDriveOutcome outcome)
 		{
 			Log.Info("drive", $"clicky drive for thread={threadId} ended actions={outcome.Actions.Count}");
 			Report(AgentDriveReports.Report(outcome, request));
@@ -130,7 +136,7 @@ public sealed class AgentDriveConsent
 		if (jobs.IsThreadActive(threadId))
 		{
 			ClickyDriveAnalytics.TrackMacStepResultDelivered(threadId, "steer");
-			jobs.SubmitFollowUp(threadId, report, null);
+			jobs.SubmitFollowUp(threadId, report, null, "HeyClicky did the step on their PC you asked for and is passing on what happened (the user didn't type this message).");
 		}
 		else
 		{
@@ -144,7 +150,7 @@ public sealed class AgentDriveConsent
 		List<(IAgentDriveJob, string, string, string)> list = (from j in jobs.Jobs
 			where j.ThreadId != null && (waiters.Step(j.TaskId) ?? j.PendingComputerUseRequest) != null
 			select (Job: j, ThreadId: j.ThreadId, Request: waiters.Step(j.TaskId) ?? j.PendingComputerUseRequest, Title: j.Title)).ToList();
-		(IAgentDriveJob, string, string, string) tuple = list.FirstOrDefault(((IAgentDriveJob Job, string ThreadId, string Request, string Title) c) => AgentDriveReports.DriveGoalNamesJob(goal, c.ThreadId, c.Title));
+		(IAgentDriveJob, string, string, string) tuple = list.FirstOrDefault<(IAgentDriveJob, string, string, string)>(((IAgentDriveJob Job, string ThreadId, string Request, string Title) c) => AgentDriveReports.DriveGoalNamesJob(goal, c.ThreadId, c.Title));
 		if (tuple.Item1 == null && list.Count == 1 && AgentDriveReports.DriveGoalSharesWordsWithStep(goal, list[0].Item3))
 		{
 			tuple = list[0];
@@ -166,7 +172,7 @@ public sealed class AgentDriveConsent
 		Log.Info("drive", "the brain's drive is the step of thread=" + tuple.Item2);
 		string request = tuple.Item3;
 		string threadId = tuple.Item2;
-		return new AgentDriveBinding(tuple.Item4, askingLease, (AgentDriveOutcome outcome) =>
+		return new AgentDriveBinding(tuple.Item4, askingLease, delegate(AgentDriveOutcome outcome)
 		{
 			DeliverMacStepOutcome(taskId, threadId, askingLease, AgentDriveReports.Report(outcome, request));
 		}, threadId);
@@ -191,12 +197,25 @@ public sealed class AgentDriveConsent
 			}
 		}
 		Log.Info("drive", $"answer thread={threadId} continuesAskingTurn={reopened != null}");
-		jobs.SubmitFollowUp(threadId, answer, reopened);
+		jobs.SubmitFollowUp(threadId, answer, reopened, "HeyClicky is passing on the user's answer to your request for a step on their PC (they chose it on HeyClicky's card; they didn't type this message).");
 	}
 
 	public void DeclineComputerUse(string taskId)
 	{
 		waiters.ForgetUnanswered(taskId);
+		string text = waiters.Step(taskId) ?? jobs.Find(taskId)?.PendingComputerUseRequest;
+		if (text != null)
+		{
+			waiters.RememberDeclined(taskId, text);
+		}
+		try
+		{
+			ShowCursorLine?.Invoke(AgentDriveReports.DeclinedCursorLine);
+		}
+		catch (Exception ex)
+		{
+			Log.Warn("drive", "decline line: " + ex.Message);
+		}
 		if (waiters.IsWaiting(taskId))
 		{
 			IAgentDriveJob agentDriveJob = jobs.Find(taskId);
@@ -220,7 +239,7 @@ public sealed class AgentDriveConsent
 				ClickyAnalytics.TrackComputerUseConsent(approved: false, always: false);
 				ClickyDriveAnalytics.TrackMacStepAnswered(threadId, "decline", "end_of_turn");
 				Log.Info("drive", "decline thread=" + threadId);
-				ContinueAskingTurnAsync(threadId, agentTurnLeaseId, "Not now. Finish without controlling my PC, and tell me what you did get done.");
+				ContinueAskingTurnAsync(threadId, agentTurnLeaseId, "Not now. Finish without controlling my PC, and tell me what you did get done. Don't ask to do this step on my PC again unless I tell you to go ahead with it.");
 			}
 		}
 	}
@@ -237,10 +256,10 @@ public sealed class AgentDriveConsent
 			ClickyDriveAnalytics.TrackMacStepCallReturned(threadId, "unavailable");
 			return AgentDriveReports.MacStepUnavailable();
 		}
-		if (job.NeedsChromeConnection && !jobs.SkipsChrome(threadId))
+		if ((job.NeedsChromeConnection || job.FoundChromeNotConnectedThisTurn) && !jobs.ChromeIsConnected && !jobs.SkipsChrome(threadId))
 		{
 			ClickyDriveAnalytics.TrackMacStepCallReturned(threadId, "waiting_on_chrome_choice");
-			return AgentDriveReports.MacStepChoosingChrome();
+			return job.NeedsChromeConnection ? AgentDriveReports.MacStepChoosingChrome() : AgentDriveReports.MacStepChromeAskedAtTurnEnd();
 		}
 		string taskId = job.TaskId;
 		string text = waiters.Step(taskId);
@@ -260,7 +279,13 @@ public sealed class AgentDriveConsent
 			ClickyDriveAnalytics.TrackMacStepCallReturned(threadId, "busy");
 			return AgentDriveReports.MacStepBusy();
 		}
-		string shown = (job.PendingComputerUseRequest = AgentDriveReports.ShownRequest(step, why));
+		string shown = AgentDriveReports.ShownRequest(step, why);
+		if (waiters.WasRecentlyDeclined(taskId, step) || waiters.WasRecentlyDeclined(taskId, shown))
+		{
+			ClickyDriveAnalytics.TrackMacStepCallReturned(threadId, "declined_before");
+			return AgentDriveReports.MacStepDeclinedBefore();
+		}
+		job.PendingComputerUseRequest = shown;
 		job.PendingComputerUseSummary = AgentDriveReports.MacStepCardLine(ask, why);
 		job.DidAnnounceComputerUseRequest = false;
 		AnnounceAgentAsksToUsePcIfNeeded(job, "mac_step_call");
@@ -297,7 +322,7 @@ public sealed class AgentDriveConsent
 		waiters.MarkDriving(taskId);
 		string threadId = job.ThreadId;
 		string askingLease = job.AgentTurnLeaseId;
-		if (!drive.DriveForAgent(step, job.Name, askingLease, (AgentDriveOutcome outcome) =>
+		if (!drive.DriveForAgent(step, job.Name, askingLease, delegate(AgentDriveOutcome outcome)
 		{
 			string report = AgentDriveReports.Report(outcome, step);
 			if (threadId == null)

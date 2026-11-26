@@ -10,10 +10,12 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading;
 using System.Threading.Tasks;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Auth;
 using HeyClicky.Core.Billing;
 using HeyClicky.Core.Configuration;
 using HeyClicky.Core.Net;
+using HeyClicky.Core.Voice;
 using Microsoft.Win32;
 
 namespace HeyClicky.Core.Worker;
@@ -26,10 +28,10 @@ public sealed class WorkerClient
 
 	private readonly SupabaseAuthService auth;
 
-	public static readonly IReadOnlyList<string> DiscoveryChannels = new _003C_003Ez__ReadOnlyArray<string>(new string[13]
+	public static readonly IReadOnlyList<string> DiscoveryChannels = new global::_003C_003Ez__ReadOnlyArray<string>(new string[14]
 	{
-		"instagram_ad", "instagram", "youtube_ad", "youtube", "tiktok", "x", "linkedin", "reddit", "chatgpt", "claude",
-		"google", "friend", "other"
+		"instagram_ad", "instagram", "youtube_ad", "youtube", "tiktok", "x_ad", "x", "linkedin", "reddit", "chatgpt",
+		"claude", "google", "friend", "other"
 	});
 
 	public ClickyHttp Http => http;
@@ -116,16 +118,7 @@ public sealed class WorkerClient
 		{
 			using RegistryKey registryKey = Registry.LocalMachine.OpenSubKey("HARDWARE\\DESCRIPTION\\System\\BIOS");
 			string text = (registryKey?.GetValue("SystemProductName") as string)?.Trim();
-			string? result;
-			if (string.IsNullOrEmpty(text))
-			{
-				result = null;
-			}
-			else
-			{
-				result = ((text.Length > 60) ? text.Substring(0, 60) : text);
-			}
-			return result;
+			return string.IsNullOrEmpty(text) ? null : ((text.Length > 60) ? text.Substring(0, 60) : text);
 		}
 		catch
 		{
@@ -155,7 +148,7 @@ public sealed class WorkerClient
 
 	public void ReportError(ErrorReport report)
 	{
-		Task.Run(async () =>
+		Task.Run(async delegate
 		{
 			try
 			{
@@ -163,7 +156,7 @@ public sealed class WorkerClient
 				HttpMethod post = HttpMethod.Post;
 				ByteArrayContent body = Serialize(report, CoreJsonContext.Default.ErrorReport);
 				TimeSpan? timeout = TimeSpan.FromSeconds(10L);
-				await workerClient.SendRawAsync(post, "/report-error", body, authenticated: false, default, timeout).ConfigureAwait(continueOnCapturedContext: false);
+				await workerClient.SendRawAsync(post, "/report-error", body, authenticated: false, default(CancellationToken), timeout).ConfigureAwait(continueOnCapturedContext: false);
 				Log.Info("Worker", $"report-error delivered to {http.Endpoints.WorkerBaseUrl.Host}: {report.Stage} ({report.ErrorKind})");
 			}
 			catch (Exception ex)
@@ -181,7 +174,7 @@ public sealed class WorkerClient
 		{
 			try
 			{
-				return await SendAsync(HttpMethod.Post, "/onboarding/starter-plan", body, CoreJsonContext.Default.StarterPlanResponse, authenticated: true, ct, TimeSpan.FromSeconds(120L)).ConfigureAwait(continueOnCapturedContext: false);
+				return await SendAsync(HttpMethod.Post, "/onboarding/starter-plan", body, CoreJsonContext.Default.StarterPlanResponse, authenticated: true, ct, TimeSpan.FromSeconds(180L)).ConfigureAwait(continueOnCapturedContext: false);
 			}
 			catch (Exception ex) when (attempt < 2 && !(ex is PaywallReachedException) && !ct.IsCancellationRequested)
 			{
@@ -211,9 +204,9 @@ public sealed class WorkerClient
 		return SendAsync(HttpMethod.Post, "/web-search", Serialize(new WebSearchRequest(query, count, freshness), CoreJsonContext.Default.WebSearchRequest), CoreJsonContext.Default.WebSearchResponse, authenticated: true, ct);
 	}
 
-	public async Task<CheckoutResponse?> CreateCheckoutAsync(string plan, string interval = "month", string? discountCode = null, CancellationToken ct = default(CancellationToken))
+	public async Task<CheckoutResponse?> CreateCheckoutAsync(string plan, string interval = "month", string? discountCode = null, CancellationToken ct = default(CancellationToken), string? purchaseSource = null)
 	{
-		CheckoutResponse checkoutResponse = await SendAsync(HttpMethod.Post, "/billing/checkout", Serialize(new CheckoutRequest(plan, interval, "web", discountCode), CoreJsonContext.Default.CheckoutRequest), CoreJsonContext.Default.CheckoutResponse, authenticated: true, ct).ConfigureAwait(continueOnCapturedContext: false);
+		CheckoutResponse checkoutResponse = await SendAsync(HttpMethod.Post, "/billing/checkout", Serialize(new CheckoutRequest(plan, interval, "web", discountCode, purchaseSource), CoreJsonContext.Default.CheckoutRequest), CoreJsonContext.Default.CheckoutResponse, authenticated: true, ct).ConfigureAwait(continueOnCapturedContext: false);
 		if ((object)checkoutResponse != null && discountCode != null && checkoutResponse.DiscountCodeApplied != discountCode)
 		{
 			throw new WorkerHttpException(409, "discount code not applied", "/billing/checkout");
@@ -226,6 +219,69 @@ public sealed class WorkerClient
 		return SendAsync(HttpMethod.Post, "/billing/portal", EmptyJsonContent(), CoreJsonContext.Default.PortalResponse, authenticated: true, ct);
 	}
 
+	public Task<CancelPlanResponse?> CreateCancelPlanSessionAsync(CancellationToken ct = default(CancellationToken))
+	{
+		return SendAsync(HttpMethod.Post, "/billing/cancel", EmptyJsonContent(), CoreJsonContext.Default.CancelPlanResponse, authenticated: true, ct);
+	}
+
+	public Task<CreditsSwitchResponse?> SwitchToCreditsAsync(CancellationToken ct = default(CancellationToken))
+	{
+		return SendAsync(HttpMethod.Post, "/me/credits/switch", EmptyJsonContent(), CoreJsonContext.Default.CreditsSwitchResponse, authenticated: true, ct);
+	}
+
+	public Task<CreditResetResponse?> CreateCreditResetCheckoutAsync(CancellationToken ct = default(CancellationToken), string? purchaseSource = null, bool useFreeReset = false)
+	{
+		return SendAsync(HttpMethod.Post, "/billing/credits/reset", Serialize(new CreditResetRequest(purchaseSource, useFreeReset ? new bool?(true) : ((bool?)null)), CoreJsonContext.Default.CreditResetRequest), CoreJsonContext.Default.CreditResetResponse, authenticated: true, ct);
+	}
+
+	public async Task<JsonObject?> ManageBillingAsync(string action, JsonObject? fields = null, CancellationToken ct = default(CancellationToken))
+	{
+		JsonObject jsonObject = (fields?.DeepClone() as JsonObject) ?? new JsonObject();
+		jsonObject["action"] = action;
+		ByteArrayContent byteArrayContent = new ByteArrayContent(Encoding.UTF8.GetBytes(jsonObject.ToJsonString()));
+		byteArrayContent.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+		byte[] array = await SendRawAsync(HttpMethod.Post, "/billing/manage", byteArrayContent, authenticated: true, ct).ConfigureAwait(continueOnCapturedContext: false);
+		return (array == null) ? null : (JsonNode.Parse(array) as JsonObject);
+	}
+
+	public static string? ServerMessage(string body)
+	{
+		try
+		{
+			using JsonDocument jsonDocument = JsonDocument.Parse(body);
+			if (jsonDocument.RootElement.ValueKind != JsonValueKind.Object)
+			{
+				return null;
+			}
+			if (jsonDocument.RootElement.TryGetProperty("message", out var value) && value.ValueKind == JsonValueKind.String)
+			{
+				string text = value.GetString()?.Trim();
+				if (text != null && text.Length > 0)
+				{
+					return text;
+				}
+			}
+			object result;
+			if (jsonDocument.RootElement.TryGetProperty("error", out var value2) && value2.ValueKind == JsonValueKind.String)
+			{
+				string text2 = value2.GetString()?.Trim();
+				if (text2 != null && text2.Length > 0 && text2.Contains(' '))
+				{
+					result = text2;
+					goto IL_00c7;
+				}
+			}
+			result = null;
+			goto IL_00c7;
+			IL_00c7:
+			return (string?)result;
+		}
+		catch (JsonException)
+		{
+			return null;
+		}
+	}
+
 	public async Task DeleteAccountAsync(string? reason, CancellationToken ct = default(CancellationToken))
 	{
 		string text = reason?.Trim();
@@ -233,13 +289,19 @@ public sealed class WorkerClient
 		byteArrayContent.Headers.ContentType = new MediaTypeHeaderValue("application/json");
 		if (await SendRawAsync(HttpMethod.Post, "/me/account/delete", byteArrayContent, authenticated: true, ct, TimeSpan.FromSeconds(60L)).ConfigureAwait(continueOnCapturedContext: false) == null)
 		{
-			throw new InvalidOperationException("Sign in again to delete your account.");
+			throw new InvalidOperationException(Strings.Notch.SignInAgainTo);
 		}
 	}
 
 	public Task<JsonObject?> GetReferralAsync(CancellationToken ct = default(CancellationToken))
 	{
 		return GetJsonObjectAsync("/me/referral", ct);
+	}
+
+	public async Task<VoiceOfferAnswer?> GetVoiceOfferAsync(CancellationToken ct = default(CancellationToken))
+	{
+		byte[] array = await SendRawAsync(HttpMethod.Get, "/me/voice-offer", null, authenticated: true, ct, TimeSpan.FromSeconds(15L)).ConfigureAwait(continueOnCapturedContext: false);
+		return (array == null) ? null : VoiceOfferAnswer.Parse(JsonNode.Parse(array) as JsonObject);
 	}
 
 	public Task<ReferralOutcomeResponse?> ClaimReferralAsync(string code, string source, CancellationToken ct = default(CancellationToken))
@@ -254,15 +316,16 @@ public sealed class WorkerClient
 
 	public static CheckoutCompleteLink? ParseCheckoutCompleteLink(Uri uri)
 	{
-		if (!uri.IsAbsoluteUri || !AuthDeepLink.Schemes.Contains(uri.Scheme, StringComparer.OrdinalIgnoreCase) || !string.Equals(uri.Host, "checkout-complete", StringComparison.OrdinalIgnoreCase))
+		if (!uri.IsAbsoluteUri || !AuthDeepLink.Schemes.Contains<string>(uri.Scheme, StringComparer.OrdinalIgnoreCase) || !string.Equals(uri.Host, "checkout-complete", StringComparison.OrdinalIgnoreCase))
 		{
 			return null;
 		}
 		Dictionary<string, string> dictionary = AuthDeepLink.ParseParameters(uri.OriginalString);
 		dictionary.TryGetValue("session_id", out var value);
-		string value2;
+		dictionary.TryGetValue("kind", out var value2);
 		string value3;
-		return new CheckoutCompleteLink(string.IsNullOrEmpty(value) ? null : value, dictionary.TryGetValue("canceled", out value2) && value2 == "1", dictionary.TryGetValue("portal", out value3) && value3 == "1");
+		string value4;
+		return new CheckoutCompleteLink(string.IsNullOrEmpty(value) ? null : value, dictionary.TryGetValue("canceled", out value3) && value3 == "1", dictionary.TryGetValue("portal", out value4) && value4 == "1", string.IsNullOrEmpty(value2) ? null : value2);
 	}
 
 	public async Task<T?> GetAsync<T>(string path, JsonTypeInfo<T> typeInfo, CancellationToken ct = default(CancellationToken)) where T : class
@@ -321,7 +384,7 @@ public sealed class WorkerClient
 			{
 				return array2;
 			}
-			if (((statusCode == 401) & authenticated) && attempt == 0)
+			if (statusCode == 401 && authenticated && attempt == 0)
 			{
 				continue;
 			}

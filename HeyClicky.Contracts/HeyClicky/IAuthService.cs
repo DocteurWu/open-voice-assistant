@@ -10,7 +10,19 @@ public interface IAuthService
 
 	UserProfile? User { get; }
 
+	string? LastSignInErrorMessage => null;
+
 	event EventHandler? Changed;
+
+	event EventHandler? SignInErrorChanged
+	{
+		add
+		{
+		}
+		remove
+		{
+		}
+	}
 
 	Task<string?> GetValidAccessTokenAsync(CancellationToken ct = default(CancellationToken));
 

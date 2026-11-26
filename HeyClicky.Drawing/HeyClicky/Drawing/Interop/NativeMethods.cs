@@ -123,6 +123,8 @@ internal static class NativeMethods
 
 	public const uint LWA_ALPHA = 2u;
 
+	public const uint WDA_NONE = 0u;
+
 	public const uint WDA_EXCLUDEFROMCAPTURE = 17u;
 
 	public const uint WM_DESTROY = 2u;

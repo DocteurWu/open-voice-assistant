@@ -56,7 +56,8 @@ public static class ArtifactThumbnails
 				return value.Image;
 			}
 			string key = $"{path}|{revision}|{pixelWidth}";
-			bool owns = !InFlight.TryGetValue(key, out Task<ImageSource> value2);
+			Task<ImageSource> value2;
+			bool owns = !InFlight.TryGetValue(key, out value2);
 			if (owns)
 			{
 				value2 = (InFlight[key] = GenerateAsync(path, pixelWidth));
@@ -127,7 +128,7 @@ public static class ArtifactThumbnails
 	private static async Task<ImageSource?> GenerateAsync(string path, int pixelWidth)
 	{
 		bool flag = WebPageSnapshotter.IsWebPageFile(path);
-		ImageSource imageSource = default;
+		ImageSource imageSource = default(ImageSource);
 		if (flag)
 		{
 			imageSource = await WebPageSnapshotter.SnapshotAsync(path);

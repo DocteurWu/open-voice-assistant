@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Nodes;
 using HeyClicky.Agents;
 using HeyClicky.Agents.Clickys;
 using HeyClicky.Agents.Jobs;
@@ -7,6 +8,7 @@ using HeyClicky.App.Ink;
 using HeyClicky.App.Notch.Peek;
 using HeyClicky.Core.Notch;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 
 namespace HeyClicky.App.Dock;
 
@@ -36,16 +38,54 @@ internal sealed class ArcChatLiveWork(ArcDock dock, AgentService agents, IChatLi
 
 	public FrameworkElement? WorkCard(ChatHandOff entry)
 	{
+		return WorkCard(entry, hidesFinalizing: false);
+	}
+
+	public FrameworkElement? WorkCard(ChatHandOff entry, bool hidesFinalizing)
+	{
 		string text = Key(entry);
 		if (text != null)
 		{
 			ArcCardContent arcCardContent = dock.ContentForKey(text);
 			if ((object)arcCardContent != null)
 			{
-				return new ChatWorkCard(dock, text, arcCardContent);
+				return new ChatWorkCard(dock, text, arcCardContent, hidesFinalizing);
 			}
 		}
 		return null;
+	}
+
+	public FrameworkElement? NextStepButton(ChatHandOff entry)
+	{
+		string text = Key(entry);
+		ArcCardContent content;
+		Border holder;
+		if (text != null)
+		{
+			content = dock.ContentForKey(text);
+			if ((object)content != null && content.IsDone)
+			{
+				holder = new Border();
+				Fill(copied: false);
+				if ((object)holder.Child != null)
+				{
+					return holder;
+				}
+				return null;
+			}
+		}
+		return null;
+		void Fill(bool copied)
+		{
+			holder.Child = ArcNextStep.Button(dock, content, copied, delegate
+			{
+				Fill(copied: true);
+			}, delegate(string action, JsonObject properties)
+			{
+				properties["surface"] = "chat";
+				ArcDock.TrackWindowAction(action, content, properties);
+			}, canShowFullResponse: true, 30.0, 13.0);
+		}
 	}
 
 	public bool IsWorking(ChatHandOff entry)

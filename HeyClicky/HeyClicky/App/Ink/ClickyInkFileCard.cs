@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using HeyClicky.App.Design;
 using HeyClicky.App.Home;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Text;
@@ -29,7 +30,7 @@ public static class ClickyInkFileCard
 		double contentWidth = ClickyInkEnvironment.Current.ContentWidth;
 		ClickyInkFileEntry entry = ClickyInkFileEntry.Of(block, actions);
 		FrameworkElement frameworkElement = Card(block, entry, actions);
-		InkTextView inkTextView = ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(16.0), pencil: true, style.Quiet).With((InkTextView t) =>
+		InkTextView inkTextView = ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(16.0), pencil: true, style.Quiet).With(delegate(InkTextView t)
 		{
 			t.LineLimit = 5;
 		});
@@ -54,7 +55,7 @@ public static class ClickyInkFileCard
 		};
 		grid2.Children.Add(ClickyShapeView.StrokeBorder(ClickyShape.RoundedRectangle(6.0), new PaperStroke(PaperColor.Black.Opacity(0.22))));
 		PaperFont font = ClickyPaperFonts.Typed(12.5, FontWeights.Bold);
-		InkTextView item = InkTextView.Plain(ClickyInkMiddleTruncation.Fit(entry.Name, font, 176.0), font, CardInk).With((InkTextView t) =>
+		InkTextView item = InkTextView.Plain(ClickyInkMiddleTruncation.Fit(entry.Name, font, 176.0), font, CardInk).With(delegate(InkTextView t)
 		{
 			t.LineLimit = 1;
 		});
@@ -66,7 +67,7 @@ public static class ClickyInkFileCard
 		TextBlock textBlock = Icons.Glyph(entry.Style.Glyph, 9.5, entry.Style.Tint);
 		textBlock.FontWeight = FontWeights.SemiBold;
 		stackPanel.Children.Add(entry.IsWebLink ? WithCorners(ClickyInkObjectKit.Favicon(entry.RawPath, 11.0, textBlock), 2.5) : textBlock);
-		stackPanel.Children.Add(InkTextView.Plain(entry.Style.KindLabel + " · Open", ClickyPaperFonts.Typed(10.5, FontWeights.Medium), CardInk.Opacity(0.5)).With((InkTextView t) =>
+		stackPanel.Children.Add(InkTextView.Plain(Strings.Notes.Open(entry.Style.KindLabel), ClickyPaperFonts.Typed(10.5, FontWeights.Medium), CardInk.Opacity(0.5)).With(delegate(InkTextView t)
 		{
 			t.LineLimit = 1;
 		}));
@@ -105,26 +106,26 @@ public static class ClickyInkFileCard
 			VerticalAlignment = VerticalAlignment.Top
 		};
 		button.Enabled = entry.RawPath.Length > 0;
-		button.Click += () =>
+		button.Click += delegate
 		{
 			if (entry.RawPath.Length > 0)
 			{
 				actions.Open(entry.RawPath);
 			}
 		};
-		ToolTipService.SetToolTip(button, "Open " + entry.Name);
-		AutomationProperties.SetName(button, "Open " + entry.Name + ", " + entry.Style.KindLabel);
-		ClickyInkObjectKit.FileMenu(button, entry.RawPath, entry.ResolvedPath, entry.IsWebLink, () =>
+		ToolTipService.SetToolTip(button, Strings.Common.OpenLastPathComponent(entry.Name));
+		AutomationProperties.SetName(button, Strings.Common.OpenNameKindLabel(entry.Name, entry.Style.KindLabel));
+		ClickyInkObjectKit.FileMenu(button, entry.RawPath, entry.ResolvedPath, entry.IsWebLink, delegate
 		{
 			actions.Open(entry.RawPath);
 		});
 		button.Rotation = -1.5f;
-		button.SizeChanged += (object _, SizeChangedEventArgs _) =>
+		button.SizeChanged += delegate
 		{
 			button.CenterPoint = new Vector3((float)button.ActualWidth / 2f, (float)button.ActualHeight / 2f, 0f);
 		};
 		SwiftSpring spring = new SwiftSpring(0.28, 0.8);
-		button.HoverChanged += (bool hovering) =>
+		button.HoverChanged += delegate(bool hovering)
 		{
 			Anim.ScaleSpring(button, hovering ? 1.03f : 1f, spring);
 			Anim.Rotate(button, hovering ? 0f : (-1.5f), 0.28);
@@ -173,14 +174,14 @@ public static class ClickyInkFileCard
 		string text = block.Source["thumb"];
 		if (text != null)
 		{
-			ClickyInkImages.LoadAsync(text).ContinueWith((Task<ClickyInkPicture?> t) =>
+			ClickyInkImages.LoadAsync(text).ContinueWith(delegate(Task<ClickyInkPicture?> t)
 			{
 				if (t.IsCompletedSuccessfully)
 				{
 					ClickyInkPicture p = t.Result;
 					if ((object)p != null)
 					{
-						dispatcher.TryEnqueue(() =>
+						dispatcher.TryEnqueue(delegate
 						{
 							ShowImage(p.Color);
 						});

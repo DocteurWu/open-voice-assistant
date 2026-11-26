@@ -42,15 +42,15 @@ public sealed class ThreeStage : IDisposable
 
 	private sealed class StageLabel
 	{
-		public string Id;
+		public required string Id;
 
-		public string Text;
+		public required string Text;
 
 		public double Size;
 
 		public double OneLineWidth;
 
-		public string[] OneLine;
+		public required string[] OneLine;
 
 		public string[]? TwoLines;
 
@@ -1058,7 +1058,7 @@ public sealed class ThreeStage : IDisposable
 							Slot.Left => Math.Max(rect.MinX - 22.0 - num, LabelArea.MinX), 
 							_ => pointD.X - num / 2.0, 
 						};
-						return new _003C_003Ez__ReadOnlyArray<PointD>(new PointD[3]
+						return new global::_003C_003Ez__ReadOnlyArray<PointD>(new PointD[3]
 						{
 							pointD,
 							new PointD(num2, y),

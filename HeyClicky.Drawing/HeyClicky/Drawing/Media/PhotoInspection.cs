@@ -30,7 +30,7 @@ internal static class PhotoInspection
 					height = (int)bitmapFrame.PixelHeight;
 				}
 			}
-			return (width > 0 && height > 0) ? new (int, int)?((width, height)) : (((int, int)?)null);
+			return (width > 0 && height > 0) ? new(int, int)?((width, height)) : (((int, int)?)null);
 		}
 		catch
 		{

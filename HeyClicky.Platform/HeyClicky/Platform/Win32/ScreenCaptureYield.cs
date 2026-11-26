@@ -107,7 +107,7 @@ public static class ScreenCaptureYield
 			{
 				return;
 			}
-			watch = Task.Run(async () =>
+			watch = Task.Run(async delegate
 			{
 				try
 				{
@@ -136,7 +136,7 @@ public static class ScreenCaptureYield
 		}
 		try
 		{
-			Changed?.Invoke(obj: true);
+			ScreenCaptureYield.Changed?.Invoke(obj: true);
 		}
 		catch (Exception ex)
 		{
@@ -184,23 +184,23 @@ public static class ScreenCaptureYield
 			{
 				num = watchStartedTicks;
 			}
-			bool flag2;
+			bool num2;
 			if (lastSeen.HasValue)
 			{
 				long valueOrDefault = lastSeen.GetValueOrDefault();
-				flag2 = tickCount - valueOrDefault >= 300;
+				num2 = tickCount - valueOrDefault >= 300;
 			}
 			else
 			{
-				flag2 = tickCount - num >= 3000;
+				num2 = tickCount - num >= 3000;
 			}
-			if (flag2 || tickCount - started >= 600000)
+			if (num2 || tickCount - started >= 600000)
 			{
 				break;
 			}
 			await Task.Delay(100).ConfigureAwait(continueOnCapturedContext: false);
 		}
-		int num2 = (int)(Environment.TickCount64 - started);
+		int num3 = (int)(Environment.TickCount64 - started);
 		lock (Gate)
 		{
 			yielding = false;
@@ -210,11 +210,11 @@ public static class ScreenCaptureYield
 			}
 			Cloaked.Clear();
 		}
-		LastWatch = (SawCaptureUi: sawCaptureUi, YieldedMilliseconds: num2);
-		Log.Info("CaptureYield", $"the snip UI {(sawCaptureUi ? "closed" : "never showed")}: HeyClicky's windows are back after {num2} ms");
+		LastWatch = (SawCaptureUi: sawCaptureUi, YieldedMilliseconds: num3);
+		Log.Info("CaptureYield", $"the snip UI {(sawCaptureUi ? "closed" : "never showed")}: HeyClicky's windows are back after {num3} ms");
 		try
 		{
-			Changed?.Invoke(obj: false);
+			ScreenCaptureYield.Changed?.Invoke(obj: false);
 		}
 		catch (Exception ex2)
 		{
@@ -232,7 +232,7 @@ public static class ScreenCaptureYield
 			{
 				Log.Warn("CaptureYield", "no displays to check the snip UI against");
 			}
-			EnumWindows((nint hwnd, nint _) =>
+			EnumWindows(delegate(nint hwnd, nint _)
 			{
 				if (!IsWindowVisible(hwnd) || IsCloaked(hwnd))
 				{

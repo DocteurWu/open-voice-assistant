@@ -9,6 +9,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using HeyClicky.Agents.Jobs;
+using HeyClicky.Contracts;
 
 namespace HeyClicky.Agents.Harness;
 
@@ -27,13 +29,16 @@ public sealed class AgentHarnessRunnerRuntime(AgentHarness harness, AgentHarness
 
 	public AgentHarnessPlace Place { get; } = place;
 
+	public static Func<bool>? WaitingOnUser { get; set; }
+
 	public async Task RunTurnAsync(AgentHarnessTurn turn, Action<AgentHarnessEvent> emit, CancellationToken ct)
 	{
 		AgentHarnessRunnerProcess.Endpoint endpoint = await AgentHarnessRunnerProcess.EnsureRunningAsync(ct).ConfigureAwait(continueOnCapturedContext: false);
 		string job = turn.HarnessThreadId;
-		long cursor = (from e in (((await RequestAsync(endpoint, HttpMethod.Get, "/events?job=" + Escaped(job) + "&after=0&wait=0", null, ct).ConfigureAwait(continueOnCapturedContext: false))["events"] as JsonArray) ?? new JsonArray()).OfType<JsonObject>()
-			select Long(e["seq"])).DefaultIfEmpty(0L).Max();
-		JsonObject jsonObject = new JsonObject
+		JsonObject jsonObject = await RequestAsync(endpoint, HttpMethod.Get, "/events?job=" + Escaped(job) + "&after=0&wait=0", null, ct).ConfigureAwait(continueOnCapturedContext: false);
+		long cursor = ((jsonObject["latest"] != null) ? Long(jsonObject["latest"]) : (from e in ((jsonObject["events"] as JsonArray) ?? new JsonArray()).OfType<JsonObject>()
+			select Long(e["seq"])).DefaultIfEmpty(0L).Max());
+		JsonObject jsonObject2 = new JsonObject
 		{
 			["job"] = job,
 			["harness"] = Harness.RawValue(),
@@ -41,9 +46,20 @@ public sealed class AgentHarnessRunnerRuntime(AgentHarness harness, AgentHarness
 			["model"] = turn.Model.RawValue(),
 			["workspace"] = turn.Workspace,
 			["instructions"] = turn.Context.Instructions,
-			["mcp"] = new JsonArray(((IEnumerable<AgentHarnessMcpServer>)turn.Context.McpServers).Select((Func<AgentHarnessMcpServer, JsonNode>)((AgentHarnessMcpServer server) =>
+			["mcp"] = new JsonArray(((IEnumerable<AgentHarnessMcpServer>)turn.Context.McpServers).Select((Func<AgentHarnessMcpServer, JsonNode>)delegate(AgentHarnessMcpServer server)
 			{
-				JsonObject jsonObject2 = new JsonObject
+				AgentHarnessLocalMcpCommand localCommand = server.LocalCommand;
+				if ((object)localCommand != null)
+				{
+					return new JsonObject
+					{
+						["name"] = server.Name,
+						["command"] = localCommand.Command,
+						["args"] = new JsonArray(((IEnumerable<string>)localCommand.Arguments).Select((Func<string, JsonNode>)((string a) => a)).ToArray()),
+						["env"] = new JsonObject(localCommand.Environment.Select<KeyValuePair<string, string>, KeyValuePair<string, JsonNode>>((KeyValuePair<string, string> kv) => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value)))
+					};
+				}
+				JsonObject jsonObject4 = new JsonObject
 				{
 					["name"] = server.Name,
 					["url"] = server.Url
@@ -51,28 +67,29 @@ public sealed class AgentHarnessRunnerRuntime(AgentHarness harness, AgentHarness
 				string bearerToken = server.BearerToken;
 				if (bearerToken != null)
 				{
-					jsonObject2["token"] = bearerToken;
+					jsonObject4["token"] = bearerToken;
 				}
 				if (server.Headers.Count > 0)
 				{
-					jsonObject2["headers"] = new JsonObject(server.Headers.Select((KeyValuePair<string, string> h) => KeyValuePair.Create(h.Key, (JsonNode?)h.Value)));
+					jsonObject4["headers"] = new JsonObject(server.Headers.Select<KeyValuePair<string, string>, KeyValuePair<string, JsonNode>>((KeyValuePair<string, string> h) => KeyValuePair.Create(h.Key, (JsonNode?)h.Value)));
 				}
 				if (server.SendsTurnIdentity)
 				{
 					string turnId = turn.TurnId;
 					if (turnId != null)
 					{
-						jsonObject2["meta"] = new JsonObject { ["x-codex-turn-metadata"] = new JsonObject
+						jsonObject4["meta"] = new JsonObject { ["x-codex-turn-metadata"] = new JsonObject
 						{
 							["thread_id"] = turn.AppThreadId,
 							["turn_id"] = turnId
 						} };
 					}
 				}
-				return jsonObject2;
-			})).ToArray()),
+				return jsonObject4;
+			}).ToArray()),
 			["skills"] = new JsonArray(((IEnumerable<string>)turn.Context.SkillDirectories).Select((Func<string, JsonNode>)((string d) => d)).ToArray()),
-			["leaseMetadata"] = new JsonObject((turn.LeaseMetadata ?? new Dictionary<string, string>()).Select((KeyValuePair<string, string> kv) => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value))),
+			["userSkills"] = new JsonArray(((IEnumerable<string>)turn.Context.UserSkillDirectories).Select((Func<string, JsonNode>)((string d) => d)).ToArray()),
+			["leaseMetadata"] = new JsonObject((turn.LeaseMetadata ?? new Dictionary<string, string>()).Select<KeyValuePair<string, string>, KeyValuePair<string, JsonNode>>((KeyValuePair<string, string> kv) => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value))),
 			["deviceHelper"] = AgentHarnessPreferences.UsesDeviceHelper,
 			["worker"] = new JsonObject
 			{
@@ -84,29 +101,78 @@ public sealed class AgentHarnessRunnerRuntime(AgentHarness harness, AgentHarness
 		};
 		if (turn.Context.UsesPlanTool)
 		{
-			jsonObject["planTool"] = true;
+			jsonObject2["planTool"] = true;
 		}
 		string notePath = turn.Context.NotePath;
 		if (notePath != null)
 		{
-			jsonObject["note"] = new JsonObject
+			jsonObject2["note"] = new JsonObject
 			{
 				["path"] = notePath,
 				["kept"] = turn.Context.IsKeptThing,
 				["tools"] = turn.Context.WritesNoteWithTools
 			};
 		}
-		await RequestAsync(endpoint, HttpMethod.Post, "/turn", jsonObject, ct).ConfigureAwait(continueOnCapturedContext: false);
-		while (true)
+		JsonObject jsonObject3 = await RequestAsync(endpoint, HttpMethod.Post, "/turn", jsonObject2, ct).ConfigureAwait(continueOnCapturedContext: false);
+		if (jsonObject3["after"] != null)
+		{
+			cursor = Math.Max(cursor, Long(jsonObject3["after"]));
+		}
+		string thisTurnRef = jsonObject3["turnRef"]?.GetValue<string>();
+		AgentHarnessSilenceWatch silenceWatch = new AgentHarnessSilenceWatch(DateTimeOffset.UtcNow);
+		string lastEventKind = "none";
+		bool flag;
+		do
 		{
 			foreach (JsonObject item in (((await RequestAsync(endpoint, HttpMethod.Get, $"/events?job={Escaped(job)}&after={cursor}&wait=20000", null, ct).ConfigureAwait(continueOnCapturedContext: false))["events"] as JsonArray) ?? new JsonArray()).OfType<JsonObject>())
 			{
 				cursor = Math.Max(cursor, Long(item["seq"]));
+				if (thisTurnRef != null)
+				{
+					string text = item["turnRef"]?.GetValue<string>();
+					if (text != null && text != thisTurnRef)
+					{
+						continue;
+					}
+				}
+				silenceWatch.NoteProgress(DateTimeOffset.UtcNow);
+				lastEventKind = item["kind"]?.ToString() ?? "?";
 				if (Deliver(item, emit))
 				{
 					return;
 				}
 			}
+			flag = IsWaitingOnUser();
+			if (flag)
+			{
+				silenceWatch.NoteWaitingOnUser(DateTimeOffset.UtcNow);
+			}
+		}
+		while (!silenceWatch.IsStuck(DateTimeOffset.UtcNow, flag));
+		int value = (int)AgentHarnessSilenceWatch.Limit.TotalMinutes;
+		Log.Warn("Harness", $"[harness] turn on {job} silent for {value} min after {lastEventKind}; stopping it");
+		AgentHarnessRunnerProcess.ReportInternalError("turn_silent", $"no event for {value} min; last event: {lastEventKind}", "turn_silent_" + lastEventKind);
+		try
+		{
+			await RequestAsync(endpoint, HttpMethod.Post, "/cancel", new JsonObject { ["job"] = job }, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
+		}
+		catch (Exception ex)
+		{
+			Log.Warn("Harness", "cancel " + job + ": " + ex.Message);
+		}
+		throw new AgentHarnessException(Strings.Agents.AgentStoppedResponding);
+	}
+
+	private static bool IsWaitingOnUser()
+	{
+		try
+		{
+			return WaitingOnUser?.Invoke() ?? false;
+		}
+		catch (Exception ex)
+		{
+			Log.Warn("Harness", "WaitingOnUser threw: " + ex.Message);
+			return false;
 		}
 	}
 
@@ -143,33 +209,42 @@ public sealed class AgentHarnessRunnerRuntime(AgentHarness harness, AgentHarness
 		case "tool":
 		{
 			string id = e["id"]?.ToString() ?? Guid.NewGuid().ToString("D");
-			string text5 = e["name"]?.ToString() ?? "tool";
+			string text2 = e["name"]?.ToString() ?? "tool";
 			string server = e["server"]?.ToString();
 			string command = e["command"]?.ToString();
 			bool flag = e["phase"]?.ToString() == "start";
-			string text6 = e["url"]?.ToString();
-			string text7 = ((text6 != null && text6.Length > 0) ? text6 : null);
-			if (text5 == "web_search")
+			string text3 = e["url"]?.ToString();
+			string text4 = ((text3 != null && text3.Length > 0) ? text3 : null);
+			if (text2 == "web_search")
 			{
 				if (flag)
 				{
-					emit(new AgentHarnessEvent.WebSearch(id, e["query"]?.ToString() ?? "", text7));
+					emit(new AgentHarnessEvent.WebSearch(id, e["query"]?.ToString() ?? "", text4));
 				}
 			}
-			else if (text5 == "fetch_url" && text7 != null)
+			else if (text2 == "fetch_url" && text4 != null)
 			{
 				if (flag)
 				{
-					emit(new AgentHarnessEvent.WebSearch(id, "", text7));
+					emit(new AgentHarnessEvent.WebSearch(id, "", text4));
 				}
 			}
 			else if (flag)
 			{
-				emit(new AgentHarnessEvent.ToolStarted(id, text5, server, command));
+				emit(new AgentHarnessEvent.ToolStarted(id, text2, server, command));
 			}
 			else
 			{
-				emit(new AgentHarnessEvent.ToolFinished(id, text5, server, command));
+				emit(new AgentHarnessEvent.ToolFinished(id, text2, server, command));
+			}
+			break;
+		}
+		case "batch":
+		{
+			ClickyProgramBatch clickyProgramBatch = ClickyProgramBatch.FromEvent(e);
+			if ((object)clickyProgramBatch != null)
+			{
+				emit(new AgentHarnessEvent.ProgramBatch(clickyProgramBatch));
 			}
 			break;
 		}
@@ -182,11 +257,11 @@ public sealed class AgentHarnessRunnerRuntime(AgentHarness harness, AgentHarness
 		case "stats":
 		{
 			Dictionary<string, double> dictionary = new Dictionary<string, double>();
-			foreach (var (text3, jsonNode3) in e)
+			foreach (var (text6, jsonNode3) in e)
 			{
-				if (text3 != "seq" && jsonNode3 is JsonValue jsonValue && jsonValue.GetValueKind() == JsonValueKind.Number && jsonValue.TryGetValue<double>(out var value))
+				if (text6 != "seq" && jsonNode3 is JsonValue jsonValue && jsonValue.GetValueKind() == JsonValueKind.Number && jsonValue.TryGetValue<double>(out var value))
 				{
-					dictionary[text3] = value;
+					dictionary[text6] = value;
 				}
 			}
 			emit(new AgentHarnessEvent.TurnStats(dictionary));
@@ -197,8 +272,8 @@ public sealed class AgentHarnessRunnerRuntime(AgentHarness harness, AgentHarness
 			return true;
 		case "note":
 		{
-			string text4 = e["path"]?.ToString();
-			if (text4 == null)
+			string text7 = e["path"]?.ToString();
+			if (text7 == null)
 			{
 				break;
 			}
@@ -206,15 +281,39 @@ public sealed class AgentHarnessRunnerRuntime(AgentHarness harness, AgentHarness
 			{
 				if (text.Length > 0)
 				{
-					emit(new AgentHarnessEvent.NotePreview(text4, text));
+					emit(new AgentHarnessEvent.NotePreview(text7, text));
 				}
 			}
 			else
 			{
-				emit(new AgentHarnessEvent.NoteSaved(text4));
+				emit(new AgentHarnessEvent.NoteSaved(text7));
 			}
 			break;
 		}
+		case "apps_unreachable":
+			emit(new AgentHarnessEvent.ConnectedAppsUnreachable());
+			break;
+		case "compacted":
+			emit(new AgentHarnessEvent.Compacted());
+			break;
+		case "tools_listed":
+			if (!(e["servers"] is JsonArray { Count: >0 } jsonArray))
+			{
+				break;
+			}
+			Log.Info("Harness", "a job's tools: " + string.Join(" · ", jsonArray.OfType<JsonObject>().Select(delegate(JsonObject listedServer)
+			{
+				string text8 = listedServer["server"]?.ToString() ?? "?";
+				int value3;
+				int value2 = ((listedServer["tools"] is JsonValue jsonValue2 && jsonValue2.TryGetValue<int>(out value3)) ? value3 : 0);
+				if (!(listedServer["ok"] is JsonValue jsonValue3) || !jsonValue3.TryGetValue<bool>(out var value4) || value4)
+				{
+					return $"{text8}: {value2} tools";
+				}
+				string text9 = listedServer["error"]?.ToString() ?? "no answer";
+				return text8 + ": no tools (couldn't list them: " + ((text9.Length > 200) ? text9.Substring(0, 200) : text9) + ")";
+			})));
+			break;
 		case "log":
 			Log.Info("Harness", "[harness] " + ((text.Length > 600) ? text.Substring(0, 600) : text));
 			break;
@@ -222,39 +321,33 @@ public sealed class AgentHarnessRunnerRuntime(AgentHarness harness, AgentHarness
 		return false;
 	}
 
-	public static async Task PrewarmAsync(AgentHarness harness, AgentHarnessPlace place, string workerBaseUrl, string sessionToken)
+	public async Task<bool> SteerAsync(string harnessThreadId, string text, bool informational, CancellationToken ct, IReadOnlyList<string>? imagePaths = null)
 	{
-		_ = 1;
-		try
-		{
-			await RequestAsync(await AgentHarnessRunnerProcess.EnsureRunningAsync().ConfigureAwait(continueOnCapturedContext: false), HttpMethod.Post, "/prewarm", new JsonObject
-			{
-				["harness"] = harness.RawValue(),
-				["place"] = place.RawValue(),
-				["deviceHelper"] = AgentHarnessPreferences.UsesDeviceHelper,
-				["worker"] = new JsonObject
-				{
-					["base"] = workerBaseUrl,
-					["sessionToken"] = sessionToken
-				}
-			}, CancellationToken.None).ConfigureAwait(continueOnCapturedContext: false);
-		}
-		catch (Exception ex)
-		{
-			Log.Warn("Harness", "prewarm: " + ex.Message);
-		}
-	}
-
-	public async Task SteerAsync(string harnessThreadId, string text, CancellationToken ct)
-	{
-		if (!((await RequestAsync(await AgentHarnessRunnerProcess.EnsureRunningAsync(ct).ConfigureAwait(continueOnCapturedContext: false), HttpMethod.Post, "/steer", new JsonObject
+		AgentHarnessRunnerProcess.Endpoint endpoint = await AgentHarnessRunnerProcess.EnsureRunningAsync(ct).ConfigureAwait(continueOnCapturedContext: false);
+		JsonObject jsonObject = new JsonObject
 		{
 			["job"] = harnessThreadId,
 			["text"] = text
-		}, ct).ConfigureAwait(continueOnCapturedContext: false))["ok"] is JsonValue jsonValue) || !jsonValue.TryGetValue<bool>(out var value) || !value)
+		};
+		if (informational)
 		{
-			throw new AgentHarnessException(Harness.DisplayName() + " " + Place.DisplayName().ToLowerInvariant() + " can't take a message mid-run; send it when this turn ends.");
+			jsonObject["info"] = true;
 		}
+		if (imagePaths != null && imagePaths.Count > 0)
+		{
+			jsonObject["images"] = new JsonArray(((IEnumerable<string>)imagePaths).Select((Func<string, JsonNode>)((string p) => p)).ToArray());
+		}
+		JsonObject jsonObject2 = await RequestAsync(endpoint, HttpMethod.Post, "/steer", jsonObject, ct).ConfigureAwait(continueOnCapturedContext: false);
+		bool accepted = default(bool);
+		if (jsonObject2["ok"] is JsonValue jsonValue && jsonValue.TryGetValue<bool>(out accepted) && accepted)
+		{
+			return true;
+		}
+		if (jsonObject2["reason"] is JsonValue jsonValue2 && jsonValue2.TryGetValue<string>(out string value) && value == "not running")
+		{
+			return false;
+		}
+		throw new AgentHarnessException(Strings.Agents.ThisAgentCantTake);
 	}
 
 	public async Task InterruptAsync(string harnessThreadId)
@@ -311,7 +404,7 @@ public sealed class AgentHarnessRunnerRuntime(AgentHarness harness, AgentHarness
 		}
 		if (response.StatusCode != HttpStatusCode.OK)
 		{
-			throw new AgentHarnessException(jsonObject["error"]?.ToString() ?? $"The agent harness runner answered {(int)response.StatusCode}.");
+			throw new AgentHarnessException(jsonObject["error"]?.ToString() ?? $"The agent harness runner answered {response.StatusCode}.");
 		}
 		return jsonObject;
 	}
