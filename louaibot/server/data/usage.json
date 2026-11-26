@@ -148,6 +148,27 @@
         "cached_input_tokens": 17792,
         "output_tokens": 418
       }
+    },
+    "2026-11-26": {
+      "groq-whisper": {
+        "calls": 2,
+        "audio_seconds": 8.280000000000001
+      },
+      "groq-vision": {
+        "calls": 2,
+        "input_tokens": 1848,
+        "output_tokens": 560
+      },
+      "elevenlabs": {
+        "calls": 5,
+        "characters": 281
+      },
+      "deepseek": {
+        "calls": 2,
+        "input_tokens": 8422,
+        "cached_input_tokens": 5888,
+        "output_tokens": 236
+      }
     }
   }
 }

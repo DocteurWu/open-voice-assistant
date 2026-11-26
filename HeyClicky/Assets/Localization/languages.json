@@ -1,0 +1,36 @@
+{
+  "languages": [
+    { "code": "en", "native": "English", "english": "English", "rtl": false, "voice": null },
+    { "code": "es", "native": "Español", "english": "Spanish", "rtl": false, "voice": "es" },
+    { "code": "ar", "native": "العربية", "english": "Arabic", "rtl": true, "voice": "ar" },
+    { "code": "pt-BR", "native": "Português (Brasil)", "english": "Portuguese (Brazil)", "rtl": false, "voice": "pt" },
+    { "code": "hi", "native": "हिन्दी", "english": "Hindi", "rtl": false, "voice": "hi" },
+    { "code": "fr", "native": "Français", "english": "French", "rtl": false, "voice": "fr" },
+    { "code": "de", "native": "Deutsch", "english": "German", "rtl": false, "voice": "de" },
+    { "code": "ru", "native": "Русский", "english": "Russian", "rtl": false, "voice": "ru" },
+    { "code": "ur", "native": "اردو", "english": "Urdu", "rtl": true, "voice": "ur" },
+    { "code": "it", "native": "Italiano", "english": "Italian", "rtl": false, "voice": "it" },
+    { "code": "zh-Hans", "native": "简体中文", "english": "Chinese (Simplified)", "rtl": false, "voice": "zh-Hans" },
+    { "code": "nl", "native": "Nederlands", "english": "Dutch", "rtl": false, "voice": "nl" },
+    { "code": "tr", "native": "Türkçe", "english": "Turkish", "rtl": false, "voice": "tr" },
+    { "code": "id", "native": "Bahasa Indonesia", "english": "Indonesian", "rtl": false, "voice": "id" },
+    { "code": "ko", "native": "한국어", "english": "Korean", "rtl": false, "voice": "ko" },
+    { "code": "ja", "native": "日本語", "english": "Japanese", "rtl": false, "voice": "ja" },
+    { "code": "pl", "native": "Polski", "english": "Polish", "rtl": false, "voice": "pl" },
+    { "code": "he", "native": "עברית", "english": "Hebrew", "rtl": true, "voice": "he" }
+  ],
+  "countries": {
+    "US": ["en", "es"], "CA": ["en", "fr"], "GB": ["en"], "IE": ["en"], "AU": ["en"], "NZ": ["en"],
+    "IN": ["en", "hi"], "PK": ["en", "ur"], "NP": ["en", "hi"], "SG": ["en", "zh-Hans"], "MY": ["en", "zh-Hans"],
+    "HK": ["en", "zh-Hans"], "TW": ["en", "zh-Hans"], "MO": ["en", "zh-Hans"], "AE": ["en", "ar"], "QA": ["en", "ar"], "BH": ["en", "ar"], "KW": ["en", "ar"], "OM": ["en", "ar"],
+    "SA": ["ar", "en"], "EG": ["ar", "en"], "JO": ["ar", "en"], "IQ": ["ar", "en"], "SY": ["ar", "en"], "YE": ["ar", "en"], "LY": ["ar", "en"], "SD": ["ar", "en"], "PS": ["ar", "en"], "MR": ["ar", "fr"], "SO": ["ar", "en"], "DJ": ["fr", "ar"],
+    "LB": ["ar", "en", "fr"], "MA": ["ar", "fr"], "DZ": ["ar", "fr"], "TN": ["ar", "fr"],
+    "IL": ["he", "en", "ar"],
+    "DE": ["de", "en"], "AT": ["de", "en"], "LI": ["de", "en"], "CH": ["de", "fr", "it", "en"], "LU": ["fr", "de", "en"], "BE": ["nl", "fr", "en"], "NL": ["nl", "en"], "SR": ["nl", "en"],
+    "FR": ["fr", "en"], "MC": ["fr", "en"], "SN": ["fr", "en"], "CI": ["fr", "en"], "CM": ["fr", "en"], "ML": ["fr", "en"], "BF": ["fr", "en"], "NE": ["fr", "en"], "TD": ["fr", "ar"], "CG": ["fr", "en"], "CD": ["fr", "en"], "GA": ["fr", "en"], "BJ": ["fr", "en"], "TG": ["fr", "en"], "GN": ["fr", "en"], "MG": ["fr", "en"], "HT": ["fr", "en"],
+    "ES": ["es", "en"], "MX": ["es", "en"], "AR": ["es", "en"], "CO": ["es", "en"], "CL": ["es", "en"], "PE": ["es", "en"], "VE": ["es", "en"], "EC": ["es", "en"], "GT": ["es", "en"], "CU": ["es", "en"], "BO": ["es", "en"], "DO": ["es", "en"], "HN": ["es", "en"], "PY": ["es", "en"], "SV": ["es", "en"], "NI": ["es", "en"], "CR": ["es", "en"], "PA": ["es", "en"], "UY": ["es", "en"], "PR": ["es", "en"],
+    "BR": ["pt-BR", "en"], "PT": ["pt-BR", "en"], "AO": ["pt-BR", "en"], "MZ": ["pt-BR", "en"],
+    "IT": ["it", "en"], "SM": ["it", "en"], "PL": ["pl", "en"], "TR": ["tr", "en"], "ID": ["id", "en"], "JP": ["ja", "en"], "KR": ["ko", "en"], "CN": ["zh-Hans", "en"],
+    "RU": ["ru", "en"], "BY": ["ru", "en"], "KZ": ["ru", "en"], "KG": ["ru", "en"]
+  }
+}

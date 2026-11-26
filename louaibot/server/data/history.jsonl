@@ -80,3 +80,7 @@
 {"id":86,"role":"assistant","content":"Exactement, tu as mis le doigt dessus tout seul. Le 1 sur z disparaît, il ne reste que le moins un sur z carré. Et le z₁, lui, dérive en 1 : c'est ce qui remonte jusqu'à w.","source":"voice","created_at":"2026-11-10T08:32:04.774Z"}
 {"id":87,"role":"user","content":"Il n'y a pas une erreur dans ce calcul là. 64 moins 5 ça fait 59 plus 4 ça fait 63. Ah mais en fait on fait plus 1 après. Ok j'ai compris.","source":"voice","created_at":"2026-11-10T08:35:00.021Z"}
 {"id":88,"role":"assistant","content":"Oui, c'est bien le +1 de la fin qui rattrape tout. 64 moins 5, plus 4, ça fait 63, puis plus 1 donne 64. Le padding compte double, une fois de chaque côté.","source":"voice","created_at":"2026-11-10T08:35:00.021Z"}
+{"id":89,"role":"user","content":"Tu vois quoi ?","source":"voice","created_at":"2026-11-26T20:38:00.184Z"}
+{"id":90,"role":"assistant","content":"Je vois ton Gestionnaire des tâches ouvert en bas à droite. Et le processeur tourne à 73 pour cent, ça chauffe. Derrière, il y a un deuxième Gestionnaire des tâches ouvert.","source":"voice","created_at":"2026-11-26T20:38:00.185Z"}
+{"id":91,"role":"user","content":"Pas mal. C'est quoi l'application qui prend le plus de processeurs ?","source":"voice","created_at":"2026-11-26T20:38:18.998Z"}
+{"id":92,"role":"assistant","content":"C'est Vibe, avec presque 48 pour cent à lui tout seul. Il y en a sept instances ouvertes, ça explique la charge.","source":"voice","created_at":"2026-11-26T20:38:18.998Z"}
