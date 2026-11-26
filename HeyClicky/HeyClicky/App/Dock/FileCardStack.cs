@@ -4,7 +4,6 @@ using System.Linq;
 using System.Numerics;
 using HeyClicky.App.Design;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using Microsoft.UI;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Text;
@@ -50,16 +49,15 @@ public sealed class FileCardStack : Grid
 	{
 		FileCardStack fileCardStack = this;
 		this.open = open;
-		base.Width = 152.0;
-		base.HorizontalAlignment = HorizontalAlignment.Right;
+		Width = 152.0;
+		HorizontalAlignment = HorizontalAlignment.Right;
 		List<string> list = entries.Take(3).ToList();
 		string arrivalKey = string.Join("\n", entries);
-		DateTimeOffset value;
-		bool flag = (arrivals.TryGetValue(arrivalKey, out value) && DateTimeOffset.Now - value < TimeSpan.FromSeconds(3L)) || Anim.ReduceMotion;
+		bool flag = (arrivals.TryGetValue(arrivalKey, out var value) && DateTimeOffset.Now - value < TimeSpan.FromSeconds(3L)) || Anim.ReduceMotion;
 		for (int i = 0; i < list.Count; i++)
 		{
 			string entry = list[i];
-			FileCard fileCard = new FileCard(entry, workspace, CardReadyTitle(entry, workspace), delegate
+			FileCard fileCard = new FileCard(entry, workspace, CardReadyTitle(entry, workspace), () =>
 			{
 				fileCardStack.Open(entry);
 			})
@@ -89,11 +87,11 @@ public sealed class FileCardStack : Grid
 				Height = 166.0,
 				HorizontalAlignment = HorizontalAlignment.Left
 			};
-			pressable.Click += delegate
+			pressable.Click += () =>
 			{
 				fileCardStack.Open(entry);
 			};
-			pressable.HoverChanged += delegate(bool h)
+			pressable.HoverChanged += (bool h) =>
 			{
 				fileCardStack.Hover(entry, h);
 			};
@@ -101,7 +99,7 @@ public sealed class FileCardStack : Grid
 			pressable.ContextFlyout = Menu(entry, workspace);
 			grid.Children.Add(pressable);
 			Canvas.SetZIndex(grid, list.Count - i);
-			base.Children.Add(grid);
+			Children.Add(grid);
 			cards.Add((fileCard, grid, i));
 		}
 		if (entries.Count > 3)
@@ -118,21 +116,21 @@ public sealed class FileCardStack : Grid
 				Margin = new Thickness(0.0, 140.0, 108.0, 0.0)
 			}.Capsule();
 			Canvas.SetZIndex(border, 200);
-			base.Children.Add(border);
+			Children.Add(border);
 		}
 		if (flag)
 		{
 			arrivals[arrivalKey] = DateTimeOffset.Now;
 			return;
 		}
-		base.Loaded += delegate
+		Loaded += (object _, RoutedEventArgs _) =>
 		{
 			foreach (var card2 in fileCardStack.cards)
 			{
 				FileCard card = card2.Card;
 				int item = card2.Position;
 				int p = item;
-				DockTimer.After(0.096 + (double)p * 0.07, delegate
+				DockTimer.After(0.096 + (double)p * 0.07, () =>
 				{
 					SwiftSpring spring = new SwiftSpring(0.55, 0.82);
 					Anim.TranslationSpring(card, Vector3.Zero, spring);
@@ -150,7 +148,7 @@ public sealed class FileCardStack : Grid
 				}
 			}
 		};
-		base.Unloaded += delegate
+		Unloaded += (object _, RoutedEventArgs _) =>
 		{
 			arrivals[arrivalKey] = DateTimeOffset.Now;
 		};
@@ -210,9 +208,9 @@ public sealed class FileCardStack : Grid
 		MenuFlyout menuFlyout = new MenuFlyout();
 		MenuFlyoutItem menuFlyoutItem = new MenuFlyoutItem
 		{
-			Text = Strings.Common.Open
+			Text = "Open"
 		};
-		menuFlyoutItem.Click += delegate
+		menuFlyoutItem.Click += (object _, RoutedEventArgs _) =>
 		{
 			if (open != null)
 			{
@@ -228,9 +226,9 @@ public sealed class FileCardStack : Grid
 		{
 			MenuFlyoutItem menuFlyoutItem2 = new MenuFlyoutItem
 			{
-				Text = Strings.Agents.ShowInFileExplorer
+				Text = "Show in File Explorer"
 			};
-			menuFlyoutItem2.Click += delegate
+			menuFlyoutItem2.Click += (object _, RoutedEventArgs _) =>
 			{
 				DockFiles.Reveal(entry, workspace);
 			};
@@ -241,15 +239,15 @@ public sealed class FileCardStack : Grid
 
 	internal static string CardReadyTitle(string entry, string? workspace)
 	{
-		return CardReadyOutput.CardButtonTitle(CardReadyOutput.Make(new global::_003C_003Ez__ReadOnlySingleElementList<string>(entry), null, null, (IReadOnlyList<string> e) => e, (string e) => DockFiles.Resolve(e, workspace), FileKind));
+		return CardReadyOutput.CardButtonTitle(CardReadyOutput.Make(new _003C_003Ez__ReadOnlySingleElementList<string>(entry), null, null, (IReadOnlyList<string> e) => e, (string e) => DockFiles.Resolve(e, workspace), FileKind));
 	}
 
 	public static (string KindLabel, string Symbol, uint Tint) FileKind(string path)
 	{
 		DockFileStyle dockFileStyle = DockFileStyle.For(path);
 		uint item = (uint)((dockFileStyle.Tint.R << 16) | (dockFileStyle.Tint.G << 8) | dockFileStyle.Tint.B);
-		string id = dockFileStyle.Id;
-		return (KindLabel: dockFileStyle.Kind, Symbol: id switch
+		string kind = dockFileStyle.Kind;
+		return (KindLabel: dockFileStyle.Kind, Symbol: kind switch
 		{
 			"PDF" => "doc.richtext.fill", 
 			"Image" => "photo.fill", 

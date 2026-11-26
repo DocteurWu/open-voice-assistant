@@ -1,5 +1,4 @@
 using HeyClicky.Agents.Jobs;
-using HeyClicky.Contracts;
 
 namespace HeyClicky.App.Dock;
 
@@ -13,12 +12,12 @@ public static class JobCardText
 		switch (phase)
 		{
 		case ClickyJobRailPhase.Queued:
-			return Strings.Common.GettingStarted2;
+			return "Getting started…";
 		case ClickyJobRailPhase.Working:
 		{
 			if (!hasTask)
 			{
-				return Strings.Notch.WorkingOnIt;
+				return "Working on it";
 			}
 			object obj3;
 			if (latestCommentary != null)
@@ -35,7 +34,7 @@ public static class JobCardText
 			{
 				if (text4 == null || text4.Length <= 0)
 				{
-					return Strings.Notch.WorkingOnIt;
+					return "Working on it";
 				}
 				return text4;
 			}
@@ -46,9 +45,9 @@ public static class JobCardText
 			string text2 = pendingComputerUse?.Trim();
 			if (text2 != null && text2.Length > 0)
 			{
-				return Strings.Agents.OneStepOnYourMac(text2);
+				return "One step on your PC: " + text2;
 			}
-			return Strings.Agents.NeedsMoreAgentMessagesToKeep;
+			return "Needs more agent messages to keep going.";
 		}
 		case ClickyJobRailPhase.Done:
 		{
@@ -61,11 +60,11 @@ public static class JobCardText
 				if (text6 != null && text6.Length > 0)
 				{
 					obj = text6;
-					goto IL_00f1;
+					goto IL_00f6;
 				}
 			}
 			obj = null;
-			goto IL_00f1;
+			goto IL_00f6;
 		}
 		case ClickyJobRailPhase.Failed:
 		{
@@ -76,7 +75,7 @@ public static class JobCardText
 				{
 					return taskFailureSummary;
 				}
-				return Strings.Agents.SomethingWentWrong2;
+				return "Something went wrong.";
 			}
 			return summary2;
 		}
@@ -85,15 +84,15 @@ public static class JobCardText
 				string summary = job.Summary;
 				if (summary == null || summary.Length <= 0)
 				{
-					return Strings.Agents.StoppedBeforeItFinished;
+					return "Stopped before it finished.";
 				}
 				return summary;
 			}
-			IL_00f1:
+			IL_00f6:
 			text = (string)obj;
 			if (obj2 == null)
 			{
-				obj2 = text ?? Strings.Agents.Done;
+				obj2 = text ?? "Done.";
 			}
 			return (string)obj2;
 		}

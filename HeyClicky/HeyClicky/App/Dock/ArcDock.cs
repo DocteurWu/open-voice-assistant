@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
-using System.Threading;
 using System.Threading.Tasks;
 using HeyClicky.Agents;
 using HeyClicky.Agents.Clickys;
@@ -13,17 +12,12 @@ using HeyClicky.App.Browser;
 using HeyClicky.App.Drive;
 using HeyClicky.App.Ink;
 using HeyClicky.App.Interop;
-using HeyClicky.App.Notch.Window;
 using HeyClicky.App.Shell;
 using HeyClicky.App.UI;
 using HeyClicky.App.Wiring;
-using HeyClicky.Contracts;
-using HeyClicky.Core.Browser;
 using HeyClicky.Core.Ink;
-using HeyClicky.Core.Proactive;
 using HeyClicky.Core.Telemetry;
 using HeyClicky.Drawing.Audio;
-using HeyClicky.Platform.Input;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Windows.ApplicationModel.DataTransfer;
@@ -60,11 +54,7 @@ public sealed class ArcDock
 
 	private volatile string? voiceFollowUpKey;
 
-	private (string Key, DateTimeOffset At, AgentFocusPlace Place)? oneBrainFocusedWindow;
-
-	private (string Key, DateTimeOffset At, AgentFocusPlace Place)? oneBrainTypedAgentFocus;
-
-	private (string Key, DateTimeOffset At)? windowDirectVoiceKey;
+	private (string Key, DateTimeOffset At, bool IsNotchFullReply)? oneBrainFocusedWindow;
 
 	private ArcRect railFrame;
 
@@ -104,7 +94,7 @@ public sealed class ArcDock
 
 	private const string DockedClickysKey = "clicky.clickyApps.dockedUnpinnedSlugs.v1";
 
-	public const int MaximumFaces = 30;
+	private const int MaximumFaces = 9;
 
 	private List<string>? dockedClickys;
 
@@ -118,19 +108,15 @@ public sealed class ArcDock
 
 	private ArcRect? pressedMoreFrame;
 
-	private readonly DeckScrollGestures scrollGestures = new DeckScrollGestures();
+	private double scrollAccumulation;
 
 	private DateTimeOffset lastScrollEventAt = DateTimeOffset.MinValue;
 
+	private bool scrollGestureTurned;
+
 	private const double ScrollGestureGap = 0.22;
 
-	private volatile int deckWindowCountForArrowKeys;
-
 	private long? arcOpenedAt;
-
-	private string arcOpenedReason = "";
-
-	private int arcOpenedWindowCount;
 
 	private readonly object soundOwner = new object();
 
@@ -168,7 +154,7 @@ public sealed class ArcDock
 				if (arcScreenMetrics.HasValue)
 				{
 					ArcScreenMetrics valueOrDefault = arcScreenMetrics.GetValueOrDefault();
-					if (view.IsShowing)
+					if (!isTabTucked && view.IsShowing)
 					{
 						if (faceFrames.Count == 0 && DeckKeys().Count == 0)
 						{
@@ -223,8 +209,6 @@ public sealed class ArcDock
 			return false;
 		}
 	}
-
-	public nint DeckHwnd => view.DeckHwnd;
 
 	internal ArcScreenMetrics? Metrics => metrics;
 
@@ -287,27 +271,13 @@ public sealed class ArcDock
 		}
 	}
 
-	private bool IsScrollGestureGoingOn => (DateTimeOffset.Now - lastScrollEventAt).TotalSeconds <= 0.22;
-
-	public bool ArrowKeysTurnDeck
-	{
-		get
-		{
-			if (isOpen && isNotchExpanded && deckWindowCountForArrowKeys > 1)
-			{
-				return Host.NotchIsOpenOnHome();
-			}
-			return false;
-		}
-	}
-
 	public bool IsLaunchingFromOpenWindow
 	{
 		get
 		{
-			if (voiceFollowUpKey == null && cardKeyUnderPointer == null && !HeyClickyWindow.Shared.IsInFront)
+			if (voiceFollowUpKey == null)
 			{
-				return HeyClickyWindow.Shared.AgentKeyUnderPointer() != null;
+				return cardKeyUnderPointer != null;
 			}
 			return true;
 		}
@@ -357,11 +327,9 @@ public sealed class ArcDock
 		jsonObject["action"] = action;
 		if (extra != null)
 		{
-			foreach (KeyValuePair<string, JsonNode> item in extra)
+			foreach (var (propertyName, jsonNode2) in extra)
 			{
-				item.Deconstruct(out var key, out var value);
-				string propertyName = key;
-				jsonObject[propertyName] = value?.DeepClone();
+				jsonObject[propertyName] = jsonNode2?.DeepClone();
 			}
 		}
 		ClickyAnalytics.TrackProductEvent("arc_dock_action", content.ClickySlug, content.ThreadId, jsonObject);
@@ -401,10 +369,6 @@ public sealed class ArcDock
 
 	private void MarkRead(ArcCardContent content)
 	{
-		if (ArcIdeas.IsKey(content.RailKey))
-		{
-			return;
-		}
 		string jobId = content.JobId;
 		if (jobId != null)
 		{
@@ -418,32 +382,18 @@ public sealed class ArcDock
 		}
 	}
 
-	public void OpenInWindow(string key)
+	public void RemoveFromDock(string key)
 	{
-		Host.OpenAgentInWindow(key);
-	}
-
-	public void MoveToEarlier(string key)
-	{
-		TakeOffDock(key);
-	}
-
-	private void TakeOffDock(string key)
-	{
+		string text = DockOrder.NextFrontKeyAfterRemoving(DeckKeys(), key);
 		if (hoveredKey == key)
 		{
 			hoveredKey = null;
 		}
-		if (ArcIdeas.IsKey(key))
+		string text2 = ClickyJob.JobIdFromRailKey(key);
+		if (text2 != null)
 		{
-			ArcIdeasWindow.Close();
-			return;
-		}
-		string text = ClickyJob.JobIdFromRailKey(key);
-		if (text != null)
-		{
-			agents.Jobs.MarkSeen(text);
-			agents.DismissJob(text);
+			agents.Jobs.MarkSeen(text2);
+			agents.DismissJob(text2);
 		}
 		else
 		{
@@ -453,12 +403,6 @@ public sealed class ArcDock
 		}
 		Host.DismissNotchUpdate(key);
 		Refresh();
-	}
-
-	public void RemoveFromDock(string key)
-	{
-		string text = DockOrder.NextFrontKeyAfterRemoving(DeckKeys(), key);
-		TakeOffDock(key);
 		List<string> list = DeckKeys().ToList();
 		if (text != null)
 		{
@@ -497,12 +441,6 @@ public sealed class ArcDock
 
 	public void OpenFullResponse(ArcCardContent content)
 	{
-		if (ArcIdeas.IsKey(content.RailKey))
-		{
-			Close(immediately: true, "today's ideas opened on the table");
-			ArcIdeasWindow.OpenTable();
-			return;
-		}
 		string jobId = content.JobId;
 		if (jobId != null)
 		{
@@ -670,22 +608,22 @@ public sealed class ArcDock
 		}
 		List<string> list = new List<string>();
 		string jobId = content.JobId;
-		DateTimeOffset? obj;
+		DateTimeOffset? dateTimeOffset;
 		if (jobId != null)
 		{
-			obj = agents.Jobs.Job(jobId)?.FinishedAt;
+			dateTimeOffset = agents.Jobs.Job(jobId)?.FinishedAt;
 		}
 		else
 		{
 			string clickySlug = content.ClickySlug;
-			obj = ((clickySlug != null) ? agents.LiveStatusForClicky(clickySlug).FinishedAt : ((DateTimeOffset?)null));
+			dateTimeOffset = ((clickySlug != null) ? agents.LiveStatusForClicky(clickySlug).FinishedAt : ((DateTimeOffset?)null));
 		}
-		DateTimeOffset? dateTimeOffset = obj;
+		DateTimeOffset? dateTimeOffset2 = dateTimeOffset;
 		DateTimeOffset now = DateTimeOffset.Now;
-		if (answer.IsQuiet && dateTimeOffset.HasValue)
+		if (answer.IsQuiet && dateTimeOffset2.HasValue)
 		{
-			DateTimeOffset valueOrDefault = dateTimeOffset.GetValueOrDefault();
-			list.Add(Strings.Agents.CheckedFinishedAt(ResultCardLayouts.Moment(valueOrDefault, now)));
+			DateTimeOffset valueOrDefault = dateTimeOffset2.GetValueOrDefault();
+			list.Add("Checked " + ResultCardLayouts.Moment(valueOrDefault, now));
 		}
 		string clickySlug2 = content.ClickySlug;
 		ClickyRoutine clickyRoutine = ((clickySlug2 != null) ? agents.Routines.ForClicky(clickySlug2).FirstOrDefault((ClickyRoutine r) => !r.IsPaused) : null);
@@ -694,7 +632,7 @@ public sealed class ArcDock
 			ClickyRoutine clickyRoutine2 = clickyRoutine;
 			if (clickyRoutine2.NextRunAt > now)
 			{
-				list.Add(Strings.Agents.NextCheck(ResultCardLayouts.Moment(clickyRoutine2.NextRunAt, now)));
+				list.Add("next check " + ResultCardLayouts.Moment(clickyRoutine2.NextRunAt, now));
 			}
 		}
 		if (list.Count == 0)
@@ -753,7 +691,7 @@ public sealed class ArcDock
 			agents.Jobs.MarkSeen(text);
 			string brief = JobResultBrief(clickyJob);
 			ClickyAnalytics.TrackProductEvent("job_action", null, clickyJob.ThreadId, new JsonObject { ["action"] = "show_me" });
-			DockTimer.After(0.35, delegate
+			DockTimer.After(0.35, () =>
 			{
 				SubmitFact?.Invoke(brief);
 			});
@@ -897,17 +835,6 @@ public sealed class ArcDock
 		agents.ContinueJobAfterUserStep(jobId);
 	}
 
-	public bool UserStepOffersOpenPage(string jobId, string? page)
-	{
-		string text = agents.Jobs.Job(jobId)?.ThreadId;
-		return CardFooterRequest.UserStepOffersOpenPage(page, text != null && ClickyBrowserBridge.Shared.ThreadUsedBrowser(text));
-	}
-
-	public void OpenUserStepPage(string jobId, string? page, string? taskThreadId)
-	{
-		ClickyBrowserBridge.Shared.ShowJobPageAsync(agents.Jobs.Job(jobId)?.ThreadId ?? taskThreadId, page);
-	}
-
 	public void ApproveExtraUsage(string taskId, bool always)
 	{
 		ApproveExtraUsageAsync(taskId, always);
@@ -919,7 +846,7 @@ public sealed class ArcDock
 		{
 			AgentService agentService = agents;
 			bool remembersAlways = always;
-			await agentService.ApproveExtraUsageAsync(taskId, asManyAsNeeded: true, default(CancellationToken), remembersAlways);
+			await agentService.ApproveExtraUsageAsync(taskId, asManyAsNeeded: true, default, remembersAlways);
 		}
 		catch (Exception ex)
 		{
@@ -935,7 +862,7 @@ public sealed class ArcDock
 		dq = DispatcherQueue.GetForCurrentThread();
 		source = new ArcCardContentSource(agents, jobReports, host);
 		view = new ArcDockView(this, excludeFromCapture);
-		pointerEventDriver = new PointerEvaluationDriver(60.0, 1.0, delegate
+		pointerEventDriver = new PointerEvaluationDriver(60.0, 1.0, () =>
 		{
 			Tick();
 			ScheduleNextTimedTick();
@@ -943,7 +870,7 @@ public sealed class ArcDock
 		refreshDebounce = dq.CreateTimer();
 		refreshDebounce.Interval = TimeSpan.FromMilliseconds(250L, 0L);
 		refreshDebounce.IsRepeating = false;
-		refreshDebounce.Tick += delegate
+		refreshDebounce.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			Refresh();
 		};
@@ -957,11 +884,11 @@ public sealed class ArcDock
 			return;
 		}
 		isRunning = true;
-		agents.TasksChanged += delegate
+		agents.TasksChanged += (object? _, EventArgs _) =>
 		{
 			RefreshSoon();
 		};
-		agents.TaskEvent += delegate(object? _, AgentTaskEvent e)
+		agents.TaskEvent += (object? _, AgentTaskEvent e) =>
 		{
 			AgentTaskEventKind kind = e.Kind;
 			if (((uint)(kind - 8) <= 3u || kind == AgentTaskEventKind.PlanUpdated) ? true : false)
@@ -969,19 +896,19 @@ public sealed class ArcDock
 				RefreshSoon();
 			}
 		};
-		agents.Jobs.Changed += delegate
+		agents.Jobs.Changed += (object? _, EventArgs _) =>
 		{
 			RefreshSoon();
 		};
-		agents.LiveSteps.Changed += delegate
+		agents.LiveSteps.Changed += (string _) =>
 		{
 			RefreshSoon();
 		};
-		agents.ResultCardShown += delegate
+		agents.ResultCardShown += (string _) =>
 		{
 			RefreshSoon();
 		};
-		agents.ClickyApps.Changed += delegate
+		agents.ClickyApps.Changed += (string _) =>
 		{
 			RefreshSoon();
 		};
@@ -998,7 +925,7 @@ public sealed class ArcDock
 
 	private void RefreshSoon()
 	{
-		dq.TryEnqueue(delegate
+		dq.TryEnqueue(() =>
 		{
 			refreshDebounce.Stop();
 			refreshDebounce.Start();
@@ -1007,7 +934,7 @@ public sealed class ArcDock
 
 	public void NoteMembershipInputsChanged()
 	{
-		dq.TryEnqueue(delegate
+		dq.TryEnqueue(() =>
 		{
 			if (isRunning && membershipWatch.Note(ShowsDock, Host.LiveSuggestionCardIds()))
 			{
@@ -1018,7 +945,7 @@ public sealed class ArcDock
 
 	public void NotchChanged()
 	{
-		dq.TryEnqueue(delegate
+		dq.TryEnqueue(() =>
 		{
 			notchMovingUntil = PointerEvaluationDriver.Now + 0.6;
 			UpdateNotchState();
@@ -1069,7 +996,7 @@ public sealed class ArcDock
 			}
 		}
 		lastAnnouncedFrontCardSize = topArcFrontCardSize;
-		this.FrontCardSizeChanged?.Invoke();
+		FrontCardSizeChanged?.Invoke();
 	}
 
 	private void AddDockedClicky(string slug)
@@ -1079,15 +1006,6 @@ public sealed class ArcDock
 			DockedClickys.Add(slug);
 			AgentDefaults.Set("clicky.clickyApps.dockedUnpinnedSlugs.v1", DockedClickys);
 		}
-	}
-
-	public void DockLegacyClickys(IEnumerable<string> slugs)
-	{
-		foreach (string slug in slugs)
-		{
-			AddDockedClicky(slug);
-		}
-		Refresh();
 	}
 
 	private void RemoveDockedClicky(string slug)
@@ -1108,7 +1026,7 @@ public sealed class ArcDock
 
 	public IReadOnlyList<string> ShelfClickys()
 	{
-		if (!ShowsDock || Host.OnlyJobIds() != null)
+		if (!ShowsDock)
 		{
 			return Array.Empty<string>();
 		}
@@ -1127,7 +1045,7 @@ public sealed class ArcDock
 				bool flag = agents.PendingComputerUseRequest(task.TaskId) != null || taskDetail.RequiresExtraUsageApproval;
 				AgentTaskStatus status = task.Status;
 				bool flag2 = (uint)status <= 1u;
-				bool flag3 = flag2 || flag;
+				bool flag3 = flag2 | flag;
 				if ((!closedFromDockAt.TryGetValue(clickySlug, out var value) || flag || !(task.StartedAt < value)) && flag3 && (object)agents.FindClicky(clickySlug) != null)
 				{
 					hashSet.Add(clickySlug);
@@ -1155,7 +1073,7 @@ public sealed class ArcDock
 				list.Add(item3);
 			}
 		}
-		return list.Take(30).ToList();
+		return list.Take(9).ToList();
 	}
 
 	public IReadOnlyList<ClickyJob> ShelfJobs()
@@ -1164,13 +1082,8 @@ public sealed class ArcDock
 		{
 			return Array.Empty<ClickyJob>();
 		}
-		IReadOnlyCollection<string> onlyJobIds = Host.OnlyJobIds();
-		if (onlyJobIds != null)
-		{
-			return agents.Jobs.RailJobs.Where((ClickyJob job) => onlyJobIds.Contains(job.Id)).ToList();
-		}
 		ISet<Guid> liveCards = Host.LiveSuggestionCardIds();
-		return agents.Jobs.RailJobs.Where(delegate(ClickyJob job)
+		return agents.Jobs.RailJobs.Where((ClickyJob job) =>
 		{
 			if (job.IsWaitingToStart)
 			{
@@ -1187,21 +1100,7 @@ public sealed class ArcDock
 
 	public IReadOnlyList<DockWindowKey> DeckWindows()
 	{
-		IReadOnlyList<DockWindowKey> readOnlyList = DockOrder.DeckOrder(ShelfClickys(), ShelfJobs(), ArcRecency);
-		if (ShowsDock && Host.OnlyJobIds() == null && ArcIdeasWindow.Cards().Count > 0)
-		{
-			IReadOnlyList<DockWindowKey> readOnlyList2 = readOnlyList;
-			int num = 0;
-			DockWindowKey[] array = new DockWindowKey[1 + readOnlyList2.Count];
-			foreach (DockWindowKey item in readOnlyList2)
-			{
-				array[num] = item;
-				num++;
-			}
-			array[num] = new DockWindowKey("ideas:today", "ideas:today", null, null);
-			return new global::_003C_003Ez__ReadOnlyArray<DockWindowKey>(array);
-		}
-		return readOnlyList;
+		return DockOrder.DeckOrder(ShelfClickys(), ShelfJobs(), ArcRecency);
 	}
 
 	private IReadOnlyList<string> DeckKeys()
@@ -1210,22 +1109,8 @@ public sealed class ArcDock
 			select w.Key).ToList();
 	}
 
-	public IReadOnlyList<string> DockKeys()
-	{
-		return DeckKeys();
-	}
-
-	public DateTimeOffset LatestActivity(string key)
-	{
-		return ArcRecency(key).Date;
-	}
-
 	private DockRecency ArcRecency(string key)
 	{
-		if (ArcIdeas.IsKey(key))
-		{
-			return new DockRecency(IsActive: false, DateTimeOffset.MaxValue);
-		}
 		DateTimeOffset date = EdgeDockRecency(key).Date;
 		string text = ClickyJob.JobIdFromRailKey(key);
 		string arg = ((text != null) ? ("job:" + text) : ("clicky:" + key));
@@ -1341,27 +1226,33 @@ public sealed class ArcDock
 	public string StatusLine()
 	{
 		var (workingCount, needsYouCount, _) = Counts();
-		return TopArcGreetingLayout.StatusLine(workingCount, needsYouCount, Host.VoiceHoldDescription(), ArcIdeasWindow.Cards().Count);
+		return TopArcGreetingLayout.StatusLine(workingCount, needsYouCount, Host.VoiceHoldDescription());
 	}
 
 	public (int WorkingCount, string AlertPhase) RestingMark()
 	{
-		var (item, num, flag) = Counts();
-		return (WorkingCount: item, AlertPhase: (num > 0) ? "needsYou" : (flag ? "failed" : "idle"));
+		var (num, num2, flag) = Counts();
+		int item = num;
+		string item2;
+		if (num2 > 0)
+		{
+			item2 = "needsYou";
+		}
+		else
+		{
+			item2 = (flag ? "failed" : "idle");
+		}
+		return (WorkingCount: item, AlertPhase: item2);
 	}
 
 	public ArcCardContent Content(DockWindowKey window)
 	{
-		if (!ArcIdeas.IsKey(window.Key))
+		ClickyJob job = window.Job;
+		if ((object)job == null)
 		{
-			ClickyJob job = window.Job;
-			if ((object)job == null)
-			{
-				return source.ForClicky(window.ClickySlug);
-			}
-			return source.ForJob(agents.Jobs.Job(job.Id) ?? job);
+			return source.ForClicky(window.ClickySlug);
 		}
-		return ArcIdeasWindow.Content();
+		return source.ForJob(agents.Jobs.Job(job.Id) ?? job);
 	}
 
 	public ArcCardContent? ContentForKey(string railKey)
@@ -1388,36 +1279,40 @@ public sealed class ArcDock
 		view.KeepZOrder();
 	}
 
-	public void RebuildAfterLayoutCycle()
-	{
-		view.RebuildCards();
-		Refresh();
-	}
-
 	public void Refresh()
 	{
 		if (!isRunning)
 		{
 			return;
 		}
-		this.ContentChanged?.Invoke();
+		ContentChanged?.Invoke();
 		bool showsEdgeShelf = ClickyAppsPreferences.ShowsEdgeShelf;
 		bool showsDock = ShowsDock;
 		bool flag = Host.SuppressesVisualSurfaces();
-		if (!showsEdgeShelf || !showsDock || flag)
+		if ((!showsEdgeShelf || !showsDock) | flag)
 		{
 			if (view.IsShowing)
 			{
-				HidePanel((!showsEdgeShelf) ? "dock switched off" : ((!showsDock) ? "dock not shown (setup not done or signed out)" : "HeyClicky's visuals suppressed"));
+				ArcDock arcDock = this;
+				string reason;
+				if (showsEdgeShelf)
+				{
+					reason = ((!showsDock) ? "dock not shown (setup not done or signed out)" : "HeyClicky's visuals suppressed");
+				}
+				else
+				{
+					reason = "dock switched off";
+				}
+				arcDock.HidePanel(reason);
 			}
-			return;
 		}
-		ShowPanel();
-		IReadOnlyList<DockWindowKey> readOnlyList = DeckWindows();
-		deckWindowCountForArrowKeys = readOnlyList.Count;
-		view.Sync(readOnlyList);
-		NotifyIfFrontCardSizeChanged();
-		pointerEventDriver.EvaluateSoon();
+		else
+		{
+			ShowPanel();
+			view.Sync(DeckWindows());
+			NotifyIfFrontCardSizeChanged();
+			pointerEventDriver.EvaluateSoon();
+		}
 	}
 
 	private void ShowPanel()
@@ -1463,20 +1358,20 @@ public sealed class ArcDock
 		double panelHeight = (double)monitor.Bounds.Height / scale;
 		double a = Math.Max(0.0, (double)(monitor.Work.Top - monitor.Bounds.Top) / scale);
 		(int, int, int, int)? tuple = Host.NotchSurfacePx();
-		ArcRect? obj;
+		ArcRect? arcRect;
 		if (tuple.HasValue)
 		{
 			(int, int, int, int) valueOrDefault = tuple.GetValueOrDefault();
 			if (valueOrDefault.Item3 > 0 && valueOrDefault.Item4 > 0)
 			{
-				obj = new ArcRect((double)(valueOrDefault.Item1 - monitor.Bounds.Left) / scale, (double)(valueOrDefault.Item2 - monitor.Bounds.Top) / scale, (double)valueOrDefault.Item3 / scale, (double)valueOrDefault.Item4 / scale);
+				arcRect = new ArcRect((double)(valueOrDefault.Item1 - monitor.Bounds.Left) / scale, (double)(valueOrDefault.Item2 - monitor.Bounds.Top) / scale, (double)valueOrDefault.Item3 / scale, (double)valueOrDefault.Item4 / scale);
 				goto IL_00f3;
 			}
 		}
-		obj = null;
+		arcRect = null;
 		goto IL_00f3;
 		IL_00f3:
-		ArcRect? notchSurface = obj;
+		ArcRect? notchSurface = arcRect;
 		ArcScreenMetrics value = new ArcScreenMetrics(panelWidth, panelHeight, Math.Ceiling(a), null, notchSurface);
 		isNotchExpanded = Host.NotchIsExpanded();
 		bool flag = Host.IsFullscreenOnDockDisplay();
@@ -1535,9 +1430,9 @@ public sealed class ArcDock
 				}
 			}
 		}
-		if (isOpen && IsScrollGestureGoingOn)
+		if (notchMovingUntil > now)
 		{
-			double num2 = now + (lastScrollEventAt - DateTimeOffset.Now).TotalSeconds + 0.22 + 0.01;
+			double num2 = Math.Max(now, lastNotchReadAt + 0.1);
 			double value;
 			if (deadline.HasValue)
 			{
@@ -1549,21 +1444,6 @@ public sealed class ArcDock
 				value = num2;
 			}
 			deadline = value;
-		}
-		if (notchMovingUntil > now)
-		{
-			double num3 = Math.Max(now, lastNotchReadAt + 0.1);
-			double value2;
-			if (deadline.HasValue)
-			{
-				double valueOrDefault3 = deadline.GetValueOrDefault();
-				value2 = Math.Min(valueOrDefault3, num3);
-			}
-			else
-			{
-				value2 = num3;
-			}
-			deadline = value2;
 		}
 		pointerEventDriver.EvaluateAt(deadline);
 	}
@@ -1585,7 +1465,7 @@ public sealed class ArcDock
 		SetPointerOnNotch((metrics?.NotchSurface)?.Contains(p.Item1, p.Item2) ?? false);
 		double slack = (view.TakesPointer ? 6 : 0);
 		bool flag = isOpen && !isTourShowcase && !isAutoPresentedWindowAwaitingVisit && IsPointerOverInteractiveArea(p, slack);
-		if ((flag || !isOpen || !view.TakesPointer || (Native.GetAsyncKeyState(1) & 0x8000) == 0) && (flag || !isOpen || !view.TakesPointer || !IsScrollGestureGoingOn) && flag != view.TakesPointer)
+		if ((flag || !isOpen || !view.TakesPointer || (Native.GetAsyncKeyState(1) & 0x8000) == 0) && flag != view.TakesPointer)
 		{
 			view.SetTakesPointer(flag);
 		}
@@ -1596,7 +1476,7 @@ public sealed class ArcDock
 		if (on != pointerOnNotch)
 		{
 			pointerOnNotch = on;
-			this.PointerOnNotchChanged?.Invoke(on);
+			PointerOnNotchChanged?.Invoke(on);
 		}
 	}
 
@@ -1645,7 +1525,7 @@ public sealed class ArcDock
 		cardKeyUnderPointer = ((hoveredKey != null && cardFrame.Inset(-2.0, -2.0).Contains(pointer.X, pointer.Y)) ? hoveredKey : null);
 		if (isTourShowcase)
 		{
-			if (!isOpen && IsGreetingNotchOpen && faceFrames.Count > 0)
+			if (!isOpen && IsGreetingNotchOpen && !isTabTucked && faceFrames.Count > 0)
 			{
 				OpenRail(pointer, "the welcome tour showing the notch");
 			}
@@ -1678,12 +1558,12 @@ public sealed class ArcDock
 			}
 			isAutoPresentedWindowAwaitingVisit = false;
 		}
-		if (isOpen && !Host.NotchTabIsHome())
+		if (isTabTucked && !isOpen && TuckedRevealFrame(valueOrDefault).Contains(pointer.X, pointer.Y) && faceFrames.Count > 0)
 		{
-			Close(immediately: true, "notch not on Home");
-			return;
+			leftAt = null;
+			OpenRail(pointer, "pointer at the top edge while tucked");
 		}
-		if (!isOpen && IsGreetingNotchOpen && faceFrames.Count > 0)
+		if (!isOpen && IsGreetingNotchOpen && !isTabTucked && faceFrames.Count > 0)
 		{
 			leftAt = null;
 			OpenRail(pointer, "notch open on Home");
@@ -1708,13 +1588,13 @@ public sealed class ArcDock
 			tuple = railOpenedAtPointer;
 			if (!tuple.HasValue)
 			{
-				obj = faceFrames.FirstOrDefault<KeyValuePair<string, ArcRect>>((KeyValuePair<string, ArcRect> f) => f.Value.Inset(-4.0, -6.0).Contains(pointer.X, pointer.Y)).Key;
-				goto IL_0413;
+				obj = faceFrames.FirstOrDefault((KeyValuePair<string, ArcRect> f) => f.Value.Inset(-4.0, -6.0).Contains(pointer.X, pointer.Y)).Key;
+				goto IL_045f;
 			}
 		}
 		obj = null;
-		goto IL_0413;
-		IL_0413:
+		goto IL_045f;
+		IL_045f:
 		string text = (string)obj;
 		if (isOpen && hoveredKey != null && cardFrame.Contains(pointer.X, pointer.Y))
 		{
@@ -1777,6 +1657,12 @@ public sealed class ArcDock
 		}
 	}
 
+	private ArcRect TuckedRevealFrame(ArcScreenMetrics arc)
+	{
+		ArcRect notchTriggerFrame = arc.NotchTriggerFrame;
+		return new ArcRect(notchTriggerFrame.X - 40.0, 0.0, notchTriggerFrame.W + 160.0, 4.0);
+	}
+
 	private static ArcRect OpenDeckEdgeStrip(ArcScreenMetrics arc)
 	{
 		return new ArcRect(0.0, 0.0, arc.PanelWidth, TopArcLayout.FrontTop(arc));
@@ -1822,12 +1708,11 @@ public sealed class ArcDock
 	{
 		if (faceFrames.Count == 0 || railFrame.IsEmpty)
 		{
-			return default(ArcRect);
+			return default;
 		}
 		double num = faceFrames.Values.Min((ArcRect f) => f.Y);
 		string frontWindowKey = FrontWindowKey;
-		ArcRect value;
-		double num2 = ((frontWindowKey != null && faceFrames.TryGetValue(frontWindowKey, out value)) ? value.MaxY : faceFrames.Values.Max((ArcRect f) => f.MaxY));
+		double num2 = ((frontWindowKey != null && faceFrames.TryGetValue(frontWindowKey, out var value)) ? value.MaxY : faceFrames.Values.Max((ArcRect f) => f.MaxY));
 		return new ArcRect(railFrame.X, num, railFrame.W, Math.Max(0.0, num2 - num));
 	}
 
@@ -1988,67 +1873,40 @@ public sealed class ArcDock
 		}
 	}
 
-	internal bool HandleDeckScroll(int delta, bool horizontal, ulong timestamp = 0uL)
-	{
-		return HandleDeckScroll(delta, horizontal, EventTime(timestamp), PrecisionTouchpad.Snapshot);
-	}
-
-	internal bool HandleDeckScroll(int delta, bool horizontal, double time, TouchpadSnapshot pad)
+	internal bool HandleDeckScroll(int delta, bool horizontal)
 	{
 		if (!isOpen || IsWindowHeldOpen)
 		{
 			return false;
 		}
 		FileCardSound.NoteFocusChanged();
-		lastScrollEventAt = DateTimeOffset.Now;
-		ScheduleNextTimedTick();
-		int num = scrollGestures.Feed(time, horizontal ? (-delta) : delta, pad);
-		if (num == 0)
+		DateTimeOffset now = DateTimeOffset.Now;
+		if ((now - lastScrollEventAt).TotalSeconds > 0.22)
+		{
+			scrollAccumulation = 0.0;
+			scrollGestureTurned = false;
+		}
+		lastScrollEventAt = now;
+		if (scrollGestureTurned)
+		{
+			return true;
+		}
+		double num = (horizontal ? (-delta) : delta);
+		scrollAccumulation += num / 120.0 * 40.0;
+		if (Math.Abs(scrollAccumulation) < 26.0)
 		{
 			return true;
 		}
 		int count = DeckKeys().Count;
 		int num2 = DeckFocus.Clamped(deckFocusIndex, count);
-		int num3 = Math.Min(Math.Max(num2 + num, 0), Math.Max(count - 1, 0));
+		int num3 = Math.Min(Math.Max(num2 + ((!(scrollAccumulation > 0.0)) ? 1 : (-1)), 0), Math.Max(count - 1, 0));
+		scrollAccumulation = 0.0;
+		scrollGestureTurned = true;
 		if (num3 != num2)
 		{
 			TurnDeck(num3, PointerInPanel(), "scroll");
 		}
 		return true;
-	}
-
-	private static double EventTime(ulong timestamp)
-	{
-		double now = PointerEvaluationDriver.Now;
-		if (timestamp == 0L)
-		{
-			return now;
-		}
-		double num = (double)timestamp / 1000000.0;
-		double num2 = now - num;
-		if (!(num2 >= -0.05) || !(num2 <= 2.0))
-		{
-			return now;
-		}
-		return Math.Min(num, now);
-	}
-
-	public void TurnDeckWithArrowKey(int step)
-	{
-		if (!isOpen || !IsGreetingNotchOpen)
-		{
-			return;
-		}
-		int count = DeckKeys().Count;
-		if (count >= 2)
-		{
-			int num = DeckFocus.Clamped(deckFocusIndex, count);
-			int num2 = Math.Min(Math.Max(num + step, 0), count - 1);
-			if (num2 != num)
-			{
-				TurnDeck(num2, PointerInPanel(), "arrow_key");
-			}
-		}
 	}
 
 	private void TurnDeck(int next, (double X, double Y) pointer, string via)
@@ -2098,31 +1956,37 @@ public sealed class ArcDock
 	private void TrackArcOpenedOrClosed(bool isOpening, string reason)
 	{
 		long tickCount = Environment.TickCount64;
+		double? openSeconds = null;
 		if (isOpening)
 		{
 			arcOpenedAt = tickCount;
-			arcOpenedReason = reason;
-			arcOpenedWindowCount = DeckKeys().Count;
-			return;
 		}
-		long? num = arcOpenedAt;
-		if (num.HasValue)
+		else
 		{
-			long valueOrDefault = num.GetValueOrDefault();
-			arcOpenedAt = null;
-			JsonObject jsonObject = ArcDockAnalytics.Closed(reason, arcOpenedReason, arcOpenedWindowCount, (double)Math.Max(0L, tickCount - valueOrDefault) / 1000.0);
-			if (jsonObject != null)
+			long? num = arcOpenedAt;
+			if (num.HasValue)
 			{
-				ClickyAnalytics.TrackProductEvent("arc_dock_action", null, null, jsonObject);
+				long valueOrDefault = num.GetValueOrDefault();
+				openSeconds = (double)(tickCount - valueOrDefault) / 1000.0;
 			}
+			arcOpenedAt = null;
 		}
+		ClickyAnalytics.TrackProductEvent("arc_dock_action", null, null, ArcDockAnalytics.OpenedOrClosed(isOpening, reason, isOpening ? DeckKeys().Count : 0, openSeconds));
 	}
 
 	private void TrackDeckTurned(string key, int previous, int next, int windowCount, string via)
 	{
 		string text = ClickyJob.JobIdFromRailKey(key);
 		ClickyJob clickyJob = ((text == null) ? null : agents.Jobs.Job(text));
-		string windowKind = ((text == null) ? "clicky" : (((object)clickyJob != null && clickyJob.IsWaitingToStart) ? "suggested" : "job"));
+		string windowKind;
+		if (text == null)
+		{
+			windowKind = "clicky";
+		}
+		else
+		{
+			windowKind = (((object)clickyJob != null && clickyJob.IsWaitingToStart) ? "suggested" : "job");
+		}
 		ClickyAnalytics.TrackProductEvent("arc_dock_action", (text == null) ? key : null, clickyJob?.ThreadId, ArcDockAnalytics.DeckTurned(via, previous, next, windowCount, windowKind));
 	}
 
@@ -2157,7 +2021,6 @@ public sealed class ArcDock
 	{
 		voiceFollowUpKey = null;
 		oneBrainFocusedWindow = null;
-		windowDirectVoiceKey = null;
 		if (Host.OnboardingHidesDock())
 		{
 			return false;
@@ -2168,7 +2031,7 @@ public sealed class ArcDock
 			return false;
 		}
 		voiceFollowUpKey = text;
-		oneBrainFocusedWindow = (text, DateTimeOffset.Now, AgentFocusPlace.Dock);
+		oneBrainFocusedWindow = (text, DateTimeOffset.Now, false);
 		string text2 = ClickyJob.JobIdFromRailKey(text);
 		if (text2 != null)
 		{
@@ -2180,7 +2043,7 @@ public sealed class ArcDock
 					["action"] = "voice_follow_up",
 					["via"] = "one_brain"
 				});
-				goto IL_0118;
+				goto IL_010c;
 			}
 		}
 		ClickyAnalytics.TrackProductEvent("clicky_dashboard_action", text, null, new JsonObject
@@ -2188,14 +2051,14 @@ public sealed class ArcDock
 			["action"] = "footer_voice_follow_up",
 			["via"] = "one_brain"
 		});
-		goto IL_0118;
-		IL_0118:
+		goto IL_010c;
+		IL_010c:
 		return true;
 	}
 
 	public void NoteFullReplyVoiceFollowUp(string key)
 	{
-		oneBrainFocusedWindow = (key, DateTimeOffset.Now, AgentFocusPlace.NotchFullReply);
+		oneBrainFocusedWindow = (key, DateTimeOffset.Now, true);
 		ClickyAnalytics.TrackProductEvent("notch_peek_action", null, null, new JsonObject { ["action"] = "full_reply_voice_follow_up" });
 	}
 
@@ -2209,131 +2072,58 @@ public sealed class ArcDock
 		dq.TryEnqueue(pointerEventDriver.EvaluateSoon);
 	}
 
-	public void NoteTypedAgentMessage(string key, bool isNotchFullReply)
+	public string? FocusNoteForOneBrainTurn()
 	{
-		oneBrainTypedAgentFocus = (key, DateTimeOffset.Now, (!isNotchFullReply) ? AgentFocusPlace.Notch : AgentFocusPlace.NotchFullReply);
-	}
-
-	public void NoteTypedAgentMessageInWindow(string key)
-	{
-		oneBrainTypedAgentFocus = (key, DateTimeOffset.Now, AgentFocusPlace.Window);
-	}
-
-	public void NoteWindowVoiceFollowUp(string key)
-	{
-		oneBrainFocusedWindow = (key, DateTimeOffset.Now, AgentFocusPlace.Window);
-		windowDirectVoiceKey = (key, DateTimeOffset.Now);
-		ClickyAnalytics.TrackProductEvent("notch_peek_action", null, null, new JsonObject { ["action"] = "window_voice_follow_up" });
-	}
-
-	public string? TakeWindowDirectVoiceKey()
-	{
-		(string, DateTimeOffset)? tuple = windowDirectVoiceKey;
+		(string, DateTimeOffset, bool)? tuple = oneBrainFocusedWindow;
 		if (tuple.HasValue)
 		{
-			(string, DateTimeOffset) valueOrDefault = tuple.GetValueOrDefault();
-			windowDirectVoiceKey = null;
-			if (!((DateTimeOffset.Now - valueOrDefault.Item2).TotalSeconds < 180.0))
+			(string, DateTimeOffset, bool) valueOrDefault = tuple.GetValueOrDefault();
+			oneBrainFocusedWindow = null;
+			if ((DateTimeOffset.Now - valueOrDefault.Item2).TotalSeconds >= 180.0)
 			{
 				return null;
 			}
-			return valueOrDefault.Item1;
+			string text = ClickyJob.JobIdFromRailKey(valueOrDefault.Item1);
+			if (text != null)
+			{
+				ClickyJob clickyJob = agents.Jobs.Job(text);
+				if ((object)clickyJob != null)
+				{
+					string text2 = clickyJob.Title.Replace("\"", "'");
+					if (text2.Length > 80)
+					{
+						text2 = text2.Substring(0, 80);
+					}
+					string threadId = clickyJob.ThreadId;
+					if (threadId == null)
+					{
+						if (!valueOrDefault.Item3)
+						{
+							return "[Edge dock] The user held the voice keys with the pointer on the window of the job \"" + text2 + "\" on the right edge of their screen. It hasn't started yet; their words are most likely about it.";
+						}
+						return "[Notch] The user held the voice keys while the job \"" + text2 + "\"'s reply was open in full in the notch. Their words are most likely about it.";
+					}
+					if (!valueOrDefault.Item3)
+					{
+						return $"[Edge dock] The user held the voice keys with the pointer on the window of the job \"{text2}\" (codexThreadId: {threadId}) on the right edge of their screen. " + "Their words are most likely for or about this job. Use judgment: an instruction, a change, or an answer to what it asked goes to it with sessions_send (that codexThreadId), and you say in a few words that you passed it on; a question about its progress or result you answer yourself (session_status); if they clearly mean something else, do that instead.";
+					}
+					return $"[Notch] The user held the voice keys while the job \"{text2}\" (codexThreadId: {threadId})'s reply was open in full in the notch. " + "Their words are most likely for or about this job. Use judgment: an instruction, a change, or an answer to what it asked goes to it with sessions_send (that codexThreadId), and you say in a few words that you passed it on; a question about its progress or result you answer yourself (session_status); if they clearly mean something else, do that instead.";
+				}
+			}
+			ClickyInfo clickyInfo = agents.FindClicky(valueOrDefault.Item1);
+			if ((object)clickyInfo == null)
+			{
+				return null;
+			}
+			string text3 = clickyInfo.Name.Replace("\"", "'");
+			string text4 = "Their words are most likely for or about " + text3 + ". Use judgment: an instruction, a change, or an answer to what it asked goes to it with sessions_send (that clicky_slug), and you say in a few words that you passed it on; a question about what it did or found you answer yourself (clicky_memory); if they clearly mean another Clicky or something else, do that instead.";
+			if (!valueOrDefault.Item3)
+			{
+				return $"[Edge dock] The user held the voice keys with the pointer on \"{text3}\" (clicky_slug: {clickyInfo.Slug})'s window on the right edge of their screen. " + text4;
+			}
+			return $"[Notch] The user held the voice keys while a reply from \"{text3}\" (clicky_slug: {clickyInfo.Slug}) was open in full in the notch. " + text4;
 		}
 		return null;
-	}
-
-	public void DropOneBrainFocusedWindow()
-	{
-		oneBrainFocusedWindow = null;
-	}
-
-	public string? FocusNoteForOneBrainTurn(bool typed = false)
-	{
-		(string Key, DateTimeOffset At, AgentFocusPlace Place) focus;
-		if (typed)
-		{
-			(string, DateTimeOffset, AgentFocusPlace)? tuple = oneBrainTypedAgentFocus;
-			if (!tuple.HasValue)
-			{
-				return null;
-			}
-			(string, DateTimeOffset, AgentFocusPlace) valueOrDefault = tuple.GetValueOrDefault();
-			oneBrainTypedAgentFocus = null;
-			if ((DateTimeOffset.Now - valueOrDefault.Item2).TotalSeconds >= 30.0)
-			{
-				return null;
-			}
-			focus = valueOrDefault;
-		}
-		else
-		{
-			(string, DateTimeOffset, AgentFocusPlace)? tuple = oneBrainFocusedWindow;
-			if (!tuple.HasValue)
-			{
-				return null;
-			}
-			(string, DateTimeOffset, AgentFocusPlace) valueOrDefault2 = tuple.GetValueOrDefault();
-			oneBrainFocusedWindow = null;
-			if ((DateTimeOffset.Now - valueOrDefault2.Item2).TotalSeconds >= 180.0)
-			{
-				return null;
-			}
-			focus = valueOrDefault2;
-		}
-		string text = ClickyJob.JobIdFromRailKey(focus.Key);
-		if (text != null)
-		{
-			ClickyJob clickyJob = agents.Jobs.Job(text);
-			if ((object)clickyJob != null)
-			{
-				string text2 = clickyJob.Title.Replace("\"", "'");
-				if (text2.Length > 80)
-				{
-					text2 = text2.Substring(0, 80);
-				}
-				if (clickyJob.ThreadId == null)
-				{
-					return Origin("the job \"" + text2 + "\"") + " It hasn't started yet; their words are most likely about it.";
-				}
-				return Origin($"the job \"{text2}\" (job_id: {clickyJob.Id})") + " " + Guidance("job_id " + clickyJob.Id);
-			}
-		}
-		ClickyInfo clickyInfo = agents.FindClicky(focus.Key);
-		if ((object)clickyInfo == null)
-		{
-			return null;
-		}
-		string value = clickyInfo.Name.Replace("\"", "'");
-		string threadId = clickyInfo.ThreadId;
-		if (threadId != null)
-		{
-			string text3 = agents.OneBrainJobId(threadId);
-			return Origin($"\"{value}\" (job_id: {text3})") + " " + Guidance("job_id " + text3);
-		}
-		return Origin($"\"{value}\" (clicky_slug: {clickyInfo.Slug})") + " " + Guidance("clicky_slug " + clickyInfo.Slug);
-		static string Guidance(string handle)
-		{
-			return "Their words are most likely for or about it. Use judgment: an instruction, a change, or an answer to what it asked goes to it with sessions_send (" + handle + "); HeyClicky passes on their exact words, so don't reword them, and you say in a few words that you passed it on. A question about its progress or result you answer yourself (clicky_memory); if they clearly mean something else, do that instead.";
-		}
-		string Origin(string who)
-		{
-			AgentFocusPlace item = focus.Place;
-			if (typed)
-			{
-				return item switch
-				{
-					AgentFocusPlace.NotchFullReply => "[Notch] The user typed this in the box under " + who + "'s reply, open in full in the notch.", 
-					AgentFocusPlace.Window => "[HeyClicky window] The user typed this in " + who + "'s conversation in the HeyClicky window.", 
-					_ => "[Notch] The user typed this to " + who + " in the notch.", 
-				};
-			}
-			return item switch
-			{
-				AgentFocusPlace.NotchFullReply => "[Notch] The user held the voice keys while " + who + "'s reply was open in full in the notch.", 
-				AgentFocusPlace.Window => "[HeyClicky window] The user held the voice keys with the pointer on " + who + "'s conversation in the HeyClicky window.", 
-				_ => "[Edge dock] The user held the voice keys with the pointer on " + who + "'s window on the dock.", 
-			};
-		}
 	}
 
 	public PointD? LaunchLandingPointPx()

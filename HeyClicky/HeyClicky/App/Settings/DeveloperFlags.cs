@@ -28,24 +28,6 @@ public static class DeveloperFlags
 
 	public static event Action? Changed;
 
-	public static bool Get(string key, bool defaultValue)
-	{
-		using (Gate.EnterScope())
-		{
-			if (data == null)
-			{
-				data = Load();
-			}
-			bool value;
-			return (data[key] is JsonValue jsonValue && jsonValue.TryGetValue<bool>(out value)) ? value : defaultValue;
-		}
-	}
-
-	public static void Set(string key, bool value)
-	{
-		Write(key, value);
-	}
-
 	private static bool Read(string key)
 	{
 		using (Gate.EnterScope())
@@ -54,8 +36,8 @@ public static class DeveloperFlags
 			{
 				data = Load();
 			}
-			bool value = default(bool);
-			return data[key] is JsonValue jsonValue && jsonValue.TryGetValue<bool>(out value) && value;
+			bool value = default;
+			return (data[key] is JsonValue jsonValue && jsonValue.TryGetValue<bool>(out value)) & value;
 		}
 	}
 
@@ -79,7 +61,7 @@ public static class DeveloperFlags
 				Log.Warn("settings", "developer-flags.json write failed: " + ex.Message);
 			}
 		}
-		DeveloperFlags.Changed?.Invoke();
+		Changed?.Invoke();
 	}
 
 	private static JsonObject Load()

@@ -1,7 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
 using HeyClicky.App.Interop;
-using HeyClicky.Contracts;
 
 namespace HeyClicky.App.Shell;
 
@@ -266,14 +265,14 @@ public sealed class TrayIcon : IDisposable
 			case 514u:
 			case 1024u:
 			{
-				Action action = this.Clicked;
+				Action action = Clicked;
 				if (action != null)
 				{
 					action();
 				}
 				else
 				{
-					this.OpenSettings?.Invoke();
+					OpenSettings?.Invoke();
 				}
 				return 0;
 			}
@@ -293,16 +292,16 @@ public sealed class TrayIcon : IDisposable
 	private void ShowMenu()
 	{
 		nint menu = CreatePopupMenu();
-		AppendMenuW(menu, 0u, 1, Strings.Common.OpenSettings);
+		AppendMenuW(menu, 0u, 1, "Open Settings");
 		bool flag = IsPaused?.Invoke() ?? false;
-		AppendMenuW(menu, 0u, 2, flag ? Strings.Notch.ResumeHeyclicky : Strings.Common.PauseHeyclicky);
+		AppendMenuW(menu, 0u, 2, flag ? "Resume HeyClicky" : "Pause HeyClicky");
 		AppendMenuW(menu, 2048u, 0, null);
-		AppendMenuW(menu, 0u, 10, Strings.App.ReportABug);
-		AppendMenuW(menu, 0u, 11, Strings.App.RequestAFeature);
-		AppendMenuW(menu, 0u, 12, Strings.Notch.WhatsNew);
-		AppendMenuW(menu, 0u, 13, Strings.Common.CheckForUpdates);
+		AppendMenuW(menu, 0u, 10, "Report a Bug…");
+		AppendMenuW(menu, 0u, 11, "Request a Feature…");
+		AppendMenuW(menu, 0u, 12, "What's New");
+		AppendMenuW(menu, 0u, 13, "Check for Updates…");
 		AppendMenuW(menu, 2048u, 0, null);
-		AppendMenuW(menu, 0u, 3, Strings.Common.QuitHeyclicky);
+		AppendMenuW(menu, 0u, 3, "Quit HeyClicky");
 		GetCursorPos(out var p);
 		SetForegroundWindow(hwnd);
 		int num = TrackPopupMenuEx(menu, 288u, p.X, p.Y, hwnd, 0);
@@ -310,25 +309,25 @@ public sealed class TrayIcon : IDisposable
 		switch (num)
 		{
 		case 1:
-			this.OpenSettings?.Invoke();
+			OpenSettings?.Invoke();
 			break;
 		case 2:
-			this.PauseToggled?.Invoke(!flag);
+			PauseToggled?.Invoke(!flag);
 			break;
 		case 3:
-			this.Quit?.Invoke();
+			Quit?.Invoke();
 			break;
 		case 10:
-			this.ReportBug?.Invoke();
+			ReportBug?.Invoke();
 			break;
 		case 11:
-			this.RequestFeature?.Invoke();
+			RequestFeature?.Invoke();
 			break;
 		case 12:
-			this.WhatsNew?.Invoke();
+			WhatsNew?.Invoke();
 			break;
 		case 13:
-			this.CheckForUpdates?.Invoke();
+			CheckForUpdates?.Invoke();
 			break;
 		case 4:
 		case 5:
@@ -350,13 +349,12 @@ public sealed class TrayIcon : IDisposable
 			biPlanes = 1,
 			biBitCount = 32
 		};
-		nint bits;
-		nint num = CreateDIBSection(0, ref bi, 0u, out bits, 0, 0u);
+		nint num = CreateDIBSection(0, ref bi, 0u, out var bits, 0, 0u);
 		int[] array = new int[1024];
 		double num2 = 24.0;
 		double num3 = num2 * Math.Sqrt(3.0) / 2.0;
 		double num4 = 16.0;
-		(double, double)[] array2 = new(double, double)[3]
+		(double, double)[] array2 = new (double, double)[3]
 		{
 			(0.0, (0.0 - num3) / 1.5),
 			(num2 / 2.0, num3 / 3.0),
@@ -409,7 +407,7 @@ public sealed class TrayIcon : IDisposable
 			double num13 = (x - t[0].x) * (t[2].y - t[0].y) - (t[2].x - t[0].x) * (y - t[0].y);
 			bool flag = num11 < 0.0 || num12 < 0.0 || num13 < 0.0;
 			bool flag2 = num11 > 0.0 || num12 > 0.0 || num13 > 0.0;
-			return !(flag && flag2);
+			return !(flag & flag2);
 		}
 	}
 

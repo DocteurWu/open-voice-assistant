@@ -5,7 +5,6 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Documents.Markdown;
 using Microsoft.UI.Dispatching;
 
@@ -69,7 +68,7 @@ public sealed class MarkdownViewerDocumentModel
 		string path = FilePath;
 		string baseDirectory = BaseDirectory;
 		LoadingError = null;
-		Task.Run(async delegate
+		Task.Run(async () =>
 		{
 			_ = 3;
 			try
@@ -87,7 +86,7 @@ public sealed class MarkdownViewerDocumentModel
 					ct.ThrowIfCancellationRequested();
 					MarkdownViewerPreparedDocument prepared = await MarkdownViewerPreparedDocument.PrepareAsync(blocks, baseDirectory, null, ct);
 					ct.ThrowIfCancellationRequested();
-					Publish(dq, generation, delegate
+					Publish(dq, generation, () =>
 					{
 						MarkdownSource = source;
 						Prepared = prepared;
@@ -102,7 +101,7 @@ public sealed class MarkdownViewerDocumentModel
 						ct.ThrowIfCancellationRequested();
 						MarkdownViewerPreparedDocument updated = await MarkdownViewerPreparedDocument.PrepareAsync(blocks, baseDirectory, remoteImagesBySource, ct);
 						ct.ThrowIfCancellationRequested();
-						Publish(dq, generation, delegate
+						Publish(dq, generation, () =>
 						{
 							Prepared = updated;
 							fullyLoadedSource = source;
@@ -118,9 +117,9 @@ public sealed class MarkdownViewerDocumentModel
 				if (!ct.IsCancellationRequested)
 				{
 					Log.Warn("markdown", "couldn't load " + Path.GetFileName(path) + ": " + ex2.Message);
-					Publish(dq, generation, delegate
+					Publish(dq, generation, () =>
 					{
-						LoadingError = Strings.Common.ThisDocumentCouldntBe;
+						LoadingError = "This document couldn’t be loaded.";
 					});
 				}
 			}
@@ -142,7 +141,7 @@ public sealed class MarkdownViewerDocumentModel
 			if (!(loadGeneration != generation))
 			{
 				apply();
-				this.Changed?.Invoke();
+				Changed?.Invoke();
 			}
 		}
 	}

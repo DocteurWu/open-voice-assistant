@@ -53,7 +53,6 @@ public sealed class TapVoiceCapture
 			onTranscript = onFinalTranscript;
 		}
 		real.Microphone.Frame += OnFrame;
-		real.MicrophoneStartCue.Play("textOpen");
 		try
 		{
 			real.Microphone.Start();
@@ -61,11 +60,11 @@ public sealed class TapVoiceCapture
 		catch (Exception ex)
 		{
 			Log.Warn("voice", "tap capture microphone: " + ex.Message);
-			real.MicrophoneStartCue.Cancel();
 			Cancel();
 			return false;
 		}
-		this.ActiveChanged?.Invoke(obj: true);
+		real.Audio.PlayEarcon("textOpen");
+		ActiveChanged?.Invoke(obj: true);
 		return true;
 	}
 
@@ -95,8 +94,8 @@ public sealed class TapVoiceCapture
 			return;
 		}
 		StopMicrophone();
-		this.ActiveChanged?.Invoke(obj: false);
-		Task.Run(async delegate
+		ActiveChanged?.Invoke(obj: false);
+		Task.Run(async () =>
 		{
 			string transcript = null;
 			try
@@ -138,7 +137,7 @@ public sealed class TapVoiceCapture
 		}
 		StopMicrophone();
 		deepgramTranscriber.DisposeAsync().AsTask();
-		this.ActiveChanged?.Invoke(obj: false);
+		ActiveChanged?.Invoke(obj: false);
 		return true;
 	}
 

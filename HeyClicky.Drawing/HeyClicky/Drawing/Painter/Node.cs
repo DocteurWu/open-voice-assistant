@@ -6,9 +6,9 @@ namespace HeyClicky.Drawing.Painter;
 
 internal sealed class Node
 {
-	public NodeKind Kind;
+	public required NodeKind Kind;
 
-	public Visual Visual;
+	public required Visual Visual;
 
 	public ContainerVisual? Content;
 

@@ -62,7 +62,7 @@ public static class ClickyInkSketchPainter
 		{
 			if (!(shape is ClickyInkSketchModel.Shape.Circle circle))
 			{
-				if (!(shape is ClickyInkSketchModel.Shape.Line line))
+				if (!(shape is ClickyInkSketchModel.Shape.Line { From: var point, To: var to } line))
 				{
 					if (!(shape is ClickyInkSketchModel.Shape.Arrow arrow))
 					{
@@ -86,7 +86,15 @@ public static class ClickyInkSketchPainter
 									}
 									else
 									{
-										double num2 = ((piece.Size == ClickyInkSketchModel.Size.Big) ? 6.0 : ((piece.Size == ClickyInkSketchModel.Size.Small) ? 2.5 : 4.0));
+										double num2;
+										if (piece.Size == ClickyInkSketchModel.Size.Big)
+										{
+											num2 = 6.0;
+										}
+										else
+										{
+											num2 = ((piece.Size == ClickyInkSketchModel.Size.Small) ? 2.5 : 4.0);
+										}
 										Fill(canvas, new PaperPath().AddEllipse(new Rect(dot.At.X - num2, dot.At.Y - num2, num2 * 2.0, num2 * 2.0)), color.Opacity(progress));
 										string label2 = piece.Label;
 										if (label2 != null)
@@ -143,8 +151,8 @@ public static class ClickyInkSketchPainter
 					Stroke(canvas, paperPath2.Trimmed(0.0, num), paperStroke);
 					if (num >= 1.0)
 					{
-						Point point = BowControl(arrow.From, arrow.To, bow);
-						double num3 = Math.Atan2(arrow.To.Y - point.Y, arrow.To.X - point.X);
+						Point point2 = BowControl(arrow.From, arrow.To, bow);
+						double num3 = Math.Atan2(arrow.To.Y - point2.Y, arrow.To.X - point2.X);
 						PaperPath paperPath3 = new PaperPath();
 						double[] array = new double[2] { -1.0, 1.0 };
 						for (int i = 0; i < array.Length; i++)
@@ -163,7 +171,7 @@ public static class ClickyInkSketchPainter
 				}
 				else
 				{
-					PaperPath paperPath4 = HandLine(line.From, line.To, piece.IsCurved ? 0.18 : 0.03, ref random);
+					PaperPath paperPath4 = HandLine(point, to, piece.IsCurved ? 0.18 : 0.03, ref random);
 					Stroke(canvas, paperPath4.Trimmed(0.0, num), paperStroke);
 					string label6 = piece.Label;
 					if (label6 != null)

@@ -39,7 +39,7 @@ internal static class BuildPropertyInitializer
 			{ "platformneutralassembly", "" },
 			{ "effectiveanalysislevelstyle", "9.0" },
 			{ "mvvmtoolkitenableinotifypropertychangingsupport", "true" },
-			{ "projectdir", "C:\\Users\\niles\\code\\clicky-pr932\\windows\\src\\HeyClicky.App\\" },
+			{ "projectdir", "C:\\Users\\niles\\Documents\\projects\\heyclicky\\windows\\src\\HeyClicky.App\\" },
 			{ "_ispublishing", "true" },
 			{ "enablecomhosting", "" },
 			{ "enablegeneratedcominterfacecomimportinterop", "" },

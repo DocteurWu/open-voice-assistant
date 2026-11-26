@@ -1,7 +1,6 @@
 using System;
 using System.Numerics;
 using HeyClicky.App.Design;
-using HeyClicky.Contracts;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -20,9 +19,9 @@ public sealed class RingCloseButton : Pressable
 
 	public RingCloseButton(bool showRing)
 	{
-		base.Width = 24.0;
-		base.Height = 24.0;
-		AutomationProperties.SetName(this, Strings.Common.Close);
+		Width = 24.0;
+		Height = 24.0;
+		AutomationProperties.SetName(this, "Close");
 		Ellipse item = new Ellipse
 		{
 			Width = 25.8,
@@ -44,7 +43,6 @@ public sealed class RingCloseButton : Pressable
 		textBlock.FontWeight = FontWeights.Bold;
 		Grid grid = new Grid
 		{
-			FlowDirection = FlowDirection.LeftToRight,
 			Width = 25.8,
 			Height = 25.8,
 			Margin = new Thickness(-0.9),
@@ -65,10 +63,10 @@ public sealed class RingCloseButton : Pressable
 		shapeVisual.Shapes.Add(ring);
 		ElementCompositionPreview.SetElementChildVisual(grid, shapeVisual);
 		grid.Visibility = ((!showRing) ? Visibility.Collapsed : Visibility.Visible);
-		base.Children.Add(item);
-		base.Children.Add(grid);
-		base.Children.Add(item2);
-		base.Children.Add(textBlock);
+		Children.Add(item);
+		Children.Add(grid);
+		Children.Add(item2);
+		Children.Add(textBlock);
 		WithIconHover(24.0);
 	}
 

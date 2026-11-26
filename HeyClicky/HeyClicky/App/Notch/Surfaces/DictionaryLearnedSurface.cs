@@ -3,7 +3,6 @@ using HeyClicky.App.Design;
 using HeyClicky.App.Services;
 using HeyClicky.App.UI;
 using HeyClicky.App.Wiring;
-using HeyClicky.Contracts;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -21,9 +20,9 @@ public sealed class DictionaryLearnedSurface : NotchSurface
 	{
 		DictionaryLearnedSurface dictionaryLearnedSurface = this;
 		Grid tile = CardParts.IconTile("\ue82d", 15.0, DS.Hex(2450411u));
-		StackPanel lines = CardParts.TwoLines(Strings.Notch.AddedToYourDictionary, "“" + e.Word + "”");
-		GelActionButton gelActionButton = new GelActionButton(Strings.Common.Remove, null, GelAppearance.SecondaryWhite, 30.0, 14.0).Tip(Strings.Notch.RemoveThisWordFrom);
-		gelActionButton.Click += delegate
+		StackPanel lines = CardParts.TwoLines("Added to your dictionary", "“" + e.Word + "”");
+		GelActionButton gelActionButton = new GelActionButton("Remove", null, GelAppearance.SecondaryWhite, 30.0, 14.0).Tip("Remove this word from your dictionary");
+		gelActionButton.Click += () =>
 		{
 			Action<string> removeLearnedWord = DictationHooks.RemoveLearnedWord;
 			if (removeLearnedWord != null)
@@ -36,8 +35,8 @@ public sealed class DictionaryLearnedSurface : NotchSurface
 			}
 			dictionaryLearnedSurface.Host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.DictionaryWordLearned));
 		};
-		RingCloseButton ringCloseButton = new RingCloseButton(showRing: true).Tip(Strings.Common.Dismiss);
-		ringCloseButton.Click += delegate
+		RingCloseButton ringCloseButton = new RingCloseButton(showRing: true).Tip("Dismiss");
+		ringCloseButton.Click += () =>
 		{
 			dictionaryLearnedSurface.Host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.DictionaryWordLearned));
 		};

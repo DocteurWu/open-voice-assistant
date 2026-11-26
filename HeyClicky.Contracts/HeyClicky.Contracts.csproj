@@ -15,25 +15,25 @@
   <ItemGroup />
   <ItemGroup>
     <Reference Include="System.Collections">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Collections.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Collections.dll</HintPath>
     </Reference>
     <Reference Include="System.Text.Json">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Text.Json.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Text.Json.dll</HintPath>
     </Reference>
     <Reference Include="System.Diagnostics.Process">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Diagnostics.Process.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Diagnostics.Process.dll</HintPath>
     </Reference>
     <Reference Include="System.Threading">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Threading.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Threading.dll</HintPath>
     </Reference>
     <Reference Include="System.Runtime.InteropServices">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Runtime.InteropServices.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Runtime.InteropServices.dll</HintPath>
     </Reference>
     <Reference Include="System.Collections.NonGeneric">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Collections.NonGeneric.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Collections.NonGeneric.dll</HintPath>
     </Reference>
     <Reference Include="System.Linq">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Linq.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Linq.dll</HintPath>
     </Reference>
   </ItemGroup>
 </Project>

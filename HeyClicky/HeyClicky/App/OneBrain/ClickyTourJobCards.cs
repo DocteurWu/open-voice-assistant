@@ -11,13 +11,11 @@ using HeyClicky.App.Design;
 using HeyClicky.App.Dock;
 using HeyClicky.App.Shell;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Onboarding;
 using HeyClicky.Core.Proactive;
 using HeyClicky.Core.Settings;
 using HeyClicky.Core.Telemetry;
 using HeyClicky.Drawing;
-using HeyClicky.Platform.Win32;
 using Microsoft.UI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Text;
@@ -77,10 +75,6 @@ public sealed class ClickyTourJobCards
 
 	private int questionsGeneration;
 
-	private string questionsFrom = "finale";
-
-	private volatile bool questionsOnScreen;
-
 	private readonly Dictionary<string, int> placedIndexByKey = new Dictionary<string, int>();
 
 	private readonly HashSet<string> cardKeysClickedDuringTour = new HashSet<string>();
@@ -92,8 +86,6 @@ public sealed class ClickyTourJobCards
 	private readonly HashSet<DispatcherQueueTimer> pending = new HashSet<DispatcherQueueTimer>();
 
 	public static ClickyTourJobCards Shared { get; } = new ClickyTourJobCards();
-
-	public bool HasQuestionsOnScreen => questionsOnScreen;
 
 	public ProactiveCheckReason SuggestionCheckReason { get; set; } = ProactiveCheckReason.Onboarding;
 
@@ -233,7 +225,7 @@ public sealed class ClickyTourJobCards
 			Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)),
 			Margin = new Thickness(22.0)
 		};
-		catcher.HoverChanged += delegate(bool hovering)
+		catcher.HoverChanged += (bool hovering) =>
 		{
 			if (!startingKeys.Contains(job.RailKey))
 			{
@@ -248,7 +240,7 @@ public sealed class ClickyTourJobCards
 				}
 			}
 		};
-		catcher.Click += delegate
+		catcher.Click += () =>
 		{
 			OnCardClicked(job, scaled, catcher);
 		};
@@ -302,8 +294,8 @@ public sealed class ClickyTourJobCards
 				Width = 14.0,
 				Height = 14.0,
 				Foreground = new SolidColorBrush(Colors.White)
-			}, Ui.Text(Strings.Onboarding.StartingInTheBackground, 12.5, FontWeights.SemiBold, Colors.White));
-			Border border2 = border.Capsule();
+			}, Ui.Text("Starting in the background", 12.5, FontWeights.SemiBold, Colors.White));
+			Border border2 = border;
 			Grid grid = (Grid)scaled.Parent;
 			border2.Margin = new Thickness(22.0);
 			grid.Children.Add(border2);
@@ -313,7 +305,7 @@ public sealed class ClickyTourJobCards
 				Anim.ScaleSpring(grid, 0.97f, new SwiftSpring(0.3, 0.7));
 			}
 			Sounds.Play("clicky-text-send", 0.35);
-			After(1.1, delegate
+			After(1.1, () =>
 			{
 				startingKeys.Remove(job.RailKey);
 				Start(job);
@@ -361,7 +353,7 @@ public sealed class ClickyTourJobCards
 		if (content.IsTourRunning)
 		{
 			Color color = DS.Hex(3112182u);
-			StackPanel child = Ui.H(7.0, Icons.Glyph("\ue823", 13.0, color), Ui.Shrink(Ui.Text(Strings.Agents.StartItFromYour, 14.0, FontWeights.SemiBold, color), HorizontalAlignment.Left, 0.8));
+			StackPanel child = Ui.H(7.0, Icons.Glyph("\ue823", 13.0, color), Ui.Shrink(Ui.Text("Start it from your notch after the tour", 14.0, FontWeights.SemiBold, color), HorizontalAlignment.Left, 0.8));
 			Border border = new Border
 			{
 				MinHeight = 32.0,
@@ -461,7 +453,7 @@ public sealed class ClickyTourJobCards
 			{
 				ProactiveSuggestionCard card = job.SuggestionCard(SuggestionCheckReason);
 				ProactiveSuggestionCard proactiveSuggestionCard = host?.Proactive?.AppendTourCard(card);
-				if ((object)proactiveSuggestionCard != null && !ArcIdeasWindow.HoldsTheTourJobs)
+				if ((object)proactiveSuggestionCard != null)
 				{
 					parkedCountThisTour++;
 					CreateWaitingJob?.Invoke(job.Title, proactiveSuggestionCard.Description, proactiveSuggestionCard.Id);
@@ -516,7 +508,7 @@ public sealed class ClickyTourJobCards
 		DisplayInfo display = new DisplayInfo(0, "", new RectD(monitor.Bounds.Left, monitor.Bounds.Top, monitor.Bounds.Width, monitor.Bounds.Height), new RectD(monitor.Work.Left, monitor.Work.Top, monitor.Work.Width, monitor.Work.Height), monitor.Scale, IsPrimary: false);
 		if (picture != null)
 		{
-			Canvas?.FlyIntoNotch(picture, source, display, delegate
+			Canvas?.FlyIntoNotch(picture, source, display, () =>
 			{
 			});
 		}
@@ -528,9 +520,9 @@ public sealed class ClickyTourJobCards
 		await bitmap.RenderAsync(element, widthPx, heightPx);
 		IBuffer pixels = await bitmap.GetPixelsAsync();
 		using InMemoryRandomAccessStream stream = new InMemoryRandomAccessStream();
-		BitmapEncoder obj = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
-		obj.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, (uint)bitmap.PixelWidth, (uint)bitmap.PixelHeight, 96.0, 96.0, pixels.ToArray());
-		await obj.FlushAsync();
+		BitmapEncoder bitmapEncoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
+		bitmapEncoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, (uint)bitmap.PixelWidth, (uint)bitmap.PixelHeight, 96.0, 96.0, pixels.ToArray());
+		await bitmapEncoder.FlushAsync();
 		byte[] bytes = new byte[stream.Size];
 		stream.Seek(0uL);
 		await stream.ReadAsync(bytes.AsBuffer(), (uint)bytes.Length, InputStreamOptions.None);
@@ -556,7 +548,7 @@ public sealed class ClickyTourJobCards
 		List<Shown> list = shown.ToList();
 		shown.Clear();
 		placedCount = 0;
-		int num = list.Count((Shown c) => !startedJobKeys.Contains(c.Job.RailKey));
+		int num = Enumerable.Count(list, (Shown c) => !startedJobKeys.Contains(c.Job.RailKey));
 		if (num > 0)
 		{
 			TrackCardAction("cards_moved_to_suggestions", new JsonObject { ["count"] = num });
@@ -613,17 +605,15 @@ public sealed class ClickyTourJobCards
 		if (hasHeldQuestions)
 		{
 			hasHeldQuestions = false;
-			PopNextQuestions(heldQuestionsDisplay, afterDelay, onEveryDisplay: true);
+			PopNextQuestions(heldQuestionsDisplay, afterDelay);
 			heldQuestionsDisplay = null;
 		}
 	}
 
-	public void PopNextQuestions(DisplayInfo? display, double afterDelay = 0.15, bool onEveryDisplay = false, bool showsClear = true)
+	public void PopNextQuestions(DisplayInfo? display, double afterDelay = 0.15)
 	{
 		List<(string, string)> list = nextQuestions;
 		nextQuestions = new List<(string, string)>();
-		string from = questionsFrom;
-		questionsFrom = "finale";
 		RetireQuestionsPanel();
 		if (list.Count == 0)
 		{
@@ -643,121 +633,91 @@ public sealed class ClickyTourJobCards
 		{
 			monitor = Displays.UnderCursor();
 		}
-		Displays.Monitor item = monitor;
+		Displays.Monitor monitor2 = monitor;
 		Dictionary<string, string> plansByText = new Dictionary<string, string>();
 		foreach (var (key, value) in list)
 		{
 			plansByText.TryAdd(key, value);
 		}
 		bool isMorning = IsMorningContext;
-		TrackFlowAction("next_questions_shown", isMorning, new JsonObject
+		TrackFlowAction("next_questions_shown", isMorning, new JsonObject { ["count"] = list.Count });
+		List<(string, string)> list2 = list.Select(((string Text, string Plan) q) => (Title: q.Text, Kind: "ask")).Append(("Clear", "dismiss")).ToList();
+		List<(double, double)> list3 = list2.Select(((string Title, string Kind) b) => canvas.StandaloneButtonSize(b.Title, b.Kind)).ToList();
+		double s = monitor2.Scale;
+		double num = (double)monitor2.Bounds.Left / s;
+		double num2 = (double)monitor2.Bounds.Top / s;
+		double num3 = (double)monitor2.Bounds.Width / s;
+		double num4 = list3.Sum(((double Width, double Height) z) => z.Width) + 4.0 * (double)(list3.Count - 1);
+		double num5 = ((double)monitor2.Work.Top + (double)monitor2.Work.Height / 2.0) / s - num2;
+		List<(double, double, double, double)> list4 = new List<(double, double, double, double)>();
+		if (num4 <= num3 - 64.0)
 		{
-			["count"] = list.Count,
-			["from"] = from
-		});
-		List<(string, string)> list2 = list.Select<(string, string), (string, string)>(((string Text, string Plan) q) => (Title: q.Text, Kind: "ask")).ToList();
-		if (showsClear)
-		{
-			list2.Add((Strings.Common.Clear, "dismiss"));
+			double num6 = num3 / 2.0 - num4 / 2.0;
+			foreach (var item2 in list3)
+			{
+				list4.Add((num6, num5 - item2.Item2 / 2.0, item2.Item1, item2.Item2));
+				num6 += item2.Item1 + 4.0;
+			}
 		}
-		List<(double Width, double Height)> sizes = list2.Select<(string, string), (double, double)>(((string Title, string Kind) b) => canvas.StandaloneButtonSize(b.Title, b.Kind)).ToList();
-		List<Displays.Monitor> list3 = (onEveryDisplay ? (from info in DisplayEnumerator.GetDisplays()
-			select Displays.At((int)(info.BoundsPx.X + info.BoundsPx.Width / 2.0), (int)(info.BoundsPx.Y + info.BoundsPx.Height / 2.0))).DistinctBy((Displays.Monitor m) => m.Handle).ToList() : new List<Displays.Monitor> { item });
-		if (list3.Count == 0)
+		else
 		{
-			list3.Add(item);
+			double num7 = list3.Sum(((double Width, double Height) z) => z.Height) + 4.0 * (double)(list3.Count - 1);
+			double num8 = num5 - num7 / 2.0;
+			double item = list3.FirstOrDefault().Item2;
+			double num9 = num8 + ((item > 0.0) ? item : 48.0) / 2.0;
+			foreach (var item3 in list3)
+			{
+				list4.Add((num3 / 2.0 - item3.Item1 / 2.0, num9 - item3.Item2 / 2.0, item3.Item1, item3.Item2));
+				num9 += item3.Item2 + 4.0;
+			}
 		}
 		int generation = ++questionsGeneration;
-		double narrowestWidth = list3.Min((Displays.Monitor m) => (double)m.Bounds.Width / m.Scale);
-		List<List<int>> list4 = (from i in Enumerable.Range(0, sizes.Count)
-			select new List<int> { i }).ToList();
-		for (int num = 1; num <= Math.Max(1, sizes.Count); num++)
+		for (int num10 = 0; num10 < list2.Count; num10++)
 		{
-			int size = (int)Math.Ceiling((double)sizes.Count / (double)num);
-			List<List<int>> list5 = (from chunk in Enumerable.Range(0, sizes.Count).Chunk(size)
-				select chunk.ToList()).ToList();
-			if (list5.All((List<int> row) => RowWidth(row) <= narrowestWidth - 64.0))
+			(string, string) tuple2 = list2[num10];
+			string title = tuple2.Item1;
+			string kind = tuple2.Item2;
+			(double, double, double, double) tuple3 = list4[num10];
+			RectInt32 rect = new RectInt32((int)Math.Round((num + tuple3.Item1) * s), (int)Math.Round((num2 + tuple3.Item2) * s), (int)Math.Round(tuple3.Item3 * s), (int)Math.Round(tuple3.Item4 * s));
+			int index = num10;
+			After(afterDelay + (double)index * 0.32, () =>
 			{
-				list4 = list5;
-				break;
-			}
-		}
-		for (int num2 = 0; num2 < list3.Count; num2++)
-		{
-			Displays.Monitor monitor2 = list3[num2];
-			bool isFirstDisplay = num2 == 0;
-			double s = monitor2.Scale;
-			double num3 = (double)monitor2.Bounds.Left / s;
-			double num4 = (double)monitor2.Bounds.Top / s;
-			double num5 = (double)monitor2.Bounds.Width / s;
-			double num6 = ((double)monitor2.Work.Top + (double)monitor2.Work.Height / 2.0) / s - num4;
-			List<double> list6 = list4.Select((List<int> row) => row.Max((int i) => sizes[i].Height)).ToList();
-			double num7 = num6 - (list6.Sum() + 4.0 * (double)(list4.Count - 1)) / 2.0;
-			(double, double, double, double)[] array = new(double, double, double, double)[sizes.Count];
-			for (int num8 = 0; num8 < list4.Count; num8++)
-			{
-				double num9 = num5 / 2.0 - RowWidth(list4[num8]) / 2.0;
-				foreach (int item2 in list4[num8])
+				if (questionsGeneration == generation)
 				{
-					array[item2] = (num9, num7 + (list6[num8] - sizes[item2].Height) / 2.0, sizes[item2].Width, sizes[item2].Height);
-					num9 += sizes[item2].Width + 4.0;
-				}
-				num7 += list6[num8] + 4.0;
-			}
-			for (int num10 = 0; num10 < list2.Count; num10++)
-			{
-				(string, string) tuple2 = list2[num10];
-				string title = tuple2.Item1;
-				string kind = tuple2.Item2;
-				(double, double, double, double) tuple3 = array[num10];
-				RectInt32 rect = new RectInt32((int)Math.Round((num3 + tuple3.Item1) * s), (int)Math.Round((num4 + tuple3.Item2) * s), (int)Math.Round(tuple3.Item3 * s), (int)Math.Round(tuple3.Item4 * s));
-				int index = num10;
-				After(afterDelay + (double)index * 0.32, delegate
-				{
-					if (questionsGeneration == generation)
+					questionButtons.Add(canvas.ShowStandaloneButton(title, kind, rect, s, () =>
 					{
-						questionsOnScreen = true;
-						questionButtons.Add(canvas.ShowStandaloneButton(title, kind, rect, s, delegate
+						Dq.TryEnqueue(() =>
 						{
-							Dq.TryEnqueue(delegate
+							RetireNextQuestions();
+							if (kind != "ask")
 							{
-								RetireNextQuestions();
-								if (kind != "ask")
-								{
-									TrackFlowAction("next_questions_cleared", isMorning);
-								}
-								else
-								{
-									TrackFlowAction("next_question_tapped", isMorning, new JsonObject
-									{
-										["index"] = index,
-										["has_plan"] = plansByText.TryGetValue(title, out string value2) && value2.Length > 0,
-										["from"] = from
-									});
-									host.Real?.Cursor.HideMessage();
-									ClickyShortcutReminder.Shared.NoteLineHidden();
-									if (from == "tour_skip")
-									{
-										ClickyShortcutReminder.Shared.NotePillTapped();
-									}
-									pendingPillPlanNote = ((plansByText.TryGetValue(title, out string value3) && value3.Length > 0) ? $"[Pill] They tapped your pill \"{title}\". When you wrote it, this is how you planned to answer it: {value3} Do that, unless their screen or what they've said since points somewhere better." : null);
-									host.Services.Companion.AskFromDrawingAsync(title, "button");
-								}
-							});
-						}));
-						if (PlaysSounds && isFirstDisplay)
-						{
-							canvas.PlaySound("badge-pop", 0.55f);
-							if (index == 0)
-							{
-								canvas.PlaySound("sparkle", 0.35f);
+								TrackFlowAction("next_questions_cleared", isMorning);
 							}
+							else
+							{
+								TrackFlowAction("next_question_tapped", isMorning, new JsonObject
+								{
+									["index"] = index,
+									["has_plan"] = plansByText.TryGetValue(title, out string value2) && value2.Length > 0
+								});
+								host.Real?.Cursor.HideMessage();
+								pendingPillPlanNote = ((plansByText.TryGetValue(title, out string value3) && value3.Length > 0) ? $"[Pill] They tapped your pill \"{title}\". When you wrote it, this is how you planned to answer it: {value3} Do that, unless their screen or what they've said since points somewhere better." : null);
+								host.Services.Companion.AskFromDrawingAsync(title, "button");
+							}
+						});
+					}));
+					if (PlaysSounds)
+					{
+						canvas.PlaySound("badge-pop", 0.55f);
+						if (index == 0)
+						{
+							canvas.PlaySound("sparkle", 0.35f);
 						}
 					}
-				});
-			}
+				}
+			});
 		}
-		After(120.0, delegate
+		After(120.0, () =>
 		{
 			if (questionsGeneration == generation)
 			{
@@ -765,73 +725,6 @@ public sealed class ClickyTourJobCards
 				RetireNextQuestions();
 			}
 		});
-		double RowWidth(List<int> row)
-		{
-			return row.Sum((int i) => sizes[i].Width) + 4.0 * (double)Math.Max(0, row.Count - 1);
-		}
-	}
-
-	public void ShowDeveloperTourPills(IReadOnlyList<(string Text, string Plan)> pills)
-	{
-		nextQuestions = pills.Take(4).ToList();
-		if (nextQuestions.Count != 0)
-		{
-			questionsFrom = "developer_test";
-			PopNextQuestions(null, 0.15, onEveryDisplay: true);
-		}
-	}
-
-	public int ShowScreenPills(IReadOnlyList<(string Text, string Plan)> pills, int? aboutProcessId)
-	{
-		nextQuestions = pills.ToList();
-		int count = nextQuestions.Count;
-		if (count == 0)
-		{
-			return 0;
-		}
-		questionsFrom = "tour_skip";
-		PopNextQuestions(null, 0.15, onEveryDisplay: true, showsClear: false);
-		int generation = questionsGeneration;
-		ForegroundTracker.ExternalWindowCameForward += LeaveWhenAnotherAppComesForward;
-		return count;
-		void LeaveWhenAnotherAppComesForward(nint window)
-		{
-			Dq.TryEnqueue(delegate
-			{
-				if (questionsGeneration != generation)
-				{
-					ForegroundTracker.ExternalWindowCameForward -= LeaveWhenAnotherAppComesForward;
-				}
-				else
-				{
-					if (aboutProcessId.HasValue)
-					{
-						int valueOrDefault = aboutProcessId.GetValueOrDefault();
-						ForegroundApp? foregroundApp = ForegroundAppInfo.Capture();
-						if ((object)foregroundApp != null && foregroundApp.ProcessId == valueOrDefault)
-						{
-							return;
-						}
-					}
-					ForegroundTracker.ExternalWindowCameForward -= LeaveWhenAnotherAppComesForward;
-					TrackFlowAction("next_questions_left_screen", isMorning: false, new JsonObject
-					{
-						["from"] = "tour_skip",
-						["reason"] = "app_switch"
-					});
-					RetireNextQuestions();
-				}
-			});
-		}
-	}
-
-	public void RetireNextQuestionsForEscape()
-	{
-		if (questionButtons.Count != 0)
-		{
-			TrackFlowAction("next_questions_cleared", IsMorningContext, new JsonObject { ["by"] = "escape" });
-			RetireNextQuestions();
-		}
 	}
 
 	public string? TakePendingPillPlanNote()
@@ -847,7 +740,6 @@ public sealed class ClickyTourJobCards
 
 	private void RetireQuestionsPanel()
 	{
-		questionsOnScreen = false;
 		questionsGeneration++;
 		List<IDisposable> list = questionButtons.ToList();
 		questionButtons.Clear();
@@ -885,7 +777,7 @@ public sealed class ClickyTourJobCards
 			t.Interval = TimeSpan.FromSeconds(Math.Max(0.001, seconds));
 			t.IsRepeating = false;
 			pending.Add(t);
-			t.Tick += delegate
+			t.Tick += (DispatcherQueueTimer _, object _) =>
 			{
 				t.Stop();
 				pending.Remove(t);

@@ -39,9 +39,9 @@ public sealed class ClickySketchToggle : Pressable
 			if (isOn != value)
 			{
 				isOn = value;
-				base.AccessibleToggleState = value;
+				AccessibleToggleState = value;
 				Draw(animated: true);
-				this.Toggled?.Invoke(value);
+				Toggled?.Invoke(value);
 			}
 		}
 	}
@@ -52,24 +52,24 @@ public sealed class ClickySketchToggle : Pressable
 	{
 		this.seed = seed;
 		this.isOn = isOn;
-		base.Width = SwitchSize.Width + 6.0;
-		base.Height = SwitchSize.Height + 6.0;
-		base.HorizontalAlignment = HorizontalAlignment.Left;
-		base.VerticalAlignment = VerticalAlignment.Top;
+		Width = SwitchSize.Width + 6.0;
+		Height = SwitchSize.Height + 6.0;
+		HorizontalAlignment = HorizontalAlignment.Left;
+		VerticalAlignment = VerticalAlignment.Top;
 		Grid grid = new Grid
 		{
 			Margin = new Thickness(3.0)
 		};
 		grid.Children.Add(track);
 		grid.Children.Add(knob);
-		base.Children.Add(grid);
+		Children.Add(grid);
 		Draw(animated: false);
-		base.Click += delegate
+		Click += () =>
 		{
 			IsOn = !this.isOn;
 		};
 		AutomationProperties.SetName(this, accessibilityTitle);
-		base.AccessibleToggleState = isOn;
+		AccessibleToggleState = isOn;
 	}
 
 	private void Draw(bool animated)

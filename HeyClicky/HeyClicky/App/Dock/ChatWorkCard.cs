@@ -1,12 +1,9 @@
 using System;
-using System.Linq;
 using System.Numerics;
 using HeyClicky.Agents.Jobs;
 using HeyClicky.App.Design;
 using HeyClicky.App.Home;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
-using HeyClicky.Core.Notch;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -22,8 +19,6 @@ internal sealed class ChatWorkCard : Grid
 
 	private readonly string key;
 
-	private readonly bool hidesFinalizing;
-
 	private string look = "";
 
 	private string shape = "";
@@ -36,37 +31,36 @@ internal sealed class ChatWorkCard : Grid
 
 	private bool listening;
 
-	private ChatWorkCardMode Mode(ArcCardContent content)
+	public static bool Shows(ArcCardContent content)
 	{
-		bool isWorking = content.IsWorking;
-		bool isFinalizing = content.IsFinalizing;
-		CardFooterRequest request = content.Request;
-		return ChatWorkCardRules.Mode(isWorking, isFinalizing, (object)request != null && request.Kind != CardFooterRequest.Kinds.Ready, hidesFinalizing);
+		if (!content.IsWorking)
+		{
+			if (content.State == ArcCardState.NeedsYou)
+			{
+				return (object)content.Request != null;
+			}
+			return false;
+		}
+		return true;
 	}
 
-	private bool Shows(ArcCardContent content)
-	{
-		return Mode(content) != ChatWorkCardMode.Hidden;
-	}
-
-	public ChatWorkCard(ArcDock dock, string key, ArcCardContent content, bool hidesFinalizing = false)
+	public ChatWorkCard(ArcDock dock, string key, ArcCardContent content)
 	{
 		ChatWorkCard chatWorkCard = this;
 		this.dock = dock;
 		this.key = key;
-		this.hidesFinalizing = hidesFinalizing;
-		base.MaxWidth = 420.0;
-		base.HorizontalAlignment = HorizontalAlignment.Left;
-		base.RequestedTheme = ElementTheme.Light;
+		MaxWidth = 420.0;
+		HorizontalAlignment = HorizontalAlignment.Left;
+		RequestedTheme = ElementTheme.Light;
 		if (Shows(content))
 		{
 			Build(content);
 		}
 		else
 		{
-			base.Visibility = Visibility.Collapsed;
+			Visibility = Visibility.Collapsed;
 		}
-		base.Loaded += delegate
+		Loaded += (object _, RoutedEventArgs _) =>
 		{
 			if (!chatWorkCard.listening)
 			{
@@ -79,7 +73,7 @@ internal sealed class ChatWorkCard : Grid
 				chatWorkCard.Appear();
 			}
 		};
-		base.Unloaded += delegate
+		Unloaded += (object _, RoutedEventArgs _) =>
 		{
 			if (!chatWorkCard.IsLoaded && chatWorkCard.listening)
 			{
@@ -91,14 +85,14 @@ internal sealed class ChatWorkCard : Grid
 
 	private void Appear()
 	{
-		if (!appeared && base.IsLoaded)
+		if (!appeared && IsLoaded)
 		{
 			appeared = true;
 			if (!Anim.ReduceMotion && !Anim.Instant)
 			{
-				base.Opacity = 0.0;
+				Opacity = 0.0;
 				Anim.Opacity(this, 1f, 0.25);
-				base.CenterPoint = Vector3.Zero;
+				CenterPoint = Vector3.Zero;
 				Compositor compositor = Ui.Compositor;
 				Vector3KeyFrameAnimation vector3KeyFrameAnimation = compositor.CreateVector3KeyFrameAnimation();
 				vector3KeyFrameAnimation.InsertKeyFrame(0f, new Vector3(0.97f, 0.97f, 1f));
@@ -110,19 +104,11 @@ internal sealed class ChatWorkCard : Grid
 		}
 	}
 
-	private string Look(ArcCardContent c)
+	private static string Look(ArcCardContent c)
 	{
-		string[] obj = new string[5]
-		{
-			Mode(c).ToString(),
-			"|",
-			c.Shape,
-			"|",
-			null
-		};
+		string text = c.Shape;
 		ClickyArcPlan plan = c.Plan;
-		obj[4] = (((object)plan != null && !plan.IsEmpty) ? "" : (c.LiveLine?.ToString() + "|" + string.Join(",", (c.LiveLine?.Icons ?? Array.Empty<ClickyLiveLineIcon>()).Select((ClickyLiveLineIcon i) => i.Host ?? i.Toolkit)) + "+" + c.LiveLine?.MoreIcons + "|" + c.CurrentStepLine));
-		return string.Concat(obj);
+		return text + "|" + (((object)plan != null && !plan.IsEmpty) ? "" : (c.LiveLine?.ToString() + "|" + c.CurrentStepLine));
 	}
 
 	private void OnContentChanged()
@@ -130,12 +116,12 @@ internal sealed class ChatWorkCard : Grid
 		ArcCardContent arcCardContent = dock.ContentForKey(key);
 		if ((object)arcCardContent == null || !Shows(arcCardContent))
 		{
-			base.Visibility = Visibility.Collapsed;
+			Visibility = Visibility.Collapsed;
 			return;
 		}
-		if (base.Visibility != Visibility.Visible)
+		if (Visibility != Visibility.Visible)
 		{
-			base.Visibility = Visibility.Visible;
+			Visibility = Visibility.Visible;
 			Appear();
 		}
 		if (Look(arcCardContent) == look)
@@ -162,80 +148,79 @@ internal sealed class ChatWorkCard : Grid
 		shape = content.Shape;
 		planRows = null;
 		bar = null;
-		base.Children.Clear();
-		if (Mode(content) == ChatWorkCardMode.Ask)
+		Children.Clear();
+		LinearGradientBrush fill = Ui.Vertical((0.0, DS.Hex(15526893u)), (1.0, DS.Hex(16250871u)));
+		Children.Add(ChatBlockViews.BubblePlate(fill, null, tail: true, mirrored: false));
+		Children.Add(ChatBlockViews.BubblePlate(Ui.Brush(content.Paper.TitleWash.WithAlpha(0.45)), null, tail: true, mirrored: false));
+		Color ink = content.Paper.Ink;
+		if (content.IsWorking)
+		{
+			StackPanel stackPanel = new StackPanel
+			{
+				Spacing = 9.0,
+				Padding = new Thickness(14.0, 12.0, 14.0, 19.0)
+			};
+			ClickyArcPlan plan = content.Plan;
+			if ((object)plan != null && !plan.IsEmpty)
+			{
+				planRows = new PlanRows(plan, content.LiveLine, ink, chat: true);
+				stackPanel.Children.Add(planRows);
+				bar = new ArcProgressBar(plan, ink, isLarge: false, showsLabel: true, isCompact: true)
+				{
+					Margin = new Thickness(0.0, 2.0, 0.0, 0.0)
+				};
+				stackPanel.Children.Add(bar);
+			}
+			else
+			{
+				StackPanel stackPanel2 = new StackPanel
+				{
+					Orientation = Orientation.Horizontal,
+					Spacing = 8.0
+				};
+				stackPanel2.Children.Add(new ProgressRing
+				{
+					IsActive = true,
+					Width = 16.0,
+					Height = 16.0,
+					MinWidth = 16.0,
+					MinHeight = 16.0,
+					Foreground = Ui.Brush(ArcColors.Working),
+					VerticalAlignment = VerticalAlignment.Center
+				});
+				ClickyLiveLine liveLine = content.LiveLine;
+				if ((object)liveLine != null)
+				{
+					stackPanel2.Children.Add(new LiveLineView(liveLine, ink, 12.5)
+					{
+						VerticalAlignment = VerticalAlignment.Center
+					});
+				}
+				else
+				{
+					TextBlock textBlock = Ui.Text(content.CurrentStepLine ?? "Getting started…", 12.5, FontWeights.Medium, ink.WithAlpha(0.7), TextAlignment.Left, 2);
+					textBlock.VerticalAlignment = VerticalAlignment.Center;
+					stackPanel2.Children.Add(textBlock);
+				}
+				stackPanel.Children.Add(stackPanel2);
+				stackPanel.Children.Add(new ArcProgressBar(null, ink, isLarge: false, showsLabel: false, isCompact: true)
+				{
+					Margin = new Thickness(0.0, 2.0, 0.0, 0.0)
+				});
+			}
+			Children.Add(stackPanel);
+		}
+		else
 		{
 			CardFooterRequest request = content.Request;
 			if ((object)request != null)
 			{
-				base.Children.Add(new FooterRequestRow(dock, content, request, 30.0, "chat_live_card", buttonsOnly: true)
+				Children.Add(new Border
 				{
-					Margin = new Thickness(0.0, 2.0, 0.0, 0.0)
-				});
-				return;
-			}
-		}
-		LinearGradientBrush fill = Ui.Vertical((0.0, DS.Hex(15526893u)), (1.0, DS.Hex(16250871u)));
-		base.Children.Add(ChatBlockViews.BubblePlate(fill, null, tail: true, mirrored: false));
-		base.Children.Add(ChatBlockViews.BubblePlate(Ui.Brush(content.Paper.TitleWash.WithAlpha(0.45)), null, tail: true, mirrored: false));
-		Color ink = content.Paper.Ink;
-		if (!content.IsWorking)
-		{
-			return;
-		}
-		StackPanel stackPanel = new StackPanel
-		{
-			Spacing = 9.0,
-			Padding = new Thickness(14.0, 12.0, 14.0, 19.0)
-		};
-		ClickyArcPlan plan = content.Plan;
-		if ((object)plan != null && !plan.IsEmpty)
-		{
-			planRows = new PlanRows(plan, content.LiveLine, ink, chat: true);
-			stackPanel.Children.Add(planRows);
-			bar = new ArcProgressBar(plan, ink, isLarge: false, showsLabel: true, isCompact: true)
-			{
-				Margin = new Thickness(0.0, 2.0, 0.0, 0.0)
-			};
-			stackPanel.Children.Add(bar);
-		}
-		else
-		{
-			StackPanel stackPanel2 = new StackPanel
-			{
-				Orientation = Orientation.Horizontal,
-				Spacing = 8.0
-			};
-			stackPanel2.Children.Add(new ProgressRing
-			{
-				IsActive = true,
-				Width = 16.0,
-				Height = 16.0,
-				MinWidth = 16.0,
-				MinHeight = 16.0,
-				Foreground = Ui.Brush(ArcColors.Working),
-				VerticalAlignment = VerticalAlignment.Center
-			});
-			ClickyLiveLine liveLine = content.LiveLine;
-			if ((object)liveLine != null)
-			{
-				stackPanel2.Children.Add(new LiveLineView(liveLine, ink, 12.5)
-				{
-					VerticalAlignment = VerticalAlignment.Center
+					Padding = new Thickness(0.0, 10.0, 0.0, 17.0),
+					Child = new FooterRequestRow(dock, content, request, 30.0, "chat_live_card")
 				});
 			}
-			else
-			{
-				TextBlock textBlock = Ui.Text(content.CurrentStepLine ?? Strings.Common.GettingStarted2, 12.5, FontWeights.Medium, ink.WithAlpha(0.7), TextAlignment.Left, 2);
-				textBlock.VerticalAlignment = VerticalAlignment.Center;
-				stackPanel2.Children.Add(textBlock);
-			}
-			stackPanel.Children.Add(stackPanel2);
-			stackPanel.Children.Add(new ArcProgressBar(null, ink, isLarge: false, showsLabel: false, isCompact: true)
-			{
-				Margin = new Thickness(0.0, 2.0, 0.0, 0.0)
-			});
 		}
-		base.Children.Add(stackPanel);
 	}
 }

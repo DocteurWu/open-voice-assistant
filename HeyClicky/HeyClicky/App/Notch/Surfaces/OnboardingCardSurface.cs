@@ -2,7 +2,6 @@ using System;
 using System.Numerics;
 using HeyClicky.App.Design;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Onboarding;
 using HeyClicky.Core.Telemetry;
 using Microsoft.UI.Composition;
@@ -27,7 +26,17 @@ public sealed class OnboardingCardSurface : NotchSurface
 
 	private const int TotalPermissionSteps = 2;
 
-	private readonly Grid view = new Grid();
+	private readonly Grid view = new Grid
+	{
+		RowDefinitions = 
+		{
+			new RowDefinition
+			{
+				Height = GridLength.Auto
+			},
+			new RowDefinition()
+		}
+	};
 
 	private readonly ContentControl cardSlot = new ContentControl
 	{
@@ -47,9 +56,9 @@ public sealed class OnboardingCardSurface : NotchSurface
 	{
 		get
 		{
-			if (base.Host.Services.Permissions.GetStatus(PermissionKind.Microphone) == PermissionStatus.Granted)
+			if (Host.Services.Permissions.GetStatus(PermissionKind.Microphone) == PermissionStatus.Granted)
 			{
-				return base.Host.Services.Permissions.GetStatus(PermissionKind.ScreenCapture) == PermissionStatus.Granted;
+				return Host.Services.Permissions.GetStatus(PermissionKind.ScreenCapture) == PermissionStatus.Granted;
 			}
 			return false;
 		}
@@ -59,10 +68,10 @@ public sealed class OnboardingCardSurface : NotchSurface
 	{
 		get
 		{
-			PermissionStatus status = base.Host.Services.Permissions.GetStatus(PermissionKind.Microphone);
+			PermissionStatus status = Host.Services.Permissions.GetStatus(PermissionKind.Microphone);
 			if ((status == PermissionStatus.WaitingInSettings || status == PermissionStatus.Denied) ? true : false)
 			{
-				return base.Host.Services.Permissions.GetStatus(PermissionKind.ScreenCapture) == PermissionStatus.Granted;
+				return Host.Services.Permissions.GetStatus(PermissionKind.ScreenCapture) == PermissionStatus.Granted;
 			}
 			return false;
 		}
@@ -89,33 +98,20 @@ public sealed class OnboardingCardSurface : NotchSurface
 
 	protected override void OnAttached()
 	{
-		base.Host.Services.Permissions.Changed += OnPermissions;
-		base.Host.Services.Auth.SignInErrorChanged += OnSignInErrorChanged;
+		Host.Services.Permissions.Changed += OnPermissions;
 		Build(swap: false);
 	}
 
 	public override void Detached()
 	{
-		base.Host.Services.Permissions.Changed -= OnPermissions;
-		base.Host.Services.Auth.SignInErrorChanged -= OnSignInErrorChanged;
+		Host.Services.Permissions.Changed -= OnPermissions;
 	}
 
 	private void OnPermissions(object? s, EventArgs e)
 	{
-		view.DispatcherQueue.TryEnqueue(delegate
+		view.DispatcherQueue.TryEnqueue(() =>
 		{
 			Build(swap: false);
-		});
-	}
-
-	private void OnSignInErrorChanged(object? s, EventArgs e)
-	{
-		view.DispatcherQueue.TryEnqueue(delegate
-		{
-			if (step == -1)
-			{
-				Build(swap: false);
-			}
 		});
 	}
 
@@ -123,21 +119,24 @@ public sealed class OnboardingCardSurface : NotchSurface
 	{
 		FrameworkElement oldCard = shownCard;
 		view.Children.Clear();
+		view.Children.Add(ChromeRow(step != 0));
 		FrameworkElement frameworkElement = (shownCard = Card());
 		bool flag = step == -1;
 		frameworkElement.VerticalAlignment = (flag ? VerticalAlignment.Center : VerticalAlignment.Top);
-		frameworkElement.Margin = new Thickness(16.0, 12.0, 16.0, 12.0);
+		frameworkElement.Margin = (flag ? new Thickness(16.0, -2.0, 16.0, 26.0) : new Thickness(16.0, 12.0, 16.0, 12.0));
+		Grid.SetRow(frameworkElement, 1);
 		if (swap && !Anim.ReduceMotion)
 		{
 			double num = Math.Max(view.ActualWidth, 300.0);
 			CubicBezierEasingFunction easing = Easing.EaseInOut(Ui.Compositor);
 			if ((object)oldCard != null)
 			{
+				Grid.SetRow(oldCard, 1);
 				oldCard.IsHitTestVisible = false;
 				view.Children.Add(oldCard);
 				Anim.Opacity(oldCard, 0f, 0.22, easing);
 				Anim.Translate(oldCard, new Vector3((float)(0.0 - num), 0f, 0f), 0.22, easing);
-				Once.After(0.24, delegate
+				Once.After(0.24, () =>
 				{
 					view.Children.Remove(oldCard);
 				});
@@ -153,46 +152,45 @@ public sealed class OnboardingCardSurface : NotchSurface
 			Anim.Opacity(frameworkElement, 1f, 0.22, Easing.EaseInOut(Ui.Compositor));
 		}
 		view.Children.Add(frameworkElement);
-		if (step != 0)
-		{
-			view.Children.Add(ChromeRow());
-		}
 	}
 
-	private FrameworkElement ChromeRow()
+	private FrameworkElement ChromeRow(bool populated)
 	{
 		Grid grid = new Grid
 		{
-			Height = 22.0,
-			Margin = new Thickness(8.0, 6.0, 12.0, 0.0),
-			VerticalAlignment = VerticalAlignment.Top
+			MinHeight = 22.0,
+			Margin = new Thickness(8.0, 6.0, 12.0, 4.0)
 		};
-		Pressable more = ChromeButton("\ue712", Strings.Common.More, pressFeedback: false);
+		if (!populated)
+		{
+			return grid;
+		}
+		Pressable more = ChromeButton("\ue712", "More", pressFeedback: false);
 		MenuFlyout flyout = new MenuFlyout();
-		Item(Strings.Common.CheckForUpdates, delegate
+		Item("Check for Updates…", () =>
 		{
-			base.Host.Actions.OpenUrl("https://heyclicky.com/download");
+			Host.Actions.OpenUrl("https://heyclicky.com/download");
 		});
-		if (base.Host.Services.Auth.IsSignedIn)
+		if (Host.Services.Auth.IsSignedIn)
 		{
-			Item(Strings.Common.LogOut, delegate
+			Item("Log Out", () =>
 			{
-				base.Host.Services.Auth.SignOutAsync();
+				Host.Services.Auth.SignOutAsync();
 			});
 		}
 		flyout.Items.Add(new MenuFlyoutSeparator());
-		Item(Strings.Common.QuitHeyclicky, delegate
+		Item("Quit HeyClicky", () =>
 		{
-			base.Host.Actions.Quit();
+			Host.Actions.Quit();
 		});
-		more.Click += delegate
+		more.Click += () =>
 		{
 			flyout.ShowAt(more);
 		};
-		Pressable pressable = ChromeButton("\ue711", Strings.Common.Close);
-		pressable.Click += delegate
+		Pressable pressable = ChromeButton("\ue711", "Close");
+		pressable.Click += () =>
 		{
-			base.Host.Actions.DismissOnboardingPin();
+			Host.Actions.DismissOnboardingPin();
 		};
 		StackPanel stackPanel = Ui.H(4.0, more, pressable);
 		stackPanel.HorizontalAlignment = HorizontalAlignment.Right;
@@ -204,7 +202,7 @@ public sealed class OnboardingCardSurface : NotchSurface
 			{
 				Text = text
 			};
-			menuFlyoutItem.Click += delegate
+			menuFlyoutItem.Click += (object _, RoutedEventArgs _) =>
 			{
 				a();
 			};
@@ -226,7 +224,7 @@ public sealed class OnboardingCardSurface : NotchSurface
 		if (pressFeedback)
 		{
 			pressable.WithPressScale(0.96f, 0.12, easeOut: true);
-			pressable.PressedChanged += delegate(bool down)
+			pressable.PressedChanged += (bool down) =>
 			{
 				Anim.Opacity(g, down ? 0.85f : 1f, 0.12);
 			};
@@ -238,7 +236,7 @@ public sealed class OnboardingCardSurface : NotchSurface
 	{
 		if (step != -1)
 		{
-			if (base.Host.Services.Auth.IsSignedIn || step == 0)
+			if (Host.Services.Auth.IsSignedIn || step == 0)
 			{
 			}
 			switch (step)
@@ -248,25 +246,25 @@ public sealed class OnboardingCardSurface : NotchSurface
 			case 2:
 				return PermissionCard(PermissionKind.ScreenCapture, 2);
 			case 3:
-				return Simple(Strings.Common.AllSet, Strings.Onboarding.TurnYourSoundOn, Strings.Onboarding.MeetHeyclicky, delegate
+				return Simple("All set.", "Turn your sound on and tap the button below.", "Meet HeyClicky", () =>
 				{
-					base.Host.Actions.OnboardingCardAction(3);
+					Host.Actions.OnboardingCardAction(3);
 				});
 			default:
 				if (PermissionsGranted)
 				{
-					return Simple(Strings.App.ILiveInYour, Strings.Onboarding.TurnYourSoundOn, Strings.Onboarding.MeetHeyclicky, delegate
+					return Simple("I live in your notch now.", "Turn your sound on and tap the button below.", "Meet HeyClicky", () =>
 					{
-						base.Host.Actions.OnboardingCardAction(0);
+						Host.Actions.OnboardingCardAction(0);
 					});
 				}
 				if (MicrophoneOff)
 				{
 					return MicrophoneOffCard();
 				}
-				return Simple(Strings.App.ILiveInYour, Strings.Onboarding.NeedPermissionsToGet, Strings.Onboarding.LetsStart, delegate
+				return Simple("I live in your notch now.", "Need permissions to get started.", "Let's start", () =>
 				{
-					base.Host.Actions.OnboardingCardAction(0);
+					Host.Actions.OnboardingCardAction(0);
 				});
 			}
 		}
@@ -275,10 +273,10 @@ public sealed class OnboardingCardSurface : NotchSurface
 
 	private FrameworkElement MicrophoneOffCard()
 	{
-		var (title, subtitle, cta) = NotchOnboardingCardViewModel.MicrophoneOffCopy(base.Host.Services.Permissions.MicrophoneBlockedBy);
-		return Simple(title, subtitle, cta, delegate
+		var (title, subtitle, cta) = NotchOnboardingCardViewModel.MicrophoneOffCopy(Host.Services.Permissions.MicrophoneBlockedBy);
+		return Simple(title, subtitle, cta, () =>
 		{
-			base.Host.Actions.OnboardingCardAction(0);
+			Host.Actions.OnboardingCardAction(0);
 		});
 	}
 
@@ -319,16 +317,15 @@ public sealed class OnboardingCardSurface : NotchSurface
 
 	private FrameworkElement SignedOutPlaceholder()
 	{
-		TextBlock item = Ui.Text(Strings.Notch.SignInToUse, 14.0, FontWeights.SemiBold, DS.Colors.TextPrimary, TextAlignment.Center, 0, wrap: true);
-		string lastSignInErrorMessage = base.Host.Services.Auth.LastSignInErrorMessage;
-		TextBlock item2 = ((lastSignInErrorMessage != null) ? Ui.Text(lastSignInErrorMessage, 12.0, FontWeights.Normal, DS.Hex(16737129u), TextAlignment.Center, 3, wrap: true) : Ui.Text(Strings.Onboarding.SeesYourScreenTalks, 12.0, FontWeights.Normal, DS.Colors.TextSecondary, TextAlignment.Center, 0, wrap: true));
-		GelButton gelButton = new GelButton(Strings.Common.SignInWithGoogle, GelAppearance.PrimaryBlue, GelButton.Sizing.Large, 100.0)
+		TextBlock item = Ui.Text("Sign in to use HeyClicky", 14.0, FontWeights.SemiBold, DS.Colors.TextPrimary, TextAlignment.Center, 0, wrap: true);
+		TextBlock item2 = Ui.Text("Sees your screen, talks back, runs your apps.", 12.0, FontWeights.Normal, DS.Colors.TextSecondary, TextAlignment.Center, 0, wrap: true);
+		GelButton gelButton = new GelButton("Sign in with Google", GelAppearance.PrimaryBlue, GelButton.Sizing.Large, 100.0)
 		{
 			HorizontalAlignment = HorizontalAlignment.Center
 		};
-		gelButton.Click += delegate
+		gelButton.Click += () =>
 		{
-			base.Host.Actions.SignIn();
+			Host.Actions.SignIn();
 		};
 		StackPanel stackPanel = new StackPanel
 		{
@@ -347,7 +344,7 @@ public sealed class OnboardingCardSurface : NotchSurface
 				(UIElement)gelButton
 			}
 		};
-		GelButton gelButton2 = DevSignIn.Button(base.Host.Actions, GelButton.Sizing.Compact);
+		GelButton gelButton2 = DevSignIn.Button(Host.Actions, GelButton.Sizing.Compact);
 		if ((object)gelButton2 != null)
 		{
 			gelButton2.Margin = new Thickness(0.0, -6.0, 0.0, 0.0);
@@ -363,40 +360,40 @@ public sealed class OnboardingCardSurface : NotchSurface
 			switch (status)
 			{
 			case PermissionStatus.Prompting:
-				return (title: Strings.Permissions.ThisLetsMeHear, explanation: Strings.Onboarding.ClickAllowInThe, button: Strings.Common.Granting, enabled: false, success: false);
+				return (title: "This lets me hear your voice.", explanation: "Click Allow in the Windows prompt.", button: "Granting…", enabled: false, success: false);
 			case PermissionStatus.WaitingInSettings:
 			case PermissionStatus.WaitingForPicker:
 			case PermissionStatus.Denied:
-				return (title: Strings.Permissions.ThisLetsMeHear, explanation: Strings.Onboarding.TurnOnMicrophoneAccess, button: Strings.Common.Open, enabled: true, success: false);
+				return (title: "This lets me hear your voice.", explanation: "Turn on microphone access for HeyClicky, then come back.", button: "Open", enabled: true, success: false);
 			case PermissionStatus.RestartRequired:
-				return (title: Strings.Permissions.ThisLetsMeHear, explanation: Strings.Permissions.AlreadyEnabledInSettings, button: Strings.Permissions.QuitReopenHeyclicky, enabled: true, success: false);
+				return (title: "This lets me hear your voice.", explanation: "Already enabled in Settings? Reopen to apply it.", button: "Quit & Reopen HeyClicky", enabled: true, success: false);
 			case PermissionStatus.Granted:
-				return (title: Strings.Common.GotIt2, explanation: Strings.Permissions.MicrophoneIsReady, button: Strings.Common.Granted, enabled: false, success: true);
+				return (title: "Got it!", explanation: "Microphone is ready.", button: "Granted", enabled: false, success: true);
 			default:
-				return (title: Strings.Permissions.ThisLetsMeHear, explanation: Strings.Permissions.OnlyWhileYoureHolding, button: Strings.Common.GrantMicrophone, enabled: true, success: false);
+				return (title: "This lets me hear your voice.", explanation: "Only while you’re holding the shortcut.", button: "Grant Microphone", enabled: true, success: false);
 			}
 		}
 		switch (status)
 		{
 		case PermissionStatus.Prompting:
-			return (title: Strings.Permissions.INeedScreenShare, explanation: Strings.Onboarding.ClickAllowWhenWindows, button: Strings.Common.Waiting, enabled: false, success: false);
+			return (title: "I need screen share.", explanation: "Click Allow when Windows asks.", button: "Waiting…", enabled: false, success: false);
 		case PermissionStatus.WaitingForPicker:
-			return (title: Strings.Permissions.INeedScreenShare, explanation: Strings.Onboarding.PickADisplayIn, button: Strings.Common.Waiting, enabled: false, success: false);
+			return (title: "I need screen share.", explanation: "Pick a display in the picker.", button: "Waiting…", enabled: false, success: false);
 		case PermissionStatus.WaitingInSettings:
 		case PermissionStatus.Denied:
-			return (title: Strings.Permissions.INeedScreenShare, explanation: Strings.Onboarding.TurnOnScreenCapture, button: Strings.Common.Open, enabled: true, success: false);
+			return (title: "I need screen share.", explanation: "Turn on screen capture for HeyClicky, then come back.", button: "Open", enabled: true, success: false);
 		case PermissionStatus.RestartRequired:
-			return (title: Strings.Permissions.INeedScreenShare, explanation: Strings.Permissions.AlreadyEnabledInSettings, button: Strings.Permissions.QuitReopenHeyclicky, enabled: true, success: false);
+			return (title: "I need screen share.", explanation: "Already enabled in Settings? Reopen to apply it.", button: "Quit & Reopen HeyClicky", enabled: true, success: false);
 		case PermissionStatus.Granted:
-			return (title: Strings.Common.GotIt2, explanation: Strings.Onboarding.ScreenCaptureIsReady, button: Strings.Common.Granted, enabled: false, success: true);
+			return (title: "Got it!", explanation: "Screen capture is ready.", button: "Granted", enabled: false, success: true);
 		default:
-			return (title: Strings.Permissions.INeedScreenShare, explanation: Strings.Permissions.IOnlySeeYour, button: Strings.Onboarding.GrantScreenCapture, enabled: true, success: false);
+			return (title: "I need screen share.", explanation: "I only see your screen when you press the hotkey.", button: "Grant Screen Capture", enabled: true, success: false);
 		}
 	}
 
 	private FrameworkElement PermissionCard(PermissionKind kind, int progressIndex)
 	{
-		PermissionStatus status = base.Host.Services.Permissions.GetStatus(kind);
+		PermissionStatus status = Host.Services.Permissions.GetStatus(kind);
 		(string title, string explanation, string button, bool enabled, bool success) tuple = PermissionCopy(kind, status);
 		string item = tuple.title;
 		string item2 = tuple.explanation;
@@ -420,7 +417,7 @@ public sealed class OnboardingCardSurface : NotchSurface
 				Opacity = (flag ? 1.0 : 0.3)
 			});
 		}
-		AutomationProperties.SetName(stackPanel, Strings.Onboarding.StepOf(progressIndex, 2));
+		AutomationProperties.SetName(stackPanel, $"Step {progressIndex} of {2}");
 		TextBlock textBlock = Ui.Text(item, 14.0, FontWeights.SemiBold, DS.Colors.TextPrimary, TextAlignment.Center, 0, wrap: true);
 		FrameworkElement item6 = textBlock;
 		if (item5)
@@ -459,17 +456,17 @@ public sealed class OnboardingCardSurface : NotchSurface
 			GelButton gelButton = new GelButton(item3, GelAppearance.PrimaryBlue, GelButton.Sizing.Large, 100.0, (status == PermissionStatus.RestartRequired) ? "\ue72c" : null);
 			gelButton.HorizontalAlignment = HorizontalAlignment.Center;
 			gelButton.IsEnabledGel = item4;
-			gelButton.Click += async delegate
+			gelButton.Click += async () =>
 			{
 				PermissionStatus permissionStatus = status;
 				if ((permissionStatus == PermissionStatus.WaitingInSettings || permissionStatus == PermissionStatus.Denied) ? true : false)
 				{
-					base.Host.Services.Permissions.OpenSystemSettings(kind);
+					Host.Services.Permissions.OpenSystemSettings(kind);
 					ClickyAnalytics.TrackPermissionSettingsOpened(kind);
 				}
 				else
 				{
-					switch (await base.Host.Services.Permissions.RequestAsync(kind))
+					switch (await Host.Services.Permissions.RequestAsync(kind))
 					{
 					case PermissionStatus.WaitingInSettings:
 						ClickyAnalytics.TrackPermissionSettingsOpened(kind);

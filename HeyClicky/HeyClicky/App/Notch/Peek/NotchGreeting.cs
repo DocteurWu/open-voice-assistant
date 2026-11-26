@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using HeyClicky.Contracts;
 
 namespace HeyClicky.App.Notch.Peek;
 
@@ -22,7 +21,7 @@ public static class NotchGreeting
 		{
 			return null;
 		}
-		string text3 = text2.Split((ReadOnlySpan<char>)new char[3] { '.', '_', '-' }).FirstOrDefault((string s) => s.Length > 0) ?? text2;
+		string text3 = text2.Split('.', '_', '-').FirstOrDefault((string s) => s.Length > 0) ?? text2;
 		ReadOnlySpan<char> readOnlySpan = new ReadOnlySpan<char>(char.ToUpperInvariant(text3[0]));
 		string text4 = text3;
 		return string.Concat(readOnlySpan, text4.Substring(1, text4.Length - 1));
@@ -31,27 +30,20 @@ public static class NotchGreeting
 	public static string Greeting(UserProfile? user)
 	{
 		int hour = DateTime.Now.Hour;
-		string text = FirstName(user);
-		if (text != null)
+		string text;
+		if (hour < 12)
 		{
-			if (hour >= 12)
-			{
-				if (hour >= 17)
-				{
-					return Strings.Common.EveningFirstName(text);
-				}
-				return Strings.Common.AfternoonFirstName(text);
-			}
-			return Strings.Common.MorningFirstName(text);
+			text = "Morning";
 		}
-		if (hour >= 12)
+		else
 		{
-			if (hour >= 17)
-			{
-				return Strings.Common.Evening;
-			}
-			return Strings.Common.Afternoon;
+			text = ((hour < 17) ? "Afternoon" : "Evening");
 		}
-		return Strings.Common.Morning;
+		string text2 = FirstName(user);
+		if (text2 == null)
+		{
+			return text + ".";
+		}
+		return text + ", " + text2 + ".";
 	}
 }

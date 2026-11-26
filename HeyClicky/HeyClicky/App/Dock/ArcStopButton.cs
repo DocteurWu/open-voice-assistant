@@ -2,7 +2,6 @@ using System;
 using System.Numerics;
 using HeyClicky.App.Design;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -61,24 +60,24 @@ public sealed class ArcStopButton : Grid
 			Fill = Ui.Brush(DS.Black(0.85))
 		});
 		face.Children.Add(grid);
-		pressable.HoverChanged += delegate(bool h)
+		pressable.HoverChanged += (bool h) =>
 		{
 			surface.Hovered = h;
 			Anim.Scale(face, h ? 1.05f : 1f, 0.15, Easing.EaseOut(Ui.Compositor), new Vector3(14f, 14f, 0f));
 		};
 		pressable.WithPressScale();
 		pressable.Click += action;
-		AutomationProperties.SetName(pressable, Strings.Notch.StopThisTask);
-		AutomationProperties.SetHelpText(pressable, Strings.Agents.EndsWhatItsDoing);
-		base.Children.Add(pressable);
+		AutomationProperties.SetName(pressable, "Stop this task");
+		AutomationProperties.SetHelpText(pressable, "Ends what it's doing now. The window stays so you can retry.");
+		Children.Add(pressable);
 		StackPanel stackPanel = new StackPanel
 		{
 			Spacing = 3.0,
 			Width = 240.0,
 			Padding = new Thickness(12.0, 9.0, 12.0, 9.0)
 		};
-		stackPanel.Children.Add(Ui.Text(Strings.Notch.StopThisTask, 14.0, FontWeights.SemiBold, DS.White(0.95)));
-		stackPanel.Children.Add(Ui.Text(Strings.Agents.EndsWhatItsDoing, 13.0, FontWeights.Normal, DS.White(0.68), TextAlignment.Left, 0, wrap: true));
+		stackPanel.Children.Add(Ui.Text("Stop this task", 14.0, FontWeights.SemiBold, DS.White(0.95)));
+		stackPanel.Children.Add(Ui.Text("Ends what it's doing now. The window stays so you can retry.", 13.0, FontWeights.Normal, DS.White(0.68), TextAlignment.Left, 0, wrap: true));
 		Grid tipPlate = new Grid
 		{
 			HorizontalAlignment = HorizontalAlignment.Right,
@@ -105,14 +104,14 @@ public sealed class ArcStopButton : Grid
 			IsHitTestVisible = false
 		};
 		canvas.Children.Add(tipPlate);
-		tipPlate.SizeChanged += delegate(object _, SizeChangedEventArgs e)
+		tipPlate.SizeChanged += (object _, SizeChangedEventArgs e) =>
 		{
 			Canvas.SetLeft(tipPlate, 0.0 - e.NewSize.Width);
 			Canvas.SetTop(tipPlate, 0.0 - e.NewSize.Height - 8.0);
 		};
-		base.Children.Add(canvas);
+		Children.Add(canvas);
 		DispatcherQueueTimer beat = null;
-		pressable.HoverChanged += delegate(bool hovering)
+		pressable.HoverChanged += (bool hovering) =>
 		{
 			beat?.Stop();
 			if (!hovering)
@@ -121,7 +120,7 @@ public sealed class ArcStopButton : Grid
 			}
 			else
 			{
-				beat = DockTimer.After(0.25, delegate
+				beat = DockTimer.After(0.25, () =>
 				{
 					tipPlate.CenterPoint = new Vector3((float)tipPlate.ActualWidth, (float)tipPlate.ActualHeight, 0f);
 					tipPlate.Scale = new Vector3(0.96f, 0.96f, 1f);

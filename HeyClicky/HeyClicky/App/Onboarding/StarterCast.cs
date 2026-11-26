@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using HeyClicky.App.Home;
 using HeyClicky.App.Portraits;
-using HeyClicky.Contracts;
 
 namespace HeyClicky.App.Onboarding;
 
@@ -11,21 +10,11 @@ public static class StarterCast
 {
 	public sealed record Member(string Slug, string Name, string Role, string OneLiner, IReadOnlyList<string> SuggestedAsks);
 
-	public static readonly Member ResearchBuddy = new Member("research-buddy", "Research Buddy", Strings.Common.Researcher, Strings.Home.DigsIntoCompaniesMarkets, new global::_003C_003Ez__ReadOnlyArray<string>(new string[3]
-	{
-		Strings.Home.ResearchMyTopThree,
-		Strings.Home.FindOutWhoIs,
-		Strings.Home.PutTogetherAOne
-	}));
+	public static readonly Member ResearchBuddy = new Member("research-buddy", "Research Buddy", "Researcher", "Digs into companies, markets, and competitors and hands you a tidy report.", new _003C_003Ez__ReadOnlyArray<string>(new string[3] { "Research my top three competitors and what they charge", "Find out who is winning in my space and why", "Put together a one page brief on this company" }));
 
-	public static readonly Member Shippy = new Member("shippy", "Shippy", Strings.Common.WebBuilder, Strings.Home.BuildsAndShipsWebsites, new global::_003C_003Ez__ReadOnlyArray<string>(new string[3]
-	{
-		Strings.Home.BuildMeASimple,
-		Strings.Home.MakeAOnePage,
-		Strings.Home.ShipALittleWeb
-	}));
+	public static readonly Member Shippy = new Member("shippy", "Shippy", "Web builder", "Builds and ships websites and small web projects right on your PC.", new _003C_003Ez__ReadOnlyArray<string>(new string[3] { "Build me a simple landing page for my idea", "Make a one page site with a waitlist form", "Ship a little web app that does one thing well" }));
 
-	public static readonly IReadOnlyList<Member> Members = new global::_003C_003Ez__ReadOnlyArray<Member>(new Member[2] { ResearchBuddy, Shippy });
+	public static readonly IReadOnlyList<Member> Members = new _003C_003Ez__ReadOnlyArray<Member>(new Member[2] { ResearchBuddy, Shippy });
 
 	public static bool IsCast(string slug)
 	{

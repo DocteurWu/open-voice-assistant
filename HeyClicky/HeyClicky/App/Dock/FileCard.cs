@@ -5,7 +5,6 @@ using HeyClicky.App.Design;
 using HeyClicky.App.Home;
 using HeyClicky.App.Ink;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -31,8 +30,8 @@ public sealed class FileCard : Grid
 	public FileCard(string entry, string? workspace, string readyButtonTitle, Action open)
 	{
 		Entry = entry;
-		base.Width = 138.0;
-		base.Height = 166.0;
+		Width = 138.0;
+		Height = 166.0;
 		bool flag = CardReadyOutput.IsWebLink(entry);
 		string text = DockFiles.Resolve(entry, workspace);
 		DockFileStyle dockFileStyle = DockFileStyle.For(flag ? entry : text);
@@ -41,9 +40,9 @@ public sealed class FileCard : Grid
 		{
 			Opacity = 0.0
 		};
-		base.Children.Add(restShadow);
-		base.Children.Add(liftShadow);
-		base.Children.Add(new Border
+		Children.Add(restShadow);
+		Children.Add(liftShadow);
+		Children.Add(new Border
 		{
 			CornerRadius = new CornerRadius(10.0),
 			Background = Ui.Brush(Colors.White),
@@ -99,8 +98,7 @@ public sealed class FileCard : Grid
 				LoadAsync(grid, text);
 			}
 		}
-		Uri result;
-		TextBlock textBlock = Ui.Text((flag && Uri.TryCreate(entry, UriKind.Absolute, out result)) ? result.Host : Path.GetFileName(text.TrimEnd('\\', '/')), 12.0, FontWeights.Bold, ArcColors.Ink);
+		TextBlock textBlock = Ui.Text((flag && Uri.TryCreate(entry, UriKind.Absolute, out Uri result)) ? result.Host : Path.GetFileName(text.TrimEnd(new char[2] { '\\', '/' })), 12.0, FontWeights.Bold, ArcColors.Ink);
 		textBlock.TextTrimming = TextTrimming.CharacterEllipsis;
 		StackPanel stackPanel2 = new StackPanel
 		{
@@ -112,7 +110,7 @@ public sealed class FileCard : Grid
 		gelButton.HorizontalAlignment = HorizontalAlignment.Left;
 		stackPanel2.Children.Add(gelButton);
 		stackPanel.Children.Add(stackPanel2);
-		base.Children.Add(stackPanel);
+		Children.Add(stackPanel);
 	}
 
 	private static void ShowPicture(Grid preview, ImageSource image)
@@ -156,7 +154,15 @@ public sealed class FileCard : Grid
 	{
 		bool flag = CardReadyOutput.IsWebLink(entry);
 		string text = DockFiles.Resolve(entry, workspace);
-		Uri result;
-		return Strings.Common.OpenNameKindLabel((!flag) ? Path.GetFileName(text) : (Uri.TryCreate(entry, UriKind.Absolute, out result) ? result.Host : entry), DockFileStyle.For(flag ? entry : text).Kind);
+		string text2;
+		if (flag)
+		{
+			text2 = (Uri.TryCreate(entry, UriKind.Absolute, out Uri result) ? result.Host : entry);
+		}
+		else
+		{
+			text2 = Path.GetFileName(text);
+		}
+		return "Open " + text2 + ", " + DockFileStyle.For(flag ? entry : text).Kind;
 	}
 }

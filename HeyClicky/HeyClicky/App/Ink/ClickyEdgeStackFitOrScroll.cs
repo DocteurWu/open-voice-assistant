@@ -21,16 +21,16 @@ public sealed class ClickyEdgeStackFitOrScroll : Grid
 			HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
 			VerticalScrollMode = ScrollMode.Auto
 		};
-		base.Children.Add(scroller);
+		Children.Add(scroller);
 	}
 
 	protected override Size MeasureOverride(Size availableSize)
 	{
-		FrameworkElement obj = (FrameworkElement)scroller.Content;
-		obj.Measure(new Size(availableSize.Width, double.PositiveInfinity));
-		double height = obj.DesiredSize.Height;
+		FrameworkElement frameworkElement = (FrameworkElement)scroller.Content;
+		frameworkElement.Measure(new Size(availableSize.Width, double.PositiveInfinity));
+		double height = frameworkElement.DesiredSize.Height;
 		scroller.Measure(new Size(availableSize.Width, Math.Min(height, MaximumHeight)));
-		return new Size(obj.DesiredSize.Width, Math.Min(height, MaximumHeight));
+		return new Size(frameworkElement.DesiredSize.Width, Math.Min(height, MaximumHeight));
 	}
 
 	protected override Size ArrangeOverride(Size finalSize)

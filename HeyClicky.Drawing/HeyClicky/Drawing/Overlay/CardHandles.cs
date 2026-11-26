@@ -24,13 +24,13 @@ internal sealed class CardHandles : IDisposable
 {
 	private sealed class Drag
 	{
-		public NativeEngine.DraggableCard Card;
+		public required NativeEngine.DraggableCard Card;
 
-		public Handle Handle;
+		public required Handle Handle;
 
-		public NativeMethods.POINT StartPointer;
+		public required NativeMethods.POINT StartPointer;
 
-		public RectInt32 HandleStart;
+		public required RectInt32 HandleStart;
 
 		public Vector2 Offset;
 	}

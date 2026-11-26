@@ -152,27 +152,6 @@ public static class ShellOpen
 		}
 	}
 
-	public static bool BringRunningAppForward(string exeName)
-	{
-		int self = Environment.ProcessId;
-		ShellOpenRules.TopWindow topWindow = TopLevelWindows().FirstOrDefault((ShellOpenRules.TopWindow candidate) => candidate.ProcessId != self && string.Equals(candidate.ExeName, exeName, StringComparison.OrdinalIgnoreCase));
-		if (topWindow.Handle == 0)
-		{
-			return false;
-		}
-		if (IsUserTyping())
-		{
-			Log.Info("Open", exeName + ": left behind, the user is typing in the composer");
-			return true;
-		}
-		if (GetForegroundWindow() == topWindow.Handle)
-		{
-			return true;
-		}
-		Log.Info("Open", exeName + " brought forward: " + BringToFront(topWindow.Handle));
-		return true;
-	}
-
 	private static bool IsUserTyping()
 	{
 		try
@@ -215,7 +194,15 @@ public static class ShellOpen
 				{
 					ShellOpenRules.TopWindow window = topWindow.GetValueOrDefault();
 					ShellOpenRules.TopWindow topWindow2 = before.FirstOrDefault((ShellOpenRules.TopWindow w) => w.Handle == window.Handle);
-					string value = ((topWindow2.Handle == 0) ? "a new window" : ((topWindow2.Title != window.Title) ? "its title changed" : "its frontmost window"));
+					string value;
+					if (topWindow2.Handle == 0)
+					{
+						value = "a new window";
+					}
+					else
+					{
+						value = ((topWindow2.Title != window.Title) ? "its title changed" : "its frontmost window");
+					}
 					if (GetForegroundWindow() == window.Handle)
 					{
 						Log.Info("Open", $"{Describe(target)}: {window.ExeName} ({value}) is already in front");
@@ -249,8 +236,7 @@ public static class ShellOpen
 			return "yes";
 		}
 		nint foregroundWindow = GetForegroundWindow();
-		uint processId;
-		uint num = ((foregroundWindow != 0) ? GetWindowThreadProcessId(foregroundWindow, out processId) : 0u);
+		uint num = ((foregroundWindow != 0) ? GetWindowThreadProcessId(foregroundWindow, out var _) : 0u);
 		uint currentThreadId = GetCurrentThreadId();
 		if (num != 0 && num != currentThreadId && AttachThreadInput(currentThreadId, num, doAttach: true))
 		{
@@ -309,7 +295,7 @@ public static class ShellOpen
 	{
 		if (!ShellOpenRules.LooksLikeUri(target))
 		{
-			string fileName = Path.GetFileName(target.TrimEnd('\\', '/'));
+			string fileName = Path.GetFileName(target.TrimEnd(new char[2] { '\\', '/' }));
 			if (fileName == null || fileName.Length <= 0)
 			{
 				return "a folder";
@@ -365,7 +351,7 @@ public static class ShellOpen
 		List<ShellOpenRules.TopWindow> windows = new List<ShellOpenRules.TopWindow>();
 		Dictionary<uint, string> exeByProcess = new Dictionary<uint, string>();
 		char[] title = new char[256];
-		EnumWindows(delegate(nint hwnd, nint _)
+		EnumWindows((nint hwnd, nint _) =>
 		{
 			if (!IsWindowVisible(hwnd) || GetWindow(hwnd, 4u) != 0)
 			{

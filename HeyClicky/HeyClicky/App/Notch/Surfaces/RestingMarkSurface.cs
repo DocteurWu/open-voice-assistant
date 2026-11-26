@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using HeyClicky.App.Design;
 using HeyClicky.App.Notch.Peek;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -45,7 +44,7 @@ public sealed class RestingMarkSurface : NotchSurface
 		{
 			Width = GridLength.Auto
 		});
-		label = Ui.Semibold(Strings.Common.Working, 11.0, DS.Colors.TextPrimary);
+		label = Ui.Semibold("Working", 11.0, DS.Colors.TextPrimary);
 		label.VerticalAlignment = VerticalAlignment.Center;
 		Typography.SetNumeralAlignment(label, FontNumeralAlignment.Tabular);
 		root.Children.Add(label);
@@ -69,8 +68,8 @@ public sealed class RestingMarkSurface : NotchSurface
 
 	protected override void OnAttached()
 	{
-		base.Host.BindToEdges(label, -1.0, 0.5);
-		base.Host.BindToEdges(mark, 1.0, 0.5);
+		Host.BindToEdges(label, -1.0, 0.5);
+		Host.BindToEdges(mark, 1.0, 0.5);
 		NotchExtensions.RestingMarkChanged += OnChanged;
 		Refresh();
 	}
@@ -88,16 +87,24 @@ public sealed class RestingMarkSurface : NotchSurface
 	private void Refresh()
 	{
 		NotchRestingMarkState notchRestingMarkState = NotchExtensions.RestingMarkState?.Invoke() ?? new NotchRestingMarkState(1, "idle");
-		label.Text = Strings.Notch.WorkingPlural(notchRestingMarkState.WorkingCount);
+		label.Text = ((notchRestingMarkState.WorkingCount > 1) ? $"{notchRestingMarkState.WorkingCount} working" : "Working");
 		ComputerMark computerMark = mark;
 		bool isWorking = notchRestingMarkState.WorkingCount > 0;
 		string alertPhase = notchRestingMarkState.AlertPhase;
-		string attention = ((alertPhase == "needsYou") ? "hand" : ((!(alertPhase == "failed")) ? null : "warning"));
+		string attention;
+		if (alertPhase == "needsYou")
+		{
+			attention = "hand";
+		}
+		else
+		{
+			attention = ((!(alertPhase == "failed")) ? null : "warning");
+		}
 		computerMark.Set(isWorking, attention);
 		List<string> list = new List<string> { "HeyClicky" };
 		if (notchRestingMarkState.WorkingCount > 0)
 		{
-			list.Add(Strings.Notch.Working(notchRestingMarkState.WorkingCount));
+			list.Add($"{notchRestingMarkState.WorkingCount} working");
 		}
 		AutomationProperties.SetName(root, string.Join(", ", list));
 	}

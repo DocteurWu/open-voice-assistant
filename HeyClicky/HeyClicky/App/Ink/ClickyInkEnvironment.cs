@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.CompilerServices;
 
 namespace HeyClicky.App.Ink;
 
@@ -13,11 +12,11 @@ public sealed record ClickyInkEnvironment
 		}
 	}
 
-	public double ContentWidth { get; set; } = 378.0;
+	public double ContentWidth { get; init; } = 378.0;
 
-	public bool IsWindowPreview { get; set; }
+	public bool IsWindowPreview { get; init; }
 
-	public bool IsGlancePreview { get; set; }
+	public bool IsGlancePreview { get; init; }
 
 	public static ClickyInkEnvironment Current => current ?? Default;
 
@@ -31,17 +30,5 @@ public sealed record ClickyInkEnvironment
 		ClickyInkEnvironment? previous = current;
 		current = environment;
 		return new Restore(previous);
-	}
-
-	[CompilerGenerated]
-	private ClickyInkEnvironment(ClickyInkEnvironment original)
-	{
-		ContentWidth = original.ContentWidth;
-		IsWindowPreview = original.IsWindowPreview;
-		IsGlancePreview = original.IsGlancePreview;
-	}
-
-	public ClickyInkEnvironment()
-	{
 	}
 }

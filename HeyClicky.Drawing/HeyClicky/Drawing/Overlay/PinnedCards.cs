@@ -20,23 +20,23 @@ internal sealed class PinnedCards : IDisposable
 {
 	private sealed class Card
 	{
-		public CanvasRenderTarget Picture;
+		public required CanvasRenderTarget Picture;
 
-		public CompositionSurfaceBrush Brush;
+		public required CompositionSurfaceBrush Brush;
 
-		public Vector2 Size;
+		public required Vector2 Size;
 
-		public string Title;
+		public required string Title;
 
-		public List<(int Kind, RectD Fraction)> Buttons;
+		public required List<(int Kind, RectD Fraction)> Buttons;
 
-		public double TitleBarFraction;
+		public required double TitleBarFraction;
 
-		public OverlayWindow Window;
+		public required OverlayWindow Window;
 
-		public ContainerVisual Body;
+		public required ContainerVisual Body;
 
-		public ContainerVisual ButtonsVisual;
+		public required ContainerVisual ButtonsVisual;
 
 		public RectD Frame;
 

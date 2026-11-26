@@ -188,8 +188,6 @@ public static class Native
 
 	public const int RGN_COPY = 5;
 
-	public const uint GA_ROOT = 2u;
-
 	private const byte VK_MENU = 18;
 
 	private const byte VK_MASK_KEY = byte.MaxValue;
@@ -347,39 +345,19 @@ public static class Native
 	[DllImport("user32.dll")]
 	public static extern nint WindowFromPoint(POINT point);
 
-	[DllImport("user32.dll")]
-	public static extern nint GetAncestor(nint hwnd, uint flags);
-
 	public static bool IsOwnWindowAt(int x, int y)
 	{
-		return IsOwnWindow(WindowFromPoint(new POINT
+		nint num = WindowFromPoint(new POINT
 		{
 			X = x,
 			Y = y
-		}));
-	}
-
-	public static bool IsOwnWindow(nint hwnd)
-	{
-		if (hwnd == 0)
+		});
+		if (num == 0)
 		{
 			return false;
 		}
-		GetWindowThreadProcessId(hwnd, out var pid);
+		GetWindowThreadProcessId(num, out var pid);
 		return pid == (uint)Environment.ProcessId;
-	}
-
-	public static string DescribeForeground(nint hwnd)
-	{
-		if (hwnd != 0)
-		{
-			if (!IsOwnWindow(hwnd))
-			{
-				return FullscreenGuard.Describe(hwnd);
-			}
-			return $"HeyClicky's own window {hwnd}";
-		}
-		return "nothing";
 	}
 
 	[DllImport("kernel32.dll")]
@@ -478,8 +456,7 @@ public static class Native
 		{
 			return;
 		}
-		uint pid;
-		uint num = ((foregroundWindow != 0) ? GetWindowThreadProcessId(foregroundWindow, out pid) : 0u);
+		uint num = ((foregroundWindow != 0) ? GetWindowThreadProcessId(foregroundWindow, out var _) : 0u);
 		uint currentThreadId = GetCurrentThreadId();
 		bool flag = num != 0 && num != currentThreadId && AttachThreadInput(currentThreadId, num, attach: true);
 		try
@@ -493,7 +470,7 @@ public static class Native
 				keybd_event(18, 0, 2u, 0u);
 				if (!SetForegroundWindow(hwnd))
 				{
-					Log.Warn("window", $"couldn't bring window {hwnd} to the foreground (in front: {DescribeForeground(GetForegroundWindow())}, input attached: {flag})");
+					Log.Warn("window", $"couldn't bring window {hwnd} to the foreground");
 				}
 			}
 		}
@@ -504,10 +481,9 @@ public static class Native
 				AttachThreadInput(currentThreadId, num, attach: false);
 			}
 		}
-		nint foregroundWindow2 = GetForegroundWindow();
-		if (foregroundWindow2 != hwnd)
+		if (GetForegroundWindow() != hwnd)
 		{
-			Log.Warn("window", $"window {hwnd} still isn't in front after ForceForeground (in front: {DescribeForeground(foregroundWindow2)}, was: {DescribeForeground(foregroundWindow)}, input attached: {flag})");
+			Log.Warn("window", $"window {hwnd} still isn't in front after ForceForeground");
 		}
 	}
 }

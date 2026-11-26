@@ -3,6 +3,7 @@ using HeyClicky.App.Design;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Windows.UI;
 
 namespace HeyClicky.App.UI;
 
@@ -20,15 +21,15 @@ public sealed class GelIconButton : Pressable
 	{
 		GelIconButton gelIconButton = this;
 		this.appearance = appearance;
-		base.Width = diameter;
-		base.Height = diameter;
+		Width = diameter;
+		Height = diameter;
 		bool flag = appearance == GelAppearance.SecondaryOutline;
 		if (!flag)
 		{
-			base.Children.Add(new ShadowLayer(diameter / 2.0, DS.Black(0.11), 5.0, 4.0));
+			Children.Add(new ShadowLayer(diameter / 2.0, DS.Black(0.11), 5.0, 4.0));
 		}
 		gel = new GelSurface(appearance, diameter / 2.0);
-		base.Children.Add(gel);
+		Children.Add(gel);
 		if (!flag)
 		{
 			highlight = Icons.Glyph(glyphText, symbolSize, DS.White(0.8));
@@ -37,12 +38,12 @@ public sealed class GelIconButton : Pressable
 			{
 				Y = 1.0
 			};
-			base.Children.Add(highlight);
+			Children.Add(highlight);
 		}
 		glyph = Icons.Glyph(glyphText, symbolSize, flag ? DS.White(0.86) : DS.Black(0.85));
 		glyph.FontWeight = FontWeights.Bold;
-		base.Children.Add(glyph);
-		base.HoverChanged += delegate(bool h)
+		Children.Add(glyph);
+		HoverChanged += (bool h) =>
 		{
 			gelIconButton.gel.Hovered = h && gelIconButton.Enabled;
 			if (gelIconButton.Enabled)
@@ -55,10 +56,20 @@ public sealed class GelIconButton : Pressable
 
 	public void SetEnabled(bool on)
 	{
-		base.Enabled = on;
+		Enabled = on;
 		gel.Enabled = on;
 		bool flag = appearance == GelAppearance.SecondaryOutline;
-		glyph.Foreground = Ui.Brush(flag ? DS.White(on ? 0.86 : 0.4) : (on ? DS.Black(0.85) : DS.Colors.GelDisabledContent));
+		TextBlock textBlock = glyph;
+		Color c;
+		if (flag)
+		{
+			c = DS.White(on ? 0.86 : 0.4);
+		}
+		else
+		{
+			c = (on ? DS.Black(0.85) : DS.Colors.GelDisabledContent);
+		}
+		textBlock.Foreground = Ui.Brush(c);
 		if ((object)highlight != null)
 		{
 			highlight.Foreground = Ui.Brush(DS.White(on ? 0.8 : 0.18));

@@ -12,14 +12,14 @@ public sealed class InkViewThatFits : Panel
 	{
 		foreach (UIElement item in options)
 		{
-			base.Children.Add(item);
+			Children.Add(item);
 		}
 	}
 
 	protected override Size MeasureOverride(Size availableSize)
 	{
 		shown = null;
-		foreach (UIElement child in base.Children)
+		foreach (UIElement child in Children)
 		{
 			child.Measure(new Size(double.PositiveInfinity, availableSize.Height));
 			if (child.DesiredSize.Width <= availableSize.Width + 0.5)
@@ -31,18 +31,18 @@ public sealed class InkViewThatFits : Panel
 		if ((object)shown == null)
 		{
 			object obj;
-			if (base.Children.Count <= 0)
+			if (Children.Count <= 0)
 			{
 				obj = null;
 			}
 			else
 			{
-				UIElementCollection children = base.Children;
+				UIElementCollection children = Children;
 				obj = children[children.Count - 1];
 			}
 			shown = (UIElement?)obj;
 		}
-		foreach (UIElement child2 in base.Children)
+		foreach (UIElement child2 in Children)
 		{
 			child2.Opacity = ((child2 == shown) ? 1 : 0);
 			child2.IsHitTestVisible = child2 == shown;
@@ -57,7 +57,7 @@ public sealed class InkViewThatFits : Panel
 
 	protected override Size ArrangeOverride(Size finalSize)
 	{
-		foreach (UIElement child in base.Children)
+		foreach (UIElement child in Children)
 		{
 			child.Arrange((child == shown) ? new Rect(0.0, 0.0, finalSize.Width, finalSize.Height) : new Rect(0f, 0f, 0f, 0f));
 		}

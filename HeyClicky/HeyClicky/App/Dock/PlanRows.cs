@@ -35,14 +35,14 @@ internal sealed class PlanRows : StackPanel
 		this.plan = plan;
 		this.line = line;
 		this.chat = chat;
-		base.Spacing = (chat ? 9 : 8);
+		Spacing = (chat ? 9 : 8);
 		shownDone = PlanCascade.Done(plan);
 		Build();
 	}
 
 	private void Build()
 	{
-		base.Children.Clear();
+		Children.Clear();
 		rows.Clear();
 		ClickyArcPlan clickyArcPlan = PlanCascade.Displayed(plan, shownDone);
 		int? currentIndex = clickyArcPlan.CurrentIndex;
@@ -52,13 +52,13 @@ internal sealed class PlanRows : StackPanel
 			ClickyArcPlan.Step step = clickyArcPlan.Steps[i];
 			PlanStepRow item = new PlanStepRow(step.Text, step.IsDone, i == currentIndex, ink, chat);
 			rows.Add(item);
-			base.Children.Add(item);
+			Children.Add(item);
 			if (i == currentIndex)
 			{
 				ClickyLiveLine clickyLiveLine = line;
 				if ((object)clickyLiveLine != null)
 				{
-					base.Children.Add(chat ? new LiveLineView(clickyLiveLine, ink, 11.5, lineRisesIn)
+					Children.Add(chat ? new LiveLineView(clickyLiveLine, ink, 11.5, lineRisesIn)
 					{
 						Margin = new Thickness(24.0, -4.0, 0.0, 0.0)
 					} : new LiveLineView(clickyLiveLine, ink, 14.5, lineRisesIn)
@@ -78,7 +78,7 @@ internal sealed class PlanRows : StackPanel
 			return;
 		}
 		bool flag = !object.Equals(line, nextLine);
-		lineRisesIn = flag && (object)nextLine != null && !ArcCardView.IsSameBatch(line, nextLine);
+		lineRisesIn = flag && (object)nextLine != null;
 		line = nextLine;
 		if (!plan.Steps.Select((ClickyArcPlan.Step s) => s.Text).SequenceEqual(next.Steps.Select((ClickyArcPlan.Step s) => s.Text)))
 		{
@@ -121,7 +121,7 @@ internal sealed class PlanRows : StackPanel
 		for (int num = 0; num < list.Count; num++)
 		{
 			int index = list[num];
-			cascade.Add(DockTimer.After((double)num * 0.09 + 0.001, delegate
+			cascade.Add(DockTimer.After((double)num * 0.09 + 0.001, () =>
 			{
 				shownDone.Add(index);
 				Refresh(animated: true);

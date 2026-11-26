@@ -12,15 +12,5 @@ public static class NotchSprings
 
 	public static readonly SwiftSpring Control = new SwiftSpring(0.18, 0.84);
 
-	public static readonly SwiftSpring IslandOpen = new SwiftSpring(0.48, 0.76);
-
-	public static readonly SwiftSpring IslandClose = new SwiftSpring(0.4, 0.86);
-
-	public static readonly SwiftSpring IslandContent = new SwiftSpring(0.42, 0.86);
-
-	public const double IslandContentDelaySeconds = 0.06;
-
-	public const double IslandContentOutSeconds = 0.16;
-
-	public const float IslandContentScale = 0.6f;
+	public const float ContentTransitionScale = 0.92f;
 }

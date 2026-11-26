@@ -33,7 +33,7 @@ public static class ClickyInkFigures
 				HorizontalAlignment = HorizontalAlignment.Stretch
 			};
 			string text = item.Source["_was"];
-			InkTextView inkTextView = InkTextView.Plain(item.Source["value"] ?? item.Source["big"] ?? "", ClickyPaperFonts.BigNumber(30.0), (text != null) ? style.Fresh : style.Ink).With(delegate(InkTextView t)
+			InkTextView inkTextView = InkTextView.Plain(item.Source["value"] ?? item.Source["big"] ?? "", ClickyPaperFonts.BigNumber(30.0), (text != null) ? style.Fresh : style.Ink).With((InkTextView t) =>
 			{
 				t.Tracking = -1.0;
 				t.LineLimit = 1;
@@ -42,13 +42,13 @@ public static class ClickyInkFigures
 			ClickyInkHStack clickyInkHStack = new ClickyInkHStack(6.0, InkVerticalAlignment.FirstBaseline, inkTextView);
 			if (text != null)
 			{
-				clickyInkHStack.Children.Add(InkTextView.Plain(text, ClickyPaperFonts.BigNumber(15.0), style.Quiet).With(delegate(InkTextView t)
+				clickyInkHStack.Children.Add(InkTextView.Plain(text, ClickyPaperFonts.BigNumber(15.0), style.Quiet).With((InkTextView t) =>
 				{
 					t.Strikethrough = style.Fresh;
 				}));
 			}
 			stackPanel.Children.Add(clickyInkHStack);
-			stackPanel.Children.Add(ClickyInkWordsView.Make(item.Words, clock, style, ClickyPaperFonts.Hand(15.0), pencil: false, style.Quiet).With(delegate(InkTextView t)
+			stackPanel.Children.Add(ClickyInkWordsView.Make(item.Words, clock, style, ClickyPaperFonts.Hand(15.0), pencil: false, style.Quiet).With((InkTextView t) =>
 			{
 				t.LineLimit = 2;
 			}));

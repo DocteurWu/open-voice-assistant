@@ -60,7 +60,7 @@ public sealed class ModesEndToEnd(AppHost host, string outDir)
 	private Task OnUi(Action a)
 	{
 		TaskCompletionSource tcs = new TaskCompletionSource();
-		host.DispatcherQueue.TryEnqueue(delegate
+		host.DispatcherQueue.TryEnqueue(() =>
 		{
 			try
 			{
@@ -78,7 +78,7 @@ public sealed class ModesEndToEnd(AppHost host, string outDir)
 	private Task<T> OnUi<T>(Func<T> f)
 	{
 		TaskCompletionSource<T> tcs = new TaskCompletionSource<T>();
-		host.DispatcherQueue.TryEnqueue(delegate
+		host.DispatcherQueue.TryEnqueue(() =>
 		{
 			try
 			{
@@ -234,7 +234,7 @@ public sealed class ModesEndToEnd(AppHost host, string outDir)
 		frozen = cursor.GetDiagnostics().PositionPx;
 		await Click((int)frozen.X, (int)frozen.Y);
 		bool flag2 = await WaitFor(() => real.Companion.State == VoiceState.Listening, 4000);
-		Say($"{((detached && flag2) ? "PASS" : "FAIL")} click on the detached cursor starts listening (state {real.Companion.State})");
+		Say($"{((detached & flag2) ? "PASS" : "FAIL")} click on the detached cursor starts listening (state {real.Companion.State})");
 		await Task.Delay(700);
 		await Snap("06-detached-listening-pill");
 		await Click((int)frozen.X, (int)frozen.Y);
@@ -252,13 +252,13 @@ public sealed class ModesEndToEnd(AppHost host, string outDir)
 		real.Companion.Cancel();
 		await Move(cx + 300, cy + 200);
 		bool flag4 = await WaitFor(() => !cursor.IsDetached, 7000);
-		Say($"{((detached && flag4) ? "PASS" : "FAIL")} a click whose recording ended at once still reattaches (detached {detached}, now detached {cursor.IsDetached}, state {real.Companion.State})");
+		Say($"{((detached & flag4) ? "PASS" : "FAIL")} a click whose recording ended at once still reattaches (detached {detached}, now detached {cursor.IsDetached}, state {real.Companion.State})");
 		await OnUi(() => host.Services.Settings.ShakeToDetachEnabled = false);
 		await Task.Delay(1500);
 		await Move(cx - 300, cy + 100);
 		await Task.Delay(800);
 		PointD beforeHide = cursor.GetDiagnostics().PositionPx;
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			host.SetCursorDocked(dock: true);
 		});
@@ -266,23 +266,23 @@ public sealed class ModesEndToEnd(AppHost host, string outDir)
 		await Task.Delay(300);
 		(string, double, bool, bool, bool, double) stateDiagnostics2 = cursor.GetStateDiagnostics();
 		bool flag5 = Math.Abs(cursor.GetDiagnostics().PositionPx.X - beforeHide.X) < 4.0 && Math.Abs(cursor.GetDiagnostics().PositionPx.Y - beforeHide.Y) < 4.0;
-		Say($"{((goodbyeTyped && flag5 && !stateDiagnostics2.Item5 && cursor.IsSayingGoodbye && !host.Services.Settings.CursorDocked && stateDiagnostics2.Item6 > 0.9) ? "PASS" : "FAIL")} goodbye: \"{stateDiagnostics2.Item1}\" beside the cursor where it was (no flight), not docked yet, opacity {stateDiagnostics2.Item6:0.00} (typed {goodbyeTyped}, stayed {flag5}: {beforeHide} → {cursor.GetDiagnostics().PositionPx}, docked {stateDiagnostics2.Item5}, saying goodbye {cursor.IsSayingGoodbye}, setting docked {host.Services.Settings.CursorDocked})");
+		Say($"{(((goodbyeTyped & flag5) && !stateDiagnostics2.Item5 && cursor.IsSayingGoodbye && !host.Services.Settings.CursorDocked && stateDiagnostics2.Item6 > 0.9) ? "PASS" : "FAIL")} goodbye: \"{stateDiagnostics2.Item1}\" beside the cursor where it was (no flight), not docked yet, opacity {stateDiagnostics2.Item6:0.00} (typed {goodbyeTyped}, stayed {flag5}: {beforeHide} → {cursor.GetDiagnostics().PositionPx}, docked {stateDiagnostics2.Item5}, saying goodbye {cursor.IsSayingGoodbye}, setting docked {host.Services.Settings.CursorDocked})");
 		await Snap("07-goodbye-bubble");
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			host.SetCursorDocked(dock: true);
 		});
 		Say(((cursor.IsSayingGoodbye && !cursor.IsDocked) ? "PASS" : "FAIL") + " a second hide during the goodbye is ignored");
-		bool flag6 = await WaitFor(delegate
+		bool flag6 = await WaitFor(() =>
 		{
 			(string, double, bool, bool, bool, double) stateDiagnostics4 = cursor.GetStateDiagnostics();
-			double item2 = stateDiagnostics4.Item6;
-			if (item2 > 0.15 && item2 < 0.75)
+			double item = stateDiagnostics4.Item6;
+			if (item > 0.15 && item < 0.75)
 			{
-				item2 = stateDiagnostics4.Item2;
-				if (item2 > 0.15)
+				item = stateDiagnostics4.Item2;
+				if (item > 0.15)
 				{
-					return item2 < 0.75;
+					return item < 0.75;
 				}
 				return false;
 			}
@@ -294,10 +294,21 @@ public sealed class ModesEndToEnd(AppHost host, string outDir)
 		bool docked = await WaitFor(() => cursor.IsDocked && host.Services.Settings.CursorDocked, 3000);
 		Say($"{((docked && cursor.GetStateDiagnostics().Opacity == 0.0) ? "PASS" : "FAIL")} docked only after the fade (opacity {cursor.GetStateDiagnostics().Opacity:0.00})");
 		await Task.Delay(600);
-		NotchPresentation presentation = Presentation;
-		bool flag7 = ((presentation is NotchPresentation.Idle || (presentation is NotchPresentation.LiveEvent liveEvent && liveEvent.Event is NotchLiveEvent.RestingMark)) ? true : false);
+		bool flag7;
+		if (Presentation is NotchPresentation.LiveEvent liveEvent)
+		{
+			NotchLiveEvent notchLiveEvent = liveEvent.Event;
+			if (notchLiveEvent is NotchLiveEvent.DockedIdle || notchLiveEvent is NotchLiveEvent.RestingMark { IsCursorDocked: not false })
+			{
+				flag7 = true;
+				goto IL_230d;
+			}
+		}
+		flag7 = false;
+		goto IL_230d;
+		IL_230d:
 		bool flag8 = flag7;
-		Say($"{((docked && flag8) ? "PASS" : "FAIL")} hidden: cursor gone, notch at rest {Describe(Presentation)} {(Presentation as NotchPresentation.LiveEvent)?.Event}, opacity {cursor.GetStateDiagnostics().Opacity:0.00}");
+		Say($"{((docked & flag8) ? "PASS" : "FAIL")} docked: cursor parked, notch {Describe(Presentation)} {(Presentation as NotchPresentation.LiveEvent)?.Event}, opacity {cursor.GetStateDiagnostics().Opacity:0.00}");
 		await Move(cx + 200, cy + 100);
 		await Task.Delay(500);
 		Say(((cursor.GetStateDiagnostics().Opacity == 0.0) ? "PASS" : "FAIL") + " docked cursor hidden while the mouse moves");
@@ -307,18 +318,15 @@ public sealed class ModesEndToEnd(AppHost host, string outDir)
 		Say(((cursor.GetStateDiagnostics().Opacity > 0.5) ? "PASS" : "FAIL") + " docked cursor comes out to anchor a message");
 		await Snap("09-docked-message");
 		await Task.Delay(2500);
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			host.SetCursorDocked(dock: false);
 		});
+		await Task.Delay(250);
+		await Snap("10-undock-flight");
 		bool undocked = await WaitFor(() => !cursor.IsDocked && cursor.GetDiagnostics().Mode == "FollowingCursor", 3000);
 		await Task.Delay(500);
-		await Snap("10-shown-again");
-		PointD item = cursor.GetDiagnostics().PositionPx;
-		double num = (double)(cx + 200) + 35.0 * sc;
-		double num2 = (double)(cy + 100) + 25.0 * sc;
-		bool flag9 = Math.Abs(item.X - num) < 4.0 * sc && Math.Abs(item.Y - num2) < 4.0 * sc;
-		Say($"{((undocked && flag9 && cursor.GetStateDiagnostics().Opacity > 0.9) ? "PASS" : "FAIL")} shown again: back beside the mouse ({item}, expected {num:0},{num2:0}), opacity {cursor.GetStateDiagnostics().Opacity:0.00}, notch {Describe(Presentation)}");
+		Say(((undocked && (!(Presentation is NotchPresentation.LiveEvent liveEvent2) || !(liveEvent2.Event is NotchLiveEvent.DockedIdle))) ? "PASS" : "FAIL") + " undocked: notch " + Describe(Presentation));
 		await real.Core.Auth.SignOutAsync();
 		await Task.Delay(800);
 		await Move(cx, m.Bounds.Top + 3);
@@ -332,7 +340,7 @@ public sealed class ModesEndToEnd(AppHost host, string outDir)
 			return;
 		}
 		await Task.Delay(1500);
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			host.Services.Presenter.Present(new NotchPresentation.TextInput(""));
 		});
@@ -349,14 +357,14 @@ public sealed class ModesEndToEnd(AppHost host, string outDir)
 		await Task.Delay(1000);
 		TimeSpan? timeSpan = (host.Services.Presenter as NotchPresenter)?.TextResponseCountdown?.Remaining;
 		Say($"{((before == timeSpan) ? "PASS" : "FAIL")} countdown holds while hovered ({before} → {timeSpan})");
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			(host.Services.Presenter as NotchPresenter)?.PauseTextResponseAutoDismiss();
 		});
 		await Move(cx, cy);
 		await Task.Delay(800);
 		await Snap("14-answer-paused");
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			host.Services.Presenter.Present(new NotchPresentation.Idle());
 		});
@@ -375,7 +383,7 @@ public sealed class ModesEndToEnd(AppHost host, string outDir)
 			NewClickyName = "Corner Tester",
 			LaunchSource = "text"
 		});
-		Say(((await WaitFor(() => Presentation is NotchPresentation.LiveEvent liveEvent2 && liveEvent2.Event is NotchLiveEvent.RestingMark, 5000)) ? "PASS" : "FAIL") + " working Clickys show the resting mark (" + Describe(Presentation) + ")");
+		Say(((await WaitFor(() => Presentation is NotchPresentation.LiveEvent liveEvent3 && liveEvent3.Event is NotchLiveEvent.RestingMark, 5000)) ? "PASS" : "FAIL") + " working Clickys show the resting mark (" + Describe(Presentation) + ")");
 		await Task.Delay(1500);
 		await Snap("15-resting-mark");
 		int steers = 0;
@@ -391,41 +399,41 @@ public sealed class ModesEndToEnd(AppHost host, string outDir)
 		await Task.Delay(500);
 		agents.TaskEvent -= OnSteer;
 		Say($"{((steers > 0) ? "PASS" : "INFO")} steer raised SteerAccepted x{steers} (only when the turn was still running)");
-		Say(((await WaitFor(() => agents.Tasks.Where((AgentTaskSnapshot t) => t.TaskId == a || t.TaskId == b).All(delegate(AgentTaskSnapshot t)
+		Say(((await WaitFor(() => agents.Tasks.Where((AgentTaskSnapshot t) => t.TaskId == a || t.TaskId == b).All((AgentTaskSnapshot t) =>
 		{
 			AgentTaskStatus status = t.Status;
 			return (uint)(status - 3) <= 2u;
 		}), 150000, 500)) ? "PASS" : "FAIL") + " agents finished; notch " + Describe(Presentation));
-		Say(((await WaitFor(() => Presentation is NotchPresentation.LiveEvent liveEvent2 && liveEvent2.Event is NotchLiveEvent.ClickyUpdate, 60000, 250)) ? "PASS" : "FAIL") + " the notch unfolds the update card (" + Describe(Presentation) + ")");
+		Say(((await WaitFor(() => Presentation is NotchPresentation.LiveEvent liveEvent3 && liveEvent3.Event is NotchLiveEvent.ClickyUpdate, 60000, 250)) ? "PASS" : "FAIL") + " the notch unfolds the update card (" + Describe(Presentation) + ")");
 		await Snap("16-update-card");
-		int num3 = NotchChat.HandOffs?.Entries.Count ?? 0;
-		Say($"{((num3 > 0) ? "PASS" : "FAIL")} the chat holds {num3} hand-off event(s)");
+		int num = NotchChat.HandOffs?.Entries.Count ?? 0;
+		Say($"{((num > 0) ? "PASS" : "FAIL")} the chat holds {num} hand-off event(s)");
 		await Move(cx - 100, cy - 50);
-		bool num4 = await WaitFor(() => cursor.GetStateDiagnostics().MessageOpacity > 0.5 && cursor.GetStateDiagnostics().MessageText.Length > 0, 12000);
-		Say((num4 ? "PASS" : "INFO") + " agent finish line beside the cursor: \"" + cursor.GetStateDiagnostics().MessageText + "\"");
-		if (num4)
+		bool flag9 = await WaitFor(() => cursor.GetStateDiagnostics().MessageOpacity > 0.5 && cursor.GetStateDiagnostics().MessageText.Length > 0, 12000);
+		Say((flag9 ? "PASS" : "INFO") + " agent finish line beside the cursor: \"" + cursor.GetStateDiagnostics().MessageText + "\"");
+		if (flag9)
 		{
 			await Snap("17-finish-line");
 		}
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			presenter?.Updates.Reset();
 		});
 		await Task.Delay(1500);
 		await Move(cx, m.Bounds.Top + 3);
-		bool flag10 = await WaitFor(() => Presentation is NotchPresentation.LiveEvent liveEvent2 && liveEvent2.Event is NotchLiveEvent.AgentPeek, 2500);
+		bool flag10 = await WaitFor(() => Presentation is NotchPresentation.LiveEvent liveEvent3 && liveEvent3.Event is NotchLiveEvent.AgentPeek, 2500);
 		Say($"{(flag10 ? "PASS" : "FAIL")} hover opens the notch ({Describe(Presentation)}, tab {presenter?.Tabs.Selected})");
 		await Move(cx, m.Bounds.Top + 60, 6);
 		await Task.Delay(900);
 		await Snap("18-notch-home");
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			presenter?.Tabs.Select(NotchTab.Chat);
 		});
 		await Task.Delay(900);
 		await Snap("19-notch-chat");
 		await Move(cx, cy);
-		Say(((await WaitFor(delegate
+		Say(((await WaitFor(() =>
 		{
 			NotchPresenter notchPresenter = presenter;
 			return notchPresenter != null && !notchPresenter.IsShowingNotchAgentPeek;
@@ -446,13 +454,13 @@ public sealed class ModesEndToEnd(AppHost host, string outDir)
 		catch
 		{
 		}
-		Say(((await WaitFor(delegate
+		Say(((await WaitFor(() =>
 		{
 			NotchPresenter notchPresenter = presenter;
 			return notchPresenter != null && !notchPresenter.IsAmbientSuppressed;
 		}, 4000, 200)) ? "PASS" : "FAIL") + " fullscreen ended: ambient states back (" + Describe(Presentation) + ")");
 		await Snap("21-after-fullscreen");
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			agents.DismissTask(a);
 			agents.DismissTask(b);

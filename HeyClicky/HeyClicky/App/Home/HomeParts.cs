@@ -44,11 +44,11 @@ public static class HomeParts
 					Stretch = Stretch.UniformToFill
 				}
 			};
-			bitmapImage.ImageOpened += delegate
+			bitmapImage.ImageOpened += (object _, RoutedEventArgs _) =>
 			{
 				photo.Opacity = 1.0;
 			};
-			bitmapImage.ImageFailed += delegate(object _, ExceptionRoutedEventArgs e)
+			bitmapImage.ImageFailed += (object _, ExceptionRoutedEventArgs e) =>
 			{
 				Log.Warn("home", "profile photo failed: " + e.ErrorMessage);
 			};
@@ -60,7 +60,7 @@ public static class HomeParts
 
 	public static Uri? AvatarUri(string? avatarUrl)
 	{
-		Uri result = default(Uri);
+		Uri result = default;
 		bool flag = avatarUrl != null && avatarUrl.Length > 0 && Uri.TryCreate(avatarUrl, UriKind.Absolute, out result);
 		if (flag)
 		{

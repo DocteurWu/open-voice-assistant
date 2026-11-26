@@ -14,11 +14,11 @@ public sealed record ClickyInkNoteAction(ClickyInkNoteAction.ActionKind Kind, st
 		Review
 	}
 
-	public string AnalyticsAction { get; set; } = "";
+	public string AnalyticsAction { get; init; } = "";
 
-	public string? AnalyticsMethod { get; set; }
+	public string? AnalyticsMethod { get; init; }
 
-	public IReadOnlyDictionary<string, int> AnalyticsCounts { get; set; } = new Dictionary<string, int>();
+	public IReadOnlyDictionary<string, int> AnalyticsCounts { get; init; } = new Dictionary<string, int>();
 
 	public string AnalyticsObject
 	{

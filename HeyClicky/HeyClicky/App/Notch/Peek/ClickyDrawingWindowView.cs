@@ -11,7 +11,6 @@ using HeyClicky.App.Dock;
 using HeyClicky.App.Home;
 using HeyClicky.App.Ink;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Drawing;
 using HeyClicky.Drawing.Media;
 using Microsoft.UI;
@@ -62,13 +61,13 @@ public sealed class ClickyDrawingWindowView : Grid
 		public DownloadButton(Color ink)
 		{
 			this.ink = ink.WithAlpha(0.8);
-			base.Height = 22.0;
-			base.Padding = new Thickness(10.0, 0.0, 10.0, 0.0);
-			base.CornerRadius = new CornerRadius(11.0);
-			base.Background = Ui.Brush(DS.White(0.55));
-			base.BorderBrush = Ui.Brush(DS.Black(0.1));
-			base.BorderThickness = new Thickness(0.5);
-			base.Children.Add(content);
+			Height = 22.0;
+			Padding = new Thickness(10.0, 0.0, 10.0, 0.0);
+			CornerRadius = new CornerRadius(11.0);
+			Background = Ui.Brush(DS.White(0.55));
+			BorderBrush = Ui.Brush(DS.Black(0.1));
+			BorderThickness = new Thickness(0.5);
+			Children.Add(content);
 			Show(Phase.Idle);
 		}
 
@@ -82,33 +81,33 @@ public sealed class ClickyDrawingWindowView : Grid
 			{
 			case Phase.Idle:
 				content.Children.Add(Glyph("\ue896", 11.0));
-				content.Children.Add(Label(Strings.Drawing.Download));
+				content.Children.Add(Label("Download"));
 				break;
 			case Phase.Recording:
 				content.Children.Add(Spinner());
-				content.Children.Add(progressText = Label(Strings.Drawing.Recording0000));
+				content.Children.Add(progressText = Label("Recording 0:00 / 0:00"));
 				break;
 			case Phase.Saving:
 				content.Children.Add(Spinner());
-				content.Children.Add(Label(Strings.Common.Saving));
+				content.Children.Add(Label("Saving…"));
 				break;
 			case Phase.Saved:
 				content.Children.Add(Glyph("\ue73e", 11.0));
-				content.Children.Add(Label(Strings.Drawing.InDownloads));
+				content.Children.Add(Label("In Downloads"));
 				break;
 			case Phase.Failed:
 				content.Children.Add(Glyph("\ue7ba", 10.5));
-				content.Children.Add(Label(Strings.Common.TryAgain));
+				content.Children.Add(Label("Try again"));
 				break;
 			}
 			bool flag = (uint)(phase - 1) <= 1u;
-			base.Enabled = !flag;
+			Enabled = !flag;
 			ToolTipService.SetToolTip(this, phase switch
 			{
-				Phase.Recording => Strings.Drawing.RecordingItAsIt, 
-				Phase.Saving => Strings.Drawing.SavingTheVideo, 
-				Phase.Saved => Strings.Drawing.ShowTheVideoInExplorer, 
-				_ => Strings.Drawing.SaveThisDrawingAs, 
+				Phase.Recording => (object)"Recording it as it plays…", 
+				Phase.Saving => "Saving the video…", 
+				Phase.Saved => "Show the video in Explorer", 
+				_ => "Save this drawing as a video in your Downloads folder (it plays through once while it records)", 
 			});
 		}
 
@@ -116,7 +115,7 @@ public sealed class ClickyDrawingWindowView : Grid
 		{
 			if ((object)progressText != null)
 			{
-				progressText.Text = Strings.Drawing.Recording(ClickyDrawingLaptopScreen.LengthText(position), ClickyDrawingLaptopScreen.LengthText(duration));
+				progressText.Text = "Recording " + ClickyDrawingLaptopScreen.LengthText(position) + " / " + ClickyDrawingLaptopScreen.LengthText(duration);
 			}
 		}
 
@@ -183,7 +182,7 @@ public sealed class ClickyDrawingWindowView : Grid
 				LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
 				LineHeight = 23.4
 			};
-			base.Children.Add(text);
+			Children.Add(text);
 		}
 
 		public void Show(int? beat, double position)
@@ -294,7 +293,7 @@ public sealed class ClickyDrawingWindowView : Grid
 				border.VerticalAlignment = VerticalAlignment.Center;
 				pressable.Children.Add(border);
 				int beat = i;
-				pressable.Click += delegate
+				pressable.Click += () =>
 				{
 					player.SeekToBeat(beat);
 				};
@@ -302,8 +301,8 @@ public sealed class ClickyDrawingWindowView : Grid
 				segments.Add((item, item2, pressable, border));
 				row.Children.Add(pressable);
 			}
-			base.Children.Add(row);
-			base.SizeChanged += delegate
+			Children.Add(row);
+			SizeChanged += (object _, SizeChangedEventArgs _) =>
 			{
 				beatScrubber.Layout();
 			};
@@ -321,7 +320,7 @@ public sealed class ClickyDrawingWindowView : Grid
 		private void Layout()
 		{
 			double num = Math.Max(player.Duration, 0.1);
-			double num2 = Math.Max(0.0, base.ActualWidth - 3.0 * (double)Math.Max(0, segments.Count - 1));
+			double num2 = Math.Max(0.0, ActualWidth - 3.0 * (double)Math.Max(0, segments.Count - 1));
 			foreach (var segment in segments)
 			{
 				segment.Hit.Width = Math.Max(4.0, num2 * (segment.End - segment.Start) / num);
@@ -418,7 +417,15 @@ public sealed class ClickyDrawingWindowView : Grid
 	public static Vector2 StageSize(Vector2 screenSize, StoredLesson stored)
 	{
 		StoredLesson.Meta data = stored.Data;
-		double num = ((data.DisplayBounds.Length == 4 && data.DisplayBounds[3] > 0.0) ? (data.DisplayBounds[2] / data.DisplayBounds[3]) : ((data.CanvasHeight > 0) ? ((double)data.CanvasWidth / (double)data.CanvasHeight) : 1.6));
+		double num;
+		if (data.DisplayBounds.Length == 4 && data.DisplayBounds[3] > 0.0)
+		{
+			num = data.DisplayBounds[2] / data.DisplayBounds[3];
+		}
+		else
+		{
+			num = ((data.CanvasHeight > 0) ? ((double)data.CanvasWidth / (double)data.CanvasHeight) : 1.6);
+		}
 		double val = Math.Min(screenSize.X - 200f, 1500f);
 		double num2 = (double)(screenSize.Y - 160f) - 34.0 - 132.0;
 		double num3 = Math.Min(val, num2 * num);
@@ -432,21 +439,21 @@ public sealed class ClickyDrawingWindowView : Grid
 		this.close = close;
 		this.stageSize = stageSize;
 		dq = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
-		base.Width = screenSize.X;
-		base.Height = screenSize.Y;
-		base.RequestedTheme = ElementTheme.Light;
+		Width = screenSize.X;
+		Height = screenSize.Y;
+		RequestedTheme = ElementTheme.Light;
 		dim = new Border
 		{
 			Background = Ui.Brush(DS.Hex(263692u, 0.82)),
 			Opacity = 0.0
 		};
-		dim.Tapped += delegate(object _, TappedRoutedEventArgs e)
+		dim.Tapped += (object _, TappedRoutedEventArgs e) =>
 		{
 			e.Handled = true;
 			close();
 		};
-		base.Children.Add(dim);
-		base.Children.Add(focusTarget);
+		Children.Add(dim);
+		Children.Add(focusTarget);
 		double width = (double)stageSize.X + 20.0;
 		double height = 34.0 + (double)stageSize.Y + 132.0 + 20.0;
 		card = new Grid
@@ -484,7 +491,7 @@ public sealed class ClickyDrawingWindowView : Grid
 		});
 		Ui.ClipRounded(grid, 12.0);
 		card.Children.Add(grid);
-		base.Children.Add(card);
+		Children.Add(card);
 		Grid grid2 = new Grid
 		{
 			Background = Ui.Transparent
@@ -501,9 +508,9 @@ public sealed class ClickyDrawingWindowView : Grid
 			VerticalAlignment = VerticalAlignment.Bottom,
 			Background = Ui.Brush(DS.Black(0.1))
 		});
-		CaptionButton captionButton = new CaptionButton(CaptionButton.Kind.Maximize, 34.0, Paper.Ink.WithAlpha(0.8), Strings.Drawing.PlayItFullScreen);
+		CaptionButton captionButton = new CaptionButton(CaptionButton.Kind.Maximize, 34.0, Paper.Ink.WithAlpha(0.8), "Play it full screen over your screen");
 		captionButton.Click += playFullScreen;
-		CaptionButton captionButton2 = new CaptionButton(CaptionButton.Kind.Close, 34.0, Paper.Ink.WithAlpha(0.8), Strings.Common.CloseEsc);
+		CaptionButton captionButton2 = new CaptionButton(CaptionButton.Kind.Close, 34.0, Paper.Ink.WithAlpha(0.8), "Close (esc)");
 		captionButton2.Click += close;
 		grid2.Children.Add(new StackPanel
 		{
@@ -584,11 +591,11 @@ public sealed class ClickyDrawingWindowView : Grid
 		stageGlyph.FontWeight = FontWeights.Bold;
 		stageOverlay.Children.Add(stageGlyph);
 		pressable.Children.Add(stageOverlay);
-		pressable.HoverChanged += delegate(bool hovered)
+		pressable.HoverChanged += (bool hovered) =>
 		{
 			clickyDrawingWindowView.stageGel.Hovered = hovered;
 		};
-		pressable.Click += delegate
+		pressable.Click += () =>
 		{
 			if (!ClickyDrawingWindowViewer.Shared.IsRecording)
 			{
@@ -636,7 +643,7 @@ public sealed class ClickyDrawingWindowView : Grid
 		playPauseGlyph = Icons.Glyph("\uf5b0", 13.0, DS.Black(0.82));
 		playPauseGlyph.FontWeight = FontWeights.Bold;
 		playPause.Children.Add(playPauseGlyph);
-		playPause.Click += delegate
+		playPause.Click += () =>
 		{
 			player.TogglePlay();
 		};
@@ -660,8 +667,8 @@ public sealed class ClickyDrawingWindowView : Grid
 		player.Changed += Refresh;
 		player.ProgressChanged += ShowProgress;
 		player.FrameReady += OnFrame;
-		base.KeyDown += OnKey;
-		base.Loaded += delegate
+		KeyDown += OnKey;
+		Loaded += (object _, RoutedEventArgs _) =>
 		{
 			clickyDrawingWindowView.TakeKeyboardFocus();
 		};
@@ -737,7 +744,7 @@ public sealed class ClickyDrawingWindowView : Grid
 			Anim.Scale(stageOverlay, (flag || Anim.ReduceMotion) ? 1f : 0.9f, 0.18, easing, new Vector3(36f, 36f, 0f));
 		}
 		ShowPlayGlyph(playPauseGlyph, !player.IsPlaying && player.HasEnded, player.IsPlaying, 0.0);
-		ToolTipService.SetToolTip(playPause, player.IsPlaying ? Strings.Drawing.PauseSpace : Strings.Drawing.PlaySpace);
+		ToolTipService.SetToolTip(playPause, player.IsPlaying ? "Pause (space)" : "Play (space)");
 		caption.Show(player.CurrentBeat, player.Position);
 		controls.IsHitTestVisible = !isRecording;
 		controls.Opacity = (isRecording ? 0.55 : 1.0);
@@ -745,8 +752,18 @@ public sealed class ClickyDrawingWindowView : Grid
 
 	private static void ShowPlayGlyph(TextBlock glyph, bool turnBack, bool pause, double nudge)
 	{
-		glyph.Text = (pause ? "\ue769" : (turnBack ? "\ue72c" : "\uf5b0"));
-		glyph.Margin = new Thickness((pause || turnBack) ? 0.0 : nudge, 0.0, 0.0, 0.0);
+		TextBlock textBlock = glyph;
+		string text;
+		if (pause)
+		{
+			text = "\ue769";
+		}
+		else
+		{
+			text = (turnBack ? "\ue72c" : "\uf5b0");
+		}
+		textBlock.Text = text;
+		glyph.Margin = new Thickness((pause | turnBack) ? 0.0 : nudge, 0.0, 0.0, 0.0);
 		glyph.RenderTransformOrigin = new Point(0.5, 0.5);
 		glyph.RenderTransform = (turnBack ? new ScaleTransform
 		{
@@ -775,7 +792,7 @@ public sealed class ClickyDrawingWindowView : Grid
 		{
 			return;
 		}
-		dq.TryEnqueue(delegate
+		dq.TryEnqueue(() =>
 		{
 			LessonPlaybackFrame lessonPlaybackFrame = Interlocked.Exchange(ref pendingFrame, null);
 			if ((object)lessonPlaybackFrame != null)
@@ -887,10 +904,10 @@ public sealed class ClickyDrawingWindowView : Grid
 				download.Show(DownloadButton.Phase.Failed);
 				return;
 			}
-			(byte[] Pcm16Mono, int SampleRate)? narration = ((byte[] Pcm16Mono, int SampleRate)?)(player.Lesson.HasNarration ? ((ValueType)player.Narration) : ((ValueType)((byte[], int)?)null));
+			(byte[] Pcm16Mono, int SampleRate)? narration = (player.Lesson.HasNarration ? player.Narration : (((byte[], int)?)null));
 			double offset = player.Stored.ReplayShift;
 			string title = player.Lesson.Title;
-			string text = await Task.Run(delegate
+			string text = await Task.Run(() =>
 			{
 				short[] soundtrack = LessonVideoFiles.MixSoundtrack(narration?.Pcm16Mono, narration?.SampleRate ?? 0, offset, (sounds.Count > 0) ? sounds.Mix(seconds) : null, seconds);
 				return LessonVideoRecorder.Save(videoPath, soundtrack, title, LessonVideoRecorder.DownloadsFolder());

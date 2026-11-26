@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -74,11 +73,25 @@ public static class ClickyInkActedOn
 			num = (feedback.IsLocked ? 0.45 : 1.0);
 			break;
 		case ClickyInkDocument.Kind.Question:
-			num = (flag2 ? 0.55 : (feedback.IsLocked ? 0.7 : 1.0));
+			if (flag2)
+			{
+				num = 0.55;
+			}
+			else
+			{
+				num = (feedback.IsLocked ? 0.7 : 1.0);
+			}
 			break;
 		case ClickyInkDocument.Kind.Form:
 		case ClickyInkDocument.Kind.Gallery:
-			num = (flag3 ? 0.6 : (feedback.IsLocked ? 0.7 : 1.0));
+			if (flag3)
+			{
+				num = 0.6;
+			}
+			else
+			{
+				num = (feedback.IsLocked ? 0.7 : 1.0);
+			}
 			break;
 		case ClickyInkDocument.Kind.Connect:
 		case ClickyInkDocument.Kind.Criteria:
@@ -89,7 +102,7 @@ public static class ClickyInkActedOn
 			break;
 		}
 		double num2 = num;
-		if (group.Kind != ClickyInkDocument.Kind.Letter && (feedback.IsLocked || flag3))
+		if (group.Kind != ClickyInkDocument.Kind.Letter && (feedback.IsLocked | flag3))
 		{
 			content.IsHitTestVisible = false;
 			if (content is Control control)
@@ -107,7 +120,7 @@ public static class ClickyInkActedOn
 		}
 		if (flag4)
 		{
-			FrameworkElement frameworkElement = ClickyInkApprovedStamp.Make(Strings.Notes.OkToSend);
+			FrameworkElement frameworkElement = ClickyInkApprovedStamp.Make("OK TO SEND");
 			frameworkElement.HorizontalAlignment = HorizontalAlignment.Right;
 			frameworkElement.VerticalAlignment = VerticalAlignment.Top;
 			frameworkElement.Transformed(-14.0, 30.0);

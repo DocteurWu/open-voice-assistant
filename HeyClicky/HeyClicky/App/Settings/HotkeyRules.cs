@@ -1,5 +1,4 @@
 using System;
-using HeyClicky.Contracts;
 
 namespace HeyClicky.App.Settings;
 
@@ -9,10 +8,10 @@ public static class HotkeyRules
 	{
 		return slot switch
 		{
-			ShortcutRecorder.Slot.PushToTalk => Strings.Settings.PushToTalk, 
-			ShortcutRecorder.Slot.TextMode => Strings.Common.TextMode, 
-			ShortcutRecorder.Slot.Dictation => Strings.Common.Dictate, 
-			_ => Strings.Settings.HandsFreeDictation, 
+			ShortcutRecorder.Slot.PushToTalk => "Push to talk", 
+			ShortcutRecorder.Slot.TextMode => "Text mode", 
+			ShortcutRecorder.Slot.Dictation => "Dictate", 
+			_ => "Hands-free dictation", 
 		};
 	}
 

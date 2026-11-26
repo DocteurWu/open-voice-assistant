@@ -26,16 +26,6 @@ public interface IMicrophoneCapture : IDisposable
 		}
 	}
 
-	event Action? StreamStarted
-	{
-		add
-		{
-		}
-		remove
-		{
-		}
-	}
-
 	void Start();
 
 	void Stop();

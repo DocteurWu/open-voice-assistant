@@ -146,16 +146,12 @@ internal sealed class PoseMotion
 		double num = (jump ? 0.0 : Duration(start - target, speed, next));
 		startsAt = now + delay;
 		endsAt = startsAt + num;
-		if (to.Opacity > 0.0 && element.Opacity <= 0.0)
-		{
-			element.Opacity = 1.0;
-		}
 		Emit(previous, num, delay, rescale);
 		if ((object)settleTimer == null)
 		{
 			settleTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
 			settleTimer.IsRepeating = false;
-			settleTimer.Tick += delegate
+			settleTimer.Tick += (DispatcherQueueTimer _, object _) =>
 			{
 				if (!(Now < endsAt))
 				{
@@ -240,7 +236,7 @@ internal sealed class PoseMotion
 			}
 			Start(scalarKeyFrameAnimation2, "Opacity", timeSpan, timeSpan2);
 		}
-		if ((object)scaler != null && (flag || rescale || Moves((DeckPose p) => p.Scale, Epsilon.Scale)))
+		if ((object)scaler != null && ((flag | rescale) || Moves((DeckPose p) => p.Scale, Epsilon.Scale)))
 		{
 			Vector3KeyFrameAnimation vector3KeyFrameAnimation2 = compositor.CreateVector3KeyFrameAnimation();
 			for (int num6 = 0; num6 <= num; num6++)

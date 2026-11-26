@@ -35,7 +35,7 @@ internal sealed class CursorMessageBubble : IDisposable
 
 	private sealed class Word
 	{
-		public string Text;
+		public required string Text;
 
 		public float Width;
 

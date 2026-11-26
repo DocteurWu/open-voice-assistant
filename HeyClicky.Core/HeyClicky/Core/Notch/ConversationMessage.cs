@@ -8,23 +8,23 @@ namespace HeyClicky.Core.Notch;
 
 public sealed record ConversationMessage
 {
-	public string Id { get; set; }
+	public required string Id { get; init; }
 
-	public long? ServerId { get; set; }
+	public long? ServerId { get; init; }
 
-	public string Role { get; set; }
+	public required string Role { get; init; }
 
-	public string Content { get; set; }
+	public required string Content { get; init; }
 
-	public string Source { get; set; } = "text";
+	public string Source { get; init; } = "text";
 
-	public DateTimeOffset CreatedAt { get; set; }
+	public required DateTimeOffset CreatedAt { get; init; }
 
-	public IReadOnlyList<string>? AttachmentPaths { get; set; }
+	public IReadOnlyList<string>? AttachmentPaths { get; init; }
 
-	public IReadOnlyList<string>? BubbleSegments { get; set; }
+	public IReadOnlyList<string>? BubbleSegments { get; init; }
 
-	public string? ReplacedLocalId { get; set; }
+	public string? ReplacedLocalId { get; init; }
 
 	[JsonIgnore]
 	public bool IsPending => !ServerId.HasValue;

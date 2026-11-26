@@ -13,7 +13,7 @@ public static class ClickyInkPagination
 {
 	public sealed record PartsInfo(int Count, IReadOnlyDictionary<string, int> PartOf, double Scale = 1.0)
 	{
-		public IReadOnlyDictionary<string, int> ItemPartOf { get; set; } = new Dictionary<string, int>();
+		public IReadOnlyDictionary<string, int> ItemPartOf { get; init; } = new Dictionary<string, int>();
 	}
 
 	private static readonly HashSet<ClickyInkDocument.Kind> SplittableKinds = new HashSet<ClickyInkDocument.Kind>
@@ -70,7 +70,7 @@ public static class ClickyInkPagination
 					int index = 0;
 					span[index] = item;
 					block2.Items = list3;
-					ClickyInkGroup clickyInkGroup2 = clickyInkGroup._003CClone_003E_0024();
+					ClickyInkGroup clickyInkGroup2 = clickyInkGroup with { };
 					index = 1;
 					List<ClickyInkLiveNote.Block> list4 = new List<ClickyInkLiveNote.Block>(index);
 					CollectionsMarshal.SetCount(list4, index);

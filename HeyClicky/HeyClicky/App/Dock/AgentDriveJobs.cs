@@ -1,12 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using HeyClicky.Agents;
 using HeyClicky.App.Browser;
 using HeyClicky.App.Drive;
-using HeyClicky.Core.Browser;
 
 namespace HeyClicky.App.Dock;
 
@@ -15,8 +13,6 @@ internal sealed class AgentDriveJobs(AgentService agents, Action<string, string>
 	public IEnumerable<IAgentDriveJob> Jobs => (from d in agents.Tasks.Select((AgentTaskSnapshot t) => agents.GetTaskDetail(t.TaskId)).OfType<AgentTaskDetail>()
 		where !d.IsDemo
 		select d).Select((Func<AgentTaskDetail, IAgentDriveJob>)((AgentTaskDetail d) => new DriveJob(agents, d.Snapshot.TaskId))).ToList();
-
-	public bool ChromeIsConnected => ClickyBrowserBridge.Shared.IsConnected;
 
 	public IAgentDriveJob? Find(string taskId)
 	{
@@ -32,17 +28,9 @@ internal sealed class AgentDriveJobs(AgentService agents, Action<string, string>
 		return agents.IsThreadActive(threadId);
 	}
 
-	public void SubmitFollowUp(string threadId, string text, string? preauthorizedLeaseId, string launchContext)
+	public void SubmitFollowUp(string threadId, string text, string? preauthorizedLeaseId)
 	{
-		Run(delegate
-		{
-			AgentService agentService = agents;
-			string threadId2 = threadId;
-			string text2 = text;
-			string? preauthorizedLeaseId2 = preauthorizedLeaseId;
-			string launchContext2 = launchContext;
-			return agentService.SubmitThreadFollowUpAsync(threadId2, text2, preauthorizedLeaseId2, default(CancellationToken), launchContext2);
-		}, "follow-up");
+		Run(() => agents.SubmitThreadFollowUpAsync(threadId, text, preauthorizedLeaseId), "follow-up");
 	}
 
 	public Task<string?> ContinueLeaseAfterConsentAsync(string leaseId)

@@ -12,7 +12,7 @@ internal static class UI_Accessibility_IAccessible_Extensions
 	internal unsafe static int get_accHelpTopic(this IAccessible @this, out SysFreeStringSafeHandle pszHelpFile, object varChild)
 	{
 		pszHelpFile = new SysFreeStringSafeHandle(0);
-		BSTR bSTR = default(BSTR);
+		BSTR bSTR = default;
 		int result = @this.get_accHelpTopic(&bSTR, varChild);
 		Marshal.InitHandle(pszHelpFile, (nint)bSTR);
 		return result;

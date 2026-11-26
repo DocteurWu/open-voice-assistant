@@ -2,7 +2,6 @@ using System;
 using HeyClicky.App.Design;
 using HeyClicky.App.Home;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Notch;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Text;
@@ -20,8 +19,7 @@ public sealed class ChatTextRow : StackPanel
 	public ChatTextRow(ChatHandOff entry)
 	{
 		ChatTextRow chatTextRow = this;
-		MessagesPalette current = MessagesPalette.Current;
-		base.Spacing = 6.0;
+		Spacing = 6.0;
 		string delivered = entry.DeliveredText;
 		if (delivered == null || delivered.Length <= 0)
 		{
@@ -45,9 +43,9 @@ public sealed class ChatTextRow : StackPanel
 			Width = 22.0,
 			Height = 22.0,
 			CornerRadius = new CornerRadius(6.6),
-			Background = Ui.Brush(current.InkAt(0.08))
+			Background = Ui.Brush(DS.White(0.08))
 		};
-		TextBlock textBlock = Icons.Glyph(valueOrDefault ? "\ue77f" : "\ue8d2", 10.5, current.SecondaryText);
+		TextBlock textBlock = Icons.Glyph(valueOrDefault ? "\ue77f" : "\ue8d2", 10.5, HomeTheme.SecondaryText);
 		textBlock.FontWeight = FontWeights.SemiBold;
 		border.Child = textBlock;
 		grid.Children.Add(border);
@@ -64,8 +62,8 @@ public sealed class ChatTextRow : StackPanel
 		{
 			textBlock2.Inlines.Add(new Run
 			{
-				Text = Strings.Dictation.CopiedToYourClipboard,
-				Foreground = Ui.Brush(current.SecondaryText)
+				Text = "Copied to your clipboard",
+				Foreground = Ui.Brush(HomeTheme.SecondaryText)
 			});
 		}
 		else
@@ -73,25 +71,35 @@ public sealed class ChatTextRow : StackPanel
 			string deliveredToApp = entry.DeliveredToApp;
 			if (deliveredToApp != null && deliveredToApp.Length > 0)
 			{
-				ChatBubbles.AddLineBoldingValue(textBlock2, Strings.Notch.TypedInto(deliveredToApp), deliveredToApp, current);
+				textBlock2.Inlines.Add(new Run
+				{
+					Text = "Typed into ",
+					Foreground = Ui.Brush(HomeTheme.SecondaryText)
+				});
+				textBlock2.Inlines.Add(new Run
+				{
+					Text = deliveredToApp,
+					Foreground = Ui.Brush(HomeTheme.PrimaryText),
+					FontWeight = FontWeights.Bold
+				});
 			}
 			else
 			{
 				textBlock2.Inlines.Add(new Run
 				{
-					Text = Strings.Notch.TypedItIn,
-					Foreground = Ui.Brush(current.SecondaryText)
+					Text = "Typed it in",
+					Foreground = Ui.Brush(HomeTheme.SecondaryText)
 				});
 			}
 		}
 		textBlock2.Inlines.Add(new Run
 		{
 			Text = "  ·  " + ChatBubbles.ShortTime(entry.CreatedAt),
-			Foreground = Ui.Brush(current.TertiaryText)
+			Foreground = Ui.Brush(HomeTheme.TertiaryText)
 		});
 		Grid.SetColumn(textBlock2, 1);
 		grid.Children.Add(textBlock2);
-		base.Children.Add(grid);
+		Children.Add(grid);
 		Grid grid2 = new Grid
 		{
 			ColumnSpacing = 10.0,
@@ -112,14 +120,14 @@ public sealed class ChatTextRow : StackPanel
 		grid2.Children.Add(new Border
 		{
 			CornerRadius = new CornerRadius(1.5),
-			Background = Ui.Brush(current.InkAt(0.28))
+			Background = Ui.Brush(DS.White(0.28))
 		});
 		TextBlock textBlock3 = new TextBlock
 		{
 			Text = delivered,
 			FontSize = 13.0,
 			FontFamily = DS.Fonts.Text,
-			Foreground = Ui.Brush(current.PrimaryText.WithAlpha(0.88)),
+			Foreground = Ui.Brush(HomeTheme.PrimaryText.WithAlpha(0.88)),
 			TextWrapping = TextWrapping.Wrap,
 			MaxLines = 14,
 			TextTrimming = TextTrimming.CharacterEllipsis,
@@ -137,13 +145,13 @@ public sealed class ChatTextRow : StackPanel
 			Opacity = 0.0,
 			VerticalAlignment = VerticalAlignment.Top
 		};
-		TextBlock copyGlyph = Icons.Glyph("\ue8c8", 10.5, current.SecondaryText);
+		TextBlock copyGlyph = Icons.Glyph("\ue8c8", 10.5, HomeTheme.SecondaryText);
 		copyGlyph.FontWeight = FontWeights.SemiBold;
 		copy.Children.Add(copyGlyph);
-		copy.Tip(Strings.Common.Copy);
-		AutomationProperties.SetName(copy, Strings.Notch.CopyTheText);
+		copy.Tip("Copy");
+		AutomationProperties.SetName(copy, "Copy the text");
 		bool didCopy = false;
-		copy.Click += delegate
+		copy.Click += () =>
 		{
 			DataPackage dataPackage = new DataPackage();
 			dataPackage.SetText(delivered);
@@ -154,7 +162,7 @@ public sealed class ChatTextRow : StackPanel
 			DispatcherQueueTimer dispatcherQueueTimer = chatTextRow.DispatcherQueue.CreateTimer().Rooted();
 			dispatcherQueueTimer.Interval = TimeSpan.FromSeconds(1.5);
 			dispatcherQueueTimer.IsRepeating = false;
-			dispatcherQueueTimer.Tick += delegate
+			dispatcherQueueTimer.Tick += (DispatcherQueueTimer _, object _) =>
 			{
 				didCopy = false;
 				copyGlyph.Text = "\ue8c8";
@@ -163,12 +171,12 @@ public sealed class ChatTextRow : StackPanel
 		};
 		Grid.SetColumn(copy, 2);
 		grid2.Children.Add(copy);
-		base.Children.Add(grid2);
-		base.PointerEntered += delegate
+		Children.Add(grid2);
+		PointerEntered += (object _, PointerRoutedEventArgs _) =>
 		{
 			copy.Opacity = 1.0;
 		};
-		base.PointerExited += delegate(object _, PointerRoutedEventArgs e)
+		PointerExited += (object _, PointerRoutedEventArgs e) =>
 		{
 			if (!PointerFrames.IsStale(e) && !didCopy)
 			{

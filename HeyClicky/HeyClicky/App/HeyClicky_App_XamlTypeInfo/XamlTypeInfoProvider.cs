@@ -217,9 +217,9 @@ internal class XamlTypeInfoProvider
 
 	private void VectorAdd_6_IList(object instance, object item)
 	{
-		ICollection<TreeViewNode> obj = (ICollection<TreeViewNode>)instance;
+		ICollection<TreeViewNode> collection = (ICollection<TreeViewNode>)instance;
 		TreeViewNode item2 = (TreeViewNode)item;
-		obj.Add(item2);
+		collection.Add(item2);
 	}
 
 	private IXamlType CreateXamlType(int typeIndex)

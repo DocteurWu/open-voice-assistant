@@ -10,9 +10,9 @@ namespace HeyClicky.App.Ink;
 
 public abstract record PaperFill
 {
-	public sealed record Solid(Color Color) : PaperFill();
+	public sealed record Solid(Color Color) : PaperFill;
 
-	public sealed record Linear((double Offset, Color Color)[] Stops, Point Start, Point End) : PaperFill();
+	public sealed record Linear((double Offset, Color Color)[] Stops, Point Start, Point End) : PaperFill;
 
 	public static PaperFill Of(Color color)
 	{

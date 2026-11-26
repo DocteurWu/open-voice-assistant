@@ -23,7 +23,7 @@ public sealed class ScaleDownText : Panel
 		text.TextWrapping = TextWrapping.NoWrap;
 		text.TextTrimming = TextTrimming.CharacterEllipsis;
 		text.RenderTransform = scale;
-		base.Children.Add(text);
+		Children.Add(text);
 	}
 
 	protected override Size MeasureOverride(Size available)

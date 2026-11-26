@@ -82,12 +82,12 @@ public sealed class ClickyHttp : IDisposable
 
 	public void PrewarmOpenAI()
 	{
-		// HeyClicky: voice goes through the local server, nothing to warm up at OpenAI.
+		PrewarmHost(new Uri("https://api.openai.com"), ref lastOpenAIPrewarmTicks, TimeSpan.FromSeconds(60L));
 	}
 
 	public void PrewarmDeepgram()
 	{
-		// HeyClicky: no Deepgram; speech is transcribed by the local server.
+		PrewarmHost(new Uri("https://api.deepgram.com"), ref lastDeepgramPrewarmTicks, TimeSpan.FromSeconds(60L));
 	}
 
 	public void PrewarmAll()

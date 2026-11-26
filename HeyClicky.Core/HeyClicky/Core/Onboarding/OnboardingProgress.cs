@@ -2,15 +2,13 @@ namespace HeyClicky.Core.Onboarding;
 
 public sealed class OnboardingProgress
 {
-	// HeyClicky: a personal local build has no first-run flow to go through (no account, no team to tell
-	// how you found it), so a fresh install starts as if it were already done.
-	public bool PreSignInIntroDismissed { get; set; } = true;
+	public bool PreSignInIntroDismissed { get; set; }
 
-	public bool HasAcknowledgedPermissionIntro { get; set; } = true;
+	public bool HasAcknowledgedPermissionIntro { get; set; }
 
-	public bool HasCompletedOnboarding { get; set; } = true;
+	public bool HasCompletedOnboarding { get; set; }
 
-	public double? TutorialCompletedAtEpochSeconds { get; set; } = 1.0;
+	public double? TutorialCompletedAtEpochSeconds { get; set; }
 
 	public string? DiscoveryChannel { get; set; }
 

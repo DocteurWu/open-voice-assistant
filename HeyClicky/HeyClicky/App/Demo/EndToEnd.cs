@@ -22,6 +22,7 @@ using HeyClicky.App.Portraits;
 using HeyClicky.App.Shell;
 using HeyClicky.App.Wiring;
 using HeyClicky.Core.Notch;
+using HeyClicky.Core.Settings;
 using HeyClicky.Core.Voice;
 using HeyClicky.Core.Worker;
 using HeyClicky.Platform.Audio;
@@ -120,7 +121,7 @@ public sealed class EndToEnd
 			string environmentVariable = Environment.GetEnvironmentVariable("HEYCLICKY_E2E_IMAGE");
 			if (environmentVariable != null && environmentVariable.Length > 0)
 			{
-				await AskAsync("attach", "What number is written in this picture? Just the number.", new global::_003C_003Ez__ReadOnlySingleElementList<string>(environmentVariable));
+				await AskAsync("attach", "What number is written in this picture? Just the number.", new _003C_003Ez__ReadOnlySingleElementList<string>(environmentVariable));
 			}
 		}
 		if (steps.Contains("tools"))
@@ -257,7 +258,7 @@ public sealed class EndToEnd
 	private async Task<string> AskAsync(string step, string text, IReadOnlyList<string>? files = null, int typingMs = 1500)
 	{
 		CompanionSession companion = host.Real.Companion;
-		host.DispatcherQueue.TryEnqueue(delegate
+		host.DispatcherQueue.TryEnqueue(() =>
 		{
 			host.Services.Presenter.Present(new NotchPresentation.TextInput(""));
 		});
@@ -275,7 +276,7 @@ public sealed class EndToEnd
 		await WaitIdleAsync(companion, 120000);
 		string answer = companion.ResponseText;
 		Say($"{step}: answer after {sw.ElapsedMilliseconds} ms = {Trim(answer, 500)}");
-		host.DispatcherQueue.TryEnqueue(delegate
+		host.DispatcherQueue.TryEnqueue(() =>
 		{
 			host.Services.Presenter.Present(new NotchPresentation.Idle());
 		});
@@ -516,7 +517,7 @@ public sealed class EndToEnd
 			Say($"muted: notch = {host.Services.Presenter.Presentation}");
 			await SnapNotchAsync("e2e-muted-card");
 			bool value = SystemAudioOutputVolume.RestoreAudibleOutput();
-			host.DispatcherQueue.TryEnqueue(delegate
+			host.DispatcherQueue.TryEnqueue(() =>
 			{
 				host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.VoiceReplyMutedCopiedToClipboard));
 			});
@@ -534,7 +535,7 @@ public sealed class EndToEnd
 	private async Task SnapNotchAsync(string name)
 	{
 		TaskCompletionSource tcs = new TaskCompletionSource();
-		host.DispatcherQueue.TryEnqueue(async delegate
+		host.DispatcherQueue.TryEnqueue(async () =>
 		{
 			try
 			{
@@ -770,7 +771,7 @@ public sealed class EndToEnd
 			keybd_event(keys[i], 0, 0u, 0u);
 		}
 		Thread.Sleep(40);
-		foreach (byte item in keys.Reverse())
+		foreach (byte item in Enumerable.Reverse(keys))
 		{
 			keybd_event(item, 0, 2u, 0u);
 		}
@@ -832,7 +833,7 @@ public sealed class EndToEnd
 			double scale = Displays.ForWindow(valueOrDefault.Item2).Scale;
 			PointD center = new PointD((double)rect.X + 230.0 * scale, (double)rect.Y + 174.6 * scale);
 			Say($"bundle: highlight: holding Ctrl+Alt and circling {center.X:0},{center.Y:0} over Notepad ({WavSeconds():0.0} s WAV)");
-			await HoldPushToTalkAsync(WavSeconds() + 0.8, async delegate
+			await HoldPushToTalkAsync(WavSeconds() + 0.8, async () =>
 			{
 				await Task.Delay(250);
 				for (int i = 0; i <= 60; i++)
@@ -870,6 +871,10 @@ public sealed class EndToEnd
 			Say("bundle: save: no lesson service");
 			return;
 		}
+		real.Core.Settings.Update((AppSettings s) =>
+		{
+			s.SaveDrawings = true;
+		});
 		int savedBefore = lessons.Store.List().Count;
 		int recentBefore = lessons.RecentDrawings.Count;
 		int mark = LogMark();
@@ -877,7 +882,7 @@ public sealed class EndToEnd
 		CancellationTokenSource sampling = new CancellationTokenSource();
 		try
 		{
-			Task sampler = Task.Run(async delegate
+			Task sampler = Task.Run(async () =>
 			{
 				while (!sampling.IsCancellationRequested)
 				{
@@ -911,18 +916,17 @@ public sealed class EndToEnd
 			}
 			LessonService.Recent recent = lessons.RecentDrawings.LastOrDefault();
 			Say($"bundle: save: drawing told = {lessons.RecentDrawings.Count > recentBefore} (\"{recent?.Record.Title}\", id {recent?.Handle})");
-			for (int i = 0; i < 40; i++)
+			if (!UseWav("save.wav"))
 			{
-				if (lessons.Store.List().Count != savedBefore)
-				{
-					break;
-				}
-				await Task.Delay(250);
+				return;
 			}
+			await HoldPushToTalkAsync(WavSeconds() + 0.8);
+			await Task.Delay(1500);
+			await WaitIdleAsync(real.Companion, 90000);
 			int count = lessons.Store.List().Count;
-			Say($"bundle: save: {((count > savedBefore) ? "PASS" : "FAIL")} the drawing kept itself in the chat ({savedBefore} → {count} saved drawings)");
+			Say($"bundle: save: {((count > savedBefore) ? "PASS" : "FAIL")} \"save that\" by voice kept it ({savedBefore} → {count} saved drawings); answer = {Trim(real.Companion.ResponseText)}");
 			foreach (string item in from l in LogSince(mark)
-				where l.Contains("[lessons]")
+				where l.Contains("save_drawing") || l.Contains("[clicky drawing]") || l.Contains("[lessons]")
 				select l)
 			{
 				Say("  log: " + Trim(item, 300));
@@ -981,7 +985,7 @@ public sealed class EndToEnd
 			flag = !ScreenCaptureYield.IsYielding && !IsCloaked(notch);
 		}
 		(bool, int) lastWatch = ScreenCaptureYield.LastWatch;
-		Say($"bundle: yield: {((yieldingSeen && cloakedSeen && flag) ? "PASS" : "FAIL")} the overlays stepped aside and came back (snip UI seen {lastWatch.Item1}, aside {lastWatch.Item2} ms)");
+		Say($"bundle: yield: {((yieldingSeen & cloakedSeen & flag) ? "PASS" : "FAIL")} the overlays stepped aside and came back (snip UI seen {lastWatch.Item1}, aside {lastWatch.Item2} ms)");
 		foreach (string item in from l in LogSince(mark)
 			where l.Contains("[CaptureYield]")
 			select l)
@@ -1066,7 +1070,7 @@ public sealed class EndToEnd
 			}
 			await Task.Delay(250);
 		}
-		bool flag = host.Real.Agents.Tasks.Any(delegate(AgentTaskSnapshot t)
+		bool flag = host.Real.Agents.Tasks.Any((AgentTaskSnapshot t) =>
 		{
 			AgentTaskStatus status = t.Status;
 			return (uint)status <= 1u && host.Real.Agents.GetTaskDetail(t.TaskId)?.ClickySlug == made.Slug;
@@ -1258,7 +1262,7 @@ public sealed class EndToEnd
 		TaskCompletionSource<long> firstText = new TaskCompletionSource<long>();
 		Stopwatch sw = Stopwatch.StartNew();
 		companion.ResponseTextUpdated += OnText;
-		host.DispatcherQueue.TryEnqueue(delegate
+		host.DispatcherQueue.TryEnqueue(() =>
 		{
 			host.Services.Presenter.Present(new NotchPresentation.TextInput(text));
 		});
@@ -1271,7 +1275,7 @@ public sealed class EndToEnd
 		{
 			List<string> cursorModes = new List<string>();
 			List<PointD> cursorPositions = new List<PointD>();
-			Task watcher = Task.Run(async delegate
+			Task watcher = Task.Run(async () =>
 			{
 				while (!cursorWatch.IsCancellationRequested)
 				{
@@ -1316,11 +1320,11 @@ public sealed class EndToEnd
 			cursorWatch.Cancel();
 			await watcher;
 			double value2 = cursorPositions.Zip(cursorPositions.Skip(1), (PointD a, PointD b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y))).Sum();
-			string obj = $"typed: cursor modes {string.Join(" â†’ ", cursorModes)}; riding samples {cursorPositions.Count}, travelled {value2:0} px";
-			object obj2;
+			string text2 = $"typed: cursor modes {string.Join(" â†’ ", cursorModes)}; riding samples {cursorPositions.Count}, travelled {value2:0} px";
+			string text3;
 			if (cursorPositions.Count <= 0)
 			{
-				obj2 = "";
+				text3 = "";
 			}
 			else
 			{
@@ -1330,9 +1334,9 @@ public sealed class EndToEnd
 				defaultInterpolatedStringHandler.AppendLiteral(" to ");
 				List<PointD> list = cursorPositions;
 				defaultInterpolatedStringHandler.AppendFormatted(list[list.Count - 1]);
-				obj2 = defaultInterpolatedStringHandler.ToStringAndClear();
+				text3 = defaultInterpolatedStringHandler.ToStringAndClear();
 			}
-			Say(obj + (string?)obj2);
+			Say(text2 + text3);
 			companion.ResponseTextUpdated -= OnText;
 			Say("typed: answer = " + Trim(companion.ResponseText));
 			Say($"typed: canvas showing={real.Canvas.IsShowing} drawing={real.Canvas.IsShowingDrawing}");
@@ -1403,8 +1407,8 @@ public sealed class EndToEnd
 		{
 			await TypedAsync(Environment.GetEnvironmentVariable("HEYCLICKY_E2E_TEXT") ?? "Walk me through opening Windows Settings, one step at a time. Give me just the first step, with a click target on the Start button on my taskbar.");
 			ClickTargetRing ring = companion.ArmedClickTarget;
-			string obj = $"walkthrough: ring armed = {(object)ring != null}";
-			object obj2;
+			string text = $"walkthrough: ring armed = {(object)ring != null}";
+			string text2;
 			if ((object)ring != null)
 			{
 				DefaultInterpolatedStringHandler defaultInterpolatedStringHandler = new DefaultInterpolatedStringHandler(36, 5);
@@ -1416,7 +1420,7 @@ public sealed class EndToEnd
 				defaultInterpolatedStringHandler.AppendFormatted(ring.RadiusPx, "0");
 				defaultInterpolatedStringHandler.AppendLiteral(" px, control ");
 				RectD? controlFramePx = ring.ControlFramePx;
-				object value;
+				string value;
 				if (controlFramePx.HasValue)
 				{
 					RectD valueOrDefault = controlFramePx.GetValueOrDefault();
@@ -1426,17 +1430,17 @@ public sealed class EndToEnd
 				{
 					value = "none";
 				}
-				defaultInterpolatedStringHandler.AppendFormatted((string?)value);
+				defaultInterpolatedStringHandler.AppendFormatted(value);
 				defaultInterpolatedStringHandler.AppendLiteral(", label \"");
 				defaultInterpolatedStringHandler.AppendFormatted(ring.Label);
 				defaultInterpolatedStringHandler.AppendLiteral("\"");
-				obj2 = defaultInterpolatedStringHandler.ToStringAndClear();
+				text2 = defaultInterpolatedStringHandler.ToStringAndClear();
 			}
 			else
 			{
-				obj2 = "";
+				text2 = "";
 			}
-			Say(obj + (string?)obj2);
+			Say(text + text2);
 			if ((object)ring == null)
 			{
 				return;
@@ -1446,9 +1450,9 @@ public sealed class EndToEnd
 			{
 				(ClickTargetRing, double, bool) clickTargetDiagnostics = inner.GetClickTargetDiagnostics();
 				Say($"walkthrough: overlay ring shown = {(object)clickTargetDiagnostics.Item1 != null}, reveal {clickTargetDiagnostics.Item2:0.00}, pulsing = {clickTargetDiagnostics.Item3}");
-				string text = Path.Combine(outDir, "e2e-walkthrough-ring.png");
-				inner.SnapshotClickTargetPng(text);
-				Say("walkthrough: ring PNG â†’ " + text);
+				string text3 = Path.Combine(outDir, "e2e-walkthrough-ring.png");
+				inner.SnapshotClickTargetPng(text3);
+				Say("walkthrough: ring PNG â†’ " + text3);
 			}
 			Stopwatch clicked = Stopwatch.StartNew();
 			bool realClick = SyntheticInput.Click(ring.CenterPx);
@@ -1469,7 +1473,7 @@ public sealed class EndToEnd
 			(string, int?) tuple;
 			lock (turns)
 			{
-				tuple = turns.LastOrDefault<(string, int?)>(((string Trigger, int? Step) t) => t.Trigger == "clicked_target");
+				tuple = turns.LastOrDefault(((string Trigger, int? Step) t) => t.Trigger == "clicked_target");
 			}
 			Say($"walkthrough: clicked by {how}; follow-up turn = {HasFollowUp()} (trigger {tuple.Item1}, step {tuple.Item2}) {clicked.ElapsedMilliseconds} ms after the click");
 			await WaitIdleAsync(companion, 90000);
@@ -1496,7 +1500,7 @@ public sealed class EndToEnd
 		{
 			lock (turns)
 			{
-				return turns.Any<(string, int?)>(((string Trigger, int? Step) t) => t.Trigger == "clicked_target");
+				return turns.Any(((string Trigger, int? Step) t) => t.Trigger == "clicked_target");
 			}
 		}
 		void OnTurn(object? s, (string Trigger, int? WalkthroughStep) turn)
@@ -1525,8 +1529,7 @@ public sealed class EndToEnd
 			Say("voice: set HEYCLICKY_TEST_MIC_WAV to a WAV to run this");
 			return;
 		}
-		int result;
-		int repeat = ((!int.TryParse(Environment.GetEnvironmentVariable("HEYCLICKY_E2E_REPEAT"), out result)) ? 1 : Math.Clamp(result, 1, 20));
+		int repeat = ((!int.TryParse(Environment.GetEnvironmentVariable("HEYCLICKY_E2E_REPEAT"), out var result)) ? 1 : Math.Clamp(result, 1, 20));
 		for (int press = 1; press <= repeat; press++)
 		{
 			if (repeat > 1)
@@ -1597,7 +1600,7 @@ public sealed class EndToEnd
 		}
 		AgentService agents = real.Agents;
 		Stopwatch sw = Stopwatch.StartNew();
-		host.DispatcherQueue.TryEnqueue(delegate
+		host.DispatcherQueue.TryEnqueue(() =>
 		{
 			host.ShowInChat(null, null);
 		});
@@ -1638,7 +1641,7 @@ public sealed class EndToEnd
 			Say("agent: files written in " + text + ": " + string.Join(", ", source.Select(Path.GetFileName)));
 		}
 		Say($"agent: timings {agents.Timings}");
-		host.DispatcherQueue.TryEnqueue(async delegate
+		host.DispatcherQueue.TryEnqueue(async () =>
 		{
 			await Snapshot.SaveAsync(host.NotchUi.Window.Root, "e2e-agent-chat");
 		});
@@ -1659,16 +1662,16 @@ public sealed class EndToEnd
 		string text = Environment.GetEnvironmentVariable("HEYCLICKY_E2E_ANSWERS");
 		if (text == null)
 		{
-			global::_003C_003Ey__InlineArray4<string> buffer = default(global::_003C_003Ey__InlineArray4<string>);
-			global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray4<string>, string>(ref buffer, 0) = "I make YouTube videos about indie game development, and I'm building a small cozy farming game on the side.";
-			global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray4<string>, string>(ref buffer, 1) = "Getting the channel to 100k subscribers this year and shipping the game's demo on Steam by December.";
-			global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray4<string>, string>(ref buffer, 2) = "Scripting. I spend hours on the hook and researching what other devlog channels are doing, and I keep putting off the Steam page.";
-			global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray4<string>, string>(ref buffer, 3) = "Mostly ChatGPT. I tried Claude Code once to fix a Godot script.";
-			text = string.Join("|", global::_003CPrivateImplementationDetails_003E.InlineArrayAsReadOnlySpan<global::_003C_003Ey__InlineArray4<string>, string>(in buffer, 4));
+			_003C_003Ey__InlineArray4<string> buffer = default;
+			buffer[0] = "I make YouTube videos about indie game development, and I'm building a small cozy farming game on the side.";
+			buffer[1] = "Getting the channel to 100k subscribers this year and shipping the game's demo on Steam by December.";
+			buffer[2] = "Scripting. I spend hours on the hook and researching what other devlog channels are doing, and I keep putting off the Steam page.";
+			buffer[3] = "Mostly ChatGPT. I tried Claude Code once to fix a Godot script.";
+			text = string.Join("|", (ReadOnlySpan<string?>)buffer);
 		}
 		string[] answers = text.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 		InterviewController interview = null;
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			host.DemoTutorial(TutorialWindow.Step.ClickyInterview);
 			interview = host.Interview;
@@ -1685,7 +1688,7 @@ public sealed class EndToEnd
 		for (i = 0; i < answers.Length; i++)
 		{
 			Stopwatch turn = Stopwatch.StartNew();
-			await OnUi(delegate
+			await OnUi(() =>
 			{
 				iv.SubmitTyped(answers[i]);
 			});
@@ -1704,7 +1707,7 @@ public sealed class EndToEnd
 		{
 			await Task.Delay(500);
 		}
-		Say($"interview: transcript {iv.Transcript.Count} lines ({iv.Transcript.Count((InterviewLine l) => l.Role == "user")} answers)");
+		Say($"interview: transcript {iv.Transcript.Count} lines ({Enumerable.Count(iv.Transcript, (InterviewLine l) => l.Role == "user")} answers)");
 		foreach (InterviewLine item in iv.Transcript)
 		{
 			Say("interview:   " + item.Role + ": " + Trim(item.Text, 300));
@@ -1734,13 +1737,13 @@ public sealed class EndToEnd
 				Say(defaultInterpolatedStringHandler.ToStringAndClear());
 			}
 		}
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			host.DemoTutorial(TutorialWindow.Step.Finale);
 		});
 		await Task.Delay(600);
 		TaskCompletionSource tourDone = new TaskCompletionSource();
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			host.DemoTutorialWindow()?.Hide();
 			host.RunFinaleRevealAsync().ContinueWith((Task _) => tourDone.TrySetResult());
@@ -1755,7 +1758,7 @@ public sealed class EndToEnd
 	private Task OnUi(Action a)
 	{
 		TaskCompletionSource tcs = new TaskCompletionSource();
-		host.DispatcherQueue.TryEnqueue(delegate
+		host.DispatcherQueue.TryEnqueue(() =>
 		{
 			try
 			{
@@ -1773,7 +1776,7 @@ public sealed class EndToEnd
 	private async Task SnapAsync(string name)
 	{
 		TaskCompletionSource tcs = new TaskCompletionSource();
-		host.DispatcherQueue.TryEnqueue(async delegate
+		host.DispatcherQueue.TryEnqueue(async () =>
 		{
 			Environment.SetEnvironmentVariable("HEYCLICKY_SNAPSHOT_DIR", outDir);
 			UIElement uIElement = host.DemoTutorialRoot();
@@ -1820,7 +1823,7 @@ public sealed class EndToEnd
 			Say(name + ": drawing render failed: " + ex.Message);
 		}
 		TaskCompletionSource tcs = new TaskCompletionSource();
-		host.DispatcherQueue.TryEnqueue(async delegate
+		host.DispatcherQueue.TryEnqueue(async () =>
 		{
 			Environment.SetEnvironmentVariable("HEYCLICKY_SNAPSHOT_DIR", outDir);
 			await Snapshot.SaveAsync(host.NotchUi.Window.Root, "e2e-" + name + "-notch");
@@ -1843,19 +1846,19 @@ public sealed class EndToEnd
 	{
 		RealStack real = host.Real;
 		AgentService agents = real.Agents;
-		(AgentHarness, AgentHarnessPlace) tuple = AgentHarnessThreads.Choice(null);
-		Say("h1: new conversations run on " + tuple.Item1.DisplayName() + " " + tuple.Item2.DisplayName());
-		bool value;
-		try
+		(AgentHarness, AgentHarnessPlace)? tuple = AgentHarnessRuntimes.Choice(null);
+		string text;
+		if (tuple.HasValue)
 		{
-			await AgentHarnessRunnerProcess.EnsureRunningAsync();
-			value = true;
+			(AgentHarness, AgentHarnessPlace) valueOrDefault = tuple.GetValueOrDefault();
+			text = valueOrDefault.Item1.DisplayName() + " " + valueOrDefault.Item2.DisplayName();
 		}
-		catch (AgentHarnessException ex)
+		else
 		{
-			value = false;
-			Say("h1: " + ex.Message);
+			text = "the Codex app-server";
 		}
+		Say("h1: new conversations run on " + text);
+		bool value = await AgentHarnessRunnerProcess.IsAvailableForNewConversationAsync();
 		Say($"h1: runner available={value} (bundled runner {(File.Exists(AgentHarnessRunnerProcess.BundledRunnerPath) ? "present" : "missing")} at {AgentHarnessRunnerProcess.BundledRunnerPath})");
 		string jobTaskId = null;
 		new List<string>();
@@ -2084,7 +2087,7 @@ public sealed class EndToEnd
 			Say("intro-notch: no core presenter");
 			return;
 		}
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			host.DemoIntroSequence(isReplay: true);
 		});
@@ -2101,11 +2104,11 @@ public sealed class EndToEnd
 		}
 		Say($"intro-notch: video playing={(object)host.CursorCompanion.CurrentPlayer != null}");
 		await HoverAndClickAsync("the video");
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			p.SetPointerInside(inside: true);
 		});
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			host.CursorCompanion.SkipVideo();
 		});
@@ -2119,27 +2122,27 @@ public sealed class EndToEnd
 		}
 		await Task.Delay(1000);
 		Say($"intro-notch: after the reel: intro active={host.IsIntroSequenceActive} owns the stage={p.IsOnboardingIntroOwningStage} hovering={p.IsHovering} shown={Shown(p)}");
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			p.SetPointerInside(inside: false);
 		});
 		Say("intro-notch: done");
 		async Task HoverAndClickAsync(string phase)
 		{
-			await OnUi(delegate
+			await OnUi(() =>
 			{
 				p.SetPointerInside(inside: false);
 				p.SetPointerInside(inside: true);
 			});
 			await Task.Delay(1500);
 			Say($"intro-notch: hover during {phase}: hovering={p.IsHovering} shown={Shown(p)} open={p.IsShowingNotchAgentPeek}");
-			await OnUi(delegate
+			await OnUi(() =>
 			{
 				host.SimulateNotchIdleClick();
 			});
 			await Task.Delay(500);
 			Say("intro-notch: click during " + phase + ": shown=" + Shown(p));
-			await OnUi(delegate
+			await OnUi(() =>
 			{
 				p.SetPointerInside(inside: false);
 			});
@@ -2176,7 +2179,7 @@ public sealed class EndToEnd
 		ConcurrentDictionary<string, int> thrown = new ConcurrentDictionary<string, int>();
 		AppDomain.CurrentDomain.FirstChanceException += OnThrown;
 		int mark = LogMark();
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			lessons.PlayAsync(lesson);
 		});
@@ -2195,7 +2198,7 @@ public sealed class EndToEnd
 		await Task.Delay(500);
 		AppDomain.CurrentDomain.FirstChanceException -= OnThrown;
 		Say($"lesson-replay: {thrown.Values.Sum()} exceptions thrown while it played");
-		foreach (var (value, value2) in thrown.OrderByDescending<KeyValuePair<string, int>, int>((KeyValuePair<string, int> p) => p.Value).Take(8))
+		foreach (var (value, value2) in thrown.OrderByDescending((KeyValuePair<string, int> p) => p.Value).Take(8))
 		{
 			Say($"  {value2} x {value}");
 		}
@@ -2232,8 +2235,30 @@ public sealed class EndToEnd
 			Say("lessons: no lesson service");
 			return;
 		}
+		real.Core.Settings.Update((AppSettings s) =>
+		{
+			s.SaveDrawings = false;
+			s.KeepDrawingsInChat = false;
+		});
 		int recentBefore = lessons.RecentDrawings.Count;
-		LogMark();
+		int mark = LogMark();
+		await TypedTurnAsync("Circle the middle of my screen and explain in three short spoken steps what a screen's middle is good for. Call it lessonTitle(\"The middle\").");
+		await Task.Delay(1500);
+		List<string> source = LogSince(mark);
+		Check("with Save drawings off nothing is kept", lessons.RecentDrawings.Count == recentBefore && !source.Any((string l) => l.Contains("drawing told:")));
+		Check("with Save drawings off the drawing left up gets Clear only", source.Any((string l) => l.Contains("clear offer shown (Clear only)")) || !real.Canvas.IsShowingDrawing);
+		await OnUi(() =>
+		{
+			real.Canvas.Clear(animated: false);
+		});
+		await Task.Delay(800);
+		real.Core.Settings.Update((AppSettings s) =>
+		{
+			s.SaveDrawings = true;
+			s.KeepDrawingsInChat = false;
+		});
+		recentBefore = lessons.RecentDrawings.Count;
+		mark = LogMark();
 		await TypedTurnAsync("Explain how a cache speeds up a website. Draw it on my screen in three or four short steps and call the drawing lessonTitle(\"How a cache works\").");
 		for (int i = 0; i < 40; i++)
 		{
@@ -2255,26 +2280,25 @@ public sealed class EndToEnd
 		double num = ((narration != null) ? ((double)narration.Length / 2.0 / (double)record.NarrationSampleRate) : 0.0);
 		Say($"lessons: told \"{record.Title}\": {record.Lines.Count} lines at [{string.Join(", ", record.Lines.Select((DrawingRecord.Line l) => $"{l.Start:0.00}+{l.Length:0.00}"))}], {record.Duration:0.0} s, voice {num:0.0} s, {recent.Photos.Count} photos");
 		Check("each line's voice was recorded into one track", record.Narration != null && Math.Abs(num - (double)(int)(record.Duration * (double)record.NarrationSampleRate) / (double)record.NarrationSampleRate) < 0.01);
-		Check("every line lasts as long as its audio", record.Lines.All(delegate(DrawingRecord.Line l)
+		Check("every line lasts as long as its audio", record.Lines.All((DrawingRecord.Line l) =>
 		{
 			double? length = l.Length;
 			return length.HasValue && length.GetValueOrDefault() > 0.2;
 		}));
-		for (int i = 0; i < 40; i++)
+		Check("the save offer shows Save", LogSince(mark).Any((string l) => l.Contains("[lessons] save offer shown")));
+		TaskCompletionSource<StoredLesson?> saveTask = new TaskCompletionSource<StoredLesson>();
+		host.DispatcherQueue.TryEnqueue(async () =>
 		{
-			if (recent.Saved != null)
-			{
-				break;
-			}
-			await Task.Delay(250);
-		}
-		StoredLesson saved = recent.Saved;
+			TaskCompletionSource<StoredLesson?> taskCompletionSource = saveTask;
+			taskCompletionSource.TrySetResult(await lessons.SaveAsync(recent));
+		});
+		StoredLesson saved = await saveTask.Task;
 		if (saved == null)
 		{
-			Check("the drawing saved itself", passed: false);
+			Check("the lesson was saved", passed: false);
 			return;
 		}
-		(byte[], int)? tuple = ((byte[], int)?)(File.Exists(saved.NarrationPath) ? ((ValueType)LessonNarration.FromWav(File.ReadAllBytes(saved.NarrationPath))) : ((ValueType)((byte[], int)?)null));
+		(byte[], int)? tuple = (File.Exists(saved.NarrationPath) ? LessonNarration.FromWav(File.ReadAllBytes(saved.NarrationPath)) : (((byte[], int)?)null));
 		DefaultInterpolatedStringHandler defaultInterpolatedStringHandler = new DefaultInterpolatedStringHandler(40, 1);
 		defaultInterpolatedStringHandler.AppendLiteral("narration.wav saved with the lesson (");
 		double value;
@@ -2293,19 +2317,19 @@ public sealed class EndToEnd
 		int num2 = (Directory.Exists(saved.PhotosFolder) ? Directory.GetFiles(saved.PhotosFolder).Length : 0);
 		Check($"its photos were saved with it ({num2} of {recent.Photos.Count})", num2 == recent.Photos.Count);
 		await Task.Delay(2500);
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			real.Canvas.Clear(animated: false);
 		});
 		await Task.Delay(800);
-		int mark = LogMark();
-		OnUi(delegate
+		mark = LogMark();
+		OnUi(() =>
 		{
 			lessons.PlayAsync(saved);
 		});
 		double untilSecondLine = ((saved.Data.Lines.Count > 1) ? (saved.Data.Lines[1].Start - saved.ReplayShift) : 2.0);
 		int ridingSamples = 0;
-		await Task.Run(async delegate
+		await Task.Run(async () =>
 		{
 			DateTime until = DateTime.UtcNow + TimeSpan.FromSeconds(Math.Min(20.0, untilSecondLine + 1.2));
 			while (DateTime.UtcNow < until)
@@ -2321,13 +2345,13 @@ public sealed class EndToEnd
 		{
 			Check($"the cursor rides the pen during the replay ({ridingSamples} samples)", ridingSamples > 0);
 		}
-		List<string> source = LogSince(mark);
-		foreach (string item in source.Where((string l) => l.Contains("[lessons] replay")))
+		List<string> source2 = LogSince(mark);
+		foreach (string item in source2.Where((string l) => l.Contains("[lessons] replay")))
 		{
 			Say("  log: " + Trim(item, 220));
 		}
-		Check("the full-screen replay plays its recorded voice", source.Any((string l) => l.Contains("with its recorded voice")));
-		Check("lines are released in step with the voice", source.Count((string l) => l.Contains("[lessons] replay line")) >= 2 && lessons.IsReplaying);
+		Check("the full-screen replay plays its recorded voice", source2.Any((string l) => l.Contains("with its recorded voice")));
+		Check("lines are released in step with the voice", Enumerable.Count(source2, (string l) => l.Contains("[lessons] replay line")) >= 2 && lessons.IsReplaying);
 		byte[] array = real.Canvas.RenderDrawingPng(null, 0.5);
 		if (array != null)
 		{
@@ -2338,7 +2362,7 @@ public sealed class EndToEnd
 		List<string> escapeLog = LogSince(mark);
 		Check("a real Escape stops the replay (StopReplay)", !lessons.IsReplaying && escapeLog.Any((string l) => l.Contains("replay stopped (Escape)")));
 		await Task.Delay(1500);
-		Check("nothing more is released after Escape", LogSince(mark).Count((string l) => l.Contains("[lessons] replay line")) == escapeLog.Count((string l) => l.Contains("[lessons] replay line")));
+		Check("nothing more is released after Escape", Enumerable.Count(LogSince(mark), (string l) => l.Contains("[lessons] replay line")) == Enumerable.Count(escapeLog, (string l) => l.Contains("[lessons] replay line")));
 		static void Check(string what, bool passed)
 		{
 			Say("lessons: " + (passed ? "PASS" : "FAIL") + " " + what);

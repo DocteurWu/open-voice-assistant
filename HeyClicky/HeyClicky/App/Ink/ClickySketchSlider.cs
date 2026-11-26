@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -63,35 +63,35 @@ public sealed class ClickySketchSlider : Grid
 		this.onSelect = onSelect;
 		this.width = width;
 		this.seed = seed;
-		base.Width = width;
-		base.Height = 52.0;
-		base.HorizontalAlignment = HorizontalAlignment.Left;
-		base.VerticalAlignment = VerticalAlignment.Top;
-		base.Background = Ui.Transparent;
-		base.ProtectedCursor = Pressable.ClickableCursor;
-		base.Children.Add(canvas);
+		Width = width;
+		Height = 52.0;
+		HorizontalAlignment = HorizontalAlignment.Left;
+		VerticalAlignment = VerticalAlignment.Top;
+		Background = Ui.Transparent;
+		ProtectedCursor = InputSystemCursor.Create(InputSystemCursorShape.Hand);
+		Children.Add(canvas);
 		Draw();
 		bool dragging = false;
-		base.PointerPressed += delegate(object _, PointerRoutedEventArgs e)
+		PointerPressed += (object _, PointerRoutedEventArgs e) =>
 		{
 			dragging = true;
 			clickySketchSlider.CapturePointer(e.Pointer);
 			clickySketchSlider.Pick(e.GetCurrentPoint(clickySketchSlider).Position.X);
 			e.Handled = true;
 		};
-		base.PointerMoved += delegate(object _, PointerRoutedEventArgs e)
+		PointerMoved += (object _, PointerRoutedEventArgs e) =>
 		{
 			if (dragging)
 			{
 				clickySketchSlider.Pick(e.GetCurrentPoint(clickySketchSlider).Position.X);
 			}
 		};
-		base.PointerReleased += delegate(object _, PointerRoutedEventArgs e)
+		PointerReleased += (object _, PointerRoutedEventArgs e) =>
 		{
 			dragging = false;
 			clickySketchSlider.ReleasePointerCapture(e.Pointer);
 		};
-		AutomationProperties.SetName(this, Strings.Notes.Speed);
+		AutomationProperties.SetName(this, "Speed");
 	}
 
 	private void Pick(double x)

@@ -18,9 +18,9 @@ public sealed record ProactiveJobStatus(string JobId, ProactiveJobState State, I
 		}
 	}
 
-	public string? CuratedEvidence { get; set; }
+	public string? CuratedEvidence { get; init; }
 
-	public string? MorningHeadline { get; set; }
+	public string? MorningHeadline { get; init; }
 
-	public string? MorningHeadlineLine { get; set; }
+	public string? MorningHeadlineLine { get; init; }
 }

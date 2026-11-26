@@ -27,8 +27,6 @@ public sealed class ShortcutRecorder
 
 	private HotkeyModifiers holdUnion;
 
-	private bool holdSawOtherKey;
-
 	private HotkeyModifiers tapUnion;
 
 	private DateTime? tapPressStart;
@@ -43,10 +41,6 @@ public sealed class ShortcutRecorder
 
 	public bool IsLocked { get; private set; }
 
-	public string? Hint { get; private set; }
-
-	public Func<Slot, HotkeyBinding, string?>? Validate { get; set; }
-
 	public event Action? Changed;
 
 	public ShortcutRecorder(DispatcherQueue dq)
@@ -55,7 +49,7 @@ public sealed class ShortcutRecorder
 		timeout = dq.CreateTimer();
 		timeout.Interval = TimeSpan.FromSeconds(7.0);
 		timeout.IsRepeating = false;
-		timeout.Tick += delegate
+		timeout.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			if ((object)Captured == null)
 			{
@@ -65,7 +59,7 @@ public sealed class ShortcutRecorder
 		loneTapSettle = dq.CreateTimer();
 		loneTapSettle.Interval = TimeSpan.FromSeconds(0.5);
 		loneTapSettle.IsRepeating = false;
-		loneTapSettle.Tick += delegate
+		loneTapSettle.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			HotkeyModifiers? hotkeyModifiers = pendingFirstTap;
 			if (hotkeyModifiers.HasValue)
@@ -95,12 +89,11 @@ public sealed class ShortcutRecorder
 	public void Begin(Slot slot)
 	{
 		ResetBuffers();
-		Hint = null;
 		Mode = slot;
 		timeout.Stop();
 		timeout.Start();
 		Log.Info("settings", $"recording {slot}");
-		this.Changed?.Invoke();
+		Changed?.Invoke();
 	}
 
 	public void Cancel()
@@ -110,9 +103,8 @@ public sealed class ShortcutRecorder
 			timeout.Stop();
 			loneTapSettle.Stop();
 			ResetBuffers();
-			Hint = null;
 			Mode = null;
-			this.Changed?.Invoke();
+			Changed?.Invoke();
 		}
 	}
 
@@ -121,7 +113,6 @@ public sealed class ShortcutRecorder
 		Captured = null;
 		IsLocked = false;
 		holdUnion = HotkeyModifiers.None;
-		holdSawOtherKey = false;
 		tapUnion = HotkeyModifiers.None;
 		tapPressStart = null;
 		pendingFirstTap = null;
@@ -131,30 +122,14 @@ public sealed class ShortcutRecorder
 	public void IngestKey()
 	{
 		Slot? mode = Mode;
-		if (!mode.HasValue)
+		if (mode.HasValue)
 		{
-			return;
-		}
-		Slot valueOrDefault = mode.GetValueOrDefault();
-		if (IsLocked)
-		{
-			return;
-		}
-		if (IsHoldSlot(valueOrDefault))
-		{
-			if (holdUnion != HotkeyModifiers.None)
+			Slot valueOrDefault = mode.GetValueOrDefault();
+			if (!IsLocked && !IsHoldSlot(valueOrDefault))
 			{
-				holdSawOtherKey = true;
+				pendingFirstTap = null;
+				loneTapSettle.Stop();
 			}
-			Hint = "Shortcuts use only Ctrl, Alt, Shift and Win. Hold two of them together, then let go.";
-			timeout.Stop();
-			timeout.Start();
-			this.Changed?.Invoke();
-		}
-		else
-		{
-			pendingFirstTap = null;
-			loneTapSettle.Stop();
 		}
 	}
 
@@ -176,15 +151,7 @@ public sealed class ShortcutRecorder
 			{
 				if (holdUnion != HotkeyModifiers.None)
 				{
-					string text = ShortcutCaptureRules.HoldCaptureProblem(holdUnion, holdSawOtherKey);
-					if (text != null)
-					{
-						Reject(text);
-					}
-					else
-					{
-						Commit(new HotkeyBinding(holdUnion));
-					}
+					Commit(new HotkeyBinding(holdUnion));
 				}
 			}
 			else
@@ -193,7 +160,7 @@ public sealed class ShortcutRecorder
 				Captured = new HotkeyBinding(holdUnion);
 				timeout.Stop();
 				timeout.Start();
-				this.Changed?.Invoke();
+				Changed?.Invoke();
 			}
 			return;
 		}
@@ -222,7 +189,7 @@ public sealed class ShortcutRecorder
 		timeout.Stop();
 		timeout.Start();
 		Captured = new HotkeyBinding(tapUnion);
-		this.Changed?.Invoke();
+		Changed?.Invoke();
 	}
 
 	private void ReleaseToEmpty()
@@ -250,7 +217,7 @@ public sealed class ShortcutRecorder
 			timeout.Start();
 			loneTapSettle.Stop();
 			loneTapSettle.Start();
-			this.Changed?.Invoke();
+			Changed?.Invoke();
 		}
 		else
 		{
@@ -260,36 +227,14 @@ public sealed class ShortcutRecorder
 		}
 	}
 
-	private void Reject(string problem)
-	{
-		Log.Info("settings", $"recording {Mode}: not captured ({problem})");
-		ResetBuffers();
-		Hint = problem;
-		timeout.Stop();
-		timeout.Start();
-		this.Changed?.Invoke();
-	}
-
 	private void Commit(HotkeyBinding binding)
 	{
-		Slot? mode = Mode;
-		if (mode.HasValue)
-		{
-			Slot valueOrDefault = mode.GetValueOrDefault();
-			string text = Validate?.Invoke(valueOrDefault, binding);
-			if (text != null)
-			{
-				Reject(text);
-				return;
-			}
-		}
-		Hint = null;
 		timeout.Stop();
 		loneTapSettle.Stop();
 		pendingFirstTap = null;
 		Captured = binding;
 		IsLocked = true;
 		Log.Info("settings", $"recorded {Mode}: {binding.DisplayText}");
-		this.Changed?.Invoke();
+		Changed?.Invoke();
 	}
 }

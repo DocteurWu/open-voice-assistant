@@ -4,15 +4,15 @@ namespace HeyClicky.Agents.Jobs;
 
 public sealed record ClickyJobRun
 {
-	public string? ThreadId { get; set; }
+	public string? ThreadId { get; init; }
 
-	public DateTimeOffset StartedAt { get; set; }
+	public DateTimeOffset StartedAt { get; init; }
 
-	public string Ask { get; set; }
+	public required string Ask { get; init; }
 
-	public DateTimeOffset? FinishedAt { get; set; }
+	public DateTimeOffset? FinishedAt { get; init; }
 
-	public ClickyJobOutcome Outcome { get; set; }
+	public ClickyJobOutcome Outcome { get; init; }
 
-	public string? Summary { get; set; }
+	public string? Summary { get; init; }
 }

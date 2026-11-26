@@ -35,7 +35,7 @@ public sealed class PaperPath
 
 	public Point CurrentPoint => current;
 
-	public double Length => Flattened().Sum<(List<Point>, bool)>(((List<Point> Points, bool Closed) s) => PolylineLength(s.Points));
+	public double Length => Flattened().Sum(((List<Point> Points, bool Closed) s) => PolylineLength(s.Points));
 
 	public PaperPath MoveTo(double x, double y)
 	{
@@ -44,7 +44,7 @@ public sealed class PaperPath
 
 	public PaperPath MoveTo(Point p)
 	{
-		commands.Add(new Command(Kind.Move, p, default(Point), default(Point)));
+		commands.Add(new Command(Kind.Move, p, default, default));
 		current = (subpathStart = p);
 		hasCurrent = true;
 		return this;
@@ -61,7 +61,7 @@ public sealed class PaperPath
 		{
 			return MoveTo(p);
 		}
-		commands.Add(new Command(Kind.Line, p, default(Point), default(Point)));
+		commands.Add(new Command(Kind.Line, p, default, default));
 		current = p;
 		return this;
 	}
@@ -72,7 +72,7 @@ public sealed class PaperPath
 		{
 			MoveTo(control);
 		}
-		commands.Add(new Command(Kind.Quad, control, to, default(Point)));
+		commands.Add(new Command(Kind.Quad, control, to, default));
 		current = to;
 		return this;
 	}
@@ -94,7 +94,7 @@ public sealed class PaperPath
 		{
 			return this;
 		}
-		commands.Add(new Command(Kind.Close, default(Point), default(Point), default(Point)));
+		commands.Add(new Command(Kind.Close, default, default, default));
 		current = subpathStart;
 		return this;
 	}
@@ -325,8 +325,8 @@ public sealed class PaperPath
 	{
 		List<(List<Point>, bool)> result = new List<(List<Point>, bool)>();
 		List<Point> pts = null;
-		Point last = default(Point);
-		Point start = default(Point);
+		Point last = default;
+		Point start = default;
 		foreach (Command command in commands)
 		{
 			switch (command.Kind)
@@ -441,7 +441,7 @@ public sealed class PaperPath
 			return paperPath;
 		}
 		List<(List<Point>, bool)> list = Flattened();
-		double num = list.Sum<(List<Point>, bool)>(((List<Point> Points, bool Closed) s) => PolylineLength(s.Points));
+		double num = list.Sum(((List<Point> Points, bool Closed) s) => PolylineLength(s.Points));
 		if (num <= 0.0)
 		{
 			if (!(from <= 0.0) || !(to >= 1.0))

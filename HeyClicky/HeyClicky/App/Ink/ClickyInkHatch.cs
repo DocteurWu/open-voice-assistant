@@ -12,7 +12,7 @@ public static class ClickyInkHatch
 {
 	public static FrameworkElement Create(Color color, double progress = 1.0, double spacing = 2.6, double lineWidth = 1.5, int seed = 1, double from = 0.0, double? width = null, double? height = null, double? circleInset = null)
 	{
-		return new ClickyInkDashboardCanvas(delegate(PaperDrawing drawing, Size size)
+		return new ClickyInkDashboardCanvas((PaperDrawing drawing, Size size) =>
 		{
 			Draw(drawing, size, color, progress, spacing, lineWidth, seed, from, circleInset);
 		}, width, height);

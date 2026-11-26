@@ -31,7 +31,7 @@ public sealed class NotchSystemLayer
 			Compositor systemCompositor = TransparentBackdrop.SystemCompositor;
 			Marshal.ThrowExceptionForHR(Marshal.QueryInterface(((IWinRTObject)systemCompositor).NativeObject.ThisPtr, new Guid("29E691FA-4567-4DCA-B319-D0F207EB6807"), out var ppv));
 			int num;
-			nint num2 = default(nint);
+			nint num2 = default;
 			try
 			{
 				num = ((delegate* unmanaged[Stdcall]<nint, nint, int, nint*, int>)(*(IntPtr*)((nint)(*(IntPtr*)ppv) + (nint)3 * (nint)sizeof(nint))))(ppv, window, 0, &num2);

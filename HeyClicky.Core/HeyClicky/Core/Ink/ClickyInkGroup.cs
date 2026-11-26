@@ -7,9 +7,9 @@ namespace HeyClicky.Core.Ink;
 
 public sealed record ClickyInkGroup
 {
-	public ClickyInkDocument.Kind Kind { get; set; }
+	public ClickyInkDocument.Kind Kind { get; init; }
 
-	public List<ClickyInkLiveNote.Block> Blocks { get; set; }
+	public List<ClickyInkLiveNote.Block> Blocks { get; init; }
 
 	public string Id
 	{

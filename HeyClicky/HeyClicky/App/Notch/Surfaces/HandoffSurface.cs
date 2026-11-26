@@ -1,6 +1,5 @@
 using HeyClicky.App.Design;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -19,10 +18,10 @@ public sealed class HandoffSurface : NotchSurface
 
 	public HandoffSurface(NotchLiveEvent e)
 	{
-		(string, string, string) obj = ((e is NotchLiveEvent.HandoffQueued handoffQueued) ? ("\ue710", Strings.Notch.RegionsQueued(handoffQueued.Count), Strings.Notch.PickTextOrVoice) : ((!(e is NotchLiveEvent.HandoffSent handoffSent)) ? ("\ue724", "", "") : ("\ue724", Strings.Common.Sent, Strings.Notch.PastedInto(handoffSent.TargetDisplayName))));
-		string item = obj.Item1;
-		string item2 = obj.Item2;
-		string item3 = obj.Item3;
+		(string, string, string) tuple = ((e is NotchLiveEvent.HandoffQueued handoffQueued) ? ("\ue710", (handoffQueued.Count == 1) ? "Region queued" : $"{handoffQueued.Count} regions queued", "Pick text or voice to send.") : ((!(e is NotchLiveEvent.HandoffSent handoffSent)) ? ("\ue724", "", "") : ("\ue724", "Sent", "Pasted into " + handoffSent.TargetDisplayName + ".")));
+		string item = tuple.Item1;
+		string item2 = tuple.Item2;
+		string item3 = tuple.Item3;
 		TextBlock textBlock = Icons.Glyph(item, 11.0, DS.Colors.Blue300);
 		textBlock.FontWeight = FontWeights.Medium;
 		StackPanel stackPanel = new StackPanel

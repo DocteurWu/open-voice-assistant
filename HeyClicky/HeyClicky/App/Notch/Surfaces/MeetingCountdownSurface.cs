@@ -1,9 +1,7 @@
 using System;
-using System.Globalization;
 using HeyClicky.App.Design;
 using HeyClicky.App.Proactive;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using Microsoft.UI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Text;
@@ -51,7 +49,7 @@ public sealed class MeetingCountdownSurface : NotchSurface
 		if ((object)url != null)
 		{
 			string text = e.ActionKind ?? "join";
-			string text2 = ((text == "directions") ? Strings.Common.GetDirections : ((!(text == "open")) ? Strings.Common.Join : Strings.Common.Open));
+			string text2 = ((text == "directions") ? "Get directions" : ((!(text == "open")) ? "Join" : "Open"));
 			string text3 = url.Host.ToLowerInvariant();
 			string text4 = ((!(text3 == "meet.google.com")) ? ((!(text3 == "zoom.us") && !text3.EndsWith(".zoom.us") && !(text3 == "zoom.com") && !text3.EndsWith(".zoom.com")) ? (((text3 == "teams.microsoft.com" || text3 == "teams.live.com") ? true : false) ? "ms-teams-logo" : null) : "zoom-logo") : "google-meet-logo");
 			if (!(text == "join") || text4 == null)
@@ -67,7 +65,7 @@ public sealed class MeetingCountdownSurface : NotchSurface
 				};
 				GelSurface gel = new GelSurface(GelAppearance.PrimaryBlue, 17.0);
 				pressable2.Children.Add(gel);
-				pressable2.HoverChanged += delegate(bool h)
+				pressable2.HoverChanged += (bool h) =>
 				{
 					gel.Hovered = h;
 				};
@@ -82,7 +80,7 @@ public sealed class MeetingCountdownSurface : NotchSurface
 				pressable = pressable2;
 			}
 			pressable.Tip(text2);
-			pressable.Click += delegate
+			pressable.Click += () =>
 			{
 				ProactiveCoordinator current = ProactiveCoordinator.Current;
 				if (current != null)
@@ -91,11 +89,11 @@ public sealed class MeetingCountdownSurface : NotchSurface
 				}
 				else
 				{
-					base.Host.Actions.OpenUrl(url.ToString());
+					Host.Actions.OpenUrl(url.ToString());
 				}
 			};
 		}
-		Pressable close = CardParts.PlainClose(delegate
+		Pressable close = CardParts.PlainClose(() =>
 		{
 			ProactiveCoordinator current = ProactiveCoordinator.Current;
 			if (current != null)
@@ -104,7 +102,7 @@ public sealed class MeetingCountdownSurface : NotchSurface
 			}
 			else
 			{
-				base.Host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.MeetingCountdown));
+				Host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.MeetingCountdown));
 			}
 		});
 		view = CardParts.HeadsUpRow(tile, lines, pressable, close);
@@ -144,25 +142,25 @@ public sealed class MeetingCountdownSurface : NotchSurface
 		int num = (int)Math.Round((startsAt - DateTimeOffset.Now).TotalSeconds);
 		if (num > 0)
 		{
-			return Strings.Notch.StartingIn(num / 60, (num % 60).ToString("00", CultureInfo.CurrentCulture));
+			return $"Starting in {num / 60}:{num % 60:00}";
 		}
 		int num2 = -num / 60;
 		if (num2 < 1)
 		{
-			return Strings.Common.StartingNow;
+			return "Starting now";
 		}
-		if (num2 < 60)
+		if (num2 >= 60)
 		{
-			return Strings.Integrations.StartedMAgo(num2);
+			return $"Started {num2 / 60}h {num2 % 60}m ago";
 		}
-		return Strings.Integrations.StartedHMAgo(num2 / 60, num2 % 60);
+		return $"Started {num2}m ago";
 	}
 
 	protected override void OnAttached()
 	{
 		timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
 		timer.Interval = TimeSpan.FromSeconds(1L);
-		timer.Tick += delegate
+		timer.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			countdown.Text = Line();
 		};

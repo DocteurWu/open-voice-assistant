@@ -81,7 +81,6 @@ public sealed class IntroSkillPingSurface : NotchSurface
 		spriteVisual.Size = new Vector2(34f, 34f);
 		spriteVisual.Shadow = markShadow;
 		ElementCompositionPreview.SetElementChildVisual(grid, spriteVisual);
-		markHost.StaysLeftToRight();
 		markHost.Children.Add(grid);
 		markHost.Children.Add(mark);
 		wiggle.Children.Add(halo);
@@ -89,7 +88,7 @@ public sealed class IntroSkillPingSurface : NotchSurface
 		wiggle.CenterPoint = new Vector3(70f, 70f, 0f);
 		floatHost.Children.Add(wiggle);
 		overlay.Children.Add(floatHost);
-		overlay.SizeChanged += delegate
+		overlay.SizeChanged += (object _, SizeChangedEventArgs _) =>
 		{
 			Position();
 		};
@@ -115,7 +114,7 @@ public sealed class IntroSkillPingSurface : NotchSurface
 		{
 			return;
 		}
-		bool num = introSkillPing.WiggleToken != state.WiggleToken;
+		bool flag = introSkillPing.WiggleToken != state.WiggleToken;
 		state = introSkillPing;
 		string glyphColorHex = introSkillPing.GlyphColorHex;
 		if (glyphColorHex != null)
@@ -130,7 +129,7 @@ public sealed class IntroSkillPingSurface : NotchSurface
 		}
 		ApplyBias(animated: true);
 		Position();
-		if (num)
+		if (flag)
 		{
 			Wiggle(introSkillPing.LastToggleAdded);
 		}
@@ -169,27 +168,27 @@ public sealed class IntroSkillPingSurface : NotchSurface
 	{
 		if (!Anim.Instant)
 		{
-			(float, double)[] frames = ((!adding) ? new(float, double)[4]
+			(float, double)[] frames = ((!adding) ? new (float, double)[4]
 			{
 				(1f, 0.04),
 				(0.84f, 0.12),
 				(0.94f, 0.12),
 				(1f, 0.22)
-			} : new(float, double)[4]
+			} : new (float, double)[4]
 			{
 				(0.86f, 0.04),
 				(1.12f, 0.14),
 				(1.04f, 0.18),
 				(1f, 0.3)
 			});
-			(float, double)[] frames2 = ((!adding) ? new(float, double)[5]
+			(float, double)[] frames2 = ((!adding) ? new (float, double)[5]
 			{
 				(0f, 0.04),
 				(7f, 0.08),
 				(-8f, 0.1),
 				(3f, 0.08),
 				(0f, 0.18)
-			} : new(float, double)[5]
+			} : new (float, double)[5]
 			{
 				(0f, 0.04),
 				(-7f, 0.1),
@@ -197,26 +196,26 @@ public sealed class IntroSkillPingSurface : NotchSurface
 				(-2f, 0.1),
 				(0f, 0.26)
 			});
-			(float, double)[] array = ((!adding) ? new(float, double)[4]
+			(float, double)[] array = ((!adding) ? new (float, double)[4]
 			{
 				(0f, 0.04),
 				(-2f, 0.1),
 				(2f, 0.14),
 				(0f, 0.2)
-			} : new(float, double)[4]
+			} : new (float, double)[4]
 			{
 				(-7f, 0.04),
 				(-11f, 0.12),
 				(5f, 0.26),
 				(0f, 0.24)
 			});
-			(float, double)[] array2 = ((!adding) ? new(float, double)[4]
+			(float, double)[] array2 = ((!adding) ? new (float, double)[4]
 			{
 				(0f, 0.04),
 				(-2f, 0.08),
 				(2f, 0.1),
 				(0f, 0.2)
-			} : new(float, double)[4]
+			} : new (float, double)[4]
 			{
 				(0f, 0.04),
 				(2f, 0.1),
@@ -226,7 +225,7 @@ public sealed class IntroSkillPingSurface : NotchSurface
 			Compositor compositor = Ui.Compositor;
 			CubicBezierEasingFunction ease = Easing.EaseInOut(compositor);
 			Vector3KeyFrameAnimation sa = compositor.CreateVector3KeyFrameAnimation();
-			Insert(frames, delegate(float k, float v)
+			Insert(frames, (float k, float v) =>
 			{
 				sa.InsertKeyFrame(k, new Vector3(v, v, 1f), ease);
 			}, out var duration);

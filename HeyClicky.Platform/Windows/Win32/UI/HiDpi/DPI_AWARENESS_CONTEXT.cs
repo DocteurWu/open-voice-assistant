@@ -12,7 +12,7 @@ internal readonly struct DPI_AWARENESS_CONTEXT : IEquatable<DPI_AWARENESS_CONTEX
 
 	internal static readonly DPI_AWARENESS_CONTEXT DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = (DPI_AWARENESS_CONTEXT)(-4);
 
-	internal static DPI_AWARENESS_CONTEXT Null => default(DPI_AWARENESS_CONTEXT);
+	internal static DPI_AWARENESS_CONTEXT Null => default;
 
 	internal unsafe bool IsNull => Value == null;
 
@@ -67,7 +67,7 @@ internal readonly struct DPI_AWARENESS_CONTEXT : IEquatable<DPI_AWARENESS_CONTEX
 
 	public unsafe override string ToString()
 	{
-		return $"0x{Value:x}";
+		return $"0x{(nuint)Value:x}";
 	}
 
 	public unsafe static implicit operator nint(DPI_AWARENESS_CONTEXT value)

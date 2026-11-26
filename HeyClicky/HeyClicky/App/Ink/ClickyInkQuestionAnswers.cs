@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -33,7 +32,7 @@ public static class ClickyInkQuestionAnswers
 			for (int i = 0; i < list.Count; i++)
 			{
 				string option = list[i];
-				clickyNotebookFlow.Children.Add(new ClickyPaperGelButton(option, delegate
+				clickyNotebookFlow.Children.Add(new ClickyPaperGelButton(option, () =>
 				{
 					ClickyInkNoteAction clickyInkNoteAction = ClickyInkNoteActions.Answer(source, option);
 					if ((object)clickyInkNoteAction != null)
@@ -48,7 +47,7 @@ public static class ClickyInkQuestionAnswers
 		if (placeholder != null)
 		{
 			ClickyInkInlineAnswerField clickyInkInlineAnswerField = state.Field("typed", () => new ClickyInkInlineAnswerField(placeholder));
-			clickyInkInlineAnswerField.OnSend = delegate(string words)
+			clickyInkInlineAnswerField.OnSend = (string words) =>
 			{
 				ClickyInkNoteAction clickyInkNoteAction = ClickyInkNoteActions.Answer(source, words, wasTyped: true);
 				if ((object)clickyInkNoteAction != null)
@@ -62,7 +61,7 @@ public static class ClickyInkQuestionAnswers
 		if (text != null)
 		{
 			ClickyPaperGelButton button = null;
-			button = new ClickyPaperGelButton((text.Length == 0) ? Strings.Notes.ChooseFile : text, async delegate
+			button = new ClickyPaperGelButton((text.Length == 0) ? "Choose file…" : text, async () =>
 			{
 				string text2 = await ClickyInkFilePicker.ChooseAsync(button, ClickyInkNoteActions.Plain(source.Text));
 				if (text2 != null)

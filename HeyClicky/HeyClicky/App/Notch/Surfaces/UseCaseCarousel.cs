@@ -17,7 +17,7 @@ public sealed class UseCaseCarousel : Grid
 	public UseCaseCarousel(IReadOnlyList<string> useCases)
 	{
 		UseCaseCarousel useCaseCarousel = this;
-		base.Height = 26.0;
+		Height = 26.0;
 		StackPanel strip = new StackPanel
 		{
 			Orientation = Orientation.Horizontal,
@@ -39,8 +39,8 @@ public sealed class UseCaseCarousel : Grid
 		{
 			IsHitTestVisible = false
 		};
-		base.Children.Add(grid2);
-		base.Children.Add(grid3);
+		Children.Add(grid2);
+		Children.Add(grid3);
 		Compositor compositor = Ui.Compositor;
 		CompositionVisualSurface surface = compositor.CreateVisualSurface();
 		surface.SourceVisual = ElementCompositionPreview.GetElementVisual(grid);
@@ -48,7 +48,7 @@ public sealed class UseCaseCarousel : Grid
 		CompositionLinearGradientBrush compositionLinearGradientBrush = compositor.CreateLinearGradientBrush();
 		compositionLinearGradientBrush.StartPoint = new Vector2(0f, 0.5f);
 		compositionLinearGradientBrush.EndPoint = new Vector2(1f, 0.5f);
-		(float, int)[] array = new(float, int)[4]
+		(float, int)[] array = new (float, int)[4]
 		{
 			(0f, 0),
 			(0.055f, 255),
@@ -66,14 +66,13 @@ public sealed class UseCaseCarousel : Grid
 		SpriteVisual sprite = compositor.CreateSpriteVisual();
 		sprite.Brush = compositionMaskBrush;
 		ElementCompositionPreview.SetElementChildVisual(grid3, sprite);
-		grid3.StaysLeftToRight();
 		double laidOutSegment = -1.0;
 		double laidOutWidth = -1.0;
-		first.SizeChanged += delegate
+		first.SizeChanged += (object _, SizeChangedEventArgs _) =>
 		{
 			Layout();
 		};
-		base.SizeChanged += delegate
+		SizeChanged += (object _, SizeChangedEventArgs _) =>
 		{
 			Layout();
 		};

@@ -15,7 +15,7 @@ public sealed class ClickySketchCard : Grid
 
 	public ClickySketchCard(ClickySketchTone tone, string? label = null, long seed = 1L, bool isFocus = false)
 	{
-		base.Children.Add(new ClickySketchShapeView(tone.Fill(), tone.Pencil(), 3.0, seed, isFocus ? 2.0 : 1.3, isDoubled: true, hasShelf: true));
+		Children.Add(new ClickySketchShapeView(tone.Fill(), tone.Pencil(), 3.0, seed, isFocus ? 2.0 : 1.3, isDoubled: true, hasShelf: true));
 		Content.Margin = new Thickness(22.0, 18.0, 22.0, 18.0);
 		Content.VerticalAlignment = VerticalAlignment.Top;
 		Content.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -23,7 +23,7 @@ public sealed class ClickySketchCard : Grid
 		{
 			Content.Children.Add(new ClickySketchLabel(label, tone));
 		}
-		base.Children.Add(Content);
+		Children.Add(Content);
 		Tone = tone;
 	}
 

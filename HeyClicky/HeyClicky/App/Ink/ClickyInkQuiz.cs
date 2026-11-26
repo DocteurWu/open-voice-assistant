@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -27,7 +26,7 @@ public static class ClickyInkQuiz
 
 		public DateTimeOffset? SentAt;
 
-		public int Right => Grades.Values.Count((bool g) => g);
+		public int Right => Enumerable.Count(Grades.Values, (bool g) => g);
 	}
 
 	private static readonly Color Ink = PaperColor.Hex("#2B2620");
@@ -63,7 +62,7 @@ public static class ClickyInkQuiz
 		ClickyInkHStack clickyInkHStack = new ClickyInkHStack(9.0, InkVerticalAlignment.Center, ClickyInkRubberStamp.Make("flashcards", PaperColor.Hex("#2D5BE3"), -3.0), ClickyInkHStack.Flexible(InkViews.Words(block.Words, clock, style, ClickyPaperFonts.Hand(19.0))), new ClickyInkSpacer());
 		if (state.Grades.Count > 0)
 		{
-			clickyInkHStack.Children.Add(InkViews.Plain(Strings.Notes.Right(state.Right, state.Grades.Count), ClickyPaperFonts.Hand(16.0), style.Fresh));
+			clickyInkHStack.Children.Add(InkViews.Plain($"{state.Right}/{state.Grades.Count} right", ClickyPaperFonts.Hand(16.0), style.Fresh));
 		}
 		StackPanel stackPanel = InkViews.VStack(14.0, clickyInkHStack);
 		for (int i = 0; i < block.Items.Count; i++)
@@ -73,15 +72,14 @@ public static class ClickyInkQuiz
 		if (state.Grades.Count > 0)
 		{
 			DateTimeOffset? sentAt = state.SentAt;
-			bool flag = sentAt.HasValue;
-			ClickyPaperGelButton clickyPaperGelButton = new ClickyPaperGelButton(flag ? Strings.Common.Sent : Strings.Notes.SendMyScore, delegate
+			bool hasValue = sentAt.HasValue;
+			ClickyPaperGelButton clickyPaperGelButton = new ClickyPaperGelButton(hasValue ? "Sent" : "Send my score", () =>
 			{
 				DateTimeOffset? sentAt2 = state.SentAt;
 				if (!sentAt2.HasValue)
 				{
-					bool value;
 					List<string> missed = (from item in block.Items
-						where state.Grades.TryGetValue(item.Id, out value) && !value
+						where state.Grades.TryGetValue(item.Id, out var value) && !value
 						select item.Source.Text).ToList();
 					actions.Perform(ClickyInkNoteActions.QuizResults(block.Source, state.Right, state.Grades.Count, missed).ForAnalytics("quiz_score_sent", null, new Dictionary<string, int>
 					{
@@ -92,12 +90,12 @@ public static class ClickyInkQuiz
 					state.SentAt = DateTimeOffset.Now;
 					state.Animate(InkSpring.SettleSeconds(0.3, 0.8));
 				}
-			}, flag ? ClickyPaperGel.Mint : ClickyPaperGel.Blue, 28.0, 13.0, 12.5, flag ? "checkmark" : null);
-			if (flag)
+			}, hasValue ? ClickyPaperGel.Mint : ClickyPaperGel.Blue, 28.0, 13.0, 12.5, hasValue ? "checkmark" : null);
+			if (hasValue)
 			{
 				clickyPaperGelButton.IsHitTestVisible = false;
 			}
-			Pressable pressable = InkViews.PlainButton(InkViews.Plain(Strings.Notes.ShuffleBack, ClickyPaperFonts.Hand(15.0), style.Quiet), delegate
+			Pressable pressable = InkViews.PlainButton(InkViews.Plain("Shuffle back", ClickyPaperFonts.Hand(15.0), style.Quiet), () =>
 			{
 				actions.Track("quiz_reset", ClickyInkDocument.Kind.Quiz, new JsonObject
 				{
@@ -124,8 +122,7 @@ public static class ClickyInkQuiz
 	private static FrameworkElement Card(ClickyInkLiveNote.Item item, int number, int index, double clock, ClickyInkStyle style, State state, ClickyInkActions actions)
 	{
 		bool flag = state.Revealed.Contains(item.Id);
-		bool value;
-		bool? flag2 = (state.Grades.TryGetValue(item.Id, out value) ? new bool?(value) : ((bool?)null));
+		bool? flag2 = (state.Grades.TryGetValue(item.Id, out var value) ? new bool?(value) : ((bool?)null));
 		string detail = item.Source.Detail;
 		string obj = ((detail != null) ? ClickyInkNoteActions.Plain(detail) : "");
 		bool flag3 = obj.Length > 0 && clock >= item.Words.FinishedAt;
@@ -174,7 +171,7 @@ public static class ClickyInkQuiz
 		if (hasValue)
 		{
 			double num3 = Math.Clamp(InkSpring.Value(0.3, 0.7, InkObjectState.Now - valueOrDefault), 0.0, 1.2);
-			FrameworkElement item2 = ClickyInkRubberStamp.Make((flag2 == true) ? Strings.Notes.GotIt : "missed", (flag2 == true) ? ClickyPaperInk.DoneGreen : MissedRed, (flag2 == true) ? 7 : (-6));
+			FrameworkElement item2 = ClickyInkRubberStamp.Make((flag2 == true) ? "got it" : "missed", (flag2 == true) ? ClickyPaperInk.DoneGreen : MissedRed, (flag2 == true) ? 7 : (-6));
 			Grid grid2 = new Grid
 			{
 				HorizontalAlignment = HorizontalAlignment.Right,
@@ -190,7 +187,7 @@ public static class ClickyInkQuiz
 		FrameworkElement frameworkElement3 = clickyInkOverlay;
 		if (flag3)
 		{
-			Pressable pressable = InkViews.PlainButton(clickyInkOverlay, delegate
+			Pressable pressable = InkViews.PlainButton(clickyInkOverlay, () =>
 			{
 				if (!state.Revealed.Contains(item.Id))
 				{
@@ -202,7 +199,7 @@ public static class ClickyInkQuiz
 				}
 				state.TurnedAt[item.Id] = InkObjectState.Now;
 				state.Animate(InkSpring.SettleSeconds(0.45, 0.8));
-			}, flag ? Strings.Notes.ShowsTheQuestion : Strings.Notes.ShowsTheAnswer);
+			}, flag ? "Shows the question" : "Shows the answer");
 			pressable.HorizontalAlignment = HorizontalAlignment.Stretch;
 			frameworkElement3 = pressable;
 		}
@@ -217,15 +214,15 @@ public static class ClickyInkQuiz
 			};
 			if (!flag)
 			{
-				stackPanel2.Children.Add(InkViews.Plain(Strings.Notes.TapToTurnIt, ClickyPaperFonts.Hand(14.0), style.Quiet));
+				stackPanel2.Children.Add(InkViews.Plain("tap to turn it over", ClickyPaperFonts.Hand(14.0), style.Quiet));
 			}
 			else if (!flag2.HasValue)
 			{
-				stackPanel2.Children.Add(new ClickyPaperGelButton(Strings.Common.GotIt, delegate
+				stackPanel2.Children.Add(new ClickyPaperGelButton("Got it", () =>
 				{
 					Grade(right: true);
 				}, ClickyPaperGel.Mint, 24.0, 10.0, 11.5));
-				stackPanel2.Children.Add(new ClickyPaperGelButton(Strings.Notes.MissedIt, delegate
+				stackPanel2.Children.Add(new ClickyPaperGelButton("Missed it", () =>
 				{
 					Grade(right: false);
 				}, ClickyPaperGel.White, 24.0, 10.0, 11.5));

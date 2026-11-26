@@ -330,11 +330,11 @@ public sealed class ClickyInkLiveNote : IEquatable<ClickyInkLiveNote>
 
 	public sealed record Words
 	{
-		public IReadOnlyList<Segment> Segments { get; set; }
+		public IReadOnlyList<Segment> Segments { get; init; }
 
-		public double? AsOf { get; set; }
+		public double? AsOf { get; init; }
 
-		public double? ReservedUntil { get; set; }
+		public double? ReservedUntil { get; init; }
 
 		public string Current => string.Concat(from s in Segments
 			where !s.Struck.HasValue && !s.VanishesAt.HasValue

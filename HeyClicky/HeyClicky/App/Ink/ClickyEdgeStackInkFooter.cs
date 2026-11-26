@@ -1,5 +1,4 @@
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -35,7 +34,7 @@ public static class ClickyEdgeStackInkFooter
 			string pendingLine = reading.PendingLine;
 			if (pendingLine != null && !omitsWaiting)
 			{
-				stackPanel.Children.Add(InkTextView.Plain("↳ " + pendingLine, ClickyPaperFonts.Hand(15.0), style.Fresh).With(delegate(InkTextView t)
+				stackPanel.Children.Add(InkTextView.Plain("↳ " + pendingLine, ClickyPaperFonts.Hand(15.0), style.Fresh).With((InkTextView t) =>
 				{
 					t.LineLimit = 1;
 				}));
@@ -54,17 +53,17 @@ public static class ClickyEdgeStackInkFooter
 		ClickyEdgeStackInkReading.Changes changeCounts = reading.ChangeCounts;
 		if (changeCounts.New > 0)
 		{
-			clickyInkHStack.Children.Add(Chip(Strings.Notes.New(changeCounts.New), ClickyPaperInk.DoneGreen));
+			clickyInkHStack.Children.Add(Chip($"{changeCounts.New} new", ClickyPaperInk.DoneGreen));
 		}
 		if (changeCounts.Updated > 0)
 		{
-			clickyInkHStack.Children.Add(Chip(Strings.Notes.Changed(changeCounts.Updated), style.Fresh));
+			clickyInkHStack.Children.Add(Chip($"{changeCounts.Updated} changed", style.Fresh));
 		}
 		if (changeCounts.Gone > 0)
 		{
-			clickyInkHStack.Children.Add(Chip(Strings.Notes.Gone(changeCounts.Gone), PaperColor.Hex("#C0473A")));
+			clickyInkHStack.Children.Add(Chip($"{changeCounts.Gone} gone", PaperColor.Hex("#C0473A")));
 		}
-		clickyInkHStack.Children.Add(InkTextView.Plain(Strings.Notes.SinceYouLooked, ClickyPaperFonts.Hand(13.0), style.Quiet).With(delegate(InkTextView t)
+		clickyInkHStack.Children.Add(InkTextView.Plain("since you looked", ClickyPaperFonts.Hand(13.0), style.Quiet).With((InkTextView t) =>
 		{
 			t.LineLimit = 1;
 		}));
@@ -76,7 +75,7 @@ public static class ClickyEdgeStackInkFooter
 	{
 		FrameworkElement frameworkElement = (FrameworkElement)(((object)ClickyInkIcon.Glyph("pencil", 12.5, style.Fresh.Opacity(0.85), bold: true)) ?? ((object)new Grid()));
 		frameworkElement.Transformed(0.0, 0.0, -14.0);
-		InkTextView e = InkTextView.Plain(liveStep ?? (reading.IsPenBusy ? Strings.Notes.WritingItDown : Strings.Notes.WorkingOnIt), ClickyPaperFonts.Hand(15.0), style.Fresh).With(delegate(InkTextView t)
+		InkTextView e = InkTextView.Plain(liveStep ?? (reading.IsPenBusy ? "writing it down" : "working on it"), ClickyPaperFonts.Hand(15.0), style.Fresh).With((InkTextView t) =>
 		{
 			t.LineLimit = 1;
 		});
@@ -102,7 +101,7 @@ public static class ClickyEdgeStackInkFooter
 		textBlock.VerticalAlignment = VerticalAlignment.Center;
 		grid.Children.Add(textBlock);
 		grid.BaselineFromBottom(3.5);
-		InkTextView e = InkTextView.Plain(line, ClickyPaperFonts.Hand(15.0), ClickyEdgeStackInkLook.WaitingAmber).With(delegate(InkTextView t)
+		InkTextView e = InkTextView.Plain(line, ClickyPaperFonts.Hand(15.0), ClickyEdgeStackInkLook.WaitingAmber).With((InkTextView t) =>
 		{
 			t.LineLimit = lineLimit;
 		});
@@ -111,7 +110,7 @@ public static class ClickyEdgeStackInkFooter
 
 	private static FrameworkElement Chip(string words, Color color)
 	{
-		InkTextView inkTextView = InkTextView.Plain(words, ClickyPaperFonts.Hand(12.5), color).With(delegate(InkTextView t)
+		InkTextView inkTextView = InkTextView.Plain(words, ClickyPaperFonts.Hand(12.5), color).With((InkTextView t) =>
 		{
 			t.LineLimit = 1;
 		});

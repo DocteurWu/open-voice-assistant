@@ -13,7 +13,7 @@ internal static class IReadOnlyDictionary_int_string
 
 	private unsafe static bool Init()
 	{
-		return IReadOnlyDictionaryMethods<int, int, string, nint>.InitCcw((delegate* unmanaged[Stdcall]<nint, int, nint*, int>)(delegate*<nint, int, nint*, int>)(&Do_Abi_Lookup_0), (delegate* unmanaged[Stdcall]<nint, uint*, int>)(delegate*<nint, uint*, int>)(&Do_Abi_get_Size_1), (delegate* unmanaged[Stdcall]<nint, int, byte*, int>)(delegate*<nint, int, byte*, int>)(&Do_Abi_HasKey_2), (delegate* unmanaged[Stdcall]<nint, nint*, nint*, int>)(delegate*<nint, nint*, nint*, int>)(&Do_Abi_Split_3));
+		return IReadOnlyDictionaryMethods<int, int, string, nint>.InitCcw((delegate* unmanaged[Stdcall]<nint, int, nint*, int>)(&Do_Abi_Lookup_0), (delegate* unmanaged[Stdcall]<nint, uint*, int>)(&Do_Abi_get_Size_1), (delegate* unmanaged[Stdcall]<nint, int, byte*, int>)(&Do_Abi_HasKey_2), (delegate* unmanaged[Stdcall]<nint, nint*, nint*, int>)(&Do_Abi_Split_3));
 	}
 
 	[UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvStdcall) })]

@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -43,7 +42,7 @@ public static class ClickyInkCriteria
 	private static FrameworkElement Build(ClickyInkLiveNote.Block block, ClickyInkActions actions, State state)
 	{
 		double contentWidth = ClickyInkEnvironment.Current.ContentWidth;
-		InkTextView e = InkViews.Plain((block.Words.Current.Length == 0) ? Strings.Notes.WhatILookFor : ClickyInkNoteActions.Plain(block.Words.Current), InkObjectFonts.Mono(14.0, FontWeights.Bold), Ink);
+		InkTextView e = InkViews.Plain((block.Words.Current.Length == 0) ? "What I look for" : ClickyInkNoteActions.Plain(block.Words.Current), InkObjectFonts.Mono(14.0, FontWeights.Bold), Ink);
 		ClickyInkHStack clickyInkHStack = new ClickyInkHStack(8.0, InkVerticalAlignment.FirstBaseline, ClickyInkHStack.Flexible(e), new ClickyInkSpacer());
 		if (!state.IsEditing)
 		{
@@ -55,7 +54,7 @@ public static class ClickyInkCriteria
 				VerticalAlignment = VerticalAlignment.Bottom,
 				Margin = new Thickness(0.0, 0.0, 0.0, 1.0)
 			};
-			clickyInkHStack.Children.Add(InkViews.PlainButton(new ClickyInkOverlay(content, border), delegate
+			clickyInkHStack.Children.Add(InkViews.PlainButton(new ClickyInkOverlay(content, border), () =>
 			{
 				StartEditing(block, state);
 				actions.Track("criteria_edit_started", ClickyInkDocument.Kind.Criteria, new JsonObject { ["fields"] = block.Items.Count });
@@ -81,10 +80,10 @@ public static class ClickyInkCriteria
 			FrameworkElement frameworkElement;
 			if (state.IsEditing)
 			{
-				ClickyInkBlankLine clickyInkBlankLine = state.Field(item.Id, delegate
+				ClickyInkBlankLine clickyInkBlankLine = state.Field(item.Id, () =>
 				{
 					ClickyInkBlankLine clickyInkBlankLine2 = new ClickyInkBlankLine(item.Source.Text, Ink, InkObjectFonts.Mono(12.5));
-					clickyInkBlankLine2.TextChanged += delegate(string text)
+					clickyInkBlankLine2.TextChanged += (string text) =>
 					{
 						state.Edits[item.Id] = text;
 					};
@@ -130,11 +129,11 @@ public static class ClickyInkCriteria
 				Opacity = opacity,
 				Children = 
 				{
-					(UIElement)new ClickyPaperGelButton(Strings.Common.SaveChanges, delegate
+					(UIElement)new ClickyPaperGelButton("Save changes", () =>
 					{
 						Save(block, actions, state);
 					}, ClickyPaperGel.Blue, 27.0, 13.0, 12.5),
-					(UIElement)new ClickyPaperGelButton(Strings.Common.Cancel, delegate
+					(UIElement)new ClickyPaperGelButton("Cancel", () =>
 					{
 						actions.Track("criteria_edit_cancelled", ClickyInkDocument.Kind.Criteria, new JsonObject());
 						state.IsEditing = false;

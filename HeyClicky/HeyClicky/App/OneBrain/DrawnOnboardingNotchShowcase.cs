@@ -67,7 +67,7 @@ public sealed class DrawnOnboardingNotchShowcase
 		Track("notch_shown");
 		host.Real?.Canvas.SetBelowNotch(isBelow: true);
 		SetDockTourShowcase?.Invoke(obj: true);
-		this.Changed?.Invoke();
+		Changed?.Invoke();
 		Action openNotchOnHome = OpenNotchOnHome;
 		if (openNotchOnHome != null)
 		{
@@ -79,14 +79,14 @@ public sealed class DrawnOnboardingNotchShowcase
 		}
 		Sounds.Play("clicky-text-open", 0.3);
 		Log.Info("drawn tour", "notch shown");
-		After(host, 7.0, delegate
+		After(host, 7.0, () =>
 		{
 			if (IsShowing && generation == showGeneration)
 			{
 				PopApps(host, fromBeat: false);
 			}
 		});
-		After(host, 22.0, delegate
+		After(host, 22.0, () =>
 		{
 			if (IsShowing && generation == showGeneration)
 			{
@@ -118,12 +118,12 @@ public sealed class DrawnOnboardingNotchShowcase
 		for (int i = 0; i < readOnlyList.Count; i++)
 		{
 			AgentIntegrationInfo integration = readOnlyList[i];
-			After(host, 0.5 + 0.55 * (double)i, delegate
+			After(host, 0.5 + 0.55 * (double)i, () =>
 			{
 				if (IsShowing && generation == showGeneration)
 				{
 					sampleIntegrationIds.Add(integration.Id);
-					this.Changed?.Invoke();
+					Changed?.Invoke();
 					Sounds.Play("skill-up", 0.3);
 				}
 			});
@@ -137,7 +137,7 @@ public sealed class DrawnOnboardingNotchShowcase
 			return;
 		}
 		IsShowing = false;
-		JsonObject obj = new JsonObject { ["reason"] = reason };
+		JsonObject jsonObject = new JsonObject { ["reason"] = reason };
 		long? num = openedAt;
 		double seconds;
 		if (num.HasValue)
@@ -149,9 +149,9 @@ public sealed class DrawnOnboardingNotchShowcase
 		{
 			seconds = 0.0;
 		}
-		obj["seconds_open"] = ClickyAnalytics.RoundedSeconds(seconds);
-		obj["apps_popped"] = hasPoppedApps;
-		Track("notch_closed", obj);
+		jsonObject["seconds_open"] = ClickyAnalytics.RoundedSeconds(seconds);
+		jsonObject["apps_popped"] = hasPoppedApps;
+		Track("notch_closed", jsonObject);
 		openedAt = null;
 		int closeGeneration = ++generation;
 		Action foldNotch = FoldNotch;
@@ -164,7 +164,7 @@ public sealed class DrawnOnboardingNotchShowcase
 			host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.AgentPeek));
 		}
 		Log.Info("drawn tour", "notch closed");
-		After(host, 0.7, delegate
+		After(host, 0.7, () =>
 		{
 			if (generation == closeGeneration)
 			{
@@ -172,7 +172,7 @@ public sealed class DrawnOnboardingNotchShowcase
 				SetDockTourShowcase?.Invoke(obj: false);
 				ShowsDock = false;
 				sampleIntegrationIds.Clear();
-				this.Changed?.Invoke();
+				Changed?.Invoke();
 			}
 		});
 	}
@@ -185,7 +185,7 @@ public sealed class DrawnOnboardingNotchShowcase
 		}
 		double seconds = Math.Max(0.0, (double)(holdOpenUntil - Environment.TickCount64) / 1000.0);
 		int showGeneration = generation;
-		After(host, seconds, delegate
+		After(host, seconds, () =>
 		{
 			if (generation == showGeneration)
 			{
@@ -225,11 +225,11 @@ public sealed class DrawnOnboardingNotchShowcase
 		return sample;
 		static bool Matches(AgentIntegrationInfo agentIntegrationInfo2, string value)
 		{
-			global::_003C_003Ey__InlineArray3<string> buffer = default(global::_003C_003Ey__InlineArray3<string>);
-			global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray3<string>, string>(ref buffer, 0) = agentIntegrationInfo2.Id;
-			global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray3<string>, string>(ref buffer, 1) = agentIntegrationInfo2.PrimaryToolkitSlug;
-			global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray3<string>, string>(ref buffer, 2) = agentIntegrationInfo2.DisplayName;
-			return string.Join(" ", global::_003CPrivateImplementationDetails_003E.InlineArrayAsReadOnlySpan<global::_003C_003Ey__InlineArray3<string>, string>(in buffer, 3)).ToLowerInvariant().Replace(" ", "")
+			_003C_003Ey__InlineArray3<string> buffer = default;
+			buffer[0] = agentIntegrationInfo2.Id;
+			buffer[1] = agentIntegrationInfo2.PrimaryToolkitSlug;
+			buffer[2] = agentIntegrationInfo2.DisplayName;
+			return string.Join(" ", (ReadOnlySpan<string?>)buffer).ToLowerInvariant().Replace(" ", "")
 				.Contains(value);
 		}
 	}
@@ -239,7 +239,7 @@ public sealed class DrawnOnboardingNotchShowcase
 		DispatcherQueueTimer t = host.DispatcherQueue.CreateTimer().Rooted();
 		t.Interval = TimeSpan.FromSeconds(Math.Max(0.001, seconds));
 		t.IsRepeating = false;
-		t.Tick += delegate
+		t.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			t.Stop();
 			action();

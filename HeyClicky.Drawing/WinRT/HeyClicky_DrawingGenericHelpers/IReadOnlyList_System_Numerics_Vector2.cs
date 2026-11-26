@@ -14,14 +14,14 @@ internal static class IReadOnlyList_System_Numerics_Vector2
 
 	private unsafe static bool Init()
 	{
-		return IReadOnlyListMethods<Vector2, Vector2>.InitCcw((delegate* unmanaged[Stdcall]<nint, uint, Vector2*, int>)(delegate*<nint, uint, Vector2*, int>)(&Do_Abi_GetAt_0), (delegate* unmanaged[Stdcall]<nint, uint*, int>)(delegate*<nint, uint*, int>)(&Do_Abi_get_Size_1), (delegate* unmanaged[Stdcall]<nint, Vector2, uint*, byte*, int>)(delegate*<nint, Vector2, uint*, byte*, int>)(&Do_Abi_IndexOf_2), (delegate* unmanaged[Stdcall]<nint, uint, int, nint, uint*, int>)(delegate*<nint, uint, int, nint, uint*, int>)(&Do_Abi_GetMany_3));
+		return IReadOnlyListMethods<Vector2, Vector2>.InitCcw((delegate* unmanaged[Stdcall]<nint, uint, Vector2*, int>)(&Do_Abi_GetAt_0), (delegate* unmanaged[Stdcall]<nint, uint*, int>)(&Do_Abi_get_Size_1), (delegate* unmanaged[Stdcall]<nint, Vector2, uint*, byte*, int>)(&Do_Abi_IndexOf_2), (delegate* unmanaged[Stdcall]<nint, uint, int, nint, uint*, int>)(&Do_Abi_GetMany_3));
 	}
 
 	[UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvStdcall) })]
 	private unsafe static int Do_Abi_GetAt_0(nint thisPtr, uint index, Vector2* __return_value__)
 	{
-		Vector2 vector = default(Vector2);
-		*__return_value__ = default(Vector2);
+		Vector2 vector = default;
+		*__return_value__ = default;
 		try
 		{
 			vector = IReadOnlyListMethods<Vector2>.Abi_GetAt_0(thisPtr, index);

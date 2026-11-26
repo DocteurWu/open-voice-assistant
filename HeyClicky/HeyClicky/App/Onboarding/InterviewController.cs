@@ -7,11 +7,9 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using HeyClicky.App.Portraits;
-using HeyClicky.App.Proactive;
 using HeyClicky.App.Services;
 using HeyClicky.App.UI;
 using HeyClicky.App.Wiring;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Telemetry;
 using HeyClicky.Core.Tools;
 using HeyClicky.Core.Voice;
@@ -23,6 +21,8 @@ namespace HeyClicky.App.Onboarding;
 public sealed class InterviewController
 {
 	public const int QuestionBudget = 4;
+
+	public static readonly string[] OpeningParts = new string[2] { "So, I'm HeyClicky! I'm here to help you make things, learn things, start a business, whatever you're going for.", "I'm totally just curious, I have four quick questions. What are you working on these days? What's your story?" };
 
 	private const string SpokenConversationRule = "[App] This turn is a short spoken conversation inside HeyClicky itself, not a drawing. Answer with say() lines only: no marks, no cards, no photos, no buttons, nothing drawn. Short sentences, one per say().";
 
@@ -71,12 +71,6 @@ public sealed class InterviewController
 	private long openerStartedAt;
 
 	private readonly HashSet<DispatcherQueueTimer> pendingTimers = new HashSet<DispatcherQueueTimer>();
-
-	public static string[] OpeningParts => Loc.Spoken(() => new string[2]
-	{
-		Strings.Onboarding.SoImHeyclickyIm,
-		Strings.Onboarding.ImTotallyJustCurious
-	});
 
 	public bool IsActive { get; private set; }
 
@@ -180,18 +174,18 @@ public sealed class InterviewController
 		this.real = real;
 		dq = DispatcherQueue.GetForCurrentThread();
 		Appearance = PortraitAppearance.HomeMascot(s.Settings.CursorColorHex);
-		s.Companion.StateChanged += delegate
+		s.Companion.StateChanged += (object? _, EventArgs _) =>
 		{
 			dq.TryEnqueue(OnVoiceState);
 		};
-		s.Companion.ResponseTextUpdated += delegate(object? _, string text)
+		s.Companion.ResponseTextUpdated += (object? _, string text) =>
 		{
-			dq.TryEnqueue(delegate
+			dq.TryEnqueue(() =>
 			{
 				OnResponseText(text);
 			});
 		};
-		s.Companion.UserTranscriptUpdated += delegate(object? _, string words)
+		s.Companion.UserTranscriptUpdated += (object? _, string words) =>
 		{
 			lock (gate)
 			{
@@ -204,9 +198,9 @@ public sealed class InterviewController
 		if (companionSession != null)
 		{
 			hearsTurnEnds = true;
-			companionSession.TurnFinished += delegate(object? _, CompanionTurnFinish finish)
+			companionSession.TurnFinished += (object? _, CompanionTurnFinish finish) =>
 			{
-				dq.TryEnqueue(delegate
+				dq.TryEnqueue(() =>
 				{
 					if ((IsActive || IsWrappingUp) && finish.SpokenText.Length > 0)
 					{
@@ -219,11 +213,11 @@ public sealed class InterviewController
 		{
 			return;
 		}
-		real.Companion.Mouth.LineAudioQueued += delegate(int line, double offset)
+		real.Companion.Mouth.LineAudioQueued += (int line, double offset) =>
 		{
 			if (line <= -100 && line > -100 - OpeningParts.Length)
 			{
-				dq.TryEnqueue(delegate
+				dq.TryEnqueue(() =>
 				{
 					OnOpenerAudioQueued(line, offset);
 				});
@@ -235,7 +229,7 @@ public sealed class InterviewController
 	{
 		if (HasBuiltPlan || IsPlanInFlight || WasCompleted)
 		{
-			this.Changed?.Invoke();
+			Changed?.Invoke();
 		}
 		else
 		{
@@ -260,7 +254,7 @@ public sealed class InterviewController
 			ClickyAnalytics.TrackHomeSpaceNewClickyInterviewStarted("onboarding", InterviewId);
 			FlowHooks.LiveStateNote = FlowNote;
 			FlowHooks.TurnFlow = () => (!IsActive) ? null : "onboarding_interview";
-			FlowHooks.SkipInterview = delegate
+			FlowHooks.SkipInterview = () =>
 			{
 				if (!IsActive)
 				{
@@ -271,7 +265,7 @@ public sealed class InterviewController
 					["interview_id"] = InterviewId,
 					["answer_count"] = AnswerCount
 				});
-				dq.TryEnqueue(delegate
+				dq.TryEnqueue(() =>
 				{
 					Log.Info("interview", "skipped by voice");
 					BeginWrapUp();
@@ -279,7 +273,7 @@ public sealed class InterviewController
 				return true;
 			};
 			PrefetchIntegrationsAsync();
-			this.Changed?.Invoke();
+			Changed?.Invoke();
 			real?.Audio.PrepareForUpcomingAudio();
 			After(1.0, SpeakOpener);
 		}
@@ -381,7 +375,7 @@ public sealed class InterviewController
 	{
 		Task<byte[][]> task = preparedOpening;
 		bool flag = (double)(Environment.TickCount64 - preparedAt) <= PreparationLifetime.TotalMilliseconds;
-		byte[][] result = default(byte[][]);
+		byte[][] result = default;
 		int num;
 		if (task != null && task.IsCompletedSuccessfully)
 		{
@@ -400,7 +394,16 @@ public sealed class InterviewController
 		}
 		if (task != null)
 		{
-			Log.Info("interview", (!task.IsCompleted) ? "prepared opener not ready yet" : (flag ? "prepared opener unavailable" : "prepared opener expired"));
+			string message;
+			if (task.IsCompleted)
+			{
+				message = (flag ? "prepared opener unavailable" : "prepared opener expired");
+			}
+			else
+			{
+				message = "prepared opener not ready yet";
+			}
+			Log.Info("interview", message);
 		}
 		CancelPreparedOpening();
 		return null;
@@ -424,14 +427,14 @@ public sealed class InterviewController
 		if (r != null)
 		{
 			SpokenText = "";
-			this.Changed?.Invoke();
+			Changed?.Invoke();
 			byte[][] prepared = TakePreparedOpening();
 			SpeakOpenerOnMouthAsync(r, prepared);
 			long started = Environment.TickCount64;
 			bool sawBusy = false;
 			openerWatch = dq.CreateTimer();
 			openerWatch.Interval = TimeSpan.FromMilliseconds(250L, 0L);
-			openerWatch.Tick += delegate
+			openerWatch.Tick += (DispatcherQueueTimer _, object _) =>
 			{
 				bool flag = r.Companion.Mouth.IsResponseInFlight || r.Audio.Buffered > TimeSpan.FromMilliseconds(60L, 0L);
 				long num = Environment.TickCount64 - started;
@@ -445,7 +448,7 @@ public sealed class InterviewController
 					openerWatch.Stop();
 					ShowOpenerParts(OpeningParts.Length, "played out");
 					IsOpenerSpeaking = false;
-					this.Changed?.Invoke();
+					Changed?.Invoke();
 				}
 			};
 			openerWatch.Start();
@@ -453,11 +456,11 @@ public sealed class InterviewController
 		else
 		{
 			SpokenText = string.Join("\n\n", OpeningParts);
-			this.Changed?.Invoke();
-			After(Math.Max(3.0, (double)text.Length / 16.0), delegate
+			Changed?.Invoke();
+			After(Math.Max(3.0, (double)text.Length / 16.0), () =>
 			{
 				IsOpenerSpeaking = false;
-				this.Changed?.Invoke();
+				Changed?.Invoke();
 			});
 		}
 	}
@@ -507,7 +510,7 @@ public sealed class InterviewController
 		DispatcherQueueTimer wait = dq.CreateTimer().Rooted();
 		wait.Interval = TimeSpan.FromMilliseconds(30L, 0L);
 		pendingTimers.Add(wait);
-		wait.Tick += delegate
+		wait.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			if (!(r.Audio.PlayedSeconds + 0.02 < offset) || Environment.TickCount64 - queuedAt >= 10000 || !IsOpenerSpeaking)
 			{
@@ -526,7 +529,7 @@ public sealed class InterviewController
 			openerPartsShown = Math.Min(count, OpeningParts.Length);
 			SpokenText = string.Join("\n\n", OpeningParts.Take(openerPartsShown));
 			Log.Info("interview", $"opener bubble {openerPartsShown} entered ({why}, {Environment.TickCount64 - openerStartedAt} ms after the opener began)");
-			this.Changed?.Invoke();
+			Changed?.Invoke();
 		}
 	}
 
@@ -564,9 +567,9 @@ public sealed class InterviewController
 			}
 			else if (string.IsNullOrWhiteSpace(SpokenText))
 			{
-				SpokenText = Strings.App.ThanksForSharingIll;
+				SpokenText = "Thanks for sharing. I'll get things ready while you finish the tour.";
 			}
-			this.Changed?.Invoke();
+			Changed?.Invoke();
 		}
 	}
 
@@ -591,7 +594,7 @@ public sealed class InterviewController
 				BeginWrapUp();
 			}
 			SpokenText = "";
-			this.Changed?.Invoke();
+			Changed?.Invoke();
 			Log.Info("interview", $"typed answer {AnswerCount}/{4}");
 			RealStack realStack = real;
 			if (realStack != null)
@@ -635,20 +638,20 @@ public sealed class InterviewController
 		if (text != null)
 		{
 			TrackAnswer("voice", answerNumber);
-			dq.TryEnqueue(delegate
+			dq.TryEnqueue(() =>
 			{
 				if (final)
 				{
 					BeginWrapUp();
 				}
-				this.Changed?.Invoke();
+				Changed?.Invoke();
 			});
 		}
-		global::_003C_003Ey__InlineArray3<string> buffer = default(global::_003C_003Ey__InlineArray3<string>);
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray3<string>, string>(ref buffer, 0) = InterviewNote();
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray3<string>, string>(ref buffer, 1) = AnswerNote(final);
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray3<string>, string>(ref buffer, 2) = "[App] This turn is a short spoken conversation inside HeyClicky itself, not a drawing. Answer with say() lines only: no marks, no cards, no photos, no buttons, nothing drawn. Short sentences, one per say().";
-		return string.Join("\n", global::_003CPrivateImplementationDetails_003E.InlineArrayAsReadOnlySpan<global::_003C_003Ey__InlineArray3<string>, string>(in buffer, 3));
+		_003C_003Ey__InlineArray3<string> buffer = default;
+		buffer[0] = InterviewNote();
+		buffer[1] = AnswerNote(final);
+		buffer[2] = "[App] This turn is a short spoken conversation inside HeyClicky itself, not a drawing. Answer with say() lines only: no marks, no cards, no photos, no buttons, nothing drawn. Short sentences, one per say().";
+		return string.Join("\n", (ReadOnlySpan<string?>)buffer);
 	}
 
 	private void TrackAnswer(string source, int answerNumber)
@@ -701,7 +704,7 @@ public sealed class InterviewController
 			{
 				HasHeardFirstQuestion = true;
 			}
-			this.Changed?.Invoke();
+			Changed?.Invoke();
 		}
 	}
 
@@ -735,7 +738,7 @@ public sealed class InterviewController
 			}
 		}
 		lastState = state;
-		this.Changed?.Invoke();
+		Changed?.Invoke();
 	}
 
 	private string AnswerNote(bool isFinalAnswer)
@@ -781,7 +784,7 @@ public sealed class InterviewController
 		wrapWatch?.Stop();
 		wrapWatch = dq.CreateTimer();
 		wrapWatch.Interval = TimeSpan.FromMilliseconds(100L, 0L);
-		wrapWatch.Tick += delegate
+		wrapWatch.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			if (!IsActive || IsPlanInFlight)
 			{
@@ -823,7 +826,7 @@ public sealed class InterviewController
 					double num = (double)(Environment.TickCount64 - quietSince.Value) / 1000.0;
 					bool num2 = spoken && num >= 1.5;
 					bool flag = (double)(Environment.TickCount64 - started) / 1000.0 >= 20.0 && num >= 3.0;
-					if (num2 || flag)
+					if (num2 | flag)
 					{
 						wrapWatch.Stop();
 						FinishAndBuildPlan(revealAfter: true);
@@ -832,7 +835,7 @@ public sealed class InterviewController
 			}
 		};
 		wrapWatch.Start();
-		this.Changed?.Invoke();
+		Changed?.Invoke();
 	}
 
 	public void FinishAndBuildPlan(bool revealAfter)
@@ -859,9 +862,9 @@ public sealed class InterviewController
 		if (revealAfter)
 		{
 			WasCompleted = true;
-			this.Completed?.Invoke();
+			Completed?.Invoke();
 		}
-		this.Changed?.Invoke();
+		Changed?.Invoke();
 		RunPlanAsync(readOnlyList, appearance);
 	}
 
@@ -880,7 +883,7 @@ public sealed class InterviewController
 				{
 					Log.Info("interview", "new agents UI demo: founding the fixed starter set");
 					plan = starterPlanResponse;
-					goto IL_06b8;
+					goto IL_0619;
 				}
 			}
 			RealStack r = real;
@@ -897,25 +900,16 @@ public sealed class InterviewController
 				List<StarterPlanClickyInput> clickys = (from c in ClickyRoster.Shared.Clickys
 					where !StarterCast.IsCast(c.Slug)
 					select new StarterPlanClickyInput(c.Slug, c.Name, c.RoleText, c.OneLiner, Array.Empty<StarterPlanRoutine>(), Array.Empty<string>())).ToList();
-				(bool Connected, bool Available) browser = ProactiveCoordinator.BrowserStateForSuggestionWriters();
-				Log.Info("interview", $"starter plan: {interview.Count} lines, {interview.Count((InterviewLine l) => l.Role == "user")} answers, {available.Count} apps");
+				Log.Info("interview", $"starter plan: {interview.Count} lines, {Enumerable.Count(interview, (InterviewLine l) => l.Role == "user")} answers, {available.Count} apps");
 				try
 				{
-					plan = await r.Core.Worker.BuildStarterPlanAsync(new StarterPlanRequest(interview, connected, available, (clickys.Count > 0) ? clickys : null, null, true)
-					{
-						BrowserConnected = (browser.Connected ? new bool?(true) : ((bool?)null)),
-						BrowserAvailable = (browser.Available ? new bool?(true) : ((bool?)null))
-					});
+					plan = await r.Core.Worker.BuildStarterPlanAsync(new StarterPlanRequest(interview, connected, available, (clickys.Count > 0) ? clickys : null, null, true));
 				}
 				catch (Exception ex)
 				{
 					Log.Warn("interview", "starter plan attempt 1 failed: " + ex.Message + "; retrying");
 					await Task.Delay(2000);
-					plan = await r.Core.Worker.BuildStarterPlanAsync(new StarterPlanRequest(interview, connected, available, (clickys.Count > 0) ? clickys : null, null, true)
-					{
-						BrowserConnected = (browser.Connected ? new bool?(true) : ((bool?)null)),
-						BrowserAvailable = (browser.Available ? new bool?(true) : ((bool?)null))
-					});
+					plan = await r.Core.Worker.BuildStarterPlanAsync(new StarterPlanRequest(interview, connected, available, (clickys.Count > 0) ? clickys : null, null, true));
 				}
 			}
 			else
@@ -923,8 +917,8 @@ public sealed class InterviewController
 				await Task.Delay(1500);
 				plan = SamplePlan();
 			}
-			goto IL_06b8;
-			IL_06b8:
+			goto IL_0619;
+			IL_0619:
 			LastPlan = plan;
 			if ((object)plan != null)
 			{
@@ -939,7 +933,7 @@ public sealed class InterviewController
 			PlanError = ex2.Message;
 			Log.Error("interview", "starter plan failed", ex2);
 		}
-		dq.TryEnqueue(delegate
+		dq.TryEnqueue(() =>
 		{
 			ClickyAnalytics.TrackProductEvent("onboarding_starter_plan_finished", null, null, new JsonObject
 			{
@@ -966,8 +960,8 @@ public sealed class InterviewController
 			}
 			goto IL_0112;
 			IL_0112:
-			this.PlanLanded?.Invoke(landed);
-			this.Changed?.Invoke();
+			PlanLanded?.Invoke(landed);
+			Changed?.Invoke();
 		});
 	}
 
@@ -977,17 +971,7 @@ public sealed class InterviewController
 		revealLines = new Dictionary<string, string>();
 		List<StarterTaskCard> list = (from x in plan.SuggestedAgents ?? Array.Empty<StarterPlanSuggestion>()
 			where x.Title.Length > 0 && x.Description.Length > 0 && x.AgentPrompt.Length > 0
-			select new StarterTaskCard(x.Title, x.Description, x.AgentPrompt, null, x.Routine?.Title, x.Routine?.EveryMinutes, x.SuggestionId, x.Deliverable)
-			{
-				Plan = x.Plan?.ToList(),
-				Result = x.Result,
-				ResultWhere = x.ResultWhere,
-				ResultKind = x.ResultKind,
-				Minutes = x.Minutes,
-				Sketch = x.Sketch,
-				Drawing = x.Drawing,
-				NeedsBrowser = x.NeedsBrowser
-			}).ToList();
+			select new StarterTaskCard(x.Title, x.Description, x.AgentPrompt, null, x.Routine?.Title, x.Routine?.EveryMinutes, x.SuggestionId, x.Deliverable)).ToList();
 		ClickyRoster.Shared.SetStarterPlan(list, string.IsNullOrWhiteSpace(plan.GoalLine) ? null : plan.GoalLine.Trim(), plan.AgentFamiliarity == "familiar");
 		Log.Info("interview", $"starter plan landed cards={list.Count}");
 		return list.Count > 0;
@@ -1069,7 +1053,7 @@ public sealed class InterviewController
 		t.Interval = TimeSpan.FromSeconds(seconds);
 		t.IsRepeating = false;
 		pendingTimers.Add(t);
-		t.Tick += delegate
+		t.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			pendingTimers.Remove(t);
 			action();

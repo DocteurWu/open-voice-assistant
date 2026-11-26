@@ -6,7 +6,7 @@ namespace HeyClicky.Core.Auth;
 
 public static class AuthDeepLink
 {
-	public static readonly string[] Schemes = new string[1] { "heyclicky" };
+	public static readonly string[] Schemes = new string[2] { "clicky", "heyclicky" };
 
 	public static bool IsAuthCallback(Uri uri)
 	{

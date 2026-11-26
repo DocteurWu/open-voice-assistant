@@ -20,6 +20,4 @@ public sealed class CustomConnectorSecrets
 	public string? RegisteredClientId { get; set; }
 
 	public string? RegisteredClientSecret { get; set; }
-
-	public string? RegisteredClientRedirectUri { get; set; }
 }

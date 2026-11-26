@@ -24,7 +24,7 @@ public sealed class FakeAuthService : IAuthService
 	{
 		IsSignedIn = true;
 		User = new UserProfile("dev-user", email, name, null);
-		this.Changed?.Invoke(this, EventArgs.Empty);
+		Changed?.Invoke(this, EventArgs.Empty);
 	}
 
 	public Task<string?> GetValidAccessTokenAsync(CancellationToken ct = default(CancellationToken))
@@ -49,19 +49,7 @@ public sealed class FakeAuthService : IAuthService
 	{
 		IsSignedIn = false;
 		User = null;
-		this.Changed?.Invoke(this, EventArgs.Empty);
+		Changed?.Invoke(this, EventArgs.Empty);
 		return Task.CompletedTask;
-	}
-
-	public void SetAvatarForDemo(string? url)
-	{
-		if ((object)User != null)
-		{
-			User = User with
-			{
-				AvatarUrl = url
-			};
-			this.Changed?.Invoke(this, EventArgs.Empty);
-		}
 	}
 }

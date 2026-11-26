@@ -79,6 +79,6 @@ internal readonly struct PWSTR : IEquatable<PWSTR>
 		{
 			return new Span<char>(Value, Length);
 		}
-		return default(Span<char>);
+		return default;
 	}
 }

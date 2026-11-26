@@ -100,22 +100,22 @@ public sealed class HatchFlightOverlay
 		scalarKeyFrameAnimation3.Duration = TimeSpan.FromSeconds(0.72);
 		scalarKeyFrameAnimation3.Target = "Opacity";
 		grid2.StartAnimation(scalarKeyFrameAnimation3);
-		After(0.72, delegate
+		After(0.72, () =>
 		{
-			this.NotchShouldExpand?.Invoke();
+			NotchShouldExpand?.Invoke();
 		});
-		After(0.96, delegate
+		After(0.96, () =>
 		{
-			this.Landed?.Invoke();
+			Landed?.Invoke();
 		});
-		After(3.46, delegate
+		After(3.46, () =>
 		{
-			this.PeekFinishing?.Invoke();
+			PeekFinishing?.Invoke();
 		});
-		After(3.68, delegate
+		After(3.68, () =>
 		{
 			window.HideWindow();
-			this.Completed?.Invoke();
+			Completed?.Invoke();
 		});
 	}
 
@@ -124,7 +124,7 @@ public sealed class HatchFlightOverlay
 		DispatcherQueueTimer dispatcherQueueTimer = dq.CreateTimer().Rooted();
 		dispatcherQueueTimer.Interval = TimeSpan.FromSeconds(seconds);
 		dispatcherQueueTimer.IsRepeating = false;
-		dispatcherQueueTimer.Tick += delegate
+		dispatcherQueueTimer.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			a();
 		};

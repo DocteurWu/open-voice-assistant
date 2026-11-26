@@ -20,7 +20,7 @@ public sealed class CenteredWrapPanel : Panel
 			new List<UIElement>()
 		};
 		double num = 0.0;
-		foreach (UIElement child in base.Children)
+		foreach (UIElement child in Children)
 		{
 			double width2 = child.DesiredSize.Width;
 			if (list[list.Count - 1].Count > 0 && num + HorizontalSpacing + width2 > width)
@@ -36,7 +36,7 @@ public sealed class CenteredWrapPanel : Panel
 
 	protected override Size MeasureOverride(Size available)
 	{
-		foreach (UIElement child in base.Children)
+		foreach (UIElement child in Children)
 		{
 			child.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
 		}

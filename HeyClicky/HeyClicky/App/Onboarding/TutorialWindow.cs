@@ -13,7 +13,6 @@ using HeyClicky.App.Notch.Surfaces;
 using HeyClicky.App.Services;
 using HeyClicky.App.Shell;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Onboarding;
 using HeyClicky.Core.Telemetry;
 using HeyClicky.Core.Voice;
@@ -23,9 +22,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Devices.Enumeration;
@@ -47,7 +44,6 @@ public sealed class TutorialWindow
 		DrawToAsk,
 		ClickyDrive,
 		TextMode,
-		Dictation,
 		Finale
 	}
 
@@ -77,14 +73,6 @@ public sealed class TutorialWindow
 
 	private readonly Pressable skip;
 
-	private readonly Border musicFace;
-
-	private SkipWinBackBubble? winBack;
-
-	private long winBackClosedAt;
-
-	private readonly bool excludeFromCapture;
-
 	private readonly HashSet<Step> completed = new HashSet<Step>();
 
 	private readonly DispatcherQueueTimer poll;
@@ -105,10 +93,6 @@ public sealed class TutorialWindow
 
 	private double loudSeconds;
 
-	private double micCheckSeconds;
-
-	private bool micCheckHeardAnyInput;
-
 	private VoiceState lastVoice;
 
 	private FrameworkElement? statusLine;
@@ -117,7 +101,7 @@ public sealed class TutorialWindow
 
 	private const double PanelWidth = 500.0;
 
-	private const double InterviewPanelWidth = 642.0;
+	private const double InterviewPanelWidth = 760.0;
 
 	private const double StageHeight = 416.0;
 
@@ -128,8 +112,6 @@ public sealed class TutorialWindow
 	private long? startedAt;
 
 	private bool bringingForward;
-
-	private static readonly Thickness QuietPillPadding = new Thickness(10.0, 6.0, 10.0, 6.0);
 
 	private bool interviewHooked;
 
@@ -155,8 +137,6 @@ public sealed class TutorialWindow
 
 	private readonly HashSet<DispatcherQueueTimer> pendingTimers = new HashSet<DispatcherQueueTimer>();
 
-	private TextBox? dictationBox;
-
 	public const double DrawStepClearLeadSeconds = 0.7;
 
 	public const double DrawStepLastLineMinimumSeconds = 2.5;
@@ -171,7 +151,7 @@ public sealed class TutorialWindow
 
 	public PanelWindow Window => window;
 
-	public OnboardingTutorialViewModel? Vm { get; set; }
+	public OnboardingTutorialViewModel? Vm { get; init; }
 
 	private Color Theme => DS.CursorColor(s.Settings.CursorColorHex);
 
@@ -189,9 +169,7 @@ public sealed class TutorialWindow
 		}
 	}
 
-	internal SkipWinBackBubble? DemoWinBack => winBack;
-
-	private IEnumerable<Step> VisibleSteps => Enum.GetValues<Step>().Where(delegate(Step x)
+	private IEnumerable<Step> VisibleSteps => Enum.GetValues<Step>().Where((Step x) =>
 	{
 		bool flag = x != Step.SpeakerCheck || showSpeakerCheck;
 		if (flag)
@@ -261,33 +239,33 @@ public sealed class TutorialWindow
 		}
 	}
 
-	public Action? StopVoiceAndMarks { get; set; }
+	public Action? StopVoiceAndMarks { get; init; }
 
-	public Action<Step?>? StepChanged { get; set; }
+	public Action<Step?>? StepChanged { get; init; }
 
-	public Func<bool>? DrawingShown { get; set; }
+	public Func<bool>? DrawingShown { get; init; }
 
-	public Func<string?>? MicrophoneName { get; set; }
+	public Func<string?>? MicrophoneName { get; init; }
 
-	public Action<string?, string>? MicrophonePicked { get; set; }
+	public Action<string?, string>? MicrophonePicked { get; init; }
 
 	public nint HwndForTests => window.Hwnd;
 
 	public IReadOnlyList<Step> VisibleStepsForTests => VisibleSteps.ToList();
 
-	public Func<bool>? CanReveal { get; set; }
+	public Func<bool>? CanReveal { get; init; }
 
-	public Func<Task>? RunReveal { get; set; }
+	public Func<Task>? RunReveal { get; init; }
 
-	public Func<bool>? CanDrawFinale { get; set; }
+	public Func<bool>? CanDrawFinale { get; init; }
 
-	public Func<Task>? RunDrawnFinale { get; set; }
+	public Func<Task>? RunDrawnFinale { get; init; }
 
-	public IScreenDrawingCanvas? Canvas { get; set; }
+	public IScreenDrawingCanvas? Canvas { get; init; }
 
-	public Action<bool>? Music { get; set; }
+	public Action<bool>? Music { get; init; }
 
-	public InterviewController? Interview { get; set; }
+	public InterviewController? Interview { get; init; }
 
 	public bool IsDrawStepStageRunning => drawStepStage != null;
 
@@ -327,7 +305,6 @@ public sealed class TutorialWindow
 		s = services;
 		this.actions = actions;
 		dq = DispatcherQueue.GetForCurrentThread();
-		this.excludeFromCapture = excludeFromCapture;
 		window = new PanelWindow("HeyClicky tour", excludeFromCapture, showInTaskbar: true);
 		Grid grid = new Grid
 		{
@@ -354,12 +331,15 @@ public sealed class TutorialWindow
 		grid.Children.Add(stage);
 		grid.Children.Add(footer);
 		card.Children.Add(grid);
-		back = ChromeButton(Ui.H(3.0, Bold(Icons.Glyph(Icons.ChevronBack, 10.0, DS.Colors.TextSecondary)), Ui.Medium(Strings.Common.Back, 12.0, DS.Colors.TextSecondary)), new Thickness(4.0, 6.0, 4.0, 6.0), QuietPillPadding, out Border face);
+		back = ChromeButton(Ui.H(3.0, Bold(Icons.Glyph("\ue76b", 10.0, DS.Colors.TextSecondary)), Ui.Medium("Back", 12.0, DS.Colors.TextSecondary)), new Thickness(4.0, 6.0, 4.0, 6.0));
 		back.Click += Back;
-		music = ChromeButton(MusicNote(), new Thickness(4.0), new Thickness(4.0), out musicFace);
+		music = ChromeButton(Ui.Medium("♫", 13.0, DS.Colors.TextSecondary).Size(18.0, 0.0), new Thickness(4.0));
 		music.Click += ToggleMusic;
-		skip = ChromeButton(Ui.Medium(Strings.Onboarding.SkipDemo, 12.0, DS.Colors.TextSecondary), new Thickness(6.0, 4.0, 6.0, 4.0), QuietPillPadding, out face);
-		skip.Click += ToggleWinBack;
+		skip = ChromeButton(Ui.Medium("Skip demo", 12.0, DS.Colors.TextSecondary), new Thickness(6.0, 4.0, 6.0, 4.0));
+		skip.Click += () =>
+		{
+			End("skipped");
+		};
 		StackPanel stackPanel = Ui.H(0.0, music, skip);
 		stackPanel.HorizontalAlignment = HorizontalAlignment.Right;
 		back.HorizontalAlignment = HorizontalAlignment.Left;
@@ -374,31 +354,23 @@ public sealed class TutorialWindow
 			}
 		};
 		card.Children.Add(item);
-		card.AddHandler(UIElement.PointerPressedEvent, (PointerEventHandler)delegate
-		{
-			if ((object)winBack != null)
-			{
-				winBackClosedAt = Environment.TickCount64;
-				CloseWinBack("stayed");
-			}
-		}, handledEventsToo: true);
 		window.Panel.Children.Add(card);
-		window.UseFixedEnvelope(642.0, 596.0);
-		window.ShownSizeChanged += delegate(double _, double h)
+		window.UseFixedEnvelope(760.0, 596.0);
+		window.ShownSizeChanged += (double _, double h) =>
 		{
 			stage.Height = Math.Max(0.0, h - 156.0);
 		};
 		poll = dq.CreateTimer();
 		poll.Interval = TimeSpan.FromMilliseconds(33L, 0L);
-		poll.Tick += delegate
+		poll.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			Tick();
 		};
-		s.Companion.StateChanged += delegate
+		s.Companion.StateChanged += (object? _, EventArgs _) =>
 		{
 			dq.TryEnqueue(OnVoiceState);
 		};
-		s.Presenter.PresentationChanged += delegate
+		s.Presenter.PresentationChanged += (object? _, EventArgs _) =>
 		{
 			dq.TryEnqueue(OnPresentation);
 		};
@@ -422,7 +394,6 @@ public sealed class TutorialWindow
 			Step.DrawToAsk => "draw_to_ask", 
 			Step.ClickyDrive => "clicky_drive", 
 			Step.TextMode => "text_mode", 
-			Step.Dictation => "dictation", 
 			_ => "finale", 
 		};
 	}
@@ -451,129 +422,13 @@ public sealed class TutorialWindow
 		RenderChrome();
 	}
 
-	private void ToggleWinBack()
+	private static Pressable ChromeButton(FrameworkElement content, Thickness padding)
 	{
-		if ((object)winBack != null)
-		{
-			CloseWinBack("stayed");
-		}
-		else if (Environment.TickCount64 - winBackClosedAt >= 350)
-		{
-			string stepName = AnalyticsName(step);
-			ClickyAnalytics.TrackOnboardingTutorialSkipWinBack("shown", stepName);
-			SkipWinBackBubble skipWinBackBubble = new SkipWinBackBubble(excludeFromCapture, Theme);
-			skipWinBackBubble.Stayed += delegate
-			{
-				CloseWinBack("stayed");
-			};
-			skipWinBackBubble.Left += delegate
-			{
-				ClickyAnalytics.TrackOnboardingTutorialSkipWinBack("left", stepName);
-				winBack?.Close(animated: false);
-				winBack = null;
-				End("skipped");
-			};
-			winBack = skipWinBackBubble;
-			(int X, int Y, int W, int H) rectPx = window.RectPx;
-			int item = rectPx.X;
-			int item2 = rectPx.Y;
-			int item3 = rectPx.W;
-			int item4 = rectPx.H;
-			double scale = window.Scale;
-			int cardRightPx = (int)Math.Round((double)item + ((double)item3 + window.ShownWidth * scale) / 2.0);
-			int cardTopPx = (int)Math.Round((double)item2 + ((double)item4 - window.ShownHeight * scale) / 2.0);
-			skipWinBackBubble.ShowAbove(cardRightPx, cardTopPx, scale);
-		}
-	}
-
-	internal void DemoOpenWinBack()
-	{
-		ToggleWinBack();
-	}
-
-	private void CloseWinBack(string action, bool track = true)
-	{
-		SkipWinBackBubble skipWinBackBubble = winBack;
-		if ((object)skipWinBackBubble != null)
-		{
-			winBack = null;
-			if (track)
-			{
-				ClickyAnalytics.TrackOnboardingTutorialSkipWinBack(action, AnalyticsName(step));
-			}
-			skipWinBackBubble.Close(animated: true);
-		}
-	}
-
-	private static Pressable ChromeButton(FrameworkElement content, Thickness padding, Thickness pillPadding, out Border face)
-	{
-		Border capsule = new Border
-		{
-			CornerRadius = new CornerRadius(100.0),
-			Background = Ui.Brush(DS.White(0.09)),
-			Opacity = 0.0,
-			IsHitTestVisible = false
-		}.Capsule();
-		Border obj = new Border
-		{
-			Padding = pillPadding,
-			Child = content.Center()
-		};
-		Border border = obj;
-		face = obj;
-		Border contentFace = border;
 		Pressable pressable = new Pressable();
-		pressable.ShowsDefaultHover = false;
-		pressable.Margin = new Thickness(padding.Left - pillPadding.Left, padding.Top - pillPadding.Top, padding.Right - pillPadding.Right, padding.Bottom - pillPadding.Bottom);
-		pressable.Children.Add(capsule);
-		pressable.Children.Add(contentFace);
-		pressable.HoverChanged += delegate(bool hovering)
-		{
-			Tint(contentFace, hovering ? DS.Colors.TextPrimary : DS.Colors.TextSecondary);
-			Anim.Opacity(capsule, hovering ? 1 : 0, 0.14, Easing.EaseOut(Ui.Compositor));
-		};
+		pressable.Padding = padding;
+		pressable.Children.Add(content);
 		pressable.WithPressScale();
 		return pressable;
-	}
-
-	private static TextBlock MusicNote()
-	{
-		TextBlock textBlock = Ui.Medium("♫", 13.0, DS.Colors.TextSecondary).Size(18.0, 0.0);
-		textBlock.TextAlignment = TextAlignment.Center;
-		return textBlock;
-	}
-
-	private static void Tint(UIElement? element, Color color)
-	{
-		if (!(element is TextBlock textBlock))
-		{
-			if (!(element is Shape shape))
-			{
-				if (!(element is Border border))
-				{
-					if (!(element is Microsoft.UI.Xaml.Controls.Panel panel))
-					{
-						return;
-					}
-					{
-						foreach (UIElement child in panel.Children)
-						{
-							Tint(child, color);
-						}
-						return;
-					}
-				}
-				Tint(border.Child, color);
-			}
-			else
-			{
-				shape.Fill = Ui.Brush(color);
-			}
-		}
-		else
-		{
-			textBlock.Foreground = Ui.Brush(color);
-		}
 	}
 
 	public void Show(Step at = Step.MicCheck, bool includeSpeakerCheck = false)
@@ -606,7 +461,7 @@ public sealed class TutorialWindow
 			if (interview != null)
 			{
 				interviewHooked = true;
-				interview.Completed += delegate
+				interview.Completed += () =>
 				{
 					dq.TryEnqueue(OnInterviewCompleted);
 				};
@@ -691,7 +546,6 @@ public sealed class TutorialWindow
 			}
 		}
 		Step step = this.step;
-		CloseWinBack("stayed", track: false);
 		this.step = next;
 		ClickyAnalytics.TrackOnboardingTutorialStepViewed(AnalyticsName(next), navigation);
 		if (step == Step.MicCheck && next != Step.MicCheck)
@@ -731,7 +585,6 @@ public sealed class TutorialWindow
 
 	internal void End(string reason)
 	{
-		CloseWinBack("stayed", track: false);
 		if (step == Step.ClickyInterview)
 		{
 			Interview?.Stop();
@@ -757,7 +610,7 @@ public sealed class TutorialWindow
 		}
 		TrackResolved(reason, step);
 		StepChanged?.Invoke(null);
-		this.Ended?.Invoke();
+		Ended?.Invoke();
 	}
 
 	private void HookVm()
@@ -772,34 +625,22 @@ public sealed class TutorialWindow
 			return;
 		}
 		vmHooked = true;
-		TextInputSurface.Typing += delegate
+		TextInputSurface.Typing += () =>
 		{
 			if (step == Step.TextMode && shown)
 			{
 				vm.NoteTextComposerTyping();
 			}
 		};
-		vm.PropertyChanged += delegate(object? _, PropertyChangedEventArgs e)
+		vm.PropertyChanged += (object? _, PropertyChangedEventArgs e) =>
 		{
 			if (e.PropertyName == "CurrentStep")
 			{
 				dq.TryEnqueue(FollowVmStep);
 			}
-			else if (e.PropertyName == "DictationText")
-			{
-				dq.TryEnqueue(delegate
-				{
-					TextBox textBox = dictationBox;
-					if ((object)textBox != null && !(textBox.Text == vm.DictationText))
-					{
-						textBox.Text = vm.DictationText;
-						textBox.SelectionStart = textBox.Text.Length;
-					}
-				});
-			}
 			else if (e.PropertyName == "IsCurrentStepCompleted")
 			{
-				dq.TryEnqueue(delegate
+				dq.TryEnqueue(() =>
 				{
 					if (vm.IsCurrentStepCompleted)
 					{
@@ -816,9 +657,9 @@ public sealed class TutorialWindow
 				});
 			}
 		};
-		vm.CloseComposerRequested += delegate
+		vm.CloseComposerRequested += (object? _, EventArgs _) =>
 		{
-			dq.TryEnqueue(delegate
+			dq.TryEnqueue(() =>
 			{
 				if (s.Presenter.Presentation is NotchPresentation.TextInput)
 				{
@@ -878,7 +719,7 @@ public sealed class TutorialWindow
 		{
 			return;
 		}
-		After(1.6, delegate
+		After(1.6, () =>
 		{
 			if (step == which)
 			{
@@ -890,7 +731,7 @@ public sealed class TutorialWindow
 	private void Render(bool animated)
 	{
 		bool flag = step == Step.ClickyInterview;
-		double num = (flag ? 642.0 : 500.0);
+		double num = (flag ? 760.0 : 500.0);
 		double height = 156.0 + (flag ? 440.0 : 416.0);
 		if (animated)
 		{
@@ -901,7 +742,7 @@ public sealed class TutorialWindow
 			window.SetPanelSize(num, height);
 		}
 		List<Step> list = VisibleSteps.ToList();
-		dotsSlot.Content = new ProgressDots(list.Count, list.IndexOf(step), delegate(int i)
+		dotsSlot.Content = new ProgressDots(list.Count, list.IndexOf(step), (int i) =>
 		{
 			Go(list[i]);
 		}, furthest);
@@ -920,7 +761,6 @@ public sealed class TutorialWindow
 		liveCaps.Clear();
 		meter = null;
 		statusLine = null;
-		dictationBox = null;
 		FrameworkElement frameworkElement = Page();
 		frameworkElement.Margin = new Thickness(0.0, 24.0, 0.0, 0.0);
 		frameworkElement.VerticalAlignment = VerticalAlignment.Stretch;
@@ -931,7 +771,7 @@ public sealed class TutorialWindow
 			{
 				Anim.OpacitySpring(old, 0f, PageSpring);
 				Anim.TranslationSpring(old, new Vector3(0f, -6f, 0f), PageSpring);
-				After(0.4, delegate
+				After(0.4, () =>
 				{
 					stage.Children.Remove(old);
 				});
@@ -963,10 +803,12 @@ public sealed class TutorialWindow
 	{
 		back.Visibility = ((!Previous.HasValue) ? Visibility.Collapsed : Visibility.Visible);
 		music.Visibility = ((furthest <= 0) ? Visibility.Collapsed : Visibility.Visible);
+		music.Children.Clear();
+		TextBlock item = Ui.Medium("♫", 13.0, DS.Colors.TextSecondary).Size(18.0, 0.0);
 		Grid grid = new Grid
 		{
-			Children = { (UIElement)MusicNote() }
-		}.Center();
+			Children = { (UIElement)item }
+		};
 		if (musicMuted)
 		{
 			grid.Children.Add(new Rectangle
@@ -984,12 +826,8 @@ public sealed class TutorialWindow
 				VerticalAlignment = VerticalAlignment.Center
 			});
 		}
-		musicFace.Child = grid;
-		if (music.IsHovered)
-		{
-			Tint(musicFace, DS.Colors.TextPrimary);
-		}
-		AutomationProperties.SetName(music, musicMuted ? Strings.Onboarding.TurnTourMusicOn : Strings.Onboarding.TurnTourMusicOff);
+		music.Children.Add(grid);
+		AutomationProperties.SetName(music, musicMuted ? "Turn tour music on" : "Turn tour music off");
 	}
 
 	private void RenderFooter()
@@ -999,7 +837,7 @@ public sealed class TutorialWindow
 		{
 			return;
 		}
-		continueButton = new GelButton(Strings.Common.Continue, GelAppearance.PrimaryBlue, GelButton.Sizing.Large, 100.0)
+		continueButton = new GelButton("Continue", GelAppearance.PrimaryBlue, GelButton.Sizing.Large, 100.0)
 		{
 			HorizontalAlignment = HorizontalAlignment.Center
 		};
@@ -1014,7 +852,7 @@ public sealed class TutorialWindow
 		{
 			continueButton.Opacity = 0.0;
 		}
-		continueButton.Click += delegate
+		continueButton.Click += () =>
 		{
 			Log.Info("tutorial", $"Continue clicked on {step} (completed: {completed.Contains(step)})");
 			if (completed.Contains(step))
@@ -1045,7 +883,7 @@ public sealed class TutorialWindow
 		interactive.MaxWidth = Math.Max((interactive.MaxWidth == double.PositiveInfinity) ? 360.0 : interactive.MaxWidth, 360.0);
 		interactive.HorizontalAlignment = HorizontalAlignment.Center;
 		interactive.VerticalAlignment = VerticalAlignment.Center;
-		Grid obj = new Grid
+		Grid grid = new Grid
 		{
 			RowDefinitions = 
 			{
@@ -1064,9 +902,9 @@ public sealed class TutorialWindow
 			Margin = new Thickness(0.0, 18.0, 0.0, 18.0)
 		};
 		Grid.SetRow(stepInteractiveSlot, 1);
-		obj.Children.Add(item2);
-		obj.Children.Add(stepInteractiveSlot);
-		return obj;
+		grid.Children.Add(item2);
+		grid.Children.Add(stepInteractiveSlot);
+		return grid;
 	}
 
 	private FrameworkElement Page()
@@ -1075,27 +913,36 @@ public sealed class TutorialWindow
 		{
 			Step.MicCheck => MicCheckPage(), 
 			Step.SpeakerCheck => SpeakerPage(), 
-			Step.VoiceHello => VoicePage(Strings.Onboarding.ThisIsHowYou, Strings.Onboarding.HoldTheKeysDown, Strings.Onboarding.MyNameIs(FirstName()), stagger: false), 
+			Step.VoiceHello => VoicePage("This is how you talk to me", "Hold the keys down, say hi or tell me your name, then let go. I'm listening the whole time you hold them.", "My name is " + FirstName(), stagger: false), 
 			Step.ClickyInterview => InterviewPage(), 
-			Step.DrawDemo => VoicePage(Strings.Onboarding.HeresHowIdHelp, Strings.Onboarding.ISeeWhatYou, Strings.Onboarding.ShowMeHowYoud, stagger: true), 
+			Step.DrawDemo => VoicePage("Here's how I'd help you", "I see what you see. Hold the keys, ask, and watch your screen.", "Show me how you'd help me", stagger: true), 
 			Step.DrawToAsk => DrawToAskPage(), 
 			Step.ClickyDrive => ClickyDrivePage(), 
 			Step.TextMode => TextModePage(), 
-			Step.Dictation => DictationPage(), 
 			_ => FinalePage(), 
 		};
 	}
 
 	private string FirstName()
 	{
-		return OnboardingStepPrefetchRules.SayHiNameFor(s.Auth.User?.DisplayName, Environment.UserName)?.FirstName ?? Strings.Onboarding.YourName;
+		string text = s.Auth.User?.DisplayName;
+		if (!string.IsNullOrWhiteSpace(text))
+		{
+			return text.Trim().Split(' ')[0];
+		}
+		string userName = Environment.UserName;
+		if (!string.IsNullOrWhiteSpace(userName))
+		{
+			ReadOnlySpan<char> readOnlySpan = new ReadOnlySpan<char>(char.ToUpperInvariant(userName[0]));
+			string text2 = userName;
+			return string.Concat(readOnlySpan, text2.Substring(1, text2.Length - 1));
+		}
+		return "[your name]";
 	}
 
 	private FrameworkElement MicCheckPage()
 	{
 		meter = new MicMeter(Theme);
-		micCheckSeconds = 0.0;
-		micCheckHeardAnyInput = false;
 		FrameworkElement frameworkElement = MicPicker();
 		StackPanel interactive = new StackPanel
 		{
@@ -1103,13 +950,13 @@ public sealed class TutorialWindow
 			Children = 
 			{
 				(UIElement)meter,
-				(UIElement)new SpokenBubble(Strings.Onboarding.TestingTesting12),
+				(UIElement)new SpokenBubble("Testing, testing, 1, 2, 3"),
 				(UIElement)frameworkElement
 			}
 		};
 		frameworkElement.HorizontalAlignment = HorizontalAlignment.Center;
 		s.Microphone.Start();
-		return Layout(Strings.Onboarding.FirstCanIHear, Strings.Onboarding.SayAnythingOutLoud, interactive);
+		return Layout("First, can I hear you?", "Say anything out loud. If the bars dance, your mic works. I hear best on built-in or wired mics: Bluetooth ones get flaky.", interactive);
 	}
 
 	private FrameworkElement MicPicker()
@@ -1124,13 +971,13 @@ public sealed class TutorialWindow
 			BorderThickness = new Thickness(1.0)
 		};
 		TextBlock textBlock = Bold(Icons.Glyph("\ue720", 12.0, DS.Colors.TextSecondary));
-		TextBlock name = Ui.Semibold(MicrophoneName?.Invoke() ?? Strings.Common.SystemDefault, 13.0, DS.Colors.TextPrimary);
+		TextBlock name = Ui.Semibold(MicrophoneName?.Invoke() ?? "System Default", 13.0, DS.Colors.TextPrimary);
 		TextBlock textBlock2 = Bold(Icons.Glyph("\ue8cb", 10.0, DS.Colors.TextSecondary));
 		textBlock2.Margin = new Thickness(2.0, 0.0, 0.0, 0.0);
 		p.Children.Add(Ui.H(8.0, textBlock, name, textBlock2).Center());
 		MenuFlyout menu = new MenuFlyout();
-		Add(Strings.Common.SystemDefault, null, name.Text == Strings.Common.SystemDefault);
-		p.Click += async delegate
+		Add("System Default", null, name.Text == "System Default");
+		p.Click += async () =>
 		{
 			try
 			{
@@ -1157,7 +1004,7 @@ public sealed class TutorialWindow
 				Text = label,
 				IsChecked = check
 			};
-			toggleMenuFlyoutItem.Click += delegate
+			toggleMenuFlyoutItem.Click += (object _, RoutedEventArgs _) =>
 			{
 				if (name.Text != label)
 				{
@@ -1192,16 +1039,16 @@ public sealed class TutorialWindow
 			Padding = new Thickness(24.0, 10.0, 24.0, 10.0),
 			HorizontalAlignment = HorizontalAlignment.Center
 		};
-		pressable.Children.Add(Ui.Semibold(Strings.Common.SetVolumeTo50, 13.0, Colors.White));
+		pressable.Children.Add(Ui.Semibold("Set volume to 50%", 13.0, Colors.White));
 		pressable.WithPressScale();
-		pressable.Click += delegate
+		pressable.Click += () =>
 		{
 			SystemVolume.SetLevel(0.5);
 			ClickyAnalytics.TrackOnboardingTutorialSpeakerVolumeFixed("button");
 			Complete(Step.SpeakerCheck, autoAdvance: true);
 			Render(animated: false);
 		};
-		return Layout(Strings.Common.YourVolumeIsAt, Strings.Onboarding.YoudSeeMeTalking, new StackPanel
+		return Layout("Your volume is at zero", "You'd see me talking and hear nothing. One click fixes it before we start.", new StackPanel
 		{
 			Spacing = 18.0,
 			Children = 
@@ -1232,7 +1079,7 @@ public sealed class TutorialWindow
 		KeyCap keyCap2 = new KeyCap("Alt", "alt", size, Theme);
 		liveCaps.Add(keyCap);
 		liveCaps.Add(keyCap2);
-		stackPanel.Children.Add(Ui.H(spacing, keyCap, keyCap2).StaysLeftToRight());
+		stackPanel.Children.Add(Ui.H(spacing, keyCap, keyCap2));
 		if (!string.IsNullOrEmpty(trail))
 		{
 			TextBlock textBlock2 = Ui.Medium(trail, fontSize, DS.Colors.TextSecondary);
@@ -1248,7 +1095,7 @@ public sealed class TutorialWindow
 
 	private FrameworkElement VoicePage(string title, string body, string line, bool stagger)
 	{
-		FrameworkElement frameworkElement = KeyRow(Strings.Common.Hold, Strings.Onboarding.AndSay, KeyCap.Size.Regular, 56.0, 10.0, 12.5);
+		FrameworkElement frameworkElement = KeyRow("Hold", "and say", KeyCap.Size.Regular, 56.0, 10.0, 12.5);
 		SpokenBubble spokenBubble = new SpokenBubble(line);
 		if (stagger)
 		{
@@ -1286,7 +1133,7 @@ public sealed class TutorialWindow
 			e.Opacity = 0.0;
 			e.Translation = new Vector3(0f, 8f, 0f);
 			e.Scale = new Vector3(0.97f, 0.97f, 1f);
-			After(delay, delegate
+			After(delay, () =>
 			{
 				SwiftSpring spring = new SwiftSpring(0.45, 0.85);
 				Anim.OpacitySpring(e, 1f, spring);
@@ -1307,10 +1154,10 @@ public sealed class TutorialWindow
 		{
 			string text = s.Companion.State switch
 			{
-				VoiceState.Listening => Strings.Onboarding.Listening, 
-				VoiceState.Processing => Strings.Onboarding.Thinking, 
-				VoiceState.Responding => Strings.Onboarding.Speaking, 
-				_ => (step == Step.DrawToAsk) ? null : Strings.Onboarding.WaitingForYou, 
+				VoiceState.Listening => "listening…", 
+				VoiceState.Processing => "thinking…", 
+				VoiceState.Responding => "speaking…", 
+				_ => (step == Step.DrawToAsk) ? null : "waiting for you…", 
 			};
 			if (text != null)
 			{
@@ -1339,11 +1186,11 @@ public sealed class TutorialWindow
 				AutoPlay = false
 			};
 			view.Attach(mp);
-			view.Loaded += delegate
+			view.Loaded += (object _, RoutedEventArgs _) =>
 			{
 				mp.Play();
 			};
-			view.Unloaded += delegate
+			view.Unloaded += (object _, RoutedEventArgs _) =>
 			{
 				view.Attach(null);
 				try
@@ -1379,9 +1226,9 @@ public sealed class TutorialWindow
 			Spacing = 7.0,
 			HorizontalAlignment = HorizontalAlignment.Center
 		};
-		TextBlock textBlock = Ui.Medium(Strings.Common.Hold, 11.5, DS.Colors.TextSecondary);
+		TextBlock textBlock = Ui.Medium("Hold", 11.5, DS.Colors.TextSecondary);
 		textBlock.VerticalAlignment = VerticalAlignment.Center;
-		KeyCap keyCap = new KeyCap(Strings.Onboarding.Ctrl, "control", KeyCap.Size.Mini, Theme);
+		KeyCap keyCap = new KeyCap("Ctrl", "control", KeyCap.Size.Mini, Theme);
 		KeyCap keyCap2 = new KeyCap("Alt", "alt", KeyCap.Size.Mini, Theme);
 		liveCaps.Add(keyCap);
 		liveCaps.Add(keyCap2);
@@ -1400,10 +1247,10 @@ public sealed class TutorialWindow
 			BorderThickness = new Thickness(0.5)
 		});
 		grid2.Children.Add(Icons.Glyph("\ue70f", 18.0, Theme));
-		TextBlock textBlock3 = Ui.Medium(Strings.Onboarding.HighlightAnythingThenAsk, 11.5, DS.Colors.TextSecondary);
+		TextBlock textBlock3 = Ui.Medium("highlight anything, then ask", 11.5, DS.Colors.TextSecondary);
 		textBlock3.VerticalAlignment = VerticalAlignment.Center;
 		stackPanel.Children.Add(textBlock);
-		stackPanel.Children.Add(Ui.H(7.0, keyCap, keyCap2).StaysLeftToRight());
+		stackPanel.Children.Add(Ui.H(7.0, keyCap, keyCap2));
 		stackPanel.Children.Add(textBlock2);
 		stackPanel.Children.Add(grid2);
 		stackPanel.Children.Add(Ui.Shrink(textBlock3));
@@ -1423,24 +1270,24 @@ public sealed class TutorialWindow
 			}
 		};
 		stackPanel2.MaxWidth = 440.0;
-		return Layout(Strings.Onboarding.CircleAnythingAskAbout, Strings.Onboarding.HoldTheKeysCircle, stackPanel2);
+		return Layout("Circle anything, ask about it", "Hold the keys, circle something on your screen with the cursor, and ask about it. Like this:", stackPanel2);
 	}
 
 	private FrameworkElement TextModePage()
 	{
 		KeyCap keyCap = new KeyCap("Ctrl", "control", KeyCap.Size.Regular, Theme);
 		liveCaps.Add(keyCap);
-		TextBlock item = Ui.Text(Strings.Onboarding.TapItTwiceQuickly, 11.0, FontWeights.Medium, DS.Colors.TextSecondary, TextAlignment.Center);
+		TextBlock item = Ui.Text("tap it twice, quickly", 11.0, FontWeights.Medium, DS.Colors.TextSecondary, TextAlignment.Center);
 		Grid grid = new Grid
 		{
 			Height = 16.0
 		};
 		if (s.Presenter.Presentation is NotchPresentation.TextResponse)
 		{
-			grid.Children.Add(Ui.Text(Strings.Onboarding.AnsweringInTheNotch, 11.5, FontWeights.Medium, DS.Colors.TextSecondary, TextAlignment.Center));
+			grid.Children.Add(Ui.Text("answering in the notch…", 11.5, FontWeights.Medium, DS.Colors.TextSecondary, TextAlignment.Center));
 		}
 		GhostDoubleTap(keyCap);
-		return Layout(Strings.Onboarding.NotInTheMood, Strings.Onboarding.DoubleTapCtrlAnd, new StackPanel
+		return Layout("Not in the mood to talk? Type", "Double-tap Ctrl and you can just talk to me ChatGPT style. But, just a note I use Claude in the background!", new StackPanel
 		{
 			Spacing = 14.0,
 			Children = 
@@ -1460,7 +1307,7 @@ public sealed class TutorialWindow
 		}
 		DispatcherQueueTimer t = dq.CreateTimer().Rooted();
 		t.Interval = TimeSpan.FromSeconds(2.6);
-		t.Tick += delegate
+		t.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			if (step != Step.TextMode || !window.Root.IsLoaded)
 			{
@@ -1469,15 +1316,15 @@ public sealed class TutorialWindow
 			else
 			{
 				cap.Pressed = true;
-				After(0.14, delegate
+				After(0.14, () =>
 				{
 					cap.Pressed = false;
 				});
-				After(0.3, delegate
+				After(0.3, () =>
 				{
 					cap.Pressed = true;
 				});
-				After(0.44, delegate
+				After(0.44, () =>
 				{
 					cap.Pressed = false;
 				});
@@ -1488,8 +1335,8 @@ public sealed class TutorialWindow
 
 	private FrameworkElement InterviewPage()
 	{
-		TextBlock item = Ui.Text(Strings.Onboarding.ImCuriousAboutYou, 20.0, FontWeights.SemiBold, DS.Colors.TextPrimary, TextAlignment.Center, 0, wrap: true);
-		TextBlock textBlock = Ui.Text(Strings.Onboarding.FourQuickQuestionsAbout, 13.0, FontWeights.Medium, DS.Colors.TextSecondary, TextAlignment.Center, 0, wrap: true);
+		TextBlock item = Ui.Text("I'm curious about you.", 20.0, FontWeights.SemiBold, DS.Colors.TextPrimary, TextAlignment.Center, 0, wrap: true);
+		TextBlock textBlock = Ui.Text("Four quick questions about you, so I can make this whole thing actually useful for you.", 13.0, FontWeights.Medium, DS.Colors.TextSecondary, TextAlignment.Center, 0, wrap: true);
 		textBlock.LineHeight = 19.29;
 		textBlock.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
 		StackPanel item2 = new StackPanel
@@ -1572,12 +1419,12 @@ public sealed class TutorialWindow
 		grid.Children.Add(Ui.GlowSpot(Theme, 0.35, 168.0, 0.3).Pad(-40.0));
 		grid.Children.Add(Ui.GlowSpot(Theme, 0.55, 132.0, 0.35).Pad(-22.0));
 		grid.Children.Add(IntroMark.Create(88.0, Theme));
-		GelButton show = new GelButton(Strings.Common.ShowMe, GelAppearance.PrimaryBlue, GelButton.Sizing.Large, 100.0)
+		GelButton show = new GelButton("Show me", GelAppearance.PrimaryBlue, GelButton.Sizing.Large, 100.0)
 		{
 			HorizontalAlignment = HorizontalAlignment.Center
 		};
 		finaleShowMe = show;
-		show.Click += delegate
+		show.Click += () =>
 		{
 			if (!show.IsLoading)
 			{
@@ -1591,7 +1438,7 @@ public sealed class TutorialWindow
 						poll.Stop();
 						Sounds.Play("clicky-text-open", 0.4);
 						Anim.Opacity(window.Root, 0f, 1.25, Easing.EaseInOut(Ui.Compositor));
-						After(1.25, delegate
+						After(1.25, () =>
 						{
 							window.HideWindow();
 							window.Root.Opacity = 1.0;
@@ -1609,10 +1456,10 @@ public sealed class TutorialWindow
 						InterviewController interview = Interview;
 						if (interview != null && interview.IsPlanInFlight)
 						{
-							show.Title = Strings.Onboarding.OneMoment;
+							show.Title = "One moment...";
 							show.IsLoading = true;
-							AutomationProperties.SetName(show, Strings.Onboarding.OneMomentSettingUp);
-							WaitForPlan(interview, 120.0, delegate
+							AutomationProperties.SetName(show, "One moment, setting up your Clickys");
+							WaitForPlan(interview, 120.0, () =>
 							{
 								DissolveInto(reveal, 0.7);
 							});
@@ -1626,14 +1473,14 @@ public sealed class TutorialWindow
 				}
 				Sounds.Play("reveal-boot", 0.6);
 				Anim.Opacity(window.Root, 0f, 1.25, Easing.EaseInOut(Ui.Compositor));
-				After(1.3, delegate
+				After(1.3, () =>
 				{
 					window.Root.Opacity = 1.0;
 					End("finished");
 				});
 			}
 		};
-		return Layout(Strings.Onboarding.TheresOneMoreThing, Strings.Onboarding.VoiceDrawingTextMode, new StackPanel
+		return Layout("There's one more thing...", "Voice, drawing, text mode, agents: you've seen it all. But, hey, can I show you one more thing?", new StackPanel
 		{
 			Spacing = 44.0,
 			Children = 
@@ -1650,7 +1497,7 @@ public sealed class TutorialWindow
 		poll.Stop();
 		Sounds.Play("clicky-text-open", 0.4);
 		Anim.Opacity(window.Root, 0f, 1.25, Easing.EaseInOut(Ui.Compositor));
-		After(1.25 + extraPause, delegate
+		After(1.25 + extraPause, () =>
 		{
 			window.HideWindow();
 			window.Root.Opacity = 1.0;
@@ -1663,7 +1510,7 @@ public sealed class TutorialWindow
 		long started = Environment.TickCount64;
 		DispatcherQueueTimer t = dq.CreateTimer().Rooted();
 		t.Interval = TimeSpan.FromMilliseconds(250L, 0L);
-		t.Tick += delegate
+		t.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			if (!interview.IsPlanInFlight || !((double)(Environment.TickCount64 - started) < maxSeconds * 1000.0))
 			{
@@ -1698,7 +1545,7 @@ public sealed class TutorialWindow
 			}
 			TrackResolved("finished", Step.Finale);
 			StepChanged?.Invoke(null);
-			this.Ended?.Invoke();
+			Ended?.Invoke();
 		}
 	}
 
@@ -1709,7 +1556,7 @@ public sealed class TutorialWindow
 			return;
 		}
 		volumeReadInFlight = true;
-		Task.Run(delegate
+		Task.Run(() =>
 		{
 			double? level;
 			try
@@ -1720,7 +1567,7 @@ public sealed class TutorialWindow
 			{
 				level = null;
 			}
-			dq.TryEnqueue(delegate
+			dq.TryEnqueue(() =>
 			{
 				volumeReadInFlight = false;
 				if (level.HasValue)
@@ -1765,9 +1612,8 @@ public sealed class TutorialWindow
 		if ((object)meter != null)
 		{
 			float level = s.Microphone.Level;
-			double num = MicCheckLevel.FromLinearLevel(level);
-			meter.SetLevel(num);
-			if (num > 0.25)
+			meter.SetLevel(level);
+			if ((double)level > 0.25)
 			{
 				loudSeconds += 0.033;
 			}
@@ -1775,23 +1621,9 @@ public sealed class TutorialWindow
 			{
 				loudSeconds = Math.Max(0.0, loudSeconds - 0.0165);
 			}
-			if (this.step == Step.MicCheck && !completed.Contains(Step.MicCheck))
+			if (loudSeconds >= 0.25 && this.step == Step.MicCheck)
 			{
-				micCheckSeconds += 0.033;
-				if (level > 0f)
-				{
-					micCheckHeardAnyInput = true;
-				}
-				if (loudSeconds >= 0.25)
-				{
-					Complete(Step.MicCheck, autoAdvance: false);
-				}
-				else if (MicCheckLevel.PassesByFallback(micCheckSeconds, micCheckHeardAnyInput))
-				{
-					Log.Info("tutorial", $"mic check passed by fallback after {micCheckSeconds:0.0} s (input heard, never loud enough)");
-					ClickyAnalytics.TrackOnboardingTutorialMicCheckPassedByFallback(micCheckSeconds);
-					Complete(Step.MicCheck, autoAdvance: false);
-				}
+				Complete(Step.MicCheck, autoAdvance: false);
 			}
 		}
 		if (liveCaps.Count > 0 && this.step != Step.TextMode)
@@ -1802,17 +1634,17 @@ public sealed class TutorialWindow
 			{
 				KeyCap keyCap = liveCaps[i];
 				int? virtualKey = liveCaps[i].VirtualKey;
-				int pressed;
+				bool pressed;
 				if (virtualKey.HasValue)
 				{
 					int valueOrDefault = virtualKey.GetValueOrDefault();
-					pressed = (((Native.GetAsyncKeyState(valueOrDefault) & 0x8000) != 0) ? 1 : 0);
+					pressed = (Native.GetAsyncKeyState(valueOrDefault) & 0x8000) != 0;
 				}
 				else
 				{
-					pressed = (((i % 2 == 0) ? flag2 : flag3) ? 1 : 0);
+					pressed = ((i % 2 == 0) ? flag2 : flag3);
 				}
-				keyCap.Pressed = (byte)pressed != 0;
+				keyCap.Pressed = pressed;
 			}
 		}
 		else if (liveCaps.Count == 1)
@@ -1871,7 +1703,7 @@ public sealed class TutorialWindow
 				Complete(step, autoAdvance: false);
 				break;
 			case Step.DrawDemo:
-				After(0.6, delegate
+				After(0.6, () =>
 				{
 					Complete(Step.DrawDemo, autoAdvance: true);
 				});
@@ -1940,7 +1772,7 @@ public sealed class TutorialWindow
 				return;
 			}
 			composerSeen = false;
-			After(2.0, delegate
+			After(2.0, () =>
 			{
 				if (step == Step.TextMode)
 				{
@@ -1948,11 +1780,6 @@ public sealed class TutorialWindow
 				}
 			});
 		}
-	}
-
-	internal bool IsStepCompleted(Step st)
-	{
-		return completed.Contains(st);
 	}
 
 	public void MarkCompleted(Step st)
@@ -1966,218 +1793,12 @@ public sealed class TutorialWindow
 		t.Interval = TimeSpan.FromSeconds(seconds);
 		t.IsRepeating = false;
 		pendingTimers.Add(t);
-		t.Tick += delegate
+		t.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			pendingTimers.Remove(t);
 			a();
 		};
 		t.Start();
-	}
-
-	private FrameworkElement DictationPage()
-	{
-		List<KeyCap> list = KeyCap.ForBinding(s.Settings.DictationBinding, KeyCap.Size.Compact, Theme);
-		liveCaps.AddRange(list);
-		TextBlock textBlock = Ui.Medium(Strings.Common.Hold, 12.0, DS.Colors.TextSecondary);
-		textBlock.Width = 52.0;
-		textBlock.TextAlignment = TextAlignment.Right;
-		textBlock.VerticalAlignment = VerticalAlignment.Center;
-		TextBlock textBlock2 = Ui.Medium(Strings.Onboarding.AndSay, 12.0, DS.Colors.TextSecondary);
-		textBlock2.Width = 52.0;
-		textBlock2.VerticalAlignment = VerticalAlignment.Center;
-		StackPanel stackPanel = new StackPanel
-		{
-			Orientation = Orientation.Horizontal,
-			Spacing = 8.0,
-			HorizontalAlignment = HorizontalAlignment.Center
-		};
-		stackPanel.Children.Add(textBlock);
-		foreach (KeyCap item2 in list)
-		{
-			stackPanel.Children.Add(item2);
-		}
-		stackPanel.Children.Add(textBlock2);
-		StackPanel item = new StackPanel
-		{
-			Spacing = 8.0,
-			Children = 
-			{
-				(UIElement)stackPanel,
-				(UIElement)new SpokenBubble(Strings.Onboarding.HeyClaudeMakeMe)
-			}
-		};
-		FrameworkElement frameworkElement = TerminalWindowCard().StaysLeftToRight();
-		frameworkElement.Margin = new Thickness(0.0, 0.0, 0.0, 8.0);
-		StackPanel interactive = new StackPanel
-		{
-			Spacing = 10.0,
-			Children = 
-			{
-				(UIElement)frameworkElement,
-				(UIElement)item
-			}
-		};
-		TextBox box = dictationBox;
-		After(0.5, delegate
-		{
-			if (step == Step.Dictation && dictationBox == box && (object)box != null)
-			{
-				box.Focus(FocusState.Programmatic);
-			}
-		});
-		OnboardingTutorialStepInfo onboardingTutorialStepInfo = OnboardingTutorialViewModel.Info(OnboardingTutorialStep.Dictation);
-		return Layout(onboardingTutorialStepInfo.Title, onboardingTutorialStepInfo.Body, interactive);
-	}
-
-	private FrameworkElement TerminalWindowCard()
-	{
-		TextBlock textBlock = Ui.Text(Strings.Onboarding.BillionDollarAppClaude, 10.0, FontWeights.Medium, DS.White(0.55), TextAlignment.Center, 0, wrap: false, mono: true);
-		textBlock.HorizontalAlignment = HorizontalAlignment.Center;
-		textBlock.VerticalAlignment = VerticalAlignment.Center;
-		StackPanel stackPanel = new StackPanel
-		{
-			Orientation = Orientation.Horizontal,
-			Spacing = 14.0,
-			HorizontalAlignment = HorizontalAlignment.Right,
-			VerticalAlignment = VerticalAlignment.Center
-		};
-		string[] array = new string[3] { "\ue921", "\ue922", "\ue8bb" };
-		foreach (string glyph in array)
-		{
-			stackPanel.Children.Add(Icons.Glyph(glyph, 8.0, DS.White(0.55)));
-		}
-		Grid item = new Grid
-		{
-			Padding = new Thickness(10.0, 7.0, 10.0, 7.0),
-			Background = Ui.Brush(DS.White(0.07)),
-			BorderBrush = Ui.Brush(DS.White(0.08)),
-			BorderThickness = new Thickness(0.0, 0.0, 0.0, 1.0),
-			IsHitTestVisible = false,
-			Children = 
-			{
-				(UIElement)textBlock,
-				(UIElement)stackPanel
-			}
-		};
-		TextBlock item2 = Ui.Text("✻", 12.0, FontWeights.SemiBold, DS.Hex(14251863u));
-		TextBlock textBlock2 = Ui.Text(Strings.Onboarding.WelcomeToClaudeCode, 11.0, FontWeights.SemiBold, DS.White(0.85), TextAlignment.Left, 0, wrap: false, mono: true);
-		textBlock2.VerticalAlignment = VerticalAlignment.Center;
-		StackPanel item3 = new StackPanel
-		{
-			Orientation = Orientation.Horizontal,
-			Spacing = 6.0,
-			Children = 
-			{
-				(UIElement)item2,
-				(UIElement)textBlock2
-			}
-		};
-		TextBlock textBlock3 = Ui.Text(">", 11.0, FontWeights.SemiBold, DS.White(0.55), TextAlignment.Left, 0, wrap: false, mono: true);
-		textBlock3.Margin = new Thickness(0.0, 1.0, 0.0, 0.0);
-		AutomationProperties.SetAccessibilityView(textBlock3, AccessibilityView.Raw);
-		TextBox box = new TextBox
-		{
-			TextReadingOrder = TextReadingOrder.DetectFromContent,
-			Text = (Vm?.DictationText ?? ""),
-			PlaceholderText = Strings.Onboarding.YourWordsLandHere,
-			FontFamily = DS.Fonts.Mono,
-			FontSize = 11.0,
-			Height = 64.0,
-			AcceptsReturn = true,
-			TextWrapping = TextWrapping.Wrap,
-			IsTextScaleFactorEnabled = false,
-			Padding = new Thickness(5.0, 1.0, 0.0, 0.0),
-			BorderThickness = new Thickness(0.0),
-			Background = Ui.Transparent
-		};
-		ComposerBox.StripChrome(box);
-		array = new string[3] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" };
-		foreach (string key in array)
-		{
-			box.Resources[key] = Ui.Brush(DS.White(0.9));
-		}
-		ResourceDictionary resources = box.Resources;
-		ResourceDictionary resources2 = box.Resources;
-		object obj = (box.Resources["TextControlPlaceholderForegroundFocused"] = Ui.Brush(DS.White(0.3)));
-		object value = (resources2["TextControlPlaceholderForegroundPointerOver"] = obj);
-		resources["TextControlPlaceholderForeground"] = value;
-		box.Foreground = Ui.Brush(DS.White(0.9));
-		box.TextChanged += delegate
-		{
-			OnboardingTutorialViewModel vm = Vm;
-			if (vm != null)
-			{
-				if (vm.DictationText != box.Text)
-				{
-					vm.DictationText = box.Text;
-				}
-				vm.NoteDictationTextInserted(box.Text);
-			}
-			else if (!string.IsNullOrWhiteSpace(box.Text))
-			{
-				Complete(Step.Dictation, autoAdvance: true);
-			}
-		};
-		dictationBox = box;
-		Grid grid = new Grid
-		{
-			ColumnSpacing = 6.0
-		};
-		grid.ColumnDefinitions.Add(new ColumnDefinition
-		{
-			Width = GridLength.Auto
-		});
-		grid.ColumnDefinitions.Add(new ColumnDefinition
-		{
-			Width = new GridLength(1.0, GridUnitType.Star)
-		});
-		Grid.SetColumn(box, 1);
-		grid.Children.Add(textBlock3);
-		grid.Children.Add(box);
-		Border item4 = new Border
-		{
-			Padding = new Thickness(8.0, 7.0, 8.0, 7.0),
-			CornerRadius = new CornerRadius(6.0),
-			BorderBrush = Ui.Brush(DS.White(0.25)),
-			BorderThickness = new Thickness(1.0),
-			Child = grid
-		};
-		StackPanel item5 = new StackPanel
-		{
-			Spacing = 8.0,
-			Padding = new Thickness(12.0, 10.0, 12.0, 10.0),
-			Children = 
-			{
-				(UIElement)item3,
-				(UIElement)item4
-			}
-		};
-		Border border = new Border
-		{
-			CornerRadius = new CornerRadius(10.0),
-			Background = Ui.Brush(DS.Hex(1973790u)),
-			BorderBrush = Ui.Brush(DS.White(0.14)),
-			BorderThickness = new Thickness(1.0),
-			Child = new StackPanel
-			{
-				Children = 
-				{
-					(UIElement)item,
-					(UIElement)item5
-				}
-			}
-		};
-		Ui.ClipRounded(border, 10.0);
-		return new Grid
-		{
-			Width = 360.0,
-			HorizontalAlignment = HorizontalAlignment.Center,
-			Children = 
-			{
-				(UIElement)new ShadowLayer(10.0, DS.Black(0.35), 6.0, 2.0),
-				(UIElement)border
-			}
-		};
 	}
 
 	private void BeginDrawStepStageIfNeeded()
@@ -2216,7 +1837,7 @@ public sealed class TutorialWindow
 				}
 				bool flag = Canvas?.IsStreamingNarration ?? false;
 				bool flag2 = Canvas?.IsShowingDrawing ?? false;
-				sawNarration = sawNarration || flag;
+				sawNarration |= flag;
 				bool keysHeld = s.Companion.State == VoiceState.Listening;
 				if (!panelHidden && DrawStepStagePolicy.PanelStepsAside(keysHeld, flag, flag2, sawNarration))
 				{
@@ -2224,7 +1845,7 @@ public sealed class TutorialWindow
 					Log.Info("tutorial", $"draw step: the panel steps aside (narration {flag}, drawing {flag2})");
 					SetPanelHidden(hidden: true, 0.45);
 				}
-				if (panelHidden && flag2)
+				if (panelHidden & flag2)
 				{
 					DateTime? dateTime = Canvas?.NarrationAudioEndsAt;
 					if (dateTime.HasValue)
@@ -2246,7 +1867,7 @@ public sealed class TutorialWindow
 						}
 					}
 				}
-				if (s.Companion.State != VoiceState.Idle || flag)
+				if ((s.Companion.State != VoiceState.Idle) | flag)
 				{
 					sawTurn = true;
 					quietSince = null;
@@ -2381,11 +2002,11 @@ public sealed class TutorialWindow
 		{
 			return;
 		}
-		button.Loaded += delegate
+		button.Loaded += (object _, RoutedEventArgs _) =>
 		{
 			Vector3 center = new Vector3((float)button.ActualWidth / 2f, (float)button.ActualHeight / 2f, 0f);
 			Anim.ScaleSpring(button, 1.14f, new SwiftSpring(0.22, 0.5), center);
-			After(0.2, delegate
+			After(0.2, () =>
 			{
 				Anim.ScaleSpring(button, 1f, new SwiftSpring(0.42, 0.55), center);
 			});
@@ -2394,9 +2015,9 @@ public sealed class TutorialWindow
 
 	private FrameworkElement ClickyDrivePage()
 	{
-		TourDrive.Completed = delegate
+		TourDrive.Completed = () =>
 		{
-			dq.TryEnqueue(delegate
+			dq.TryEnqueue(() =>
 			{
 				OnboardingTutorialViewModel vm = Vm;
 				if (vm != null)
@@ -2415,11 +2036,11 @@ public sealed class TutorialWindow
 			Spacing = 7.0,
 			HorizontalAlignment = HorizontalAlignment.Center
 		};
-		TextBlock textBlock = Ui.Medium(Strings.Common.Hold, 11.5, DS.Colors.TextSecondary);
+		TextBlock textBlock = Ui.Medium("Hold", 11.5, DS.Colors.TextSecondary);
 		textBlock.VerticalAlignment = VerticalAlignment.Center;
 		List<KeyCap> list = KeyCap.ForBinding(s.Settings.PushToTalkBinding, KeyCap.Size.Mini, Theme);
 		liveCaps.AddRange(list);
-		TextBlock textBlock2 = Ui.Medium(Strings.Onboarding.AndSay, 11.5, DS.Colors.TextSecondary);
+		TextBlock textBlock2 = Ui.Medium("and say", 11.5, DS.Colors.TextSecondary);
 		textBlock2.VerticalAlignment = VerticalAlignment.Center;
 		stackPanel.Children.Add(textBlock);
 		UIElementCollection children = stackPanel.Children;
@@ -2430,7 +2051,7 @@ public sealed class TutorialWindow
 			array[num] = item2;
 			num++;
 		}
-		children.Add(Ui.H(7.0, array).StaysLeftToRight());
+		children.Add(Ui.H(7.0, array));
 		stackPanel.Children.Add(textBlock2);
 		StackPanel stackPanel2 = new StackPanel
 		{
@@ -2438,7 +2059,7 @@ public sealed class TutorialWindow
 			Children = 
 			{
 				(UIElement)stackPanel,
-				(UIElement)new SpokenBubble(Strings.Onboarding.PleaseDriveMyComputer)
+				(UIElement)new SpokenBubble("Please drive my computer and make a list")
 			}
 		};
 		Func<Color, FrameworkElement, Func<bool>, FrameworkElement> stepContent = TourDrive.StepContent;
@@ -2464,7 +2085,7 @@ public sealed class TutorialWindow
 				}
 			};
 		}
-		return Layout(Strings.Onboarding.ICanDriveYour, Strings.Onboarding.AskMeToDo, interactive);
+		return Layout("I can drive your computer too", "Ask me to do it and I'll take the mouse while you watch. Move it anytime and it's yours again.", interactive);
 	}
 
 	public bool InterceptPushToTalkRelease()

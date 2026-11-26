@@ -6,7 +6,7 @@ namespace HeyClicky.App.UI;
 
 public class AccessibleGrid : Grid
 {
-	private sealed class AccessibleGridPeer(AccessibleGrid owner) : FrameworkElementAutomationPeer(_003Cowner_003EP)
+	private sealed class AccessibleGridPeer(AccessibleGrid owner) : FrameworkElementAutomationPeer(owner)
 	{
 		protected override AutomationControlType GetAutomationControlTypeCore()
 		{

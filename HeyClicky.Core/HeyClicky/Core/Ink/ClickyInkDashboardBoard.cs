@@ -18,11 +18,11 @@ public sealed class ClickyInkDashboardBoard
 
 	public sealed record ChangeCounts
 	{
-		public int New { get; set; }
+		public int New { get; init; }
 
-		public int Updated { get; set; }
+		public int Updated { get; init; }
 
-		public int Gone { get; set; }
+		public int Gone { get; init; }
 
 		public int Total => New + Updated + Gone;
 

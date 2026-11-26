@@ -1,7 +1,6 @@
 using System;
 using System.Threading.Tasks;
 using HeyClicky.App.Interop;
-using HeyClicky.Contracts;
 using Microsoft.UI;
 using Microsoft.UI.Content;
 using Microsoft.UI.Xaml;
@@ -20,8 +19,16 @@ public static class ClickyInkFilePicker
 			{
 				owner = Win32Interop.GetWindowFromWindowId(contentIslandEnvironment.AppWindowId);
 			}
-			string title = ((!string.IsNullOrWhiteSpace(message)) ? message.Trim() : (folder ? Strings.Notes.ChooseAFolder : Strings.Notes.ChooseAFile));
-			return Task.FromResult(FolderDialog.Pick(owner, title, Strings.Common.Choose, null, folder));
+			string title;
+			if (string.IsNullOrWhiteSpace(message))
+			{
+				title = (folder ? "Choose a folder" : "Choose a file");
+			}
+			else
+			{
+				title = message.Trim();
+			}
+			return Task.FromResult(FolderDialog.Pick(owner, title, "Choose", null, folder));
 		}
 		catch (Exception ex)
 		{

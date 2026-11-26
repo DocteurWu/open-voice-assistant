@@ -2,7 +2,6 @@ using System;
 using System.Threading.Tasks;
 using HeyClicky.App.Home;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Documents.Spreadsheet;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -12,8 +11,6 @@ namespace HeyClicky.App.Documents;
 
 public sealed class SpreadsheetDocumentView : Grid
 {
-	private readonly MessagesPalette look = MessagesPalette.Current;
-
 	public string Path { get; }
 
 	public SpreadsheetPreview? Preview { get; private set; }
@@ -23,24 +20,23 @@ public sealed class SpreadsheetDocumentView : Grid
 	public SpreadsheetDocumentView(string path, Func<FrameworkElement>? fallback)
 	{
 		Path = path;
-		base.Children.Add(LoadingView(null));
+		Children.Add(LoadingView(null));
 		LoadAsync(fallback);
 	}
 
 	private async Task LoadAsync(Func<FrameworkElement>? fallback)
 	{
 		SpreadsheetWorkbook spreadsheetWorkbook = await SpreadsheetAssetCache.LoadAsync(Path);
-		base.Children.Clear();
+		Children.Clear();
 		if (spreadsheetWorkbook != null)
 		{
 			Preview = new SpreadsheetPreview(spreadsheetWorkbook);
-			base.Children.Add(Preview);
-			this.PreviewReady?.Invoke(Preview);
-			return;
+			Children.Add(Preview);
+			PreviewReady?.Invoke(Preview);
 		}
-		using (MessagesPalette.Use(look))
+		else
 		{
-			base.Children.Add(fallback?.Invoke() ?? LoadingView(Strings.Common.ThisDocumentCouldntBe));
+			Children.Add(fallback?.Invoke() ?? LoadingView("This document couldn’t be loaded."));
 		}
 	}
 
@@ -62,7 +58,7 @@ public sealed class SpreadsheetDocumentView : Grid
 				HorizontalAlignment = HorizontalAlignment.Center
 			});
 		}
-		stackPanel.Children.Add(Ui.Text(error ?? Strings.Common.LoadingDocument, 13.0, FontWeights.Normal, MessagesPalette.Current.SecondaryText, TextAlignment.Center));
+		stackPanel.Children.Add(Ui.Text(error ?? "Loading document…", 13.0, FontWeights.Normal, HomeTheme.SecondaryText, TextAlignment.Center));
 		return stackPanel;
 	}
 }

@@ -28,7 +28,7 @@ public sealed class FakeCompanionSession : ICompanionSession
 	private void Set(VoiceState s)
 	{
 		State = s;
-		this.StateChanged?.Invoke(this, EventArgs.Empty);
+		StateChanged?.Invoke(this, EventArgs.Empty);
 	}
 
 	public Task BeginPushToTalkAsync()
@@ -40,7 +40,7 @@ public sealed class FakeCompanionSession : ICompanionSession
 
 	public Task EndPushToTalkAsync()
 	{
-		this.UserTranscriptUpdated?.Invoke(this, "what's on my screen?");
+		UserTranscriptUpdated?.Invoke(this, "what's on my screen?");
 		return RunTurn("Here's what I see on your screen:\n\n1. The **notch** sits top-center and grows on a spring.\n2. Everything outside it stays *click-through*.\n\nTry `Ctrl+Alt` to talk, or double-tap **Ctrl** to type. More in the [docs](https://heyclicky.com).", voice: true);
 	}
 
@@ -76,7 +76,7 @@ public sealed class FakeCompanionSession : ICompanionSession
 			{
 				sb.Append((sb.Length == 0) ? "" : " ").Append(value);
 				ResponseText = sb.ToString();
-				this.ResponseTextUpdated?.Invoke(this, ResponseText);
+				ResponseTextUpdated?.Invoke(this, ResponseText);
 				await Task.Delay(voice ? 70 : 35, c.Token);
 			}
 			Set(VoiceState.Idle);

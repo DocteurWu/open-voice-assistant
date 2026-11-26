@@ -3,6 +3,7 @@ using HeyClicky.App.Design;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace HeyClicky.App.UI;
 
@@ -18,8 +19,6 @@ public sealed class GelSurface : Grid
 
 	private readonly Grid overlays;
 
-	private readonly Grid plate = new Grid();
-
 	private GelAppearance appearance;
 
 	private bool enabled = true;
@@ -27,15 +26,6 @@ public sealed class GelSurface : Grid
 	private bool hovered;
 
 	private readonly double radius;
-
-	private readonly Border sheen = new Border
-	{
-		IsHitTestVisible = false,
-		Opacity = 0.0,
-		Background = Ui.Vertical((0.0, DS.White(0.3)), (1.0, DS.White(0.12)))
-	};
-
-	public bool ShowsHoverSheen { get; set; } = true;
 
 	public GelAppearance Appearance
 	{
@@ -60,10 +50,6 @@ public sealed class GelSurface : Grid
 		{
 			enabled = value;
 			Apply();
-			if (hovered)
-			{
-				ShowSheen();
-			}
 		}
 	}
 
@@ -75,12 +61,8 @@ public sealed class GelSurface : Grid
 		}
 		set
 		{
-			if (hovered != value)
-			{
-				hovered = value;
-				Apply();
-				ShowSheen();
-			}
+			hovered = value;
+			Apply();
 		}
 	}
 
@@ -88,7 +70,7 @@ public sealed class GelSurface : Grid
 	{
 		this.appearance = appearance;
 		radius = cornerRadius;
-		base.IsHitTestVisible = false;
+		IsHitTestVisible = false;
 		fill = new Border
 		{
 			CornerRadius = new CornerRadius(cornerRadius),
@@ -101,7 +83,7 @@ public sealed class GelSurface : Grid
 			VerticalAlignment = VerticalAlignment.Bottom,
 			CornerRadius = new CornerRadius(6.0),
 			Background = Ui.Vertical((0.0, Colors.Transparent), (1.0, DS.Hex(4414087u, 0.26)))
-		}.FitCorners();
+		};
 		shade2 = new Border
 		{
 			Height = 3.0,
@@ -109,38 +91,31 @@ public sealed class GelSurface : Grid
 			VerticalAlignment = VerticalAlignment.Bottom,
 			CornerRadius = new CornerRadius(1.5),
 			Background = Ui.Vertical((0.0, Colors.Transparent), (0.5, DS.White(0.32)), (1.0, Colors.Transparent))
-		}.FitCorners();
+		};
 		gloss = new Border
 		{
 			Height = 7.0,
 			Margin = new Thickness(12.0, 3.0, 12.0, 0.0),
 			VerticalAlignment = VerticalAlignment.Top,
 			CornerRadius = new CornerRadius(3.5)
-		}.FitCorners();
+		};
 		overlays = new Grid();
 		overlays.Children.Add(shade1);
 		overlays.Children.Add(shade2);
 		overlays.Children.Add(gloss);
-		overlays.Children.Add(sheen);
-		plate.Children.Add(fill);
-		plate.Children.Add(overlays);
-		base.Children.Add(plate);
-		base.SizeChanged += delegate
+		Children.Add(fill);
+		Children.Add(overlays);
+		SizeChanged += (object _, SizeChangedEventArgs _) =>
 		{
 			Layout();
 		};
 		Apply();
 	}
 
-	private void ShowSheen()
-	{
-		Anim.Opacity(sheen, (hovered && enabled && ShowsHoverSheen && appearance != GelAppearance.SecondaryOutline) ? 1 : 0, 0.083, Easing.EaseOut(Ui.Compositor));
-	}
-
 	private void Layout()
 	{
-		double actualWidth = base.ActualWidth;
-		double actualHeight = base.ActualHeight;
+		double actualWidth = ActualWidth;
+		double actualHeight = ActualHeight;
 		gloss.Visibility = ((!(actualWidth > 26.0) || !(actualHeight > 12.0)) ? Visibility.Collapsed : Visibility.Visible);
 		shade1.Visibility = ((!(actualHeight >= 16.0) || !(actualWidth > 8.0)) ? Visibility.Collapsed : Visibility.Visible);
 		shade2.Visibility = ((!(actualHeight >= 16.0) || !(actualWidth > 20.0)) ? Visibility.Collapsed : Visibility.Visible);
@@ -163,9 +138,27 @@ public sealed class GelSurface : Grid
 			break;
 		case GelAppearance.SecondaryOutline:
 		{
-			double alpha = ((!enabled) ? 0.04 : (hovered ? 0.16 : 0.08));
+			double alpha;
+			if (enabled)
+			{
+				alpha = (hovered ? 0.16 : 0.08);
+			}
+			else
+			{
+				alpha = 0.04;
+			}
 			fill.Background = Ui.Vertical((0.0, DS.Hex(15594751u, alpha)), (0.18, DS.Hex(14084095u, alpha)), (0.5, DS.Hex(10668031u, alpha)), (0.8, DS.Hex(10079224u, alpha)), (1.0, DS.Hex(10670839u, alpha)));
-			fill.BorderBrush = ((!enabled) ? Ui.Vertical((0.0, DS.White(0.12)), (1.0, DS.White(0.06))) : (hovered ? Ui.Vertical((0.0, DS.White(0.38)), (1.0, DS.White(0.22))) : Ui.Vertical((0.0, DS.White(0.24)), (1.0, DS.White(0.12)))));
+			Border border = fill;
+			LinearGradientBrush borderBrush;
+			if (enabled)
+			{
+				borderBrush = (hovered ? Ui.Vertical((0.0, DS.White(0.38)), (1.0, DS.White(0.22))) : Ui.Vertical((0.0, DS.White(0.24)), (1.0, DS.White(0.12))));
+			}
+			else
+			{
+				borderBrush = Ui.Vertical((0.0, DS.White(0.12)), (1.0, DS.White(0.06)));
+			}
+			border.BorderBrush = borderBrush;
 			break;
 		}
 		case GelAppearance.Mint:
@@ -182,12 +175,20 @@ public sealed class GelSurface : Grid
 			break;
 		}
 		bool flag = appearance == GelAppearance.SecondaryOutline;
-		Border border = shade1;
+		Border border2 = shade1;
 		double opacity = (shade2.Opacity = (flag ? 0.0 : (enabled ? 1.0 : 0.2)));
-		border.Opacity = opacity;
-		double alpha2 = ((!enabled) ? 0.12 : (hovered ? 0.95 : 0.85));
+		border2.Opacity = opacity;
+		double alpha2;
+		if (enabled)
+		{
+			alpha2 = (hovered ? 0.95 : 0.85);
+		}
+		else
+		{
+			alpha2 = 0.12;
+		}
 		gloss.Background = Ui.Vertical((0.0, DS.White(alpha2)), (1.0, DS.White(0.02)));
 		gloss.Opacity = (flag ? 0.12 : 1.0);
-		plate.Opacity = (enabled ? 1.0 : 0.8);
+		Opacity = (enabled ? 1.0 : 0.8);
 	}
 }

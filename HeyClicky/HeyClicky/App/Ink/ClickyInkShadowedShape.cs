@@ -45,10 +45,10 @@ public sealed class ClickyInkShadowedShape : Panel
 		this.fill = fill;
 		this.stroke = stroke;
 		this.shadow = shadow;
-		base.IsHitTestVisible = false;
-		base.Children.Add(shadowImage);
-		base.Children.Add(fillPath);
-		base.Children.Add(strokePath);
+		IsHitTestVisible = false;
+		Children.Add(shadowImage);
+		Children.Add(fillPath);
+		Children.Add(strokePath);
 		fillPath.Fill = fill;
 		if ((object)stroke != null)
 		{
@@ -66,7 +66,7 @@ public sealed class ClickyInkShadowedShape : Panel
 
 	protected override Size MeasureOverride(Size availableSize)
 	{
-		foreach (UIElement child in base.Children)
+		foreach (UIElement child in Children)
 		{
 			child.Measure(new Size(0f, 0f));
 		}
@@ -93,7 +93,7 @@ public sealed class ClickyInkShadowedShape : Panel
 				shadowImage.Tag = num;
 			}
 		}
-		foreach (UIElement child in base.Children)
+		foreach (UIElement child in Children)
 		{
 			if (child == shadowImage)
 			{

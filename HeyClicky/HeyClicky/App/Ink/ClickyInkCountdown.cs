@@ -1,4 +1,3 @@
-using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -29,12 +28,12 @@ public static class ClickyInkCountdown
 		ClickyInkCountdownReading clickyInkCountdownReading = new ClickyInkCountdownReading(source);
 		double to = ClickyInkClock.Progress(clock, block.LandsAt + 0.15, block.LandsAt + 0.75);
 		Color color = Color(clickyInkCountdownReading, style);
-		InkTextView inkTextView = InkTextView.Plain((clickyInkCountdownReading.Big.Length == 0) ? "?" : clickyInkCountdownReading.Big, ClickyPaperFonts.BigNumber((clickyInkCountdownReading.Big.CharacterCount() > 2) ? 22 : 28), color).With(delegate(InkTextView t)
+		InkTextView inkTextView = InkTextView.Plain((clickyInkCountdownReading.Big.Length == 0) ? "?" : clickyInkCountdownReading.Big, ClickyPaperFonts.BigNumber((clickyInkCountdownReading.Big.CharacterCount() > 2) ? 22 : 28), color).With((InkTextView t) =>
 		{
 			t.MonospacedDigit = true;
 		});
 		inkTextView.HorizontalAlignment = HorizontalAlignment.Center;
-		InkTextView inkTextView2 = InkTextView.Plain(clickyInkCountdownReading.Unit, ClickyPaperFonts.Hand(13.0), style.Quiet).With(delegate(InkTextView t)
+		InkTextView inkTextView2 = InkTextView.Plain(clickyInkCountdownReading.Unit, ClickyPaperFonts.Hand(13.0), style.Quiet).With((InkTextView t) =>
 		{
 			t.LineLimit = 1;
 			t.MinimumScale = 0.7;
@@ -61,7 +60,7 @@ public static class ClickyInkCountdown
 		StackPanel stackPanel = new StackPanel
 		{
 			Spacing = 2.0,
-			Children = { (UIElement)ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(20.0)).With(delegate(InkTextView t)
+			Children = { (UIElement)ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(20.0)).With((InkTextView t) =>
 			{
 				t.LineLimit = 2;
 			}) }
@@ -69,21 +68,21 @@ public static class ClickyInkCountdown
 		string dateLine = clickyInkCountdownReading.DateLine;
 		if (dateLine != null)
 		{
-			stackPanel.Children.Add(InkTextView.Plain(dateLine, ClickyPaperFonts.Typed(12.0, FontWeights.Medium), style.Quiet).With(delegate(InkTextView t)
+			stackPanel.Children.Add(InkTextView.Plain(dateLine, ClickyPaperFonts.Typed(12.0, FontWeights.Medium), style.Quiet).With((InkTextView t) =>
 			{
 				t.LineLimit = 1;
 			}));
 		}
 		if (clickyInkCountdownReading.IsPast)
 		{
-			stackPanel.Children.Add(ClickyInkTag.Make(Strings.Notes.PastDue, ClickyInkDashboardPalette.Word(ClickyInkStatusState.Bad)));
+			stackPanel.Children.Add(ClickyInkTag.Make("past due", ClickyInkDashboardPalette.Word(ClickyInkStatusState.Bad)));
 		}
 		else
 		{
 			string text = source["note"];
 			if (text != null && text.Length > 0)
 			{
-				stackPanel.Children.Add(InkTextView.Plain(text, ClickyPaperFonts.Hand(15.0), style.Fresh).With(delegate(InkTextView t)
+				stackPanel.Children.Add(InkTextView.Plain(text, ClickyPaperFonts.Hand(15.0), style.Fresh).With((InkTextView t) =>
 				{
 					t.LineLimit = 1;
 				}));

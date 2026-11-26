@@ -39,8 +39,8 @@ public sealed class LiveLineView : Grid
 	{
 		if (risesIn && !Anim.Instant)
 		{
-			base.Opacity = 0.0;
-			base.Loaded += delegate
+			Opacity = 0.0;
+			Loaded += (object _, RoutedEventArgs _) =>
 			{
 				CubicBezierEasingFunction easing = Easing.EaseOut(Ui.Compositor);
 				if (Anim.ReduceMotion)
@@ -49,18 +49,18 @@ public sealed class LiveLineView : Grid
 				}
 				else
 				{
-					base.Translation = new Vector3(0f, 4f, 0f);
+					Translation = new Vector3(0f, 4f, 0f);
 					Anim.Opacity(this, 1f, 0.32, easing);
 					Anim.Translate(this, Vector3.Zero, 0.32, easing);
 				}
 			};
 		}
-		base.ColumnSpacing = 5.0;
-		base.ColumnDefinitions.Add(new ColumnDefinition
+		ColumnSpacing = 5.0;
+		ColumnDefinitions.Add(new ColumnDefinition
 		{
 			Width = GridLength.Auto
 		});
-		base.ColumnDefinitions.Add(new ColumnDefinition
+		ColumnDefinitions.Add(new ColumnDefinition
 		{
 			Width = new GridLength(1.0, GridUnitType.Star)
 		});
@@ -80,28 +80,10 @@ public sealed class LiveLineView : Grid
 			VerticalAlignment = VerticalAlignment.Center,
 			Children = { (UIElement)path }
 		};
-		base.Children.Add(item);
+		Children.Add(item);
 		BreathingText breathingText = new BreathingText(line.Text, fontSize, ink.WithAlpha(0.5), ink.WithAlpha(0.95), !Anim.ReduceMotion);
-		if (line.Icons.Count > 0)
-		{
-			base.ColumnDefinitions[1].Width = GridLength.Auto;
-			base.ColumnDefinitions.Add(new ColumnDefinition
-			{
-				Width = GridLength.Auto
-			});
-			base.ColumnDefinitions.Add(new ColumnDefinition
-			{
-				Width = new GridLength(1.0, GridUnitType.Star)
-			});
-			LiveLineIconStack liveLineIconStack = new LiveLineIconStack(line.Icons, line.MoreIcons, fontSize + 2.5, ink)
-			{
-				VerticalAlignment = VerticalAlignment.Center
-			};
-			Grid.SetColumn(liveLineIconStack, 2);
-			base.Children.Add(liveLineIconStack);
-		}
 		Grid.SetColumn(breathingText, 1);
-		base.Children.Add(breathingText);
+		Children.Add(breathingText);
 		AutomationProperties.SetName(this, line.Text);
 	}
 }

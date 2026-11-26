@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Numerics;
 using HeyClicky.App.Design;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Notch;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -41,8 +40,6 @@ public sealed class NotchTabSwitcher : Grid
 		VerticalAlignment = VerticalAlignment.Center
 	};
 
-	private readonly FrameworkElement rightGroup;
-
 	private INotchHost? host;
 
 	private NotchTabs? tabs;
@@ -64,49 +61,38 @@ public sealed class NotchTabSwitcher : Grid
 
 	public NotchTabSwitcher()
 	{
-		base.ColumnSpacing = 6.0;
-		base.ColumnDefinitions.Add(new ColumnDefinition
+		ColumnSpacing = 6.0;
+		ColumnDefinitions.Add(new ColumnDefinition
 		{
 			Width = GridLength.Auto
 		});
-		base.ColumnDefinitions.Add(new ColumnDefinition
+		ColumnDefinitions.Add(new ColumnDefinition
 		{
 			Width = new GridLength(1.0, GridUnitType.Star)
 		});
-		base.ColumnDefinitions.Add(new ColumnDefinition
+		ColumnDefinitions.Add(new ColumnDefinition
 		{
 			Width = GridLength.Auto
 		});
-		base.ColumnDefinitions.Add(new ColumnDefinition
+		ColumnDefinitions.Add(new ColumnDefinition
 		{
 			Width = GridLength.Auto
 		});
 		FrameworkElement item = Group(NotchTab.Home, NotchTab.Chat);
-		FrameworkElement frameworkElement = (rightGroup = Group(NotchTab.Settings));
+		FrameworkElement frameworkElement = Group(NotchTab.Settings);
 		Grid.SetColumn(planSlot, 2);
 		Grid.SetColumn(frameworkElement, 3);
-		base.Children.Add(item);
-		base.Children.Add(planSlot);
-		base.Children.Add(frameworkElement);
+		Children.Add(item);
+		Children.Add(planSlot);
+		Children.Add(frameworkElement);
 		Grid.SetColumnSpan(capsuleLayer, 4);
 		capsuleLayer.Children.Add(capsule);
-		base.Children.Insert(0, capsuleLayer);
+		Children.Insert(0, capsuleLayer);
 		ElementCompositionPreview.SetIsTranslationEnabled(capsule, value: true);
-		base.LayoutUpdated += delegate
+		LayoutUpdated += (object? _, object _) =>
 		{
 			PlaceCapsule(animated: false, onlyIfMoved: true);
 		};
-	}
-
-	public void SetLooksOnly(bool looksOnly)
-	{
-		Visibility visibility = (looksOnly ? Visibility.Collapsed : Visibility.Visible);
-		if (buttons.TryGetValue(NotchTab.Chat, out Pressable value))
-		{
-			value.Visibility = visibility;
-		}
-		planSlot.Visibility = visibility;
-		rightGroup.Visibility = visibility;
 	}
 
 	public void Bind(INotchHost host, NotchTabs? tabs)
@@ -164,13 +150,13 @@ public sealed class NotchTabSwitcher : Grid
 		pressable.Children.Add(frameworkElement);
 		icons[tab] = frameworkElement;
 		buttons[tab] = pressable;
-		pressable.HoverChanged += delegate
+		pressable.HoverChanged += (bool _) =>
 		{
 			Tint(tab);
 		};
 		pressable.Tip(tab.Title());
 		AutomationProperties.SetName(pressable, tab.Title());
-		pressable.Click += delegate
+		pressable.Click += () =>
 		{
 			if (tab == NotchTab.Home)
 			{
@@ -196,7 +182,16 @@ public sealed class NotchTabSwitcher : Grid
 	private void Tint(NotchTab tab)
 	{
 		Pressable pressable = buttons[tab];
-		Color color = DS.White((selected == tab) ? 0.92 : (pressable.IsHovered ? 0.75 : 0.5));
+		double alpha;
+		if (selected == tab)
+		{
+			alpha = 0.92;
+		}
+		else
+		{
+			alpha = (pressable.IsHovered ? 0.75 : 0.5);
+		}
+		Color color = DS.White(alpha);
 		FrameworkElement frameworkElement = icons[tab];
 		if (!(frameworkElement is BrandMark brandMark))
 		{
@@ -209,7 +204,7 @@ public sealed class NotchTabSwitcher : Grid
 		{
 			brandMark.SetStroke(color);
 		}
-		AutomationProperties.SetItemStatus(pressable, (selected == tab) ? Strings.Notch.Selected : "");
+		AutomationProperties.SetItemStatus(pressable, (selected == tab) ? "Selected" : "");
 	}
 
 	public void Select(NotchTab tab, bool animated)

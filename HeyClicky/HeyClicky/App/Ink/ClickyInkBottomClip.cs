@@ -8,7 +8,7 @@ public static class ClickyInkBottomClip
 {
 	public static void Apply(FrameworkElement element)
 	{
-		element.SizeChanged += delegate
+		element.SizeChanged += (object _, SizeChangedEventArgs _) =>
 		{
 			Update();
 		};

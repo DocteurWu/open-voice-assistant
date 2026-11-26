@@ -28,8 +28,6 @@ public interface IAppSettings
 
 	HotkeyBinding PushToTalkBinding => HotkeyBinding.PushToTalkDefault;
 
-	HotkeyBinding DictationBinding => HotkeyBinding.DictationDefault;
-
 	bool DictationAutoDetect { get; set; }
 
 	string DictationSpecificLanguageCode { get; set; }

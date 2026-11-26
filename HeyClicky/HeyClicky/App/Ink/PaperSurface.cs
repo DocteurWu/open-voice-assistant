@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using HeyClicky.App.UI;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Effects;
 using Microsoft.Graphics.Canvas.Geometry;
@@ -56,17 +55,16 @@ public sealed class PaperSurface : Grid
 
 	public PaperSurface(IClickyShape shape, PaperFill fill, double? grainOpacity = null)
 	{
-		this.StaysLeftToRight();
 		this.shape = shape;
 		Fill = fill;
 		GrainOpacity = grainOpacity;
-		base.IsHitTestVisible = false;
-		base.Children.Add(canvas);
-		canvas.Draw += delegate(CanvasControl _, CanvasDrawEventArgs e)
+		IsHitTestVisible = false;
+		Children.Add(canvas);
+		canvas.Draw += (CanvasControl _, CanvasDrawEventArgs e) =>
 		{
 			Draw(e.DrawingSession);
 		};
-		base.SizeChanged += delegate
+		SizeChanged += (object _, SizeChangedEventArgs _) =>
 		{
 			Layout();
 		};
@@ -113,8 +111,8 @@ public sealed class PaperSurface : Grid
 
 	private void Draw(CanvasDrawingSession ds)
 	{
-		double actualWidth = base.ActualWidth;
-		double actualHeight = base.ActualHeight;
+		double actualWidth = ActualWidth;
+		double actualHeight = ActualHeight;
 		if (actualWidth <= 0.0 || actualHeight <= 0.0)
 		{
 			return;

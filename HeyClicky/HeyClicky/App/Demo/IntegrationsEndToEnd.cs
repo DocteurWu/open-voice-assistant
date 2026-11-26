@@ -382,33 +382,23 @@ public sealed class IntegrationsEndToEnd(AppHost host, string outDir, Action<str
 		JsonObject before = await MockState();
 		CustomConnector oauth = await AddThroughEditorAsync("Mock Tasks", mock + "/mcp", "Sign in with browser");
 		Check("editor saved the browser sign-in connector", (object)oauth != null && oauth.IsRemote && !oauth.HasApiKey);
-		IntegrationsEndToEnd integrationsEndToEnd2;
-		int ok;
-		CustomConnectorSecrets signInSecrets;
 		if ((object)oauth != null)
 		{
 			bool signedIn = await SignInFlowAsync(oauth.Id, 120.0);
 			JsonObject jsonObject2 = await MockState();
-			Check("browser sign-in (dynamic registration) completed", signedIn, ConnectorAuth.StateFor(oauth.Id).ToString());
+			Check("codex browser sign-in completed", signedIn, ConnectorAuth.StateFor(oauth.Id).ToString());
 			Check("the server registered a client dynamically", Int(jsonObject2, "registrations") > Int(before, "registrations"));
 			Check("sign-in asked only for the resource's scopes", jsonObject2?["lastScope"]?.ToString() == "mcp:read mcp:write", jsonObject2?["lastScope"]?.ToString() ?? "none");
-			signInSecrets = CustomConnectorStore.ReadSecrets(oauth.Id);
-			integrationsEndToEnd2 = this;
-			string bearerToken = signInSecrets.BearerToken;
-			if (bearerToken != null && bearerToken.Length > 0)
-			{
-				bearerToken = signInSecrets.RegisteredClientId;
-				if (bearerToken != null && bearerToken.Length > 0)
-				{
-					ok = ((Connector("Mock Tasks")?.TokenFromSignIn ?? false) ? 1 : 0);
-					goto IL_0808;
-				}
-			}
-			ok = 0;
-			goto IL_0808;
+			string path = Path.Combine(real.Agents.CodexHome, ".credentials.json");
+			Check("codex stored the token (file store)", File.Exists(path) && File.ReadAllText(path).Contains("/mcp", StringComparison.Ordinal));
+			await Until(() => Connector("Mock Tasks")?.DerivedCapabilityDescription != null, 20.0);
+			Check("capability one-liner from tools/list", (Connector("Mock Tasks")?.DerivedCapabilityDescription)?.StartsWith("Mock Tasks: find, create, and update", StringComparison.Ordinal) ?? false, Connector("Mock Tasks")?.DerivedCapabilityDescription ?? "none");
+			IReadOnlyDictionary<string, string> dictionary = await real.Agents.ListMcpServerAuthStatusesAsync();
+			Check("app-server reports the server as signed in", dictionary.GetValueOrDefault(oauth.ServerKey) == "oAuth", dictionary.GetValueOrDefault(oauth.ServerKey) ?? "missing");
+			await Wait(800);
+			await Snapshot.SaveAsync(View, "integrations-signed-in");
+			CloseBrowsers();
 		}
-		goto IL_0a84;
-		IL_0a84:
 		CustomConnector keyed = await AddThroughEditorAsync("Mock Key", mock + "/mcp-key", "API key", "mock-api-key-123");
 		Check("editor saved the API-key connector", (object)keyed != null && keyed.HasApiKey && keyed.UsesPlainBearerToken);
 		if ((object)keyed != null)
@@ -430,74 +420,42 @@ public sealed class IntegrationsEndToEnd(AppHost host, string outDir, Action<str
 			await Snapshot.SaveAsync(View, "integrations-token-rejected");
 		}
 		CustomConnector headered = await AddThroughEditorAsync("Mock Header", plainMock + "/mcp-header", "None", null, null, "X-Api-Key: mock-header-secret");
-		IntegrationsEndToEnd integrationsEndToEnd3 = this;
-		int ok2;
+		IntegrationsEndToEnd integrationsEndToEnd2 = this;
+		int ok;
 		if ((object)headered != null)
 		{
 			IReadOnlyList<string> headerNames = headered.HeaderNames;
 			if (headerNames != null && headerNames.Count == 1)
 			{
-				ok2 = ((CustomConnectorStore.ReadSecrets(headered.Id).Headers.GetValueOrDefault("X-Api-Key") == "mock-header-secret") ? 1 : 0);
-				goto IL_1025;
+				ok = ((CustomConnectorStore.ReadSecrets(headered.Id).Headers.GetValueOrDefault("X-Api-Key") == "mock-header-secret") ? 1 : 0);
+				goto IL_1035;
 			}
 		}
-		ok2 = 0;
-		goto IL_1025;
-		IL_120c:
-		object integrationsEndToEnd4;
-		int ok3;
-		((IntegrationsEndToEnd)integrationsEndToEnd4).Check("header goes to the runtime as an env var reference", (byte)ok3 != 0, "");
-		goto IL_128f;
-		IL_1025:
-		integrationsEndToEnd3.Check("editor saved the custom-header connector", (byte)ok2 != 0);
-		if ((object)headered != null)
-		{
-			await Until(() => Connector("Mock Header")?.DerivedCapabilityDescription != null, 20.0);
-			Check("header connector reached with its header", Connector("Mock Header")?.DerivedCapabilityDescription != null);
-			await Until(() => ConnectorAuth.StateFor(headered.Id).Kind == ConnectorSignInKind.NotNeeded, 40.0);
-			Check("a server without OAuth needs no sign-in (probe)", ConnectorAuth.StateFor(headered.Id).Kind == ConnectorSignInKind.NotNeeded, ConnectorAuth.StateFor(headered.Id).ToString());
-			CustomConnectorRegistration customConnectorRegistration = CustomConnectorStore.Registrations().FirstOrDefault((CustomConnectorRegistration r) => r.ServerKey == headered.ServerKey);
-			integrationsEndToEnd4 = this;
-			if (customConnectorRegistration?.Transport is CustomConnectorTransport.Remote remote)
-			{
-				IReadOnlyDictionary<string, string> headerEnvironmentVariables = remote.HeaderEnvironmentVariables;
-				if (headerEnvironmentVariables != null && headerEnvironmentVariables.Count == 1)
-				{
-					ok3 = (customConnectorRegistration.Environment.Values.Contains("mock-header-secret") ? 1 : 0);
-					goto IL_120c;
-				}
-			}
-			ok3 = 0;
-			goto IL_120c;
-		}
-		goto IL_128f;
-		IL_0808:
-		integrationsEndToEnd2.Check("the sign-in's token and registered client are kept in the connector's secrets", (byte)ok != 0);
-		await Until(() => Connector("Mock Tasks")?.DerivedCapabilityDescription != null, 20.0);
-		Check("capability one-liner from tools/list", (Connector("Mock Tasks")?.DerivedCapabilityDescription)?.StartsWith("Mock Tasks: find, create, and update", StringComparison.Ordinal) ?? false, Connector("Mock Tasks")?.DerivedCapabilityDescription ?? "none");
-		Check("a job gets the sign-in's token from the connector's secrets", CustomConnectorStore.Registrations().FirstOrDefault((CustomConnectorRegistration r) => r.ServerKey == oauth.ServerKey)?.Environment.Values.Contains<string>(signInSecrets.BearerToken) ?? false);
-		await Wait(800);
-		await Snapshot.SaveAsync(View, "integrations-signed-in");
-		CloseBrowsers();
-		goto IL_0a84;
-		IL_128f:
+		ok = 0;
+		goto IL_1035;
+		IL_121c:
+		IntegrationsEndToEnd integrationsEndToEnd3;
+		int ok2;
+		integrationsEndToEnd3.Check("header goes to the runtime as an env var reference", (byte)ok2 != 0);
+		goto IL_129f;
+		IL_129f:
 		CustomConnector client = await AddThroughEditorAsync("Mock Client", mock + "/mcp", "Sign in with browser", null, "preregistered-client");
-		Check("editor saved the client-id connector", client?.UsesBrowserSignIn ?? false);
+		Check("editor saved the client-id connector", client?.UsesAppSideOAuth ?? false);
 		if ((object)client != null)
 		{
 			Check("app-side sign-in (client id, PKCE, loopback 48611) completed", await SignInFlowAsync(client.Id, 90.0), ConnectorAuth.StateFor(client.Id).ToString());
-			signInSecrets = CustomConnectorStore.ReadSecrets(client.Id);
-			Check("tokens stored encrypted with refresh bookkeeping", (signInSecrets.BearerToken?.StartsWith("at-", StringComparison.Ordinal) ?? false) && signInSecrets.RefreshToken != null && signInSecrets.TokenEndpoint != null);
+			CustomConnectorSecrets secrets = CustomConnectorStore.ReadSecrets(client.Id);
+			Check("tokens stored encrypted with refresh bookkeeping", (secrets.BearerToken?.StartsWith("at-", StringComparison.Ordinal) ?? false) && secrets.RefreshToken != null && secrets.TokenEndpoint != null);
 			byte[] bytes = File.ReadAllBytes(AppPaths.Combine("connectors.secrets"));
-			IntegrationsEndToEnd integrationsEndToEnd5 = this;
-			string bearerToken2 = signInSecrets.BearerToken;
-			integrationsEndToEnd5.Check("secrets file is DPAPI ciphertext", bearerToken2 != null && !Encoding.UTF8.GetString(bytes).Contains(bearerToken2, StringComparison.Ordinal));
+			IntegrationsEndToEnd integrationsEndToEnd4 = this;
+			string bearerToken = secrets.BearerToken;
+			integrationsEndToEnd4.Check("secrets file is DPAPI ciphertext", bearerToken != null && !Encoding.UTF8.GetString(bytes).Contains(bearerToken, StringComparison.Ordinal));
 			await http.GetStringAsync(mock + "/__expire");
-			CustomConnectorStore.StoreSignInTokens(client.Id, new McpOAuthTokens(signInSecrets.BearerToken, signInSecrets.RefreshToken, DateTimeOffset.UtcNow.AddMinutes(1.0)), new Uri(signInSecrets.TokenEndpoint), null);
+			CustomConnectorStore.StoreSignInTokens(client.Id, new McpOAuthTokens(secrets.BearerToken, secrets.RefreshToken, DateTimeOffset.UtcNow.AddMinutes(1.0)), new Uri(secrets.TokenEndpoint), null);
 			int refreshesBefore = Int(await MockState(), "refreshes");
 			await real.Agents.EnsureRuntimeReadyAsync();
 			CustomConnectorSecrets refreshed = CustomConnectorStore.ReadSecrets(client.Id);
-			Check("an expiring token is refreshed before the runtime uses it", Int(await MockState(), "refreshes") > refreshesBefore && refreshed.BearerToken != signInSecrets.BearerToken && refreshed.ExpiresAt > DateTimeOffset.UtcNow.AddMinutes(30.0));
+			Check("an expiring token is refreshed before the runtime uses it", Int(await MockState(), "refreshes") > refreshesBefore && refreshed.BearerToken != secrets.BearerToken && refreshed.ExpiresAt > DateTimeOffset.UtcNow.AddMinutes(30.0));
 			CloseBrowsers();
 		}
 		if ((object)keyed != null)
@@ -523,7 +481,7 @@ public sealed class IntegrationsEndToEnd(AppHost host, string outDir, Action<str
 		string vault = Path.Combine(outDir, "Test Vault");
 		Directory.CreateDirectory(Path.Combine(vault, ".obsidian"));
 		File.WriteAllText(Path.Combine(vault, "Welcome.md"), "# Welcome\n");
-		Task.Run(async delegate
+		Task.Run(async () =>
 		{
 			await Task.Delay(2500);
 			nint num2 = OwnDialog((string t) => t == "Select Obsidian Vault");
@@ -538,14 +496,14 @@ public sealed class IntegrationsEndToEnd(AppHost host, string outDir, Action<str
 		Check("Obsidian row before a vault", agentIntegration.Status == "not_connected");
 		bool flag2 = ObsidianVault.Configure(Native.GetForegroundWindow());
 		Check("picker cancelled leaves Obsidian unset", !flag2 && ObsidianVault.PersistedPath == null);
-		real.Core.Settings.Update(delegate(AppSettings s)
+		real.Core.Settings.Update((AppSettings s) =>
 		{
 			s.ObsidianVaultPath = vault;
 		});
 		await Wait(500);
 		await real.Agents.EnsureRuntimeReadyAsync();
-		string text = File.ReadAllText(Path.Combine(real.Agents.CodexHome, "clicky-model-instructions.md"));
-		Check("vault reaches the agents' brief", text.Contains(vault, StringComparison.OrdinalIgnoreCase));
+		string text = File.ReadAllText(Path.Combine(real.Agents.CodexHome, "config.toml"));
+		Check("vault reaches the runtime (trusted project + brief)", text.Contains(vault.Replace("\\", "\\\\"), StringComparison.OrdinalIgnoreCase) || text.Contains(vault, StringComparison.OrdinalIgnoreCase));
 		View.Show(SettingsWindow.Page.Integrations);
 		await Wait(1200);
 		Check("Obsidian shows as connected", ObsidianVault.Row().Status == "connected" && (object)FindText("Obsidian") != null);
@@ -580,7 +538,7 @@ public sealed class IntegrationsEndToEnd(AppHost host, string outDir, Action<str
 		RunIcacls($"\"{denied}\" /deny \"{Environment.UserName}\":(R)");
 		PageContext pageContext = DocumentText.Extract(denied);
 		Check("a file the account can't open reads as access denied", pageContext.AccessDenied);
-		real.Core.Settings.Update(delegate(AppSettings s)
+		real.Core.Settings.Update((AppSettings s) =>
 		{
 			s.DocumentAccessNoticeSuppressed = false;
 		});
@@ -589,7 +547,7 @@ public sealed class IntegrationsEndToEnd(AppHost host, string outDir, Action<str
 		Check("the folder-access card is raised", raised && real.Core.Notch.HasLiveEvent(typeof(NotchLiveEvent.DocumentFolderAccessDenied)));
 		CaptureDesktop("folder-access-card");
 		Grid root2 = host.NotchUi.Window.Root;
-		Task.Run(async delegate
+		Task.Run(async () =>
 		{
 			await Task.Delay(2000);
 			nint num2 = OwnDialog((string t) => t.StartsWith("denied-notes", StringComparison.Ordinal) && t.EndsWith("Properties", StringComparison.Ordinal));
@@ -618,7 +576,7 @@ public sealed class IntegrationsEndToEnd(AppHost host, string outDir, Action<str
 			CustomConnectorStore.Remove(item2.Id);
 			ConnectorAuth.Removed(item2.Id);
 		}
-		real.Core.Settings.Update(delegate(AppSettings s)
+		real.Core.Settings.Update((AppSettings s) =>
 		{
 			s.ObsidianVaultPath = originalVault;
 		});
@@ -627,6 +585,29 @@ public sealed class IntegrationsEndToEnd(AppHost host, string outDir, Action<str
 		presenter?.DismissNotchAgentPeek();
 		say($"integrations: {passed} passed, {failed} failed");
 		return failed == 0;
+		IL_1035:
+		integrationsEndToEnd2.Check("editor saved the custom-header connector", (byte)ok != 0);
+		if ((object)headered != null)
+		{
+			await Until(() => Connector("Mock Header")?.DerivedCapabilityDescription != null, 20.0);
+			Check("header connector reached with its header", Connector("Mock Header")?.DerivedCapabilityDescription != null);
+			await Until(() => ConnectorAuth.StateFor(headered.Id).Kind == ConnectorSignInKind.NotNeeded, 40.0);
+			Check("a server without OAuth needs no sign-in (probe)", ConnectorAuth.StateFor(headered.Id).Kind == ConnectorSignInKind.NotNeeded, ConnectorAuth.StateFor(headered.Id).ToString());
+			CustomConnectorRegistration customConnectorRegistration = CustomConnectorStore.Registrations().FirstOrDefault((CustomConnectorRegistration r) => r.ServerKey == headered.ServerKey);
+			integrationsEndToEnd3 = this;
+			if (customConnectorRegistration?.Transport is CustomConnectorTransport.Remote remote)
+			{
+				IReadOnlyDictionary<string, string> headerEnvironmentVariables = remote.HeaderEnvironmentVariables;
+				if (headerEnvironmentVariables != null && headerEnvironmentVariables.Count == 1)
+				{
+					ok2 = (customConnectorRegistration.Environment.Values.Contains("mock-header-secret") ? 1 : 0);
+					goto IL_121c;
+				}
+			}
+			ok2 = 0;
+			goto IL_121c;
+		}
+		goto IL_129f;
 	}
 
 	private static void RunIcacls(string args)
@@ -671,7 +652,7 @@ public sealed class IntegrationsEndToEnd(AppHost host, string outDir, Action<str
 	private static nint OwnDialog(Func<string, bool> title)
 	{
 		nint found = 0;
-		EnumWindows(delegate(nint h, nint _)
+		EnumWindows((nint h, nint _) =>
 		{
 			GetWindowThreadProcessId(h, out var pid);
 			if (pid != Environment.ProcessId)

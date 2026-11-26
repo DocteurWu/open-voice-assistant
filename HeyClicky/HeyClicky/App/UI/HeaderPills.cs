@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 using HeyClicky.App.Billing;
 using HeyClicky.App.Services;
 using HeyClicky.App.Services.Updates;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Billing;
 using HeyClicky.Core.Telemetry;
 using Microsoft.UI.Xaml.Automation;
@@ -15,8 +14,6 @@ public static class HeaderPills
 	private static bool previewUpdateReady;
 
 	public static Func<bool> HidesPromotionalButtons { get; set; } = () => false;
-
-	public static Func<bool> MayShowUsageNudge { get; set; } = () => !HidesPromotionalButtons();
 
 	public static bool PreviewUpdateReady
 	{
@@ -38,7 +35,7 @@ public static class HeaderPills
 
 	public static void RaiseChanged()
 	{
-		HeaderPills.Changed?.Invoke();
+		Changed?.Invoke();
 	}
 
 	public static bool ShowsUpdate(AppServices s)
@@ -70,24 +67,16 @@ public static class HeaderPills
 
 	public static bool ShowsUpgrade(AppServices s)
 	{
-		if (!ShowsUpdate(s))
-		{
-			BillingUi? billing = s.Billing;
-			if (billing != null && billing.State.ShouldOfferManualUpgrade)
-			{
-				return !HidesPromotionalButtons();
-			}
-		}
 		return false;
 	}
 
 	public static GelButton UpdateButton(AppServices s, string surface, bool compact, bool iconOnly, Action? before = null)
 	{
 		bool isReady = IsUpdateReady(s);
-		GelButton gelButton = new GelButton(iconOnly ? "" : Strings.Common.UpdateApp, GelAppearance.Orange, compact ? GelButton.Sizing.Compact : GelButton.Sizing.Normal, 100.0, "\ue896");
-		gelButton.Tip(isReady ? Strings.Notch.InstallTheDownloadedUpdate : Strings.Notch.DownloadAndInstallThe);
-		AutomationProperties.SetName(gelButton, Strings.Common.UpdateApp);
-		gelButton.Click += delegate
+		GelButton gelButton = new GelButton(iconOnly ? "" : "Mettre à jour", GelAppearance.Orange, compact ? GelButton.Sizing.Compact : GelButton.Sizing.Normal, 100.0, "\ue896");
+		gelButton.Tip(isReady ? "Install the downloaded update and relaunch HeyClicky" : "Download and install the new version of HeyClicky");
+		AutomationProperties.SetName(gelButton, "Mettre à jour");
+		gelButton.Click += () =>
 		{
 			before?.Invoke();
 			if (surface == "notch_peek")
@@ -117,9 +106,9 @@ public static class HeaderPills
 
 	public static GelButton UpgradeButton(AppServices s, PaywallSource source, bool compact, bool withIcon, Action? before = null)
 	{
-		GelButton gelButton = new GelButton(Strings.Common.Upgrade, GelAppearance.PrimaryBlue, compact ? GelButton.Sizing.Compact : GelButton.Sizing.Normal, 100.0, withIcon ? "\uf4a5" : null);
-		gelButton.Tip(Strings.Notch.SeeHeyclickyProAnd);
-		gelButton.Click += delegate
+		GelButton gelButton = new GelButton("Upgrade", GelAppearance.PrimaryBlue, compact ? GelButton.Sizing.Compact : GelButton.Sizing.Normal, 100.0, withIcon ? "\uf4a5" : null);
+		gelButton.Tip("See HeyClicky Pro and Max");
+		gelButton.Click += () =>
 		{
 			before?.Invoke();
 			Log.Info("billing", "upgrade pill: " + source.WireName());

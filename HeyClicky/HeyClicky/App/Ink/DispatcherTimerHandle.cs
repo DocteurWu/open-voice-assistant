@@ -13,7 +13,7 @@ internal sealed class DispatcherTimerHandle
 		DispatcherQueueTimer? dispatcherQueueTimer = (handle.timer = queue.CreateTimer());
 		dispatcherQueueTimer.IsRepeating = false;
 		dispatcherQueueTimer.Interval = TimeSpan.FromSeconds(seconds);
-		dispatcherQueueTimer.Tick += delegate
+		dispatcherQueueTimer.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			handle.timer = null;
 			action();

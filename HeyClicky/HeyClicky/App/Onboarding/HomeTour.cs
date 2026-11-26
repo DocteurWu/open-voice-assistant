@@ -6,9 +6,9 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using HeyClicky.App.Portraits;
+using HeyClicky.App.Proactive;
 using HeyClicky.App.UI;
 using HeyClicky.App.Wiring;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Notch;
 using HeyClicky.Core.Proactive;
 using HeyClicky.Core.Telemetry;
@@ -53,7 +53,7 @@ public sealed class HomeTour
 
 	public bool WasAborted { get; private set; }
 
-	public bool IsDebugPreview { get; set; }
+	public bool IsDebugPreview { get; init; }
 
 	private NotchPresenter? Presenter => host.Services.Presenter as NotchPresenter;
 
@@ -116,7 +116,8 @@ public sealed class HomeTour
 				select c.Slug).ToList();
 		}
 		List<string> list = StarterCast.PresentSlugs().ToList();
-		int num = host.Proactive?.VisibleCards.Count((ProactiveSuggestionCard c) => c.CheckReason == ProactiveCheckReason.Onboarding) ?? 0;
+		ProactiveCoordinator? proactive = host.Proactive;
+		int num = ((proactive != null) ? Enumerable.Count(proactive.VisibleCards, (ProactiveSuggestionCard c) => c.CheckReason == ProactiveCheckReason.Onboarding) : 0);
 		if (num == 0)
 		{
 			num = host.Proactive?.VisibleCards.Count ?? roster.StarterCards.Count;
@@ -155,20 +156,20 @@ public sealed class HomeTour
 			ct.ThrowIfCancellationRequested();
 			List<Beat> beats = new List<Beat>();
 			List<string> list2 = castClickys.Select((RosterClicky c) => c.Name).ToList();
-			string fallback = ((list2.Count == 0) ? Strings.Onboarding.ClickysAreAiAgents : Strings.Onboarding.FarzaMadeWhichEveryone(string.Join(" and ", list2))) + ((founded.Count > 0) ? Strings.Onboarding.AndIMadeMore(founded.Count) : "");
+			string fallback = ((list2.Count == 0) ? "Clickys are AI agents that do work for you on your PC, each with its own memory." : ("Farza made " + string.Join(" and ", list2) + ", which everyone starts with. Each Clicky is an AI agent with its own memory that does work for you on your PC.")) + ((founded.Count > 0) ? $" And I made {founded.Count} more just for you." : "");
 			beats.Add(new Beat("intro", IntroBrief(castClickys, founded.Count), fallback, null));
 			foreach (RosterClicky item in foundedClickys)
 			{
 				string text = interview?.RevealLines.GetValueOrDefault(item.Slug) ?? item.RevealLine ?? item.OneLiner;
 				beats.Add(new Beat("clicky:" + item.Slug, ClickyBrief(item, text), item.Name + ". " + text, null));
 			}
-			beats.Add(new Beat("ending", EndingBrief(foundedClickys.Select((RosterClicky c) => c.Name).ToList()), Strings.Onboarding.AllOfThisLives, delegate
+			beats.Add(new Beat("ending", EndingBrief(foundedClickys.Select((RosterClicky c) => c.Name).ToList()), "All of this lives up here in your PC's notch, so hover it any time. Wherever you are on your PC, just hold Control and Alt and talk to me. Good luck!", () =>
 			{
 				Log.Info("tour", "reveal: intro finished; the notch folds and the goodbye");
 				FoldNotch();
 			}));
 			DateTimeOffset writtenAt = DateTimeOffset.Now;
-			Task<Dictionary<int, string>?> written = (Task<Dictionary<int, string>?>)((real == null) ? ((Task)Task.FromResult<Dictionary<int, string>>(null)) : ((Task)WriteLinesAsync(real, beats, ct)));
+			Task<Dictionary<int, string>?> written = ((real == null) ? Task.FromResult<Dictionary<int, string>>(null) : WriteLinesAsync(real, beats, ct));
 			int index = Speak("Okay, check this out. So, I live in your PC's notch. It looks like this.", voiceReady);
 			await Delay((!(await PlaybackStartAsync(index, 12.0, ct)).HasValue) ? 0.0 : 1.0, ct);
 			OpenNotch();
@@ -184,7 +185,7 @@ public sealed class HomeTour
 					line = value;
 				}
 				int index2 = Speak(line, voiceReady);
-				if (!(await PlaybackStartAsync(index2, 30.0, ct)).HasValue && voiceReady)
+				if (!(await PlaybackStartAsync(index2, 30.0, ct)).HasValue & voiceReady)
 				{
 					Log.Warn("tour", "beat " + beat.Key + ": no audio");
 				}
@@ -282,9 +283,9 @@ public sealed class HomeTour
 		{
 			tcs = audioQueued[index];
 		}
-		Task obj = await Task.WhenAny(tcs.Task, Task.Delay(TimeSpan.FromSeconds(timeoutSeconds), ct));
+		Task task = await Task.WhenAny(tcs.Task, Task.Delay(TimeSpan.FromSeconds(timeoutSeconds), ct));
 		ct.ThrowIfCancellationRequested();
-		if (obj != tcs.Task)
+		if (task != tcs.Task)
 		{
 			return null;
 		}
@@ -389,11 +390,11 @@ public sealed class HomeTour
 
 	private static string ClickyBrief(RosterClicky c, string revealLine)
 	{
-		global::_003C_003Ey__InlineArray3<string> buffer = default(global::_003C_003Ey__InlineArray3<string>);
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray3<string>, string>(ref buffer, 0) = "Land, in order: its name, " + c.Name + ", said first and exactly;";
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray3<string>, string>(ref buffer, 1) = "and what this Clicky is for, tied to what they told you (the fact to convey: \"" + revealLine + "\").";
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray3<string>, string>(ref buffer, 2) = "At most 25 words in one or two short sentences. No general explanation of Clickys.";
-		return string.Join(" ", global::_003CPrivateImplementationDetails_003E.InlineArrayAsReadOnlySpan<global::_003C_003Ey__InlineArray3<string>, string>(in buffer, 3));
+		_003C_003Ey__InlineArray3<string> buffer = default;
+		buffer[0] = "Land, in order: its name, " + c.Name + ", said first and exactly;";
+		buffer[1] = "and what this Clicky is for, tied to what they told you (the fact to convey: \"" + revealLine + "\").";
+		buffer[2] = "At most 25 words in one or two short sentences. No general explanation of Clickys.";
+		return string.Join(" ", (ReadOnlySpan<string?>)buffer);
 	}
 
 	private static string EndingBrief(IReadOnlyList<string> names)

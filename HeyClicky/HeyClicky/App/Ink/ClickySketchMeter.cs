@@ -10,11 +10,11 @@ public sealed class ClickySketchMeter : Grid
 {
 	public ClickySketchMeter(IReadOnlyList<double> levels, long seed = 15L)
 	{
-		base.Height = 36.0;
-		base.IsHitTestVisible = false;
+		Height = 36.0;
+		IsHitTestVisible = false;
 		PaperDrawing drawing = new PaperDrawing();
-		base.Children.Add(drawing);
-		base.SizeChanged += delegate(object _, SizeChangedEventArgs e)
+		Children.Add(drawing);
+		SizeChanged += (object _, SizeChangedEventArgs e) =>
 		{
 			drawing.Children.Clear();
 			double num = e.NewSize.Width / (double)Math.Max(levels.Count, 1);

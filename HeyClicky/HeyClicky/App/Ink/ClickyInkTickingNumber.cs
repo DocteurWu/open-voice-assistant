@@ -1,6 +1,5 @@
 using System;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Xaml;
 using Windows.Foundation;
@@ -33,8 +32,16 @@ public static class ClickyInkTickingNumber
 		string text3 = (num2 ? (ClickyInkNumber.Interpolated(text2, text, num) ?? ((num < 0.35) ? (text2 ?? text) : text)) : text);
 		double valueOrDefault = ClickyInkChange.ChangedAt(block).GetValueOrDefault();
 		double highlight = (flag ? ClickyInkClock.Progress(clock, valueOrDefault + delay + 0.7, valueOrDefault + delay + 1.1) : 0.0);
-		Color color = ((num2 || flag) ? style.Fresh : ((text3.Length == 0) ? style.Quiet : style.Ink));
-		InkTextView inkTextView = InkTextView.Plain((text3.Length == 0) ? "–" : text3, ClickyPaperFonts.BigNumber(size), color).With(delegate(InkTextView t)
+		Color color;
+		if (num2 | flag)
+		{
+			color = style.Fresh;
+		}
+		else
+		{
+			color = ((text3.Length == 0) ? style.Quiet : style.Ink);
+		}
+		InkTextView inkTextView = InkTextView.Plain((text3.Length == 0) ? "–" : text3, ClickyPaperFonts.BigNumber(size), color).With((InkTextView t) =>
 		{
 			t.Tracking = -0.8;
 			t.MonospacedDigit = true;
@@ -48,11 +55,11 @@ public static class ClickyInkTickingNumber
 			frameworkElement = new ClickyInkOverlay(inkTextView).Behind(background);
 		}
 		ClickyInkHStack clickyInkHStack = new ClickyInkHStack(5.0, InkVerticalAlignment.FirstBaseline, frameworkElement);
-		if (showsWas && flag && text2 != null && text2.Length > 0)
+		if ((showsWas & flag) && text2 != null && text2.Length > 0)
 		{
 			bool single = text2.CharacterCount() == 1;
 			PaperFont font = (single ? ClickyPaperFonts.Hand(Math.Max(12.0, size * 0.5)) : ClickyPaperFonts.BigNumber(Math.Max(11.0, size * 0.42)));
-			InkTextView inkTextView2 = InkTextView.Plain(single ? Strings.Common.From(text2) : text2, font, style.Quiet).With(delegate(InkTextView t)
+			InkTextView inkTextView2 = InkTextView.Plain(single ? ("from " + text2) : text2, font, style.Quiet).With((InkTextView t) =>
 			{
 				t.LineLimit = 1;
 				if (!single)

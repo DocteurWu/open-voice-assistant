@@ -50,13 +50,13 @@ public static class CrashReporting
 
 		public void AddBreadcrumb(string category, string? message, CrashReportLevel level, JsonObject? data)
 		{
-			Dictionary<string, string> data2 = data?.ToDictionary((KeyValuePair<string, JsonNode> p) => p.Key, (KeyValuePair<string, JsonNode> p) => p.Value?.ToString() ?? "");
+			Dictionary<string, string> data2 = ((data == null) ? null : data.ToDictionary((KeyValuePair<string, JsonNode> p) => p.Key, (KeyValuePair<string, JsonNode> p) => p.Value?.ToString() ?? ""));
 			SentrySdk.AddBreadcrumb(message ?? "", category, null, data2, Crumb(level));
 		}
 
 		public void CaptureMessage(string message, CrashReportLevel level, IReadOnlyList<string> fingerprint, IReadOnlyDictionary<string, string> tags, string contextName, JsonObject context, IReadOnlyList<string>? attachmentPaths = null)
 		{
-			SentrySdk.CaptureMessage(message, delegate(Scope scope)
+			SentrySdk.CaptureMessage(message, (Scope scope) =>
 			{
 				scope.Level = Level(level);
 				foreach (var (key, value) in tags)
@@ -64,7 +64,7 @@ public static class CrashReporting
 					scope.SetTag(key, value);
 				}
 				scope.SetFingerprint(fingerprint);
-				scope.Contexts[contextName] = context.ToDictionary<KeyValuePair<string, JsonNode>, string, object>((KeyValuePair<string, JsonNode> p) => p.Key, (KeyValuePair<string, JsonNode> p) => p.Value?.ToString());
+				scope.Contexts[contextName] = ((IEnumerable<KeyValuePair<string, JsonNode>>)context).ToDictionary((Func<KeyValuePair<string, JsonNode>, string>)((KeyValuePair<string, JsonNode> p) => p.Key), (Func<KeyValuePair<string, JsonNode>, object>)((KeyValuePair<string, JsonNode> p) => p.Value?.ToString()));
 				foreach (string item in attachmentPaths ?? Array.Empty<string>())
 				{
 					if (File.Exists(item))
@@ -83,7 +83,7 @@ public static class CrashReporting
 
 		public void SetUser(string? id, string? email, string? name)
 		{
-			SentrySdk.ConfigureScope(delegate(Scope scope)
+			SentrySdk.ConfigureScope((Scope scope) =>
 			{
 				scope.User = ((id == null) ? new SentryUser() : new SentryUser
 				{
@@ -96,7 +96,7 @@ public static class CrashReporting
 
 		public void ClearBreadcrumbs()
 		{
-			SentrySdk.ConfigureScope(delegate(Scope scope)
+			SentrySdk.ConfigureScope((Scope scope) =>
 			{
 				scope.ClearBreadcrumbs();
 			});
@@ -122,29 +122,22 @@ public static class CrashReporting
 		public bool ClientPointers;
 	}
 
-	public sealed class ReportingSynchronizationContext(DispatcherQueue queue) : SynchronizationContext()
+	public sealed class ReportingSynchronizationContext(DispatcherQueue queue) : SynchronizationContext
 	{
 		private readonly DispatcherQueueSynchronizationContext inner = new DispatcherQueueSynchronizationContext(queue);
 
 		public override void Post(SendOrPostCallback d, object? state)
 		{
-			inner.Post(delegate(object? s)
+			inner.Post((object? s) =>
 			{
-				(SendOrPostCallback, object) obj = ((SendOrPostCallback, object))s;
-				SendOrPostCallback item = obj.Item1;
-				object item2 = obj.Item2;
-				(object, long) previous = UiWork.Enter(UiWork.Pick(item, item2));
+				var (sendOrPostCallback, state2) = ((SendOrPostCallback, object))s;
 				try
 				{
-					item(item2);
+					sendOrPostCallback(state2);
 				}
 				catch (Exception exception)
 				{
 					ReportUiException(exception);
-				}
-				finally
-				{
-					UiWork.Exit(previous);
 				}
 			}, (d, state));
 		}
@@ -232,7 +225,7 @@ public static class CrashReporting
 		try
 		{
 			ClientIdentity identity = ClickyClientIdentity.Current;
-			SentrySdk.Init(delegate(SentryOptions options)
+			SentrySdk.Init((SentryOptions options) =>
 			{
 				options.Dsn = config.SentryDsn;
 				options.Release = "heyclicky-windows@" + identity.AppVersion + "+" + identity.AppBuild;
@@ -247,7 +240,7 @@ public static class CrashReporting
 				options.DisableUnobservedTaskExceptionCapture();
 				options.DisableWinUiUnhandledExceptionIntegration();
 			});
-			SentrySdk.ConfigureScope(delegate(Scope scope)
+			SentrySdk.ConfigureScope((Scope scope) =>
 			{
 				bool flag = UpdateService.IsVelopackInstall();
 				scope.SetTag("install_location", flag ? "installed" : "unpackaged");
@@ -484,7 +477,7 @@ public static class CrashReporting
 				Log.Warn("crash", $"the previous run crashed ({kind}, {code}) at {jsonObject?["time"]}; minidump: {dumpPath ?? "none"}");
 				if (SentryEnabled)
 				{
-					SentrySdk.CaptureMessage("Crash in a previous run: " + kind + " " + code, delegate(Scope scope)
+					SentrySdk.CaptureMessage("Crash in a previous run: " + kind + " " + code, (Scope scope) =>
 					{
 						scope.Level = SentryLevel.Fatal;
 						scope.SetTag("crash_kind", kind);
@@ -548,7 +541,7 @@ public static class CrashReporting
 			{
 				Interval = TimeSpan.FromMilliseconds(200L, 0L)
 			};
-			timer.Tick += delegate
+			timer.Tick += (object? _, object _) =>
 			{
 				timer.Stop();
 				throw new InvalidOperationException("HEYCLICKY_CRASH_TEST=ui: a forced UI-thread exception");
@@ -557,18 +550,18 @@ public static class CrashReporting
 			break;
 		}
 		case "async":
-			ui.TryEnqueue(async delegate
+			ui.TryEnqueue(async () =>
 			{
 				await Task.Delay(100);
 				throw new InvalidOperationException("HEYCLICKY_CRASH_TEST=async: a forced exception after an await");
 			});
 			break;
 		case "task":
-			Task.Run(delegate
+			Task.Run(() =>
 			{
 				throw new InvalidOperationException("HEYCLICKY_CRASH_TEST=task: a forced unobserved task exception");
 			});
-			Task.Run(async delegate
+			Task.Run(async () =>
 			{
 				await Task.Delay(1000);
 				GC.Collect();
@@ -578,7 +571,7 @@ public static class CrashReporting
 			break;
 		case "thread":
 		{
-			Thread thread = new Thread((ThreadStart)delegate
+			Thread thread = new Thread(() =>
 			{
 				throw new InvalidOperationException("HEYCLICKY_CRASH_TEST=thread: a forced unhandled exception on a background thread");
 			});

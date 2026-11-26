@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Threading.Tasks;
 using HeyClicky.Core.Platform;
 using HeyClicky.Platform.Win32;
@@ -9,8 +8,6 @@ namespace HeyClicky.App.Wiring;
 public sealed class PlatformDesktopActions : IDesktopActions
 {
 	private readonly WindowsDesktopActions basic = new WindowsDesktopActions();
-
-	private readonly DictationTextTarget fieldTarget = new DictationTextTarget();
 
 	public bool OpenUrl(string url)
 	{
@@ -25,7 +22,16 @@ public sealed class PlatformDesktopActions : IDesktopActions
 	public async Task<string> TypeIntoFocusedFieldAsync(string text)
 	{
 		string status = (await InsertIntoFocusedFieldAsync(text).ConfigureAwait(continueOnCapturedContext: false)).Status;
-		return (status == "inserted") ? "typed" : ((!(status == "copied_to_clipboard")) ? "refused" : "copied_to_clipboard");
+		string result;
+		if (status == "inserted")
+		{
+			result = "typed";
+		}
+		else
+		{
+			result = ((!(status == "copied_to_clipboard")) ? "refused" : "copied_to_clipboard");
+		}
+		return result;
 	}
 
 	public async Task<TextInsertOutcome> InsertIntoFocusedFieldAsync(string text)
@@ -47,103 +53,9 @@ public sealed class PlatformDesktopActions : IDesktopActions
 		{
 			return new TextInsertOutcome("refused", "address_bar");
 		}
-		string appName = ForegroundAppInfo.CaptureUserApp()?.AppName ?? target.AppName;
-		DictationFocus dictationFocus = await fieldTarget.CaptureFocusAsync().ConfigureAwait(continueOnCapturedContext: false);
-		if ((object)dictationFocus != null && !dictationFocus.IsSecure)
-		{
-			TaskCompletionSource<string> verdict = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-			DictationInsertOutcome dictationInsertOutcome = await fieldTarget.InsertAsync(text, dictationFocus, appendTrailingSpace: false, delegate(string result, int _)
-			{
-				verdict.TrySetResult(result);
-			}).ConfigureAwait(continueOnCapturedContext: false);
-			switch (dictationInsertOutcome)
-			{
-			case DictationInsertOutcome.Inserted:
-			{
-				string text2 = ((await Task.WhenAny(verdict.Task, Task.Delay(TimeSpan.FromSeconds(3L))).ConfigureAwait(continueOnCapturedContext: false) == verdict.Task) ? verdict.Task.Result : "no_answer");
-				Log.Info("Desktop", $"insert into {target.AppName ?? "?"} ({target.ControlType}): pasted, landing {text2}");
-				return (text2 == "not_observed") ? new TextInsertOutcome("unconfirmed", "not_observed", appName) : new TextInsertOutcome("inserted", null, appName);
-			}
-			case DictationInsertOutcome.ClipboardWriteFailed:
-				return new TextInsertOutcome("failed", "clipboard_unavailable");
-			}
-			Log.Info("Desktop", $"insert via the dictation path: {dictationInsertOutcome}; pasting directly");
-		}
 		bool flag = await TextInsertion.PasteTextAsync(text).ConfigureAwait(continueOnCapturedContext: false);
-		Log.Info("Desktop", $"insert into {target.AppName ?? "?"} ({target.ControlType}): {(flag ? "pasted (unverified)" : "clipboard write failed")}");
-		return flag ? new TextInsertOutcome("inserted", null, appName) : new TextInsertOutcome("failed", "clipboard_unavailable");
-	}
-
-	public async Task<TextInsertOutcome> ReplaceInFocusedFieldAsync(string text, IReadOnlyList<string> earlierTexts)
-	{
-		UiaPageText.FocusTarget target = await UiaPageText.FocusedTargetAsync().ConfigureAwait(continueOnCapturedContext: false);
-		if ((object)target == null || !target.HasFocus)
-		{
-			return new TextInsertOutcome("refused", "no_focused_text_field");
-		}
-		if (target.ProcessId == Environment.ProcessId)
-		{
-			return new TextInsertOutcome("refused", "own_window");
-		}
-		if (target.IsPassword)
-		{
-			return new TextInsertOutcome("refused", "secure_field");
-		}
-		if (target.IsAddressBar)
-		{
-			return new TextInsertOutcome("refused", "address_bar");
-		}
-		string appName = ForegroundAppInfo.CaptureUserApp()?.AppName ?? target.AppName;
-		DictationFocus focus = await fieldTarget.CaptureFocusAsync().ConfigureAwait(continueOnCapturedContext: false);
-		if ((object)focus == null || focus.IsSecure)
-		{
-			return new TextInsertOutcome("refused", "cannot_select_earlier_text");
-		}
-		DictationTextTarget.EarlierTextSelection selection = null;
-		DictationInsertOutcome dictationInsertOutcome = await fieldTarget.InsertAsync(text, focus, appendTrailingSpace: false, null, async delegate
-		{
-			selection = await fieldTarget.SelectEarlierTextAsync(focus, earlierTexts).ConfigureAwait(continueOnCapturedContext: false);
-			return selection.Outcome == "selected";
-		}).ConfigureAwait(continueOnCapturedContext: false);
-		if ((object)selection != null && !(selection.Outcome == "selected"))
-		{
-			Log.Info("Desktop", $"replace in {target.AppName ?? "?"} ({target.ControlType}): {selection.Outcome}, nothing pasted");
-			return new TextInsertOutcome("refused", (selection.Outcome == "not_found") ? "earlier_text_not_found" : "cannot_select_earlier_text");
-		}
-		switch (dictationInsertOutcome)
-		{
-		case DictationInsertOutcome.ClipboardWriteFailed:
-			return new TextInsertOutcome("failed", "clipboard_unavailable");
-		case DictationInsertOutcome.Inserted:
-		{
-			string earlierText = selection?.EarlierText;
-			if (earlierText != null)
-			{
-				bool? flag = null;
-				int[] array = new int[5] { 150, 150, 300, 600, 800 };
-				for (int num = 0; num < array.Length; num++)
-				{
-					await Task.Delay(array[num]).ConfigureAwait(continueOnCapturedContext: false);
-					string text2 = await fieldTarget.ReadFieldTextAsync(focus).ConfigureAwait(continueOnCapturedContext: false);
-					if (text2 == null)
-					{
-						flag = null;
-						break;
-					}
-					flag = InsertedTextMatch.ShowsReplacement(text2, earlierText, text, selection?.FieldTextBefore);
-					if (flag == true)
-					{
-						break;
-					}
-				}
-				Log.Info("Desktop", $"replace in {target.AppName ?? "?"} ({target.ControlType}): pasted over the earlier text, {((flag == false) ? "not seen in the field" : "ok")}");
-				return (flag == false) ? new TextInsertOutcome("unconfirmed", "replacement_not_observed", appName, earlierText) : new TextInsertOutcome("inserted", null, appName, earlierText);
-			}
-			goto default;
-		}
-		default:
-			return new TextInsertOutcome("failed", "paste_failed");
-		}
+		Log.Info("Desktop", $"insert into {target.AppName ?? "?"} ({target.ControlType}): {(flag ? "pasted" : "clipboard write failed")}");
+		return flag ? new TextInsertOutcome("inserted", null, ForegroundAppInfo.CaptureUserApp()?.AppName ?? target.AppName) : new TextInsertOutcome("failed", "clipboard_unavailable");
 	}
 
 	public (string? DisplayName, string? ProcessName) FrontApplication()

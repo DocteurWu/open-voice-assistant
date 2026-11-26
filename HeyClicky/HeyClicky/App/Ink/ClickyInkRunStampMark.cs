@@ -1,4 +1,3 @@
-using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -25,12 +24,12 @@ public static class ClickyInkRunStampMark
 		IL_0036:
 		double num3 = num2;
 		double num4 = ClickyInkClock.Progress(clock, num3 + 0.1, num3 + 0.4);
-		Grid obj = new Grid
+		Grid grid = new Grid
 		{
-			Children = { (UIElement)new ClickyPaperStamp(ClickyThingStatus.Watching, (number == null) ? Strings.Notes.Kept : Strings.Notes.Run(number), fontSize, -5.0) }
+			Children = { (UIElement)new ClickyPaperStamp(ClickyThingStatus.Watching, (number == null) ? "KEPT" : ("RUN " + number), fontSize, -5.0) }
 		};
-		obj.Transformed(0.0, 0.0, 0.0, 1.0 + 0.35 * (1.0 - num4));
-		obj.Opacity = ((num4 > 0.0) ? (0.3 + 0.7 * num4) : 0.0);
-		return obj;
+		grid.Transformed(0.0, 0.0, 0.0, 1.0 + 0.35 * (1.0 - num4));
+		grid.Opacity = ((num4 > 0.0) ? (0.3 + 0.7 * num4) : 0.0);
+		return grid;
 	}
 }

@@ -25,8 +25,7 @@ public static class AppBundleConfiguration
 
 	public static string OverrideFilePath => Path.Combine(AppDataDirectory, "endpoints.json");
 
-	// HeyClicky: the local HeyClicky server serves both the worker routes and the Supabase auth routes.
-	public static ClickyEndpoints Defaults => new ClickyEndpoints(new Uri("http://127.0.0.1:8788"), new Uri("http://127.0.0.1:8788"), "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0");
+	public static ClickyEndpoints Defaults => new ClickyEndpoints(new Uri("https://api.heyclicky.com"), new Uri("https://mrpvynsdsnimuisyhkow.supabase.co"), "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ycHZ5bnNkc25pbXVpc3loa293Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYyODAxNzgsImV4cCI6MjA5MTg1NjE3OH0.qf1-em-OB-OtyX4WTuGnSi28djq-5T0k0whKvcTtTAY");
 
 	public static string UseProductionBackendFlagPath => Path.Combine(AppDataDirectory, "use-production-backend.flag");
 
@@ -34,10 +33,13 @@ public static class AppBundleConfiguration
 
 	public static bool IsProductionBackendOverrideActive { get; private set; }
 
-	// HeyClicky never switches to the HeyClicky production backend.
 	public static ClickyEndpoints ApplyProductionBackendOverride(ClickyEndpoints endpoints, bool requested)
 	{
-		return endpoints;
+		if (!requested || !IsLocalUrl(endpoints.WorkerBaseUrl))
+		{
+			return endpoints;
+		}
+		return new ClickyEndpoints(new Uri("https://api.heyclicky.com"), new Uri("https://mrpvynsdsnimuisyhkow.supabase.co"), "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ycHZ5bnNkc25pbXVpc3loa293Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYyODAxNzgsImV4cCI6MjA5MTg1NjE3OH0.qf1-em-OB-OtyX4WTuGnSi28djq-5T0k0whKvcTtTAY");
 	}
 
 	public static ClickyEndpoints Load(string? overrideFilePath = null)

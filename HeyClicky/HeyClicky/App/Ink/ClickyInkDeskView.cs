@@ -21,12 +21,12 @@ public sealed class ClickyInkDeskView : Grid
 		ClickyInkStyle style = new ClickyInkStyle(paper2.Ink, paper2.Quiet, paper2.Deep, note.LatestEdit(clock));
 		List<(string, ClickyInkGroup)> source = note.Pages.SelectMany((ClickyInkLiveNote.Page page) => from g in ClickyInkGroup.Groups(page, clock)
 			select (Page: page.Name.Current, Group: g)).ToList();
-		(string Page, ClickyInkGroup Group) answer = source.FirstOrDefault<(string, ClickyInkGroup)>(((string Page, ClickyInkGroup Group) g) => g.Group.Kind == ClickyInkDocument.Kind.Answer);
-		List<(string, ClickyInkGroup)> source2 = source.Where<(string, ClickyInkGroup)>(((string Page, ClickyInkGroup Group) g) => g.Group.Id != answer.Group?.Id).ToList();
+		(string Page, ClickyInkGroup Group) answer = source.FirstOrDefault(((string Page, ClickyInkGroup Group) g) => g.Group.Kind == ClickyInkDocument.Kind.Answer);
+		List<(string, ClickyInkGroup)> source2 = source.Where(((string Page, ClickyInkGroup Group) g) => g.Group.Id != answer.Group?.Id).ToList();
 		int columns = Math.Max(1, (int)((width - 40.0) / (CardWidth + 36.0)));
-		base.Width = width;
-		base.HorizontalAlignment = HorizontalAlignment.Left;
-		base.VerticalAlignment = VerticalAlignment.Top;
+		Width = width;
+		HorizontalAlignment = HorizontalAlignment.Left;
+		VerticalAlignment = VerticalAlignment.Top;
 		StackPanel stackPanel = new StackPanel
 		{
 			Orientation = Orientation.Horizontal,
@@ -46,13 +46,13 @@ public sealed class ClickyInkDeskView : Grid
 			{
 				stackPanel2.Children.Add(TitleCard(note, answer.Group, clock, style, paper2));
 			}
-			foreach (var (label, clickyInkGroup) in source2.Where<(string, ClickyInkGroup)>(((string Page, ClickyInkGroup Group) _, int i) => (i + 1) % columns == column))
+			foreach (var (label, clickyInkGroup) in source2.Where(((string Page, ClickyInkGroup Group) _, int i) => (i + 1) % columns == column))
 			{
 				stackPanel2.Children.Add(Card(clickyInkGroup, label, clock, style, paper2));
 			}
 			stackPanel.Children.Add(stackPanel2);
 		}
-		base.Children.Add(stackPanel);
+		Children.Add(stackPanel);
 	}
 
 	private static FrameworkElement TitleCard(ClickyInkLiveNote note, ClickyInkGroup? answer, double clock, ClickyInkStyle style, ClickyHomeSpreadPaper paper)
@@ -127,7 +127,7 @@ public sealed class ClickyInkDeskView : Grid
 		if (ruled)
 		{
 			paperSurface.WithWash(PaperFill.Of(PaperColor.Hex("#E5484D").Opacity(0.35)), (Size s) => new Rect(0.0, 34.0, s.Width, 1.0));
-			paperSurface.Washes.Add(new PaperWash(PaperFill.Of(PaperColor.Hex("#3C5AA0").Opacity(0.09)), null, Clipped: true, delegate(Size size)
+			paperSurface.Washes.Add(new PaperWash(PaperFill.Of(PaperColor.Hex("#3C5AA0").Opacity(0.09)), null, Clipped: true, (Size size) =>
 			{
 				PaperPath paperPath = new PaperPath();
 				for (double num = 57.0; num < size.Height; num += 23.0)

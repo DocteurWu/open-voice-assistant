@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.CompilerServices;
 
 namespace HeyClicky.App.Home;
 
@@ -61,11 +60,5 @@ public sealed record HomeMetrics(double Density)
 	public static HomeMetrics For(double w, double h)
 	{
 		return new HomeMetrics(Math.Clamp(Math.Min((w - 820.0) / 430.0, (h - 560.0) / 240.0), 0.0, 1.0));
-	}
-
-	[CompilerGenerated]
-	private HomeMetrics(HomeMetrics original)
-	{
-		Density = original.Density;
 	}
 }

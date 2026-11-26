@@ -17,8 +17,8 @@ public sealed class ClickyInkUnder : Panel
 		this.top = top;
 		this.under = under;
 		this.drop = drop;
-		base.Children.Add(top);
-		base.Children.Add(under);
+		Children.Add(top);
+		Children.Add(under);
 	}
 
 	protected override Size MeasureOverride(Size availableSize)

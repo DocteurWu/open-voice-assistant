@@ -73,25 +73,25 @@ public sealed class ClickyEdgeStackInkCard : Grid
 		LiveStep = liveStep;
 		LookedAt = lookedAt;
 		Actions = actions ?? new ClickyInkActions();
-		this.onOpen = onOpen ?? ((Action)delegate
+		this.onOpen = onOpen ?? ((Action)(() =>
 		{
-		});
-		this.onPutBack = onPutBack ?? ((Action)delegate
+		}));
+		this.onPutBack = onPutBack ?? ((Action)(() =>
 		{
-		});
-		this.onUnpin = onUnpin ?? ((Action)delegate
+		}));
+		this.onUnpin = onUnpin ?? ((Action)(() =>
 		{
-		});
+		}));
 		PulledRoomHeight = pulledRoomHeight;
 		FillsScreen = fillsScreen;
 		isWriting = (DateTimeOffset.Now - ink.StartedAt).TotalSeconds < ink.Note.FinishedClock;
 		timeline = new ClickyInkTimeline(Card, ClickyInkTimeline.Interval(Animates ? new double?(1.0 / 30.0) : ((double?)null)));
-		base.Children.Add(timeline);
-		base.Loaded += delegate
+		Children.Add(timeline);
+		Loaded += (object _, RoutedEventArgs _) =>
 		{
 			WriteUntilThePenIsDone();
 		};
-		base.Unloaded += delegate
+		Unloaded += (object _, RoutedEventArgs _) =>
 		{
 			penDone?.Cancel();
 			penDone = null;
@@ -144,12 +144,12 @@ public sealed class ClickyEdgeStackInkCard : Grid
 		{
 			ClickyEdgeStackInkPulledCard clickyEdgeStackInkPulledCard = new ClickyEdgeStackInkPulledCard(Ink.Note, reading, clock, Paper, isJob, LiveStep, Actions, onOpen, onPutBack, onUnpin, Math.Max(200.0, PulledRoomHeight - 236.0));
 			clickyEdgeStackInkPulledCard.VerticalAlignment = VerticalAlignment.Top;
-			clickyEdgeStackInkPulledCard.SizeChanged += delegate(object _, SizeChangedEventArgs e)
+			clickyEdgeStackInkPulledCard.SizeChanged += (object _, SizeChangedEventArgs e) =>
 			{
 				if (PulledHeight != e.NewSize.Height)
 				{
 					PulledHeight = e.NewSize.Height;
-					this.PulledHeightChanged?.Invoke(e.NewSize.Height);
+					PulledHeightChanged?.Invoke(e.NewSize.Height);
 				}
 			};
 			return clickyEdgeStackInkPulledCard;
@@ -172,7 +172,7 @@ public sealed class ClickyEdgeStackInkCard : Grid
 		isWriting = true;
 		timeline.MinimumInterval = ClickyInkTimeline.Interval(Animates ? new double?(1.0 / 30.0) : ((double?)null));
 		penDone?.Cancel();
-		penDone = DispatcherTimerHandle.After(base.DispatcherQueue, num, delegate
+		penDone = DispatcherTimerHandle.After(DispatcherQueue, num, () =>
 		{
 			isWriting = false;
 			timeline.MinimumInterval = null;

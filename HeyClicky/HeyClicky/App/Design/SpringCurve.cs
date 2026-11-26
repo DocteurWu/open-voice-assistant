@@ -107,18 +107,4 @@ public static class SpringCurve
 		vector3KeyFrameAnimation.Duration = TimeSpan.FromSeconds(num);
 		return vector3KeyFrameAnimation;
 	}
-
-	public static Vector3KeyFrameAnimation Scale(Compositor c, SwiftSpring spring, Vector3 from, Vector3 to)
-	{
-		Vector3KeyFrameAnimation vector3KeyFrameAnimation = c.CreateVector3KeyFrameAnimation();
-		LinearEasingFunction easingFunction = c.CreateLinearEasingFunction();
-		float num = Math.Max(Math.Max(Math.Abs(from.X - to.X), Math.Abs(from.Y - to.Y)), Math.Abs(from.Z - to.Z));
-		double num2 = Math.Max(0.016, SettleSeconds(spring, num, 0.0, 0.0005));
-		foreach (var (num3, t) in Samples(num2))
-		{
-			vector3KeyFrameAnimation.InsertKeyFrame(num3, (num3 >= 1f) ? to : (to + (from - to) * (float)Basis(spring, t).A), easingFunction);
-		}
-		vector3KeyFrameAnimation.Duration = TimeSpan.FromSeconds(num2);
-		return vector3KeyFrameAnimation;
-	}
 }

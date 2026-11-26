@@ -85,7 +85,7 @@ public sealed class LessonPrinter
 		window.Root.Children.Add(host);
 		window.ShowNoActivate();
 		Sounds.Play("clicky-text-send", 0.4);
-		After(0.06, delegate
+		After(0.06, () =>
 		{
 			host.UpdateLayout();
 			Vector2 actualSize = host.ActualSize;
@@ -98,14 +98,14 @@ public sealed class LessonPrinter
 			Anim.Scale(host, 1f, 0.45, null, host.CenterPoint);
 			Anim.Translate(host, Vector3.Zero, 0.45);
 			Anim.Rotate(host, 2f, 0.45);
-			After(1.4, delegate
+			After(1.4, () =>
 			{
 				double num = 0.0 - vh / 2.0 + 8.0;
 				double num2 = ((!notch.HasValue) ? 0.0 : (((double)notch.GetValueOrDefault().X - display.BoundsPx.X) / s - vw / 2.0));
 				Anim.Translate(host, new Vector3((float)num2, (float)num, 0f), 0.55);
 				Anim.Scale(host, 0.06f, 0.55, null, host.CenterPoint);
 				Anim.Opacity(host, 0f, 0.55, null, 0.25);
-				After(0.75, delegate
+				After(0.75, () =>
 				{
 					window.HideWindow();
 					window.Root.Children.Clear();
@@ -127,7 +127,7 @@ public sealed class LessonPrinter
 		DispatcherQueueTimer dispatcherQueueTimer = dq.CreateTimer().Rooted();
 		dispatcherQueueTimer.Interval = TimeSpan.FromSeconds(seconds);
 		dispatcherQueueTimer.IsRepeating = false;
-		dispatcherQueueTimer.Tick += delegate
+		dispatcherQueueTimer.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			a();
 		};

@@ -6,9 +6,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using HeyClicky.App.Design;
-using HeyClicky.App.Home;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Documents.Markdown;
 using HeyClicky.Core.Telemetry;
 using Microsoft.UI.Input;
@@ -65,9 +63,9 @@ public sealed class MarkdownViewerTextView : Grid
 
 	private sealed class Para
 	{
-		public Paragraph P;
+		public required Paragraph P;
 
-		public List<Box> Boxes;
+		public required List<Box> Boxes;
 
 		public double SpacingBefore;
 
@@ -130,7 +128,7 @@ public sealed class MarkdownViewerTextView : Grid
 			pendingSeparator = 1.0;
 		}
 
-		private unsafe void AppendBlock(MarkdownViewerBlock block, List<Box> enclosing)
+		private void AppendBlock(MarkdownViewerBlock block, List<Box> enclosing)
 		{
 			if (!(block is MarkdownViewerBlock.Heading heading))
 			{
@@ -215,22 +213,22 @@ public sealed class MarkdownViewerTextView : Grid
 				else
 				{
 					Para para2 = NewParagraph(enclosing, F(7.0), F(7.0), S(16.0), F(5.5));
-					AppendInline(para2, paragraph.InlineMarkdown, S(16.0), MarkdownFontWeight.Regular, view.colors.BodyText);
+					AppendInline(para2, paragraph.InlineMarkdown, S(16.0), MarkdownFontWeight.Regular, MarkdownViewerPalette.BodyText);
 				}
 			}
 			else
 			{
-				object obj = heading.Level switch
+				(double, double) tuple = heading.Level switch
 				{
 					1 => (28.0, 18.0), 
 					2 => (22.0, 24.0), 
 					3 => (18.0, 18.0), 
 					_ => (16.0, 14.0), 
 				};
-				double item2 = ((ValueTuple<double, double>*)(&obj))->Item1;
-				double item3 = ((ValueTuple<double, double>*)(&obj))->Item2;
+				double item2 = tuple.Item1;
+				double item3 = tuple.Item2;
 				Para para3 = NewParagraph(enclosing, F(item3), F(6.0), S(item2), 0.0);
-				AppendInline(para3, heading.InlineMarkdown, S(item2), (heading.Level <= 2) ? MarkdownFontWeight.Bold : MarkdownFontWeight.Semibold, view.colors.HeadingText);
+				AppendInline(para3, heading.InlineMarkdown, S(item2), (heading.Level <= 2) ? MarkdownFontWeight.Bold : MarkdownFontWeight.Semibold, MarkdownViewerPalette.HeadingText);
 			}
 		}
 
@@ -322,11 +320,11 @@ public sealed class MarkdownViewerTextView : Grid
 				string link = item.Link;
 				if (link != null)
 				{
-					run.Foreground = Ui.Brush(view.colors.LinkText);
+					run.Foreground = Ui.Brush(MarkdownViewerPalette.LinkText);
 					Hyperlink hyperlink = new Hyperlink
 					{
 						UnderlineStyle = UnderlineStyle.Single,
-						Foreground = Ui.Brush(view.colors.LinkText)
+						Foreground = Ui.Brush(MarkdownViewerPalette.LinkText)
 					};
 					Uri uri = ResolveLink(link);
 					if ((object)uri != null)
@@ -347,7 +345,7 @@ public sealed class MarkdownViewerTextView : Grid
 						{
 							hyperlink.NavigateUri = uri;
 						}
-						hyperlink.Click += delegate(Hyperlink s, HyperlinkClickEventArgs _)
+						hyperlink.Click += (Hyperlink s, HyperlinkClickEventArgs _) =>
 						{
 							MarkdownViewerLinks.Opened(s.XamlRoot, uri);
 						};
@@ -412,7 +410,7 @@ public sealed class MarkdownViewerTextView : Grid
 					Text = array[i],
 					FontFamily = MarkdownViewerFonts.Mono,
 					FontSize = fontSize,
-					Foreground = Ui.Brush(view.colors.BodyText)
+					Foreground = Ui.Brush(MarkdownViewerPalette.BodyText)
 				});
 			}
 			return box;
@@ -420,7 +418,7 @@ public sealed class MarkdownViewerTextView : Grid
 
 		private void AppendList(IReadOnlyList<MarkdownViewerListItem> items, List<Box> enclosing)
 		{
-			Color bodyText = view.colors.BodyText;
+			Color bodyText = MarkdownViewerPalette.BodyText;
 			double fontSize = S(16.0);
 			for (int i = 0; i < items.Count; i++)
 			{
@@ -463,20 +461,20 @@ public sealed class MarkdownViewerTextView : Grid
 			}
 		}
 
-		private (string Text, double Size, Color Color, bool Mono) ListItemMarker(MarkdownViewerListItem item)
+		private static (string Text, double Size, Color Color, bool Mono) ListItemMarker(MarkdownViewerListItem item)
 		{
 			bool? checkboxState = item.CheckboxState;
 			if (checkboxState.HasValue)
 			{
 				bool valueOrDefault = checkboxState == true;
-				return (Text: valueOrDefault ? "☑" : "☐", Size: 14.0, Color: valueOrDefault ? view.colors.BodyText : view.colors.SecondaryText, Mono: false);
+				return (Text: valueOrDefault ? "☑" : "☐", Size: 14.0, Color: valueOrDefault ? MarkdownViewerPalette.BodyText : MarkdownViewerPalette.SecondaryText, Mono: false);
 			}
 			string ordinalLabel = item.OrdinalLabel;
 			if (ordinalLabel != null)
 			{
-				return (Text: ordinalLabel, Size: 16.0, Color: view.colors.SecondaryText, Mono: true);
+				return (Text: ordinalLabel, Size: 16.0, Color: MarkdownViewerPalette.SecondaryText, Mono: true);
 			}
-			return (Text: (item.IndentLevel == 0) ? "•" : "◦", Size: 16.0, Color: view.colors.SecondaryText, Mono: false);
+			return (Text: (item.IndentLevel == 0) ? "•" : "◦", Size: 16.0, Color: MarkdownViewerPalette.SecondaryText, Mono: false);
 		}
 
 		private static double MeasureWidth(string text, double fontSize, bool tabular, FontFamily family)
@@ -504,11 +502,11 @@ public sealed class MarkdownViewerTextView : Grid
 				return;
 			}
 			List<string> list = headerCells.Concat(Enumerable.Repeat("", num - headerCells.Count)).ToList();
-			string text = string.Join("\n", from row in new IReadOnlyList<string>[1] { list }.Concat<IReadOnlyList<string>>(rows)
+			string text = string.Join("\n", from row in new IReadOnlyList<string>[1] { list }.Concat(rows)
 				select string.Join("\t", row.Select((string cell) => MarkdownInlineParser.PlainText(cell))));
 			MarkdownViewerTableContent markdownViewerTableContent = new MarkdownViewerTableContent(list, rows, text);
 			Para para = NewParagraph(enclosing, F(8.0), F(8.0), S(13.5), 0.0, fixedLineHeight: false);
-			MarkdownViewerTableView markdownViewerTableView = new MarkdownViewerTableView(markdownViewerTableContent, view.look);
+			MarkdownViewerTableView markdownViewerTableView = new MarkdownViewerTableView(markdownViewerTableContent);
 			InlineUIContainer inlineUIContainer = new InlineUIContainer
 			{
 				Child = markdownViewerTableView
@@ -542,14 +540,22 @@ public sealed class MarkdownViewerTextView : Grid
 			document.Images.TryGetValue(source, out MarkdownViewerImage value);
 			if ((object)value == null)
 			{
-				string text = ((!flag) ? ((alternateText.Length == 0) ? source : alternateText) : ((alternateText.Length == 0) ? Strings.Common.LoadingImage : alternateText));
+				string text;
+				if (flag)
+				{
+					text = ((alternateText.Length == 0) ? "Loading image…" : alternateText);
+				}
+				else
+				{
+					text = ((alternateText.Length == 0) ? source : alternateText);
+				}
 				double num = S(12.5);
 				Para para = NewParagraph(enclosing, F(10.0), F(10.0), num, 0.0);
 				AddRun(para, new Run
 				{
 					Text = "\ud83d\uddbc " + text,
 					FontSize = num,
-					Foreground = Ui.Brush(view.colors.SecondaryText),
+					Foreground = Ui.Brush(MarkdownViewerPalette.SecondaryText),
 					FontFamily = MarkdownViewerFonts.System(num)
 				});
 				return;
@@ -610,29 +616,26 @@ public sealed class MarkdownViewerTextView : Grid
 
 		private readonly TextBlock glyph;
 
-		private readonly MessagesPalette look;
-
 		private bool didCopy;
 
 		private DispatcherTimer? reset;
 
-		public CopyBlockButton(string copyText, MessagesPalette look)
+		public CopyBlockButton(string copyText)
 		{
 			CopyBlockButton copyBlockButton = this;
-			this.look = look;
-			base.Width = 22.0;
-			base.Height = 22.0;
-			base.CornerRadius = new CornerRadius(6.0);
-			glyph = Icons.Glyph("\ue8c8", 11.0, look.InkAt(0.5));
+			Width = 22.0;
+			Height = 22.0;
+			CornerRadius = new CornerRadius(6.0);
+			glyph = Icons.Glyph("\ue8c8", 11.0, DS.White(0.5));
 			glyph.FontWeight = FontWeights.Medium;
-			base.Children.Add(glyph);
-			this.Tip(Strings.Common.Copy);
-			AutomationProperties.SetName(this, Strings.Common.Copy);
-			base.HoverChanged += delegate
+			Children.Add(glyph);
+			this.Tip("Copy");
+			AutomationProperties.SetName(this, "Copy");
+			HoverChanged += (bool _) =>
 			{
 				copyBlockButton.Refresh();
 			};
-			base.Click += delegate
+			Click += () =>
 			{
 				DataPackage dataPackage = new DataPackage();
 				dataPackage.SetText(copyText);
@@ -645,7 +648,7 @@ public sealed class MarkdownViewerTextView : Grid
 				{
 					Interval = TimeSpan.FromSeconds(1.4)
 				};
-				copyBlockButton.reset.Tick += delegate
+				copyBlockButton.reset.Tick += (object? _, object _) =>
 				{
 					copyBlockButton.reset?.Stop();
 					copyBlockButton.didCopy = false;
@@ -658,14 +661,10 @@ public sealed class MarkdownViewerTextView : Grid
 		private void Refresh()
 		{
 			glyph.Text = (didCopy ? "\ue73e" : "\ue8c8");
-			glyph.Foreground = Ui.Brush(look.InkAt((!didCopy && !base.IsHovered) ? 0.5 : (look.IsDark ? 0.95 : 0.8)));
-			base.Background = Ui.Brush(look.InkAt((!base.IsHovered) ? 0.0 : (look.IsDark ? 0.1 : 0.07)));
+			glyph.Foreground = Ui.Brush(DS.White((didCopy || IsHovered) ? 0.95 : 0.5));
+			Background = Ui.Brush(DS.White(IsHovered ? 0.1 : 0.0));
 		}
 	}
-
-	private readonly MessagesPalette look = MessagesPalette.Current;
-
-	private readonly MarkdownViewerPalette colors = MarkdownViewerPalette.Current;
 
 	private readonly Canvas plateLayer = new Canvas
 	{
@@ -700,11 +699,10 @@ public sealed class MarkdownViewerTextView : Grid
 
 	public Func<string?>? WholeDocumentText { get; set; }
 
-	private double ColumnWidth => Math.Max(0.0, base.ActualWidth - text.Margin.Left - text.Margin.Right);
+	private double ColumnWidth => Math.Max(0.0, ActualWidth - text.Margin.Left - text.Margin.Right);
 
 	public MarkdownViewerTextView(bool usesPageLayout, double textScale = 1.0)
 	{
-		this.StaysLeftToRight();
 		UsesPageLayout = usesPageLayout;
 		TextScale = textScale;
 		text = new RichTextBlock
@@ -713,26 +711,25 @@ public sealed class MarkdownViewerTextView : Grid
 			IsTextScaleFactorEnabled = false,
 			TextWrapping = TextWrapping.Wrap,
 			OpticalMarginAlignment = OpticalMarginAlignment.None,
-			Foreground = Ui.Brush(colors.BodyText),
+			Foreground = Ui.Brush(MarkdownViewerPalette.BodyText),
 			FontFamily = MarkdownViewerFonts.System(16.0),
 			FontSize = 16.0,
-			SelectionHighlightColor = Ui.Brush(DS.Rgb(0.25, 0.42, 0.7)),
-			TextAlignment = TextAlignment.DetectFromContent
+			SelectionHighlightColor = Ui.Brush(DS.Rgb(0.25, 0.42, 0.7))
 		};
-		base.Children.Add(plateLayer);
-		base.Children.Add(text);
-		base.Children.Add(overlay);
+		Children.Add(plateLayer);
+		Children.Add(text);
+		Children.Add(overlay);
 		overlay.IsHitTestVisible = true;
 		overlay.Background = null;
 		if (usesPageLayout)
 		{
 			text.Margin = new Thickness(36.0, 52.0, 36.0, 52.0);
 		}
-		base.SizeChanged += delegate(object _, SizeChangedEventArgs e)
+		SizeChanged += (object _, SizeChangedEventArgs e) =>
 		{
 			OnWidthChanged(e.NewSize.Width);
 		};
-		text.LayoutUpdated += delegate
+		text.LayoutUpdated += (object? _, object _) =>
 		{
 			LayoutChrome();
 		};
@@ -740,17 +737,17 @@ public sealed class MarkdownViewerTextView : Grid
 		MenuFlyout menuFlyout = new MenuFlyout();
 		MenuFlyoutItem menuFlyoutItem = new MenuFlyoutItem
 		{
-			Text = Strings.Common.Copy
+			Text = "Copy"
 		};
-		menuFlyoutItem.Click += delegate
+		menuFlyoutItem.Click += (object _, RoutedEventArgs _) =>
 		{
 			CopySelection();
 		};
 		MenuFlyoutItem menuFlyoutItem2 = new MenuFlyoutItem
 		{
-			Text = Strings.Notch.SelectAll
+			Text = "Select All"
 		};
-		menuFlyoutItem2.Click += delegate
+		menuFlyoutItem2.Click += (object _, RoutedEventArgs _) =>
 		{
 			text.SelectAll();
 		};
@@ -776,7 +773,7 @@ public sealed class MarkdownViewerTextView : Grid
 		inlineCodeRuns.Clear();
 		text.Blocks.Clear();
 		text.TextHighlighters.Clear();
-		lastLayoutSize = default(Size);
+		lastLayoutSize = default;
 		lastAvailableWidth = -1.0;
 		new Builder(this, document).Render(document.Blocks);
 		if (!UsesPageLayout && paras.Count > 0)
@@ -1004,7 +1001,7 @@ public sealed class MarkdownViewerTextView : Grid
 		}
 		catch
 		{
-			return default(Rect);
+			return default;
 		}
 	}
 
@@ -1020,8 +1017,8 @@ public sealed class MarkdownViewerTextView : Grid
 				Height = Math.Max(0.0, rect.Height - 1.0),
 				RadiusX = 8.0,
 				RadiusY = 8.0,
-				Fill = Ui.Brush(colors.QuotePlateFill),
-				Stroke = Ui.Brush(colors.QuotePlateStroke),
+				Fill = Ui.Brush(MarkdownViewerPalette.QuotePlateFill),
+				Stroke = Ui.Brush(MarkdownViewerPalette.QuotePlateStroke),
 				StrokeThickness = 1.0
 			};
 			Canvas.SetLeft(rectangle2, rect.X + 0.5);
@@ -1036,7 +1033,7 @@ public sealed class MarkdownViewerTextView : Grid
 					Height = num,
 					RadiusX = 1.0,
 					RadiusY = 1.0,
-					Fill = Ui.Brush(colors.QuotePlateBar)
+					Fill = Ui.Brush(MarkdownViewerPalette.QuotePlateBar)
 				};
 				Canvas.SetLeft(rectangle3, rect.X + 12.0);
 				Canvas.SetTop(rectangle3, rect.Y + box.PadTop);
@@ -1051,7 +1048,7 @@ public sealed class MarkdownViewerTextView : Grid
 			{
 				Width = rect.Width,
 				Height = ((box.Kind == BoxKind.Rule) ? box.RuleHeight : rect.Height),
-				Fill = Ui.Brush((box.Kind == BoxKind.Code) ? colors.CodeBlockBackground : colors.Hairline)
+				Fill = Ui.Brush((box.Kind == BoxKind.Code) ? MarkdownViewerPalette.CodeBlockBackground : MarkdownViewerPalette.Hairline)
 			};
 			Canvas.SetLeft(rectangle, rect.X);
 			Canvas.SetTop(rectangle, rect.Y);
@@ -1106,7 +1103,7 @@ public sealed class MarkdownViewerTextView : Grid
 						{
 							Width = valueOrDefault2.Width,
 							Height = valueOrDefault2.Height,
-							Fill = Ui.Brush(colors.InlineCodeBackground)
+							Fill = Ui.Brush(MarkdownViewerPalette.InlineCodeBackground)
 						};
 						Canvas.SetLeft(rectangle, originX + valueOrDefault2.X);
 						Canvas.SetTop(rectangle, originY + valueOrDefault2.Y);
@@ -1189,7 +1186,7 @@ public sealed class MarkdownViewerTextView : Grid
 
 	private void AddCopyButton(Box target, string copyText)
 	{
-		CopyBlockButton copyBlockButton = new CopyBlockButton(copyText, look);
+		CopyBlockButton copyBlockButton = new CopyBlockButton(copyText);
 		overlay.Children.Add(copyBlockButton);
 		copyButtons.Add((target, copyText, copyBlockButton));
 	}

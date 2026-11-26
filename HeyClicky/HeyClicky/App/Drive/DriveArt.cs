@@ -8,7 +8,6 @@ using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text;
 using System.Text.RegularExpressions;
 using HeyClicky.App.Design;
-using HeyClicky.App.Dock;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Effects;
 using Microsoft.Graphics.Canvas.Geometry;
@@ -22,14 +21,9 @@ namespace HeyClicky.App.Drive;
 
 internal static class DriveArt
 {
-	private struct SketchRandom
+	private struct SketchRandom(int seed)
 	{
-		private ulong state;
-
-		public SketchRandom(int seed)
-		{
-			state = (ulong)(seed + -7046029254386353131L);
-		}
+		private ulong state = (ulong)(seed + -7046029254386353131L);
 
 		public double Next()
 		{
@@ -46,14 +40,9 @@ internal static class DriveArt
 		}
 	}
 
-	internal struct PaperRandom
+	internal struct PaperRandom(ulong seed)
 	{
-		private ulong state;
-
-		public PaperRandom(ulong seed)
-		{
-			state = (ulong)(((long)seed * -7046029254386353131L) | 1);
-		}
+		private ulong state = (ulong)(((long)seed * -7046029254386353131L) | 1);
 
 		private ulong NextBits()
 		{
@@ -88,17 +77,14 @@ internal static class DriveArt
 
 	private const string DriveGlyphPath = "M5.59 10.49 L8.49 7.07 L14.17 16.81 M14.17 16.81 L19.45 16.81 M15.80 10.49 L19.14 7.07 L22.35 10.49 M1.2 11.2h2.4 M1.8 14.6h2";
 
+	public const double ShoulderRadius = 10.0;
+
 	public static WriteableBitmap? DriveChip(double chipSize, double frameSize, double scale, int seed = 11)
 	{
 		return HandoffChip("M5.59 10.49 L8.49 7.07 L14.17 16.81 M14.17 16.81 L19.45 16.81 M15.80 10.49 L19.14 7.07 L22.35 10.49 M1.2 11.2h2.4 M1.8 14.6h2", SkyWash, SkyDeep, chipSize, frameSize, scale, seed);
 	}
 
-	public static WriteableBitmap? YourTurnChip(double chipSize, double frameSize, double scale, int seed = 11)
-	{
-		return HandoffChip(HandoffGlyphs.Path(HandoffGlyph.YourTurn), SkyWash, SkyDeep, chipSize, frameSize, scale, seed);
-	}
-
-	public static WriteableBitmap? HandoffChip(string? glyphPath, Color wash, Color deep, double chipSize, double frameSize, double scale, int seed, int? turnSeed = null, bool showsTape = true)
+	public static WriteableBitmap? HandoffChip(string? glyphPath, Color wash, Color deep, double chipSize, double frameSize, double scale, int seed, int? turnSeed = null)
 	{
 		try
 		{
@@ -140,29 +126,26 @@ internal static class DriveArt
 						LineJoin = CanvasLineJoin.Round
 					});
 				}
-				if (showsTape)
+				float num6 = num3 * 0.62f;
+				float num7 = num3 * 0.24f;
+				Vector2 centerPoint2 = new Vector2(num2 + num6 / 2f - num3 * 0.16f, num2 + num7 / 2f - num3 * 0.02f);
+				canvasDrawingSession.Transform = Matrix3x2.CreateRotation((float)Math.PI * -8f / 45f, centerPoint2) * Matrix3x2.CreateScale((float)scale);
+				Rect rect2 = new Rect(centerPoint2.X - num6 / 2f, centerPoint2.Y - num7 / 2f, num6, num7);
+				using (CanvasCommandList canvasCommandList = new CanvasCommandList(sharedDevice))
 				{
-					float num6 = num3 * 0.62f;
-					float num7 = num3 * 0.24f;
-					Vector2 centerPoint2 = new Vector2(num2 + num6 / 2f - num3 * 0.16f, num2 + num7 / 2f - num3 * 0.02f);
-					canvasDrawingSession.Transform = Matrix3x2.CreateRotation((float)Math.PI * -8f / 45f, centerPoint2) * Matrix3x2.CreateScale((float)scale);
-					Rect rect2 = new Rect(centerPoint2.X - num6 / 2f, centerPoint2.Y - num7 / 2f, num6, num7);
-					using (CanvasCommandList canvasCommandList = new CanvasCommandList(sharedDevice))
+					using (CanvasDrawingSession canvasDrawingSession2 = canvasCommandList.CreateDrawingSession())
 					{
-						using (CanvasDrawingSession canvasDrawingSession2 = canvasCommandList.CreateDrawingSession())
-						{
-							canvasDrawingSession2.FillRectangle(rect2, DS.Black(0.25));
-						}
-						using GaussianBlurEffect image = new GaussianBlurEffect
-						{
-							Source = canvasCommandList,
-							BlurAmount = 0.3f * (float)scale,
-							BorderMode = EffectBorderMode.Soft
-						};
-						canvasDrawingSession.DrawImage(image, new Vector2(0f, 0.4f));
+						canvasDrawingSession2.FillRectangle(rect2, DS.Black(0.25));
 					}
-					canvasDrawingSession.FillRectangle(rect2, wash.WithAlpha(0.9));
+					using GaussianBlurEffect image = new GaussianBlurEffect
+					{
+						Source = canvasCommandList,
+						BlurAmount = 0.3f * (float)scale,
+						BorderMode = EffectBorderMode.Soft
+					};
+					canvasDrawingSession.DrawImage(image, new Vector2(0f, 0.4f));
 				}
+				canvasDrawingSession.FillRectangle(rect2, wash.WithAlpha(0.9));
 			}
 			return Copy(canvasRenderTarget);
 		}
@@ -177,7 +160,7 @@ internal static class DriveArt
 	{
 		SketchRandom random = new SketchRandom(seed);
 		double drift = 0.0;
-		List<Vector2> list = RoundedRectPoints(rect, radius).Select(delegate(Vector2 point)
+		List<Vector2> list = RoundedRectPoints(rect, radius).Select((Vector2 point) =>
 		{
 			drift = drift * 0.6 + random.Uniform(0.0 - jitter, jitter) * 0.4;
 			return new Vector2((float)((double)point.X + drift + random.Uniform(-0.25, 0.25)), (float)((double)point.Y + drift * 0.8 + random.Uniform(-0.25, 0.25)));
@@ -235,8 +218,8 @@ internal static class DriveArt
 		using CanvasPathBuilder canvasPathBuilder = new CanvasPathBuilder(device);
 		List<string> tokens = (from m in Regex.Matches(data, "[MLHVCAZmlhvcaz]|-?\\d*\\.?\\d+")
 			select m.Value).ToList();
-		Vector2 vector = default(Vector2);
-		Vector2 vector2 = default(Vector2);
+		Vector2 vector = default;
+		Vector2 vector2 = default;
 		bool flag = false;
 		char c = 'M';
 		int i = 0;
@@ -395,6 +378,25 @@ internal static class DriveArt
 			Log.Warn("drive", "stamp not drawn: " + ex.Message);
 			return (Image: null, Width: 0.0, Height: 0.0);
 		}
+	}
+
+	public static CanvasGeometry NotchAttachedPath(CanvasDevice device, double width, double height, double bottomRadius)
+	{
+		float num = (float)width;
+		float num2 = (float)height;
+		float num3 = 10f;
+		float num4 = (float)Math.Min(bottomRadius, (height - 10.0) / 2.0);
+		using CanvasPathBuilder canvasPathBuilder = new CanvasPathBuilder(device);
+		canvasPathBuilder.BeginFigure(0f, 0f);
+		canvasPathBuilder.AddQuadraticBezier(new Vector2(num3, 0f), new Vector2(num3, num3));
+		canvasPathBuilder.AddLine(num3, num2 - num4);
+		canvasPathBuilder.AddQuadraticBezier(new Vector2(num3, num2), new Vector2(num3 + num4, num2));
+		canvasPathBuilder.AddLine(num - num3 - num4, num2);
+		canvasPathBuilder.AddQuadraticBezier(new Vector2(num - num3, num2), new Vector2(num - num3, num2 - num4));
+		canvasPathBuilder.AddLine(num - num3, num3);
+		canvasPathBuilder.AddQuadraticBezier(new Vector2(num - num3, 0f), new Vector2(num, 0f));
+		canvasPathBuilder.EndFigure(CanvasFigureLoop.Closed);
+		return CanvasGeometry.CreatePath(canvasPathBuilder);
 	}
 
 	public static Color[] CloudColors(Color accent)

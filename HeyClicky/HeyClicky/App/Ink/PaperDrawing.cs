@@ -11,7 +11,7 @@ public sealed class PaperDrawing : Canvas
 {
 	public PaperDrawing()
 	{
-		base.IsHitTestVisible = false;
+		IsHitTestVisible = false;
 	}
 
 	public PaperDrawing Fill(PaperPath p, Color color)
@@ -21,7 +21,7 @@ public sealed class PaperDrawing : Canvas
 
 	public PaperDrawing Fill(PaperPath p, Brush brush)
 	{
-		base.Children.Add(new Path
+		Children.Add(new Path
 		{
 			Data = p.ToGeometry(),
 			Fill = brush,
@@ -54,14 +54,14 @@ public sealed class PaperDrawing : Canvas
 			}
 			path.StrokeDashArray = doubleCollection;
 		}
-		base.Children.Add(path);
+		Children.Add(path);
 		return this;
 	}
 
 	public PaperDrawing Sized(double width, double height)
 	{
-		base.Width = width;
-		base.Height = height;
+		Width = width;
+		Height = height;
 		return this;
 	}
 }

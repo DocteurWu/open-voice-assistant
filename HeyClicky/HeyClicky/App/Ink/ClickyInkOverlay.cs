@@ -14,16 +14,16 @@ public sealed class ClickyInkOverlay : Panel, IInkBaseline
 	public ClickyInkOverlay(UIElement content, params UIElement[] overlays)
 	{
 		this.content = content;
-		base.Children.Add(content);
+		Children.Add(content);
 		foreach (UIElement item in overlays)
 		{
-			base.Children.Add(item);
+			Children.Add(item);
 		}
 	}
 
 	public ClickyInkOverlay Behind(UIElement background)
 	{
-		base.Children.Insert(0, background);
+		Children.Insert(0, background);
 		return this;
 	}
 
@@ -31,7 +31,7 @@ public sealed class ClickyInkOverlay : Panel, IInkBaseline
 	{
 		content.Measure(availableSize);
 		Size desiredSize = content.DesiredSize;
-		foreach (UIElement child in base.Children)
+		foreach (UIElement child in Children)
 		{
 			if (child != content)
 			{
@@ -43,7 +43,7 @@ public sealed class ClickyInkOverlay : Panel, IInkBaseline
 
 	protected override Size ArrangeOverride(Size finalSize)
 	{
-		foreach (UIElement child in base.Children)
+		foreach (UIElement child in Children)
 		{
 			if (child == content)
 			{

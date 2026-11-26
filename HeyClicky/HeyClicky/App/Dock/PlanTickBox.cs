@@ -36,7 +36,7 @@ public sealed class PlanTickBox : Grid
 	{
 		this.size = size;
 		this.ink = ink;
-		base.Width = (base.Height = size);
+		Width = (Height = size);
 		current = ActivityIndicators.ThinkingDots(ink.WithAlpha(0.6));
 		current.HorizontalAlignment = HorizontalAlignment.Center;
 		double num2 = size * 0.95 / 18.0;
@@ -81,10 +81,10 @@ public sealed class PlanTickBox : Grid
 			StrokeEndLineCap = PenLineCap.Round,
 			StrokeLineJoin = PenLineJoin.Round
 		};
-		base.Children.Add(current);
-		base.Children.Add(todo);
-		base.Children.Add(doneBox);
-		base.Children.Add(check);
+		Children.Add(current);
+		Children.Add(todo);
+		Children.Add(doneBox);
+		Children.Add(check);
 		Set(isDone, isCurrent, animated: false);
 	}
 
@@ -143,7 +143,7 @@ public sealed class PlanTickBox : Grid
 		DateTimeOffset started = DateTimeOffset.Now;
 		DispatcherQueueTimer timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
 		timer.Interval = TimeSpan.FromMilliseconds(16L, 0L);
-		timer.Tick += delegate
+		timer.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			double num = Math.Clamp(((DateTimeOffset.Now - started).TotalSeconds - 0.06) / 0.22, 0.0, 1.0);
 			num = 1.0 - (1.0 - num) * (1.0 - num);

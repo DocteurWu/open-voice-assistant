@@ -1,27 +1,27 @@
 namespace HeyClicky.App.Ink;
 
-public sealed record ClickyNoteFace(string Title, ClickyPaperGlyph Glyph, NoteBody Body)
+public sealed record ClickyNoteFace(string Title, ClickyPaperGlyph Glyph, ClickyNoteFace.NoteBody Body)
 {
 	public abstract record NoteBody
 	{
-		public sealed record Lines(NoteLine[] Items) : NoteBody();
+		public sealed record Lines(NoteLine[] Items) : NoteBody;
 
-		public sealed record Chart(double[] Series, bool ShowsTrend) : NoteBody();
+		public sealed record Chart(double[] Series, bool ShowsTrend) : NoteBody;
 	}
 
 	public sealed record NoteLine(string Text)
 	{
-		public LineMark Mark { get; set; } = new LineMark.None();
+		public LineMark Mark { get; init; } = new LineMark.None();
 
-		public LineTone Tone { get; set; }
+		public LineTone Tone { get; init; }
 
-		public string? Value { get; set; }
+		public string? Value { get; init; }
 
-		public bool IsCircled { get; set; }
+		public bool IsCircled { get; init; }
 
-		public LineRun[]? Runs { get; set; }
+		public LineRun[]? Runs { get; init; }
 
-		public bool HasCaret { get; set; }
+		public bool HasCaret { get; init; }
 	}
 
 	public abstract record LineMark
@@ -34,7 +34,7 @@ public sealed record ClickyNoteFace(string Title, ClickyPaperGlyph Glyph, NoteBo
 
 		public sealed record Todo : LineMark;
 
-		public sealed record Number(int Value) : LineMark();
+		public sealed record Number(int Value) : LineMark;
 	}
 
 	public enum LineTone
@@ -50,26 +50,26 @@ public sealed record ClickyNoteFace(string Title, ClickyPaperGlyph Glyph, NoteBo
 	{
 		public sealed record None : NoteFooter;
 
-		public sealed record Actions(NoteAction[] Items) : NoteFooter();
+		public sealed record Actions(NoteAction[] Items) : NoteFooter;
 
-		public sealed record Files(string[] Names) : NoteFooter();
+		public sealed record Files(string[] Names) : NoteFooter;
 
-		public sealed record Progress(int Step, int Total, double Fraction) : NoteFooter();
+		public sealed record Progress(int Step, int Total, double Fraction) : NoteFooter;
 
-		public sealed record Text(string Words) : NoteFooter();
+		public sealed record Text(string Words) : NoteFooter;
 	}
 
 	public sealed record NoteAction(string Id, string Title, ClickyPaperGel Gel = ClickyPaperGel.Blue);
 
-	public string? Meta { get; set; }
+	public string? Meta { get; init; }
 
-	public NoteFooter Footer { get; set; } = new NoteFooter.None();
+	public NoteFooter Footer { get; init; } = new NoteFooter.None();
 
-	public ClickyThingStatus? Stamp { get; set; }
+	public ClickyThingStatus? Stamp { get; init; }
 
-	public bool IsIdea { get; set; }
+	public bool IsIdea { get; init; }
 
-	public ClickyPaperGlyph? MetaLogo { get; set; }
+	public ClickyPaperGlyph? MetaLogo { get; init; }
 
-	public bool MetaIsClicky { get; set; }
+	public bool MetaIsClicky { get; init; }
 }

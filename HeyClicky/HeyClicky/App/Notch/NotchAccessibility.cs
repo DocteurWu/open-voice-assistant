@@ -1,5 +1,3 @@
-using HeyClicky.Contracts;
-using HeyClicky.Core.Proactive;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -20,9 +18,9 @@ public static class NotchAccessibility
 				{
 					if (textResponse.IsThinking)
 					{
-						return Strings.Common.HeyclickyIsThinking;
+						return "HeyClicky is thinking";
 					}
-					return string.IsNullOrWhiteSpace(textResponse.Answer) ? Strings.Notch.HeyclickyAnswer : Strings.Notch.Heyclicky(Trim(textResponse.Answer));
+					return string.IsNullOrWhiteSpace(textResponse.Answer) ? "HeyClicky answer" : ("HeyClicky: " + Trim(textResponse.Answer));
 				}
 				if (!(presentation is NotchPresentation.OnboardingPinned))
 				{
@@ -30,114 +28,80 @@ public static class NotchAccessibility
 					{
 						NotchLiveEvent notchLiveEvent = liveEvent.Event;
 						string result;
-						if (!(notchLiveEvent is NotchLiveEvent.ActivityListening))
+						if (notchLiveEvent is NotchLiveEvent.ActivityListening)
 						{
-							if (!(notchLiveEvent is NotchLiveEvent.ActivityThinking))
+							result = "Listening";
+						}
+						else if (notchLiveEvent is NotchLiveEvent.ActivityThinking)
+						{
+							result = "Thinking";
+						}
+						else if (notchLiveEvent is NotchLiveEvent.ActivitySpeaking)
+						{
+							result = "Speaking";
+						}
+						else if (notchLiveEvent is NotchLiveEvent.ActivityCustomStatus activityCustomStatus)
+						{
+							result = activityCustomStatus.Label;
+						}
+						else if (notchLiveEvent is NotchLiveEvent.Dictation dictation)
+						{
+							result = dictation.Label;
+						}
+						else if (notchLiveEvent is NotchLiveEvent.AgentTask agentTask)
+						{
+							result = agentTask.Title + ": " + agentTask.Status;
+						}
+						else if (notchLiveEvent is NotchLiveEvent.AgentMultiActivity agentMultiActivity)
+						{
+							result = $"{agentMultiActivity.Count} Clickys working";
+						}
+						else if (notchLiveEvent is NotchLiveEvent.MicrophoneTrouble microphoneTrouble)
+						{
+							result = microphoneTrouble.Message;
+						}
+						else if (notchLiveEvent is NotchLiveEvent.VoiceReplyMutedCopiedToClipboard)
+						{
+							result = "Your sound is off. The reply was copied to your clipboard";
+						}
+						else if (notchLiveEvent is NotchLiveEvent.DictationCopiedToClipboard)
+						{
+							result = "Copied to your clipboard. Press Ctrl+V to paste";
+						}
+						else if (notchLiveEvent is NotchLiveEvent.AppUpdated appUpdated)
+						{
+							result = "HeyClicky updated. You're on version " + appUpdated.Version;
+						}
+						else if (notchLiveEvent is NotchLiveEvent.DictionaryWordLearned dictionaryWordLearned)
+						{
+							result = "Added " + dictionaryWordLearned.Word + " to your dictionary";
+						}
+						else if (notchLiveEvent is NotchLiveEvent.RestingMark)
+						{
+							result = "HeyClicky, working";
+						}
+						else if (notchLiveEvent is NotchLiveEvent.ClickyUpdate clickyUpdate)
+						{
+							if (clickyUpdate.Kind == "done")
 							{
-								if (!(notchLiveEvent is NotchLiveEvent.ActivitySpeaking))
-								{
-									if (!(notchLiveEvent is NotchLiveEvent.ActivityCustomStatus activityCustomStatus))
-									{
-										if (!(notchLiveEvent is NotchLiveEvent.Dictation dictation))
-										{
-											if (!(notchLiveEvent is NotchLiveEvent.AgentTask agentTask))
-											{
-												if (!(notchLiveEvent is NotchLiveEvent.AgentMultiActivity agentMultiActivity))
-												{
-													if (!(notchLiveEvent is NotchLiveEvent.MicrophoneTrouble microphoneTrouble))
-													{
-														if (!(notchLiveEvent is NotchLiveEvent.VoiceReplyMutedCopiedToClipboard))
-														{
-															if (!(notchLiveEvent is NotchLiveEvent.DictationCopiedToClipboard))
-															{
-																if (!(notchLiveEvent is NotchLiveEvent.AppUpdated appUpdated))
-																{
-																	if (!(notchLiveEvent is NotchLiveEvent.PlanChanging planChanging))
-																	{
-																		if (!(notchLiveEvent is NotchLiveEvent.VoiceOffer))
-																		{
-																			if (!(notchLiveEvent is NotchLiveEvent.SuggestionsFeedback suggestionsFeedback))
-																			{
-																				result = ((notchLiveEvent is NotchLiveEvent.MorningSuggestions morningSuggestions) ? MorningDeck.HeaderLine(morningSuggestions.Count) : ((notchLiveEvent is NotchLiveEvent.UsageNudgeHeadsUp usageNudgeHeadsUp) ? (usageNudgeHeadsUp.Title + " " + usageNudgeHeadsUp.Body) : ((notchLiveEvent is NotchLiveEvent.DictionaryWordLearned dictionaryWordLearned) ? Strings.Notch.AddedLearnedWordTo(dictionaryWordLearned.Word) : ((notchLiveEvent is NotchLiveEvent.RestingMark) ? Strings.Notch.HeyclickyWorking : ((notchLiveEvent is NotchLiveEvent.ClickyUpdate clickyUpdate) ? ((clickyUpdate.Kind == "done") ? Strings.Notch.AJobIsDone : ((clickyUpdate.Kind == "failed") ? Strings.Notch.AJobDidntFinish : Strings.Notch.AJobNeedsYou)) : ((!(notchLiveEvent is NotchLiveEvent.AgentPeek)) ? "HeyClicky" : "HeyClicky"))))));
-																			}
-																			else
-																			{
-																				string step = suggestionsFeedback.Step;
-																				string text = ((step == "tell") ? Strings.Notch.WhatCouldHaveBeen : ((!(step == "thanks")) ? Strings.Notch.HowWereYourSuggestions : Strings.Notch.ThankYouIllUse));
-																				result = text;
-																			}
-																		}
-																		else
-																		{
-																			result = Strings.Notch.HearMeInYourLanguage;
-																		}
-																	}
-																	else
-																	{
-																		result = Strings.Notch.YourPlanIsChanging(planChanging.StartsOn);
-																	}
-																}
-																else
-																{
-																	result = Strings.Notch.HeyclickyUpdatedYoureOn(appUpdated.Version);
-																}
-															}
-															else
-															{
-																result = Strings.Notch.CopiedToYourClipboard;
-															}
-														}
-														else
-														{
-															result = Strings.Notch.YourSoundIsOff;
-														}
-													}
-													else
-													{
-														result = microphoneTrouble.Message;
-													}
-												}
-												else
-												{
-													result = Strings.Notch.ClickysWorking(agentMultiActivity.Count);
-												}
-											}
-											else
-											{
-												result = agentTask.Title + ": " + agentTask.Status;
-											}
-										}
-										else
-										{
-											result = dictation.Label;
-										}
-									}
-									else
-									{
-										result = activityCustomStatus.Label;
-									}
-								}
-								else
-								{
-									result = Strings.Notch.Speaking;
-								}
+								result = "A job is done";
 							}
 							else
 							{
-								result = Strings.Notch.Thinking;
+								result = ((clickyUpdate.Kind == "failed") ? "A job didn't finish" : "A job needs you");
 							}
 						}
 						else
 						{
-							result = Strings.Notch.Listening;
+							result = ((!(notchLiveEvent is NotchLiveEvent.AgentPeek)) ? "HeyClicky" : "HeyClicky");
 						}
 						return result;
 					}
 					return "HeyClicky";
 				}
-				return Strings.Notch.HeyclickySetup;
+				return "HeyClicky setup";
 			}
-			return Strings.Notch.TypeToHeyclicky;
+			return "Type to HeyClicky";
 		}
 		return "HeyClicky";
 	}

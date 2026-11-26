@@ -13,7 +13,7 @@ public static class TimerRoots
 		{
 			live.Add(timer);
 		}
-		timer.Tick += delegate(DispatcherQueueTimer t, object _)
+		timer.Tick += (DispatcherQueueTimer t, object _) =>
 		{
 			if (!t.IsRepeating)
 			{

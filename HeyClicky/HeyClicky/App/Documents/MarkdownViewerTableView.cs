@@ -4,7 +4,6 @@ using System.Linq;
 using HeyClicky.App.Design;
 using HeyClicky.App.Home;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Documents.Markdown;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -19,13 +18,19 @@ namespace HeyClicky.App.Documents;
 
 public sealed class MarkdownViewerTableView : Grid
 {
+	private static readonly Color Plate = HomeTheme.ComposerFieldFill;
+
+	private static readonly Color PlateStroke = HomeTheme.ComposerFieldStroke;
+
+	private static readonly Color HeaderFill = HomeTheme.RowDivider.WithAlpha(0.55);
+
+	private static readonly Color InlineCodeFill = HomeTheme.RowDivider.WithAlpha(0.75);
+
 	private static readonly Color BestRowFill = DS.Rgb(0.3, 0.78, 0.48, 0.14);
 
 	private const double ScrollerHeight = 15.0;
 
 	private readonly MarkdownViewerTableContent content;
-
-	private readonly MessagesPalette look;
 
 	private readonly ScrollViewer scroller;
 
@@ -37,20 +42,11 @@ public sealed class MarkdownViewerTableView : Grid
 
 	private static TextBlock? measuringBlock;
 
-	private Color Plate => look.ComposerFieldFill;
-
-	private Color PlateStroke => look.ComposerFieldStroke;
-
-	private Color HeaderFill => look.RowDivider.WithAlpha(0.55);
-
-	private Color InlineCodeFill => look.RowDivider.WithAlpha(0.75);
-
-	public MarkdownViewerTableView(MarkdownViewerTableContent content, MessagesPalette look)
+	public MarkdownViewerTableView(MarkdownViewerTableContent content)
 	{
 		this.content = content;
-		this.look = look;
-		base.Background = Ui.Brush(Plate);
-		base.CornerRadius = new CornerRadius(8.0);
+		Background = Ui.Brush(Plate);
+		CornerRadius = new CornerRadius(8.0);
 		scroller = new ScrollViewer
 		{
 			HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
@@ -60,8 +56,8 @@ public sealed class MarkdownViewerTableView : Grid
 			IsVerticalScrollChainingEnabled = true,
 			ZoomMode = ZoomMode.Disabled
 		};
-		base.Children.Add(scroller);
-		base.Children.Add(new Border
+		Children.Add(scroller);
+		Children.Add(new Border
 		{
 			BorderBrush = Ui.Brush(PlateStroke),
 			BorderThickness = new Thickness(1.0),
@@ -69,7 +65,7 @@ public sealed class MarkdownViewerTableView : Grid
 			IsHitTestVisible = false
 		});
 		Ui.ClipRounded(this, 8.0);
-		AutomationProperties.SetName(this, Strings.Common.MarkdownTable);
+		AutomationProperties.SetName(this, "Markdown table");
 	}
 
 	public Size LayoutTable(double availableWidth)
@@ -92,8 +88,8 @@ public sealed class MarkdownViewerTableView : Grid
 		scroller.HorizontalScrollBarVisibility = (markdownViewerTableLayout.ScrollsHorizontally ? ScrollBarVisibility.Visible : ScrollBarVisibility.Disabled);
 		scroller.Content = grid;
 		measuredSize = new Size(num, num2 + num3 + 2.0);
-		base.Width = measuredSize.Width;
-		base.Height = measuredSize.Height;
+		Width = measuredSize.Width;
+		Height = measuredSize.Height;
 		return measuredSize;
 	}
 
@@ -123,7 +119,7 @@ public sealed class MarkdownViewerTableView : Grid
 		return width;
 	}
 
-	private Grid BuildGrid(IReadOnlyList<string> headers, IReadOnlyList<IReadOnlyList<string>> rows, IReadOnlyList<double> widths)
+	private static Grid BuildGrid(IReadOnlyList<string> headers, IReadOnlyList<IReadOnlyList<string>> rows, IReadOnlyList<double> widths)
 	{
 		Grid grid = new Grid
 		{
@@ -171,7 +167,15 @@ public sealed class MarkdownViewerTableView : Grid
 			{
 				Height = GridLength.Auto
 			});
-			Color? color = (isHeader ? new Color?(HeaderFill) : (MarkdownViewerTableLayout.IsBestRow(cells) ? new Color?(BestRowFill) : ((Color?)null)));
+			Color? color;
+			if (isHeader)
+			{
+				color = HeaderFill;
+			}
+			else
+			{
+				color = (MarkdownViewerTableLayout.IsBestRow(cells) ? new Color?(BestRowFill) : ((Color?)null));
+			}
 			if (color.HasValue)
 			{
 				Color valueOrDefault = color.GetValueOrDefault();
@@ -199,14 +203,14 @@ public sealed class MarkdownViewerTableView : Grid
 		}
 	}
 
-	private Border Cell(string text, bool isHeader)
+	private static Border Cell(string text, bool isHeader)
 	{
 		TextBlock textBlock = new TextBlock
 		{
 			FontSize = 13.0,
 			FontFamily = MarkdownViewerFonts.System(13.0),
 			FontWeight = (isHeader ? FontWeights.SemiBold : FontWeights.Normal),
-			Foreground = Ui.Brush(isHeader ? look.SecondaryText : look.PrimaryText),
+			Foreground = Ui.Brush(isHeader ? HomeTheme.SecondaryText : HomeTheme.PrimaryText),
 			TextWrapping = TextWrapping.Wrap,
 			IsTextSelectionEnabled = true,
 			IsTextScaleFactorEnabled = false,
@@ -240,11 +244,10 @@ public sealed class MarkdownViewerTableView : Grid
 				run.TextDecorations = TextDecorations.Strikethrough;
 			}
 			string link = item2.Link;
-			Uri result;
-			Inline item = ((link == null || !Uri.TryCreate(link, UriKind.Absolute, out result)) ? ((Inline)run) : ((Inline)new Hyperlink
+			Inline item = ((link == null || !Uri.TryCreate(link, UriKind.Absolute, out Uri result)) ? ((Inline)run) : ((Inline)new Hyperlink
 			{
 				NavigateUri = result,
-				Foreground = Ui.Brush(MarkdownViewerPalette.For(look).LinkText),
+				Foreground = Ui.Brush(MarkdownViewerPalette.LinkText),
 				Inlines = { (Inline)run }
 			}));
 			textBlock.Inlines.Add(item);
@@ -255,7 +258,7 @@ public sealed class MarkdownViewerTableView : Grid
 			TextHighlighter textHighlighter = new TextHighlighter
 			{
 				Background = Ui.Brush(InlineCodeFill),
-				Foreground = Ui.Brush(look.PrimaryText)
+				Foreground = Ui.Brush(HomeTheme.PrimaryText)
 			};
 			foreach (var (startIndex, length) in list)
 			{

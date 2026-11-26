@@ -13,8 +13,15 @@ internal readonly record struct ClickyInkFileEntry(string RawPath, string Resolv
 		string text = block.Source["path"] ?? "";
 		bool flag = ArtifactPaths.IsWebLink(text);
 		string text2 = (flag ? text : actions.ResolvePath(text));
-		Uri result;
-		string name = ((!flag) ? Path.GetFileName(text2.TrimEnd('/', '\\')) : ((Uri.TryCreate(text, UriKind.Absolute, out result) && result.Host.Length > 0) ? result.Host : text));
+		string name;
+		if (flag)
+		{
+			name = ((Uri.TryCreate(text, UriKind.Absolute, out Uri result) && result.Host.Length > 0) ? result.Host : text);
+		}
+		else
+		{
+			name = Path.GetFileName(text2.TrimEnd(new char[2] { '/', '\\' }));
+		}
 		return new ClickyInkFileEntry(text, text2, flag, name, NotchDocumentStyle.For(text2, flag));
 	}
 }

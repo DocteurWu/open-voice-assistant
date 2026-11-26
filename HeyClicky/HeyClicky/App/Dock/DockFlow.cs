@@ -18,7 +18,7 @@ internal sealed class DockFlow : Panel
 		double num3 = 0.0;
 		double num4 = 0.0;
 		double num5 = 0.0;
-		foreach (UIElement child in base.Children)
+		foreach (UIElement child in Children)
 		{
 			child.Measure(new Size(num, double.PositiveInfinity));
 			Size desiredSize = child.DesiredSize;
@@ -32,7 +32,7 @@ internal sealed class DockFlow : Panel
 			num4 = Math.Max(num4, desiredSize.Height);
 			num5 = Math.Max(num5, num2 - HorizontalSpacing);
 		}
-		return new Size(num5, (base.Children.Count == 0) ? 0.0 : (num3 + num4));
+		return new Size(num5, (Children.Count == 0) ? 0.0 : (num3 + num4));
 	}
 
 	protected override Size ArrangeOverride(Size final)
@@ -40,7 +40,7 @@ internal sealed class DockFlow : Panel
 		double num = 0.0;
 		double num2 = 0.0;
 		double num3 = 0.0;
-		foreach (UIElement child in base.Children)
+		foreach (UIElement child in Children)
 		{
 			Size desiredSize = child.DesiredSize;
 			if (num > 0.0 && num + desiredSize.Width > final.Width)

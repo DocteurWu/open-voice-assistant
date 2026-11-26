@@ -19,11 +19,9 @@ public interface IAppActions
 
 	void Quit();
 
-	bool Relaunch();
+	void Relaunch();
 
 	void ResetAllDataAndQuit();
-
-	void ResetSignInAndOnboardingKeepingData();
 
 	void SetPaused(bool paused);
 

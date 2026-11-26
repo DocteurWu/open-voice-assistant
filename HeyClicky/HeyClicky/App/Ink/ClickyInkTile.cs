@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -93,7 +92,7 @@ public static class ClickyInkTile
 					clickyInkHStack.Children.Add(textBlock);
 				}
 			}
-			clickyInkHStack.Children.Add(ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Typed(9.5, FontWeights.Bold), pencil: false, style.Quiet).With(delegate(InkTextView t)
+			clickyInkHStack.Children.Add(ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Typed(9.5, FontWeights.Bold), pencil: false, style.Quiet).With((InkTextView t) =>
 			{
 				t.Tracking = 0.7;
 				t.Uppercase = true;
@@ -133,7 +132,7 @@ public static class ClickyInkTile
 		{
 			int? num4 = ClickyInkChange.ChangedEdit(source);
 			bool flag = num4.HasValue && num4.GetValueOrDefault() == style.LatestEdit;
-			InkTextView inkTextView = InkTextView.Plain(text2, ClickyPaperFonts.Hand(14.0), flag ? style.Fresh : style.Quiet).With(delegate(InkTextView t)
+			InkTextView inkTextView = InkTextView.Plain(text2, ClickyPaperFonts.Hand(14.0), flag ? style.Fresh : style.Quiet).With((InkTextView t) =>
 			{
 				t.LineLimit = 1;
 				t.MinimumScale = 0.8;
@@ -202,9 +201,9 @@ public static class ClickyInkTile
 		ClickyInkStatusState clickyInkStatusState;
 		string text;
 		ClickyInkStatusState? clickyInkStatusState2;
-		int num3;
+		int num4;
 		List<ClickyInkStreakDay> days;
-		int? obj;
+		int? num3;
 		int? previousCount2;
 		FrameworkElement frameworkElement3;
 		bool flag4;
@@ -216,7 +215,7 @@ public static class ClickyInkTile
 		case ClickyInkDocument.Kind.Figure:
 		{
 			string key = ((source["value"] != null) ? "value" : "big");
-			(string, double)? computed = ((string, double)?)(flag ? ((ValueType)ClickyInkNumber.Difference(ClickyInkChange.Previous(source, key), source[key])) : ((ValueType)((string, double)?)null));
+			(string, double)? computed = (flag ? ClickyInkNumber.Difference(ClickyInkChange.Previous(source, key), source[key]) : (((string, double)?)null));
 			FrameworkElement frameworkElement = NumberAndChange(flag3, 6.0, new UIElement[1] { ClickyInkTickingNumber.Create(source, key, clock, style, 28.0, delay) }, ClickyInkDeltaTag.Create(source, clock, source["delta"], computed, 11.5, "", flag3));
 			if (look == ClickyInkTiles.Look.Tape)
 			{
@@ -249,17 +248,18 @@ public static class ClickyInkTile
 		case ClickyInkDocument.Kind.Spark:
 		{
 			ClickyInkSparkReading clickyInkSparkReading2 = new ClickyInkSparkReading(source);
-			UIElement[] obj2 = new UIElement[2]
+			bool stacksChange = flag3;
+			UIElement[] array = new UIElement[2]
 			{
 				ClickyInkTickingNumber.Create(source, "values", clock, style, 26.0, delay, clickyInkSparkReading2.Last, clickyInkSparkReading2.PreviousLast),
 				null
 			};
 			string text2 = source["unit"];
-			obj2[1] = ((text2 != null && text2.Length > 0) ? InkDashboardLayout.Fixed(InkTextView.Plain(text2, ClickyPaperFonts.Hand(14.0), style.Quiet).With(delegate(InkTextView t)
+			array[1] = ((text2 != null && text2.Length > 0) ? InkDashboardLayout.Fixed(InkTextView.Plain(text2, ClickyPaperFonts.Hand(14.0), style.Quiet).With((InkTextView t) =>
 			{
 				t.LineLimit = 1;
 			})) : null);
-			list.Add(NumberAndChange(flag3, 5.0, obj2, ClickyInkDeltaTag.Create(source, clock, source["delta"], clickyInkSparkReading2.Step, 11.5, "", flag3)));
+			list.Add(NumberAndChange(stacksChange, 5.0, array, ClickyInkDeltaTag.Create(source, clock, source["delta"], clickyInkSparkReading2.Step, 11.5, "", flag3)));
 			List<double> values2 = clickyInkSparkReading2.Values;
 			List<double>? previous3 = (flag2 ? clickyInkSparkReading2.PreviousValues : null);
 			double progress2 = ClickyInkChange.Progress(source, clock, delay);
@@ -281,11 +281,11 @@ public static class ClickyInkTile
 				ClickyInkStatusState valueOrDefault2 = clickyInkStatusState2.GetValueOrDefault();
 				if (valueOrDefault2 != clickyInkStatusState && ClickyInkChange.ChangedEdit(source) == style.LatestEdit)
 				{
-					num3 = (style.LatestEdit.HasValue ? 1 : 0);
+					num4 = (style.LatestEdit.HasValue ? 1 : 0);
 					goto IL_058e;
 				}
 			}
-			num3 = 0;
+			num4 = 0;
 			goto IL_058e;
 		case ClickyInkDocument.Kind.Progress:
 		{
@@ -300,31 +300,31 @@ public static class ClickyInkTile
 		case ClickyInkDocument.Kind.Tally:
 		{
 			ClickyInkTallyReading clickyInkTallyReading = new ClickyInkTallyReading(source, style.LatestEdit);
-			UIElement[] obj3 = new UIElement[2]
+			UIElement[] array2 = new UIElement[2]
 			{
 				ClickyInkTickingNumber.Create(source, clickyInkTallyReading.Key, clock, style, 26.0, delay),
 				null
 			};
 			string text4 = source["goal"] ?? source["of"];
-			obj3[1] = ((text4 != null) ? InkDashboardLayout.Fixed(InkTextView.Plain(Strings.Common.Of(text4), ClickyPaperFonts.Hand(14.0), style.Quiet)) : null);
-			ClickyInkHStack clickyInkHStack3 = InkDashboardLayout.HStack(4.0, InkVerticalAlignment.FirstBaseline, obj3);
+			array2[1] = ((text4 != null) ? InkDashboardLayout.Fixed(InkTextView.Plain("of " + text4, ClickyPaperFonts.Hand(14.0), style.Quiet)) : null);
+			ClickyInkHStack clickyInkHStack3 = InkDashboardLayout.HStack(4.0, InkVerticalAlignment.FirstBaseline, array2);
 			clickyInkHStack3.HorizontalAlignment = HorizontalAlignment.Left;
 			list.Add(clickyInkHStack3);
 			if (clickyInkTallyReading.Count >= 5)
 			{
-				int num4 = (int)Math.Min(2147483647L, clickyInkTallyReading.Fresh);
+				int num5 = (int)Math.Min(2147483647L, clickyInkTallyReading.Fresh);
 				int count = (int)Math.Min(2147483647L, clickyInkTallyReading.Count);
-				double progress3 = ClickyInkChange.Progress(source, clock, delay, Math.Max(0.6, (double)num4 * 0.15));
+				double progress3 = ClickyInkChange.Progress(source, clock, delay, Math.Max(0.6, (double)num5 * 0.15));
 				ClickyInkStyle style4 = style;
 				double? height = 38.0;
-				list.Add(ClickyInkTallyMarks.Create(count, num4, progress3, num, 15.0, style4, num2, null, height));
+				list.Add(ClickyInkTallyMarks.Create(count, num5, progress3, num, 15.0, style4, num2, null, height));
 			}
 			break;
 		}
 		case ClickyInkDocument.Kind.Streak:
 		{
 			ClickyInkStreakReading clickyInkStreakReading = new ClickyInkStreakReading(source);
-			ClickyInkHStack clickyInkHStack = InkDashboardLayout.HStack(5.0, InkVerticalAlignment.FirstBaseline, ClickyInkTickingNumber.Create(source, "_streak", clock, style, 26.0, delay, clickyInkStreakReading.Shown, clickyInkStreakReading.PreviousShown, showsWas: false), InkTextView.Plain(clickyInkStreakReading.Unit, ClickyPaperFonts.Hand(14.0), style.Quiet).With(delegate(InkTextView t)
+			ClickyInkHStack clickyInkHStack = InkDashboardLayout.HStack(5.0, InkVerticalAlignment.FirstBaseline, ClickyInkTickingNumber.Create(source, "_streak", clock, style, 26.0, delay, clickyInkStreakReading.Shown, clickyInkStreakReading.PreviousShown, showsWas: false), InkTextView.Plain(clickyInkStreakReading.Unit, ClickyPaperFonts.Hand(14.0), style.Quiet).With((InkTextView t) =>
 			{
 				t.LineLimit = 1;
 			}));
@@ -337,20 +337,20 @@ public static class ClickyInkTile
 				if (previousCount.HasValue)
 				{
 					int valueOrDefault = previousCount.GetValueOrDefault();
-					obj = Math.Max(0, valueOrDefault - Math.Max(0, clickyInkStreakReading.Days.Count - 14));
-					goto IL_0a44;
+					num3 = Math.Max(0, valueOrDefault - Math.Max(0, clickyInkStreakReading.Days.Count - 14));
+					goto IL_0a49;
 				}
 			}
-			obj = null;
-			goto IL_0a44;
+			num3 = null;
+			goto IL_0a49;
 		}
 		case ClickyInkDocument.Kind.Countdown:
 		{
 			ClickyInkCountdownReading clickyInkCountdownReading = new ClickyInkCountdownReading(source);
-			ClickyInkHStack clickyInkHStack2 = InkDashboardLayout.HStack(5.0, InkVerticalAlignment.FirstBaseline, InkDashboardLayout.Fixed(InkTextView.Plain((clickyInkCountdownReading.Big.Length == 0) ? "–" : clickyInkCountdownReading.Big, ClickyPaperFonts.BigNumber(28.0), ClickyInkCountdown.Color(clickyInkCountdownReading, style)).With(delegate(InkTextView t)
+			ClickyInkHStack clickyInkHStack2 = InkDashboardLayout.HStack(5.0, InkVerticalAlignment.FirstBaseline, InkDashboardLayout.Fixed(InkTextView.Plain((clickyInkCountdownReading.Big.Length == 0) ? "–" : clickyInkCountdownReading.Big, ClickyPaperFonts.BigNumber(28.0), ClickyInkCountdown.Color(clickyInkCountdownReading, style)).With((InkTextView t) =>
 			{
 				t.MonospacedDigit = true;
-			})), InkTextView.Plain(clickyInkCountdownReading.Unit, ClickyPaperFonts.Hand(15.0), style.Quiet).With(delegate(InkTextView t)
+			})), InkTextView.Plain(clickyInkCountdownReading.Unit, ClickyPaperFonts.Hand(15.0), style.Quiet).With((InkTextView t) =>
 			{
 				t.LineLimit = 1;
 			}), clickyInkCountdownReading.IsPast ? InkDashboardLayout.Fixed(ClickyInkTag.Make("past", ClickyInkDashboardPalette.Word(ClickyInkStatusState.Bad))) : null);
@@ -359,7 +359,7 @@ public static class ClickyInkTile
 			string dateLine = clickyInkCountdownReading.DateLine;
 			if (dateLine != null)
 			{
-				list.Add(InkTextView.Plain(dateLine, ClickyPaperFonts.Typed(10.5, FontWeights.Medium), style.Quiet).With(delegate(InkTextView t)
+				list.Add(InkTextView.Plain(dateLine, ClickyPaperFonts.Typed(10.5, FontWeights.Medium), style.Quiet).With((InkTextView t) =>
 				{
 					t.LineLimit = 1;
 					t.MinimumScale = 0.8;
@@ -369,21 +369,21 @@ public static class ClickyInkTile
 		}
 		default:
 			{
-				list.Add(ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(16.0)).With(delegate(InkTextView t)
+				list.Add(ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(16.0)).With((InkTextView t) =>
 				{
 					t.LineLimit = 4;
 				}));
 				break;
 			}
-			IL_0a44:
-			previousCount2 = obj;
+			IL_0a49:
+			previousCount2 = num3;
 			frameworkElement3 = ClickyInkStreakBoxes.Create(days, previousCount2, ClickyInkChange.Progress(source, clock, delay, 0.6), num, 10.0, 14, style, num2);
 			frameworkElement3.Margin = new Thickness(0.0, 3.0, 0.0, 0.0);
 			list.Add(frameworkElement3);
 			break;
 			IL_058e:
-			flag4 = (byte)num3 != 0;
-			inkTextView = InkTextView.Plain(StateWord(ClickyInkStatus.Word(source["state"] ?? source["status"], clickyInkStatusState)), ClickyPaperFonts.BigNumber(24.0), ClickyInkDashboardPalette.Word(clickyInkStatusState)).With(delegate(InkTextView t)
+			flag4 = (byte)num4 != 0;
+			inkTextView = InkTextView.Plain(StateWord(ClickyInkStatus.Word(source["state"] ?? source["status"], clickyInkStatusState)), ClickyPaperFonts.BigNumber(24.0), ClickyInkDashboardPalette.Word(clickyInkStatusState)).With((InkTextView t) =>
 			{
 				t.Tracking = -0.5;
 				t.LineLimit = 1;
@@ -400,7 +400,7 @@ public static class ClickyInkTile
 			if (flag4 && clickyInkStatusState2.HasValue)
 			{
 				ClickyInkStatusState valueOrDefault3 = clickyInkStatusState2.GetValueOrDefault();
-				clickyInkHStack4.Children.Add(InkDashboardLayout.Fixed(InkTextView.Plain(StateWord(ClickyInkStatus.Word(text, valueOrDefault3)), ClickyPaperFonts.Rounded(12.0, FontWeights.SemiBold), style.Quiet).With(delegate(InkTextView t)
+				clickyInkHStack4.Children.Add(InkDashboardLayout.Fixed(InkTextView.Plain(StateWord(ClickyInkStatus.Word(text, valueOrDefault3)), ClickyPaperFonts.Rounded(12.0, FontWeights.SemiBold), style.Quiet).With((InkTextView t) =>
 				{
 					t.Strikethrough = style.Fresh;
 				})));

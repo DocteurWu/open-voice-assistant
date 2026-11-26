@@ -10,9 +10,9 @@ public static class ClickySVGPath
 {
 	private abstract record Token
 	{
-		public sealed record Command(char Letter) : Token();
+		public sealed record Command(char Letter) : Token;
 
-		public sealed record Number(double Value) : Token();
+		public sealed record Number(double Value) : Token;
 	}
 
 	public static PaperPath Path(string data)

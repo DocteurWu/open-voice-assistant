@@ -19,7 +19,7 @@ internal sealed class WorkChatLiveWork(AgentService agents, Func<OneBrainJobRepo
 		{
 			if (value != null)
 			{
-				EventHandler value2 = delegate
+				EventHandler value2 = (object? _, EventArgs _) =>
 				{
 					value();
 				};
@@ -93,7 +93,7 @@ internal sealed class WorkChatLiveWork(AgentService agents, Func<OneBrainJobRepo
 			}
 			return agents.FindClicky(clickySlug)?.Name;
 		}
-		return agents.Jobs.Job(jobId)?.DisplayName;
+		return agents.Jobs.Job(jobId)?.Title;
 	}
 
 	public FrameworkElement? Chip(ChatHandOff entry, double size)

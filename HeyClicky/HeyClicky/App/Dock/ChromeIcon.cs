@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using HeyClicky.Core.Browser;
 using Microsoft.UI.Xaml;
@@ -14,54 +12,37 @@ namespace HeyClicky.App.Dock;
 
 internal static class ChromeIcon
 {
-	private static readonly Dictionary<string, ImageSource> icons = new Dictionary<string, ImageSource>();
+	private static ImageSource? icon;
 
-	private static readonly Dictionary<string, string?> executables = new Dictionary<string, string>();
-
-	private static readonly Dictionary<string, List<WeakReference<Image>>> waiting = new Dictionary<string, List<WeakReference<Image>>>();
+	private static bool loading;
 
 	public static FrameworkElement? Make(double size)
 	{
-		string setupBrowserName = ClickyBrowserBridge.Shared.SetupBrowserName;
-		if (!executables.TryGetValue(setupBrowserName, out string value))
+		(string, string)? tuple = ChromiumBrowsers.Preferred();
+		if (tuple.HasValue)
 		{
-			value = (executables[setupBrowserName] = ChromiumBrowsers.ExecutablePathFor(setupBrowserName));
+			(string, string) valueOrDefault = tuple.GetValueOrDefault();
+			Image image = new Image
+			{
+				Width = size,
+				Height = size,
+				Stretch = Stretch.Uniform
+			};
+			if ((object)icon != null)
+			{
+				image.Source = icon;
+			}
+			else if (!loading)
+			{
+				loading = true;
+				LoadAsync(valueOrDefault.Item2, image);
+			}
+			return image;
 		}
-		if (value == null || value.Length <= 0)
-		{
-			return null;
-		}
-		Image image = new Image
-		{
-			Width = size,
-			Height = size,
-			Stretch = Stretch.Uniform
-		};
-		List<WeakReference<Image>> value3;
-		if (icons.TryGetValue(setupBrowserName, out ImageSource value2))
-		{
-			image.Source = value2;
-		}
-		else if (waiting.TryGetValue(setupBrowserName, out value3))
-		{
-			value3.Add(new WeakReference<Image>(image));
-		}
-		else
-		{
-			Dictionary<string, List<WeakReference<Image>>> dictionary = waiting;
-			int num = 1;
-			List<WeakReference<Image>> list = new List<WeakReference<Image>>(num);
-			CollectionsMarshal.SetCount(list, num);
-			Span<WeakReference<Image>> span = CollectionsMarshal.AsSpan(list);
-			int index = 0;
-			span[index] = new WeakReference<Image>(image);
-			dictionary[setupBrowserName] = list;
-			LoadAsync(setupBrowserName, value);
-		}
-		return image;
+		return null;
 	}
 
-	private static async Task LoadAsync(string name, string executable)
+	private static async Task LoadAsync(string executable, Image image)
 	{
 		_ = 2;
 		try
@@ -69,24 +50,16 @@ internal static class ChromeIcon
 			using StorageItemThumbnail thumbnail = await (await StorageFile.GetFileFromPathAsync(executable)).GetThumbnailAsync(ThumbnailMode.SingleItem, 64u);
 			BitmapImage bitmap = new BitmapImage();
 			await bitmap.SetSourceAsync(thumbnail);
-			icons[name] = bitmap;
-			if (!waiting.Remove(name, out List<WeakReference<Image>> value))
-			{
-				return;
-			}
-			foreach (WeakReference<Image> item in value)
-			{
-				if (item.TryGetTarget(out var target))
-				{
-					target.Source = bitmap;
-				}
-			}
+			icon = bitmap;
+			image.Source = bitmap;
 		}
 		catch (Exception ex)
 		{
-			waiting.Remove(name);
-			executables[name] = null;
 			Log.Warn("dock", "browser icon: " + ex.Message);
+		}
+		finally
+		{
+			loading = false;
 		}
 	}
 }

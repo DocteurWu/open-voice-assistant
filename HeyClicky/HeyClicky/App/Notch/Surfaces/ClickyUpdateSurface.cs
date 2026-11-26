@@ -6,12 +6,10 @@ using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using HeyClicky.App.Design;
-using HeyClicky.App.Dock;
 using HeyClicky.App.Home;
 using HeyClicky.App.Notch.Peek;
 using HeyClicky.App.Portraits;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Notch;
 using HeyClicky.Core.Telemetry;
 using Microsoft.UI;
@@ -72,13 +70,13 @@ public sealed class ClickyUpdateSurface : NotchSurface
 
 	protected override void OnAttached()
 	{
-		presenter = base.Host.Services.Presenter as NotchPresenter;
+		presenter = Host.Services.Presenter as NotchPresenter;
 		if (presenter != null)
 		{
 			presenter.Updates.RemainingChanged += OnRemaining;
-			presenter.Updates.NoteShowing(showing: true, base.Host.IsHovering);
+			presenter.Updates.NoteShowing(showing: true, Host.IsHovering);
 		}
-		base.Host.HoverChanged += OnHover;
+		Host.HoverChanged += OnHover;
 		INotchUpdateContentSource updateContent = NotchExtensions.UpdateContent;
 		if (updateContent != null)
 		{
@@ -94,7 +92,7 @@ public sealed class ClickyUpdateSurface : NotchSurface
 		{
 			presenter.Updates.RemainingChanged -= OnRemaining;
 		}
-		base.Host.HoverChanged -= OnHover;
+		Host.HoverChanged -= OnHover;
 		INotchUpdateContentSource updateContent = NotchExtensions.UpdateContent;
 		if (updateContent != null)
 		{
@@ -109,7 +107,7 @@ public sealed class ClickyUpdateSurface : NotchSurface
 
 	private void OnContentChanged()
 	{
-		view.DispatcherQueue.TryEnqueue(delegate
+		view.DispatcherQueue.TryEnqueue(() =>
 		{
 			NotchUpdate notchUpdate = shown;
 			if ((object)notchUpdate != null && notchUpdate.Kind != NotchUpdateKind.Done)
@@ -128,7 +126,7 @@ public sealed class ClickyUpdateSurface : NotchSurface
 
 	private void OnRemaining()
 	{
-		view.DispatcherQueue.TryEnqueue(delegate
+		view.DispatcherQueue.TryEnqueue(() =>
 		{
 			if ((object)close != null)
 			{
@@ -144,21 +142,21 @@ public sealed class ClickyUpdateSurface : NotchSurface
 
 	private static string Look(NotchUpdate update, NotchUpdateContent card)
 	{
-		_003C_003Ey__InlineArray11<object> buffer = default(_003C_003Ey__InlineArray11<object>);
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<_003C_003Ey__InlineArray11<object>, object>(ref buffer, 0) = update.RailKey;
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<_003C_003Ey__InlineArray11<object>, object>(ref buffer, 1) = update.Kind;
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<_003C_003Ey__InlineArray11<object>, object>(ref buffer, 2) = update.ClosesOnItsOwn;
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<_003C_003Ey__InlineArray11<object>, object>(ref buffer, 3) = card.Title;
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<_003C_003Ey__InlineArray11<object>, object>(ref buffer, 4) = card.Summary;
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<_003C_003Ey__InlineArray11<object>, object>(ref buffer, 5) = card.IsStopped;
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<_003C_003Ey__InlineArray11<object>, object>(ref buffer, 6) = card.RoutineBadge;
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<_003C_003Ey__InlineArray11<object>, object>(ref buffer, 7) = card.RoutineTitle;
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<_003C_003Ey__InlineArray11<object>, object>(ref buffer, 8) = card.ReadyOutput?.ToString();
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<_003C_003Ey__InlineArray11<object>, object>(ref buffer, 9) = string.Join(",", card.Files);
-		ref object reference = ref global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<_003C_003Ey__InlineArray11<object>, object>(ref buffer, 10);
+		_003C_003Ey__InlineArray11<object> buffer = default;
+		buffer[0] = update.RailKey;
+		buffer[1] = update.Kind;
+		buffer[2] = update.ClosesOnItsOwn;
+		buffer[3] = card.Title;
+		buffer[4] = card.Summary;
+		buffer[5] = card.IsStopped;
+		buffer[6] = card.RoutineBadge;
+		buffer[7] = card.RoutineTitle;
+		buffer[8] = card.ReadyOutput?.ToString();
+		buffer[9] = string.Join(",", card.Files);
+		ref object reference = ref buffer[10];
 		NotchUpdateRequest request = card.Request;
 		reference = (((object)request != null) ? (request.Title + "/" + request.Detail + "/" + string.Join(",", request.Buttons.Select((NotchUpdateButton b) => b.Title + b.IsPrimary + RuntimeHelpers.GetHashCode(b.Action)))) : "");
-		return string.Join("|", global::_003CPrivateImplementationDetails_003E.InlineArrayAsReadOnlySpan<_003C_003Ey__InlineArray11<object>, object>(in buffer, 11));
+		return string.Join("|", (ReadOnlySpan<object?>)buffer);
 	}
 
 	private void Build()
@@ -184,12 +182,12 @@ public sealed class ClickyUpdateSurface : NotchSurface
 			HorizontalAlignment = HorizontalAlignment.Right,
 			VerticalAlignment = VerticalAlignment.Center
 		};
-		close.Click += delegate
+		close.Click += () =>
 		{
 			presenter?.Updates.Track("dismissed");
 			presenter?.Updates.DismissCurrent();
 		};
-		close.Tip(Strings.Common.Dismiss);
+		close.Tip("Dismiss");
 		row.Children.Add(close);
 		TimeSpan? timeSpan = presenter?.Updates.RemainingTime;
 		if (timeSpan.HasValue)
@@ -265,21 +263,7 @@ public sealed class ClickyUpdateSurface : NotchSurface
 		{
 			Width = new GridLength(1.0, GridUnitType.Star)
 		});
-		UIElementCollection children = grid.Children;
-		FrameworkElement item;
-		if (request.IsChromeAsk)
-		{
-			FrameworkElement frameworkElement = ChromeIcon.Make(32.0);
-			if ((object)frameworkElement != null)
-			{
-				item = frameworkElement;
-				goto IL_010f;
-			}
-		}
-		item = Chip(card);
-		goto IL_010f;
-		IL_010f:
-		children.Add(item);
+		grid.Children.Add(Chip(card));
 		Grid.SetColumn(stackPanel, 1);
 		grid.Children.Add(stackPanel);
 		StackPanel stackPanel2 = new StackPanel
@@ -294,7 +278,7 @@ public sealed class ClickyUpdateSurface : NotchSurface
 			{
 				Height = 34.0
 			};
-			gelButton.Click += delegate
+			gelButton.Click += () =>
 			{
 				b.Action();
 				presenter?.Updates.Track("request_resolved");
@@ -331,7 +315,7 @@ public sealed class ClickyUpdateSurface : NotchSurface
 		UIElementCollection children = stackPanel.Children;
 		children.Add(update.Kind switch
 		{
-			NotchUpdateKind.Done => ChatStamp.Create(ChatStamp.Status.Ready, "done", seed), 
+			NotchUpdateKind.Done => (UIElement)ChatStamp.Create(ChatStamp.Status.Ready, "done", seed), 
 			NotchUpdateKind.NeedsYou => ChatStamp.Create(ChatStamp.Status.NeedsYou, "you", seed), 
 			_ => card.IsStopped ? ChatStamp.Create(ChatStamp.Status.Paused, "stopped", seed) : ChatStamp.Create(ChatStamp.Status.NeedsYou, "oops", seed), 
 		});
@@ -347,16 +331,16 @@ public sealed class ClickyUpdateSurface : NotchSurface
 				Padding = new Thickness(7.0, 3.0, 7.0, 3.0),
 				VerticalAlignment = VerticalAlignment.Center,
 				Child = Ui.H(4.0, textBlock2, Ui.Text(routineBadge, 10.5, FontWeights.SemiBold, DS.White(0.7), TextAlignment.Left, 1))
-			}.Capsule().Tip(Strings.Agents.Routine + card.RoutineTitle));
+			}.Tip("Routine: " + card.RoutineTitle));
 		}
 		string text3 = text;
 		if (text3 == null)
 		{
 			text3 = update.Kind switch
 			{
-				NotchUpdateKind.Done => Strings.Common.Done, 
-				NotchUpdateKind.Failed => card.IsStopped ? Strings.Common.Interrupted : Strings.Common.DidntFinish, 
-				_ => Strings.Common.NeedsYou, 
+				NotchUpdateKind.Done => "Done", 
+				NotchUpdateKind.Failed => card.IsStopped ? "Interrupted" : "Didn't finish", 
+				_ => "Needs you", 
 			};
 		}
 		TextBlock textBlock3 = Ui.Text(text3, 11.0, FontWeights.Normal, DS.White(0.62), TextAlignment.Left, 0, wrap: true);
@@ -404,7 +388,7 @@ public sealed class ClickyUpdateSurface : NotchSurface
 		{
 			return stackPanel3;
 		}
-		Grid obj = new Grid
+		Grid grid2 = new Grid
 		{
 			ColumnSpacing = 14.0,
 			ColumnDefinitions = 
@@ -422,7 +406,7 @@ public sealed class ClickyUpdateSurface : NotchSurface
 		};
 		(double, double) size = ClickyUpdateLayout.PreviewSize(text);
 		int moreCount = card.Files.Count - 1;
-		FrameworkElement frameworkElement2 = Preview(preview, moreCount, size, delegate
+		FrameworkElement frameworkElement2 = Preview(preview, moreCount, size, () =>
 		{
 			presenter?.Updates.Track("button_pressed", new JsonObject
 			{
@@ -435,8 +419,8 @@ public sealed class ClickyUpdateSurface : NotchSurface
 			NotchExtensions.AnnounceFinishedWorkOnRequest?.Invoke(card);
 		});
 		Grid.SetColumn(frameworkElement2, 1);
-		obj.Children.Add(frameworkElement2);
-		return obj;
+		grid2.Children.Add(frameworkElement2);
+		return grid2;
 	}
 
 	private FrameworkElement FinishedButtons(NotchUpdateContent card)
@@ -456,16 +440,18 @@ public sealed class ClickyUpdateSurface : NotchSurface
 			{
 				Height = 34.0
 			};
-			gelButton.Click += delegate
+			gelButton.Click += () =>
 			{
 				NotchPresenter? notchPresenter = presenter;
 				if (notchPresenter != null)
 				{
 					NotchUpdates updates = notchPresenter.Updates;
-					JsonObject obj = new JsonObject { ["button"] = "open_output" };
+					JsonObject jsonObject = new JsonObject { ["button"] = "open_output" };
 					string text2 = outputAnalyticsKind;
-					obj["output_kind"] = ((text2 != null && text2 != "none") ? text2 : (output.IsLink ? "link" : (output.OpensFullReplyOnly ? "several" : "file")));
-					updates.Track("button_pressed", obj);
+					JsonObject jsonObject2 = jsonObject;
+					string text3 = ((text2 != null && text2 != "none") ? text2 : (output.IsLink ? "link" : (output.OpensFullReplyOnly ? "several" : "file")));
+					jsonObject2["output_kind"] = text3;
+					updates.Track("button_pressed", jsonObject);
 				}
 				output.Open();
 				presenter?.Updates.DismissCurrent();
@@ -476,11 +462,11 @@ public sealed class ClickyUpdateSurface : NotchSurface
 		if (text != null)
 		{
 			string entryId = text;
-			GelButton gelButton2 = new GelButton(Strings.Common.FullReport, (!flag) ? GelAppearance.SecondaryWhite : GelAppearance.PrimaryBlue, GelButton.Sizing.Normal, 100.0, "\ue8a5")
+			GelButton gelButton2 = new GelButton("Full report", (!flag) ? GelAppearance.SecondaryWhite : GelAppearance.PrimaryBlue, GelButton.Sizing.Normal, 100.0, "\ue8a5")
 			{
 				Height = 34.0
 			};
-			gelButton2.Click += delegate
+			gelButton2.Click += () =>
 			{
 				presenter?.Updates.Track("button_pressed", new JsonObject { ["button"] = "full_report" });
 				presenter?.Updates.DismissCurrent();
@@ -545,7 +531,6 @@ public sealed class ClickyUpdateSurface : NotchSurface
 		});
 		Border picture = new Border
 		{
-			FlowDirection = FlowDirection.LeftToRight,
 			Margin = new Thickness(3.0),
 			CornerRadius = new CornerRadius(6.0),
 			Background = Ui.Brush(notchDocumentStyle.Tint.WithAlpha(0.14))
@@ -567,12 +552,12 @@ public sealed class ClickyUpdateSurface : NotchSurface
 			TextBlock textBlock = Icons.Glyph(notchDocumentStyle.Glyph, 22.0, notchDocumentStyle.Tint.WithAlpha(0.9));
 			textBlock.FontWeight = FontWeights.SemiBold;
 			picture.Child = textBlock;
-			ArtifactThumbnails.GetAsync(path, 400).ContinueWith(delegate(Task<ImageSource?> t)
+			ArtifactThumbnails.GetAsync(path, 400).ContinueWith((Task<ImageSource?> t) =>
 			{
 				ImageSource src = t.Result;
 				if ((object)src != null)
 				{
-					p.DispatcherQueue.TryEnqueue(delegate
+					p.DispatcherQueue.TryEnqueue(() =>
 					{
 						picture.Background = new ImageBrush
 						{
@@ -612,15 +597,15 @@ public sealed class ClickyUpdateSurface : NotchSurface
 				HorizontalAlignment = HorizontalAlignment.Right,
 				VerticalAlignment = VerticalAlignment.Top,
 				Child = Ui.Text($"+{moreCount}", 9.5, FontWeights.Bold, Colors.White)
-			}.Capsule());
+			});
 		}
 		p.Rotation = ((!Anim.ReduceMotion) ? 2 : 0);
-		p.Loaded += delegate
+		p.Loaded += (object _, RoutedEventArgs _) =>
 		{
 			p.CenterPoint = new Vector3((float)size.W / 2f, (float)size.H / 2f, 0f);
 		};
 		SwiftSpring spring = new SwiftSpring(0.28, 0.75);
-		p.HoverChanged += delegate(bool h2)
+		p.HoverChanged += (bool h2) =>
 		{
 			if (!Anim.ReduceMotion)
 			{
@@ -629,7 +614,7 @@ public sealed class ClickyUpdateSurface : NotchSurface
 			}
 		};
 		p.Click += open;
-		p.Tip(Strings.Common.OpenLastPathComponent(System.IO.Path.GetFileName(path)));
+		p.Tip("Open " + System.IO.Path.GetFileName(path));
 		return p;
 	}
 }

@@ -14,11 +14,11 @@ public sealed class ClickyInkFaceView : Grid
 	{
 		ClickyHomeSpreadPaper paper2 = paper ?? ClickyHomeSpreadPaper.Note;
 		ClickyInkStyle clickyInkStyle = new ClickyInkStyle(paper2.Ink, paper2.Quiet, paper2.Deep, note.LatestEdit(clock));
-		base.Width = 330.0;
-		base.Height = 210.0;
-		base.HorizontalAlignment = HorizontalAlignment.Left;
-		base.VerticalAlignment = VerticalAlignment.Top;
-		base.Children.Add(new PaperSurface(ClickyShape.RoundedRectangle(10.0), paper2.Fill, 0.45).WithWash(PaperFill.Vertical((0.0, PaperColor.Clear), (1.0, PaperColor.Black.Opacity(0.06))), (Size s) => new Rect(0.0, Math.Max(0.0, s.Height - 10.0), s.Width, Math.Min(10.0, s.Height))).WithShadow(PaperColor.Black.Opacity(0.3), 12.0, 0.0, 5.0));
+		Width = 330.0;
+		Height = 210.0;
+		HorizontalAlignment = HorizontalAlignment.Left;
+		VerticalAlignment = VerticalAlignment.Top;
+		Children.Add(new PaperSurface(ClickyShape.RoundedRectangle(10.0), paper2.Fill, 0.45).WithWash(PaperFill.Vertical((0.0, PaperColor.Clear), (1.0, PaperColor.Black.Opacity(0.06))), (Size s) => new Rect(0.0, Math.Max(0.0, s.Height - 10.0), s.Width, Math.Min(10.0, s.Height))).WithShadow(PaperColor.Black.Opacity(0.3), 12.0, 0.0, 5.0));
 		Grid grid = new Grid
 		{
 			Padding = new Thickness(16.0)
@@ -43,7 +43,7 @@ public sealed class ClickyInkFaceView : Grid
 		ClickyInkLiveNote.Words title = note.Title;
 		if ((object)title != null)
 		{
-			grid.Children.Add(ClickyInkWordsView.Make(title, clock, clickyInkStyle, ClickyPaperFonts.Hand(23.0)).With(delegate(InkTextView t)
+			grid.Children.Add(ClickyInkWordsView.Make(title, clock, clickyInkStyle, ClickyPaperFonts.Hand(23.0)).With((InkTextView t) =>
 			{
 				t.LineLimit = 1;
 			}));
@@ -71,7 +71,7 @@ public sealed class ClickyInkFaceView : Grid
 			if ((object)clickyInkActivity != null)
 			{
 				ClickyNotebookWritingPencil content = new ClickyNotebookWritingPencil(paper2).Transformed(0.0, 0.0, 0.0, 0.7, new Point(0.0, 0.5));
-				ClickyInkHStack clickyInkHStack = new ClickyInkHStack(6.0, InkVerticalAlignment.Center, new ClickyInkCenteredOverflow(content, 18.0), ClickyInkHStack.Flexible(InkTextView.Plain(clickyInkActivity.Text, ClickyPaperFonts.Hand(14.5), clickyInkStyle.Fresh).With(delegate(InkTextView t)
+				ClickyInkHStack clickyInkHStack = new ClickyInkHStack(6.0, InkVerticalAlignment.Center, new ClickyInkCenteredOverflow(content, 18.0), ClickyInkHStack.Flexible(InkTextView.Plain(clickyInkActivity.Text, ClickyPaperFonts.Hand(14.5), clickyInkStyle.Fresh).With((InkTextView t) =>
 				{
 					t.LineLimit = 1;
 				})))
@@ -83,13 +83,13 @@ public sealed class ClickyInkFaceView : Grid
 				grid.Children.Add(clickyInkHStack);
 			}
 		}
-		base.Children.Add(grid);
+		Children.Add(grid);
 	}
 
 	private static ClickyInkLiveNote.Block? Lead(ClickyInkLiveNote note, double clock)
 	{
 		List<ClickyInkLiveNote.Block> source = ((note.Pages.Count > 0) ? note.Pages[0].Blocks.Where((ClickyInkLiveNote.Block b) => b.IsPresent(clock) && !b.IsStruck(clock)).ToList() : new List<ClickyInkLiveNote.Block>());
-		return source.FirstOrDefault((ClickyInkLiveNote.Block b) => b.Source.Kind == ClickyInkDocument.Kind.Answer) ?? source.FirstOrDefault(delegate(ClickyInkLiveNote.Block b)
+		return source.FirstOrDefault((ClickyInkLiveNote.Block b) => b.Source.Kind == ClickyInkDocument.Kind.Answer) ?? source.FirstOrDefault((ClickyInkLiveNote.Block b) =>
 		{
 			ClickyInkDocument.Kind kind = b.Source.Kind;
 			return (kind == ClickyInkDocument.Kind.Paragraph || (uint)(kind - 4) <= 1u) ? true : false;
@@ -104,7 +104,7 @@ public sealed class ClickyInkFaceView : Grid
 			string text = lead.Source["big"];
 			if (text != null && text.Length > 0)
 			{
-				InkTextView inkTextView = InkTextView.Plain(text, ClickyPaperFonts.BigNumber(26.0), style.Ink).With(delegate(InkTextView t)
+				InkTextView inkTextView = InkTextView.Plain(text, ClickyPaperFonts.BigNumber(26.0), style.Ink).With((InkTextView t) =>
 				{
 					t.LineLimit = 1;
 					t.MinimumScale = 0.6;
@@ -114,7 +114,7 @@ public sealed class ClickyInkFaceView : Grid
 				clickyShapeView.Margin = new Thickness(-3.0);
 				clickyInkHStack.Children.Add(new ClickyInkOverlay(inkTextView, clickyShapeView));
 			}
-			clickyInkHStack.Children.Add(ClickyInkHStack.Flexible(ClickyInkWordsView.Make(lead.Words, clock, style, ClickyPaperFonts.Hand(16.0), pencil: false).With(delegate(InkTextView t)
+			clickyInkHStack.Children.Add(ClickyInkHStack.Flexible(ClickyInkWordsView.Make(lead.Words, clock, style, ClickyPaperFonts.Hand(16.0), pencil: false).With((InkTextView t) =>
 			{
 				t.LineLimit = 3;
 			})));
@@ -132,7 +132,7 @@ public sealed class ClickyInkFaceView : Grid
 				{
 					bool valueOrDefault = item.Source.IsChecked == true;
 					FrameworkElement frameworkElement = (FrameworkElement)(((object)ClickyInkIcon.Glyph(valueOrDefault ? "checkmark.square" : "square", 11.0, valueOrDefault ? ClickyPaperInk.DoneGreen : style.Quiet)) ?? ((object)new Grid()));
-					ClickyInkHStack clickyInkHStack2 = new ClickyInkHStack(6.0, InkVerticalAlignment.Center, frameworkElement, ClickyInkHStack.Flexible(ClickyInkWordsView.Make(item.Words, clock, style, ClickyPaperFonts.Hand(15.0), pencil: false).With(delegate(InkTextView t)
+					ClickyInkHStack clickyInkHStack2 = new ClickyInkHStack(6.0, InkVerticalAlignment.Center, frameworkElement, ClickyInkHStack.Flexible(ClickyInkWordsView.Make(item.Words, clock, style, ClickyPaperFonts.Hand(15.0), pencil: false).With((InkTextView t) =>
 					{
 						t.LineLimit = 1;
 					})));
@@ -142,7 +142,7 @@ public sealed class ClickyInkFaceView : Grid
 				return stackPanel;
 			}
 		}
-		return ClickyInkWordsView.Make(lead.Words, clock, style, ClickyPaperFonts.Hand(16.0), pencil: false).With(delegate(InkTextView t)
+		return ClickyInkWordsView.Make(lead.Words, clock, style, ClickyPaperFonts.Hand(16.0), pencil: false).With((InkTextView t) =>
 		{
 			t.LineLimit = 3;
 		});

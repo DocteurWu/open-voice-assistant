@@ -5,6 +5,5 @@ public enum HandoffGlyph
 	Drive,
 	MacStep,
 	ConnectChrome,
-	YourTurn,
-	HeyClicky
+	YourTurn
 }

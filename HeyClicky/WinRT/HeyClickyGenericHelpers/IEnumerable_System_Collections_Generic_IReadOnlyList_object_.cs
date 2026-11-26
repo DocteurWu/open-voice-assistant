@@ -14,7 +14,7 @@ internal static class IEnumerable_System_Collections_Generic_IReadOnlyList_objec
 
 	private unsafe static bool Init()
 	{
-		return IEnumerableMethods<IReadOnlyList<object>, nint>.InitCcw((delegate* unmanaged[Stdcall]<nint, nint*, int>)(delegate*<nint, nint*, int>)(&Do_Abi_First_0));
+		return IEnumerableMethods<IReadOnlyList<object>, nint>.InitCcw((delegate* unmanaged[Stdcall]<nint, nint*, int>)(&Do_Abi_First_0));
 	}
 
 	[UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvStdcall) })]

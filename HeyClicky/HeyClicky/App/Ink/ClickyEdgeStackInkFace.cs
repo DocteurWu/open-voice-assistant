@@ -78,12 +78,12 @@ public sealed class ClickyEdgeStackInkFace : Grid
 		{
 			grid2.Children.Add(new ClickyEdgeStackInkTape(reading.CurrentState));
 		}
-		base.Children.Add(grid2);
+		Children.Add(grid2);
 		if (!fillsScreen)
 		{
-			base.Padding = ShadowInsets;
-			base.HorizontalAlignment = HorizontalAlignment.Left;
-			base.VerticalAlignment = VerticalAlignment.Top;
+			Padding = ShadowInsets;
+			HorizontalAlignment = HorizontalAlignment.Left;
+			VerticalAlignment = VerticalAlignment.Top;
 		}
 	}
 }

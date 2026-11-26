@@ -10,7 +10,7 @@ internal readonly struct HMONITOR : IEquatable<HMONITOR>
 {
 	internal unsafe readonly void* Value;
 
-	internal static HMONITOR Null => default(HMONITOR);
+	internal static HMONITOR Null => default;
 
 	internal unsafe bool IsNull => Value == null;
 
@@ -65,7 +65,7 @@ internal readonly struct HMONITOR : IEquatable<HMONITOR>
 
 	public unsafe override string ToString()
 	{
-		return $"0x{Value:x}";
+		return $"0x{(nuint)Value:x}";
 	}
 
 	public unsafe static implicit operator nint(HMONITOR value)

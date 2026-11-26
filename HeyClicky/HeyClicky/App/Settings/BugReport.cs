@@ -81,7 +81,7 @@ public static class BugReport
 		handler5.AppendLiteral("Report ID: ");
 		handler5.AppendFormatted(text);
 		string stringToEscape = stringBuilder6.Append(ref handler5).Append(((text3 == null) | isEnabled) ? "" : ("\nDiagnostics: please attach " + Path.GetFileName(text3))).ToString();
-		string url = "https://mail.google.com/mail/?view=cm&fs=1&su=" + Uri.EscapeDataString("hey clicky") + "&body=" + Uri.EscapeDataString(stringToEscape);
+		string url = "https://mail.google.com/mail/?view=cm&fs=1&to=hi%40heyclicky.com&su=" + Uri.EscapeDataString("hey clicky") + "&body=" + Uri.EscapeDataString(stringToEscape);
 		host.OpenUrl(url);
 		host.App?.FoldNotchForOpenedLink();
 		ClickyAnalytics.TrackBugReportSubmitted(text);

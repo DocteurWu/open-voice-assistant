@@ -111,9 +111,9 @@ public sealed class DemoHomeSource : IHomeSource
 		CollectionsMarshal.SetCount(list3, num);
 		Span<AgentTranscriptTurn> span3 = CollectionsMarshal.AsSpan(list3);
 		num2 = 0;
-		span3[num2] = new AgentTranscriptTurn("0", new global::_003C_003Ez__ReadOnlySingleElementList<string>("Pull the Q3 dashboard export"), new global::_003C_003Ez__ReadOnlySingleElementList<string>("Opening the dashboard export."), Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), "failed", "unexpected status 502 Bad Gateway: {\"error\":\"upstream timed out\"}", now.AddDays(-1.0).AddHours(-3.0), now.AddDays(-1.0).AddHours(-3.0).AddSeconds(41.0));
+		span3[num2] = new AgentTranscriptTurn("0", new _003C_003Ez__ReadOnlySingleElementList<string>("Pull the Q3 dashboard export"), new _003C_003Ez__ReadOnlySingleElementList<string>("Opening the dashboard export."), Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), "failed", "unexpected status 502 Bad Gateway: {\"error\":\"upstream timed out\"}", now.AddDays(-1.0).AddHours(-3.0), now.AddDays(-1.0).AddHours(-3.0).AddSeconds(41.0));
 		num2++;
-		span3[num2] = new AgentTranscriptTurn("1", new global::_003C_003Ez__ReadOnlySingleElementList<string>("Summarize Q3 metrics from the dashboard export"), new global::_003C_003Ez__ReadOnlyArray<string>(new string[6] { "Reading the export first.", "$ Get-Content -Path revenue.csv -TotalCount 20", "Search: SaaS net revenue retention benchmark", "$ python summarize.py revenue.csv", "*** Add File: output/q3-summary.md", "Writing the summary now." }), new global::_003C_003Ez__ReadOnlySingleElementList<string>("## Q3 at a glance\n\nRevenue grew **12%** quarter over quarter, led by the Pro plan.\n\n| Metric | Q2 | Q3 |\n|---|---|---|\n| Revenue | $1.20M | $1.34M |\n| Active users | 41k | 47k |\n\n- Churn fell to **2.1%**\n- Support tickets dropped by a third\n\n```\nnet_revenue_retention: 108%\n```"), new global::_003C_003Ez__ReadOnlyArray<string>(new string[2] { "Turn this into slides", "Email it to the team" }), new global::_003C_003Ez__ReadOnlyArray<string>(new string[4]
+		span3[num2] = new AgentTranscriptTurn("1", new _003C_003Ez__ReadOnlySingleElementList<string>("Summarize Q3 metrics from the dashboard export"), new _003C_003Ez__ReadOnlyArray<string>(new string[6] { "Reading the export first.", "$ Get-Content -Path revenue.csv -TotalCount 20", "Search: SaaS net revenue retention benchmark", "$ python summarize.py revenue.csv", "*** Add File: output/q3-summary.md", "Writing the summary now." }), new _003C_003Ez__ReadOnlySingleElementList<string>("## Q3 at a glance\n\nRevenue grew **12%** quarter over quarter, led by the Pro plan.\n\n| Metric | Q2 | Q3 |\n|---|---|---|\n| Revenue | $1.20M | $1.34M |\n| Active users | 41k | 47k |\n\n- Churn fell to **2.1%**\n- Support tickets dropped by a third\n\n```\nnet_revenue_retention: 108%\n```"), new _003C_003Ez__ReadOnlyArray<string>(new string[2] { "Turn this into slides", "Email it to the team" }), new _003C_003Ez__ReadOnlyArray<string>(new string[4]
 		{
 			Path.Combine(Root, "metrics-buddy", "output", "q3-summary.md"),
 			Path.Combine(Root, "metrics-buddy", "output", "q3-report.pdf"),
@@ -127,7 +127,7 @@ public sealed class DemoHomeSource : IHomeSource
 		CollectionsMarshal.SetCount(list3, num2);
 		span3 = CollectionsMarshal.AsSpan(list3);
 		num = 0;
-		span3[num] = new AgentTranscriptTurn("1", new global::_003C_003Ez__ReadOnlySingleElementList<string>("Draft the launch email for the Windows app"), new global::_003C_003Ez__ReadOnlyArray<string>(new string[2] { "Reading the release notes", "Drafting" }), new global::_003C_003Ez__ReadOnlySingleElementList<string>("Here's a draft:\n\n**Subject:** HeyClicky is on Windows\n\nHi there,\n\nHeyClicky now lives in your Windows notch. Hold *Ctrl + Alt* and ask for anything.\n\n1. Talk to it\n2. Watch it draw on your screen\n3. Hand off work to a Clicky"), Array.Empty<string>(), Array.Empty<string>(), "completed", null);
+		span3[num] = new AgentTranscriptTurn("1", new _003C_003Ez__ReadOnlySingleElementList<string>("Draft the launch email for the Windows app"), new _003C_003Ez__ReadOnlyArray<string>(new string[2] { "Reading the release notes", "Drafting" }), new _003C_003Ez__ReadOnlySingleElementList<string>("Here's a draft:\n\n**Subject:** HeyClicky is on Windows\n\nHi there,\n\nHeyClicky now lives in your Windows notch. Hold *Ctrl + Alt* and ask for anything.\n\n1. Talk to it\n2. Watch it draw on your screen\n3. Hand off work to a Clicky"), Array.Empty<string>(), Array.Empty<string>(), "completed", null);
 		dictionary2["t-launch"] = list3;
 		Dictionary<string, List<AgentTranscriptTurn>> dictionary3 = transcripts;
 		num = 1;
@@ -135,14 +135,14 @@ public sealed class DemoHomeSource : IHomeSource
 		CollectionsMarshal.SetCount(list4, num);
 		span3 = CollectionsMarshal.AsSpan(list4);
 		num2 = 0;
-		span3[num2] = new AgentTranscriptTurn("1", new global::_003C_003Ez__ReadOnlySingleElementList<string>("Find me flights to Tokyo in March under $900"), new global::_003C_003Ez__ReadOnlySingleElementList<string>("Searching the web"), new global::_003C_003Ez__ReadOnlySingleElementList<string>("I found three options under $900. Want me to keep watching prices?"), Array.Empty<string>(), Array.Empty<string>(), "completed", null);
+		span3[num2] = new AgentTranscriptTurn("1", new _003C_003Ez__ReadOnlySingleElementList<string>("Find me flights to Tokyo in March under $900"), new _003C_003Ez__ReadOnlySingleElementList<string>("Searching the web"), new _003C_003Ez__ReadOnlySingleElementList<string>("I found three options under $900. Want me to keep watching prices?"), Array.Empty<string>(), Array.Empty<string>(), "completed", null);
 		dictionary3["t-trip"] = list4;
-		details["demo-run"] = new AgentTaskDetail(new AgentTaskSnapshot("demo-run", "t-trip", "Trip Planner", AgentTaskStatus.Running, "Comparing three airlines on the March dates", null, now.AddSeconds(-42.0)), "trip-planner", "Trip Planner", Path.Combine(Root, "trip-planner"), "turn-2", "Comparing three airlines", "Searching the web", "", "", new global::_003C_003Ez__ReadOnlyArray<AgentActivityItem>(new AgentActivityItem[3]
+		details["demo-run"] = new AgentTaskDetail(new AgentTaskSnapshot("demo-run", "t-trip", "Trip Planner", AgentTaskStatus.Running, "Comparing three airlines on the March dates", null, now.AddSeconds(-42.0)), "trip-planner", "Trip Planner", Path.Combine(Root, "trip-planner"), "turn-2", "Comparing three airlines", "Searching the web", "", "", new _003C_003Ez__ReadOnlyArray<AgentActivityItem>(new AgentActivityItem[3]
 		{
 			new AgentActivityItem("a1", AgentActivityKind.Commentary, "Checking ANA, JAL and United for the week of March 9.", null, now.AddSeconds(-30.0)),
 			new AgentActivityItem("a2", AgentActivityKind.ToolCall, "Searching the web", true, now.AddSeconds(-20.0)),
 			new AgentActivityItem("a3", AgentActivityKind.Commentary, "Comparing three airlines on the March dates.", null, now.AddSeconds(-8.0))
-		}), new global::_003C_003Ez__ReadOnlyArray<string>(new string[2] { "Find me flights to Tokyo in March under $900", "Also check nonstop only" }), null, null, Array.Empty<string>(), Array.Empty<string>(), null, null, RequiresExtraUsageApproval: false, DidRefundEarlyStop: false, null, 0L, 0L, 0L, IsRoutineRun: false);
+		}), new _003C_003Ez__ReadOnlyArray<string>(new string[2] { "Find me flights to Tokyo in March under $900", "Also check nonstop only" }), null, null, Array.Empty<string>(), Array.Empty<string>(), null, null, RequiresExtraUsageApproval: false, DidRefundEarlyStop: false, null, 0L, 0L, 0L, IsRoutineRun: false);
 		num2 = 2;
 		List<ClickyRoutine> list5 = new List<ClickyRoutine>(num2);
 		CollectionsMarshal.SetCount(list5, num2);
@@ -206,7 +206,7 @@ public sealed class DemoHomeSource : IHomeSource
 				clickys.RemoveAt(num);
 			}
 		}
-		this.TasksChanged?.Invoke(this, EventArgs.Empty);
+		TasksChanged?.Invoke(this, EventArgs.Empty);
 		return Task.CompletedTask;
 	}
 
@@ -216,7 +216,7 @@ public sealed class DemoHomeSource : IHomeSource
 		{
 			clickys.RemoveAll((ClickyInfo c) => c.Slug == slug);
 		}
-		this.TasksChanged?.Invoke(this, EventArgs.Empty);
+		TasksChanged?.Invoke(this, EventArgs.Empty);
 	}
 
 	public bool KnowsClicky(string slug)
@@ -234,7 +234,7 @@ public sealed class DemoHomeSource : IHomeSource
 		{
 			clickys.Add(clickyInfo);
 		}
-		this.TasksChanged?.Invoke(this, EventArgs.Empty);
+		TasksChanged?.Invoke(this, EventArgs.Empty);
 		return clickyInfo;
 	}
 
@@ -250,8 +250,8 @@ public sealed class DemoHomeSource : IHomeSource
 
 	public Task SteerAsync(string taskId, string text)
 	{
-		this.TaskEvent?.Invoke(this, new AgentTaskEvent(taskId, AgentTaskEventKind.ProgressChanged, "Steering the agent…"));
-		this.TaskEvent?.Invoke(this, new AgentTaskEvent(taskId, AgentTaskEventKind.SteerAccepted, text));
+		TaskEvent?.Invoke(this, new AgentTaskEvent(taskId, AgentTaskEventKind.ProgressChanged, "Steering the agent…"));
+		TaskEvent?.Invoke(this, new AgentTaskEvent(taskId, AgentTaskEventKind.SteerAccepted, text));
 		return Task.CompletedTask;
 	}
 
@@ -280,7 +280,7 @@ public sealed class DemoHomeSource : IHomeSource
 				clickyRoutine.IsPaused = paused;
 			}
 		}
-		this.RoutinesChanged?.Invoke(this, EventArgs.Empty);
+		RoutinesChanged?.Invoke(this, EventArgs.Empty);
 	}
 
 	public Task RunRoutineNowAsync(string routineId)
@@ -294,7 +294,7 @@ public sealed class DemoHomeSource : IHomeSource
 		{
 			routines.Add(ClickyRoutine.Create(clickySlug, title, taskPrompt, intervalMinutes));
 		}
-		this.RoutinesChanged?.Invoke(this, EventArgs.Empty);
+		RoutinesChanged?.Invoke(this, EventArgs.Empty);
 	}
 
 	public void DeleteRoutine(string routineId)
@@ -303,6 +303,6 @@ public sealed class DemoHomeSource : IHomeSource
 		{
 			routines.RemoveAll((ClickyRoutine r) => r.Id == routineId);
 		}
-		this.RoutinesChanged?.Invoke(this, EventArgs.Empty);
+		RoutinesChanged?.Invoke(this, EventArgs.Empty);
 	}
 }

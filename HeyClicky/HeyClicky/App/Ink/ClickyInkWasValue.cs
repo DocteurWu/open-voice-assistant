@@ -7,7 +7,7 @@ public static class ClickyInkWasValue
 {
 	public static FrameworkElement Make(string value, ClickyInkStyle style)
 	{
-		InkTextView inkTextView = InkTextView.Plain(value, ClickyPaperFonts.BigNumber(17.0), style.Quiet).With(delegate(InkTextView t)
+		InkTextView inkTextView = InkTextView.Plain(value, ClickyPaperFonts.BigNumber(17.0), style.Quiet).With((InkTextView t) =>
 		{
 			t.Strikethrough = style.Fresh;
 			t.LineLimit = 1;

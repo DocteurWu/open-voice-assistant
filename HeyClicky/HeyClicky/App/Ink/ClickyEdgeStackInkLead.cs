@@ -29,7 +29,15 @@ public static class ClickyEdgeStackInkLead
 			ClickyInkLiveNote.Block support = reading.Support;
 			if (support != null && lead.Source.Kind == ClickyInkDocument.Kind.Answer)
 			{
-				int num3 = ((lead.Source["big"] != null) ? (isLarge ? 38 : 34) : (isLarge ? 46 : 42));
+				int num3;
+				if (lead.Source["big"] != null)
+				{
+					num3 = (isLarge ? 38 : 34);
+				}
+				else
+				{
+					num3 = (isLarge ? 46 : 42);
+				}
 				int num4 = Math.Max(1, Math.Min(3, (lead.Words.Current.CharacterCount() + num3 - 1) / num3));
 				int num5 = num2 - num4;
 				if (num5 > 0)
@@ -49,7 +57,7 @@ public static class ClickyEdgeStackInkLead
 			string text = lead.Source["big"];
 			if (text != null && text.Length > 0)
 			{
-				InkTextView content = ClickyInkWordsView.Make(lead.Words, clock, style, font).With(delegate(InkTextView t)
+				InkTextView content = ClickyInkWordsView.Make(lead.Words, clock, style, font).With((InkTextView t) =>
 				{
 					t.LineLimit = 3;
 				});
@@ -64,7 +72,7 @@ public static class ClickyEdgeStackInkLead
 			return Items(reading, lead, Math.Min(lineBudget, isLarge ? 6 : 4), clock, style, isLarge);
 		}
 		int limit = ((lead.Source.Kind == ClickyInkDocument.Kind.Answer) ? 3 : Math.Min(lineBudget, 5));
-		return Left(ClickyEdgeStackHighlight.Wrap(ClickyInkWordsView.Make(lead.Words, clock, style, font).With(delegate(InkTextView t)
+		return Left(ClickyEdgeStackHighlight.Wrap(ClickyInkWordsView.Make(lead.Words, clock, style, font).With((InkTextView t) =>
 		{
 			t.LineLimit = limit;
 		}), reading.LeadChanged, 5));
@@ -76,7 +84,7 @@ public static class ClickyEdgeStackInkLead
 		{
 			return Items(reading, support, Math.Min(lines, isLarge ? 5 : 3), clock, style, isLarge);
 		}
-		return ClickyInkWordsView.Make(support.Words, clock, style, ClickyPaperFonts.Hand(isLarge ? 17.0 : 14.5), pencil: true, style.Quiet).With(delegate(InkTextView t)
+		return ClickyInkWordsView.Make(support.Words, clock, style, ClickyPaperFonts.Hand(isLarge ? 17.0 : 14.5), pencil: true, style.Quiet).With((InkTextView t) =>
 		{
 			t.LineLimit = Math.Min(lines, 3);
 		});
@@ -90,7 +98,7 @@ public static class ClickyEdgeStackInkLead
 		};
 		foreach (ClickyInkLiveNote.Item item in block.Items.Where((ClickyInkLiveNote.Item i) => !i.IsStruck(clock)).Take(limit))
 		{
-			FrameworkElement e = Left(ClickyEdgeStackHighlight.Wrap(ClickyInkWordsView.Make(item.Words, clock, style, ClickyPaperFonts.Hand(isLarge ? 17.5 : 15.0)).With(delegate(InkTextView t)
+			FrameworkElement e = Left(ClickyEdgeStackHighlight.Wrap(ClickyInkWordsView.Make(item.Words, clock, style, ClickyPaperFonts.Hand(isLarge ? 17.5 : 15.0)).With((InkTextView t) =>
 			{
 				t.LineLimit = 1;
 			}), reading.ChangedItemIDs.Contains(item.Id), item.Id.Length));
@@ -107,7 +115,7 @@ public static class ClickyEdgeStackInkLead
 		double num2 = ClickyInkClock.EaseOut(ClickyInkClock.Progress(clock, num, num + 0.45));
 		int num3 = big.CharacterCount();
 		double size = ((!isLarge) ? ((num3 > 6) ? 21 : 26) : ((num3 > 6) ? 28 : 34));
-		InkTextView inkTextView = InkTextView.Plain(big, ClickyPaperFonts.BigNumber(size), style.Ink).With(delegate(InkTextView t)
+		InkTextView inkTextView = InkTextView.Plain(big, ClickyPaperFonts.BigNumber(size), style.Ink).With((InkTextView t) =>
 		{
 			t.Tracking = -0.8;
 			t.MonospacedDigit = true;
@@ -120,7 +128,7 @@ public static class ClickyEdgeStackInkLead
 		List<UIElement> list = new List<UIElement> { clickyShapeView };
 		if (text != null)
 		{
-			InkTextView inkTextView2 = InkTextView.Plain(text, ClickyPaperFonts.BigNumber(isLarge ? 14.0 : 11.5), style.Quiet).With(delegate(InkTextView t)
+			InkTextView inkTextView2 = InkTextView.Plain(text, ClickyPaperFonts.BigNumber(isLarge ? 14.0 : 11.5), style.Quiet).With((InkTextView t) =>
 			{
 				t.Strikethrough = style.Fresh;
 			});

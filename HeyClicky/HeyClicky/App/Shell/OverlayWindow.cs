@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using HeyClicky.App.Interop;
 using HeyClicky.App.UI;
 using HeyClicky.Platform.Win32;
@@ -23,32 +21,13 @@ namespace HeyClicky.App.Shell;
 
 public class OverlayWindow : Window
 {
-	private struct WindowPos
-	{
-		public nint Hwnd;
-
-		public nint InsertAfter;
-
-		public int Left;
-
-		public int Top;
-
-		public int Width;
-
-		public int Height;
-
-		public uint Flags;
-	}
-
-	private static readonly List<WeakReference<OverlayWindow>> made = new List<WeakReference<OverlayWindow>>();
-
 	private bool noActivate = true;
 
 	private readonly bool isTopmost;
 
 	private readonly bool excludeFromCapture;
 
-	private readonly bool hiddenFromOwnCapture;
+	private readonly bool alwaysExcludedFromCapture;
 
 	private readonly WindowSubclass subclass;
 
@@ -64,13 +43,9 @@ public class OverlayWindow : Window
 
 	private bool temporarilyHiddenFromCapture;
 
-	private static int ownCapturesInProgress;
-
 	public static readonly bool Offscreen = Environment.GetEnvironmentVariable("HEYCLICKY_OFFSCREEN") == "1";
 
 	internal const int OffscreenShift = -24000;
-
-	public static readonly bool OnscreenBesideReal = Environment.GetEnvironmentVariable("HEYCLICKY_ONSCREEN_BESIDE_REAL") == "1";
 
 	private const int ParkedX = -32000;
 
@@ -83,18 +58,6 @@ public class OverlayWindow : Window
 	private bool ignoresMouseEvents;
 
 	private bool staysLayered;
-
-	public static IReadOnlyList<OverlayWindow> Made
-	{
-		get
-		{
-			lock (made)
-			{
-				OverlayWindow target;
-				return made.Select((WeakReference<OverlayWindow> reference) => (!reference.TryGetTarget(out target)) ? null : target).OfType<OverlayWindow>().ToList();
-			}
-		}
-	}
 
 	public nint Hwnd { get; }
 
@@ -112,7 +75,7 @@ public class OverlayWindow : Window
 			{
 				return 0;
 			}
-			return FullscreenGuard.TopmostInsertAfterFor(Hwnd);
+			return FullscreenGuard.TopmostInsertAfter();
 		}
 	}
 
@@ -142,9 +105,9 @@ public class OverlayWindow : Window
 	{
 		get
 		{
-			if (!neverInCapture && !temporarilyHiddenFromCapture)
+			if (!alwaysExcludedFromCapture)
 			{
-				if (!hiddenFromOwnCapture)
+				if (!neverInCapture && !temporarilyHiddenFromCapture)
 				{
 					if (excludeFromCapture)
 					{
@@ -152,17 +115,9 @@ public class OverlayWindow : Window
 					}
 					return false;
 				}
-				if (CaptureExclusion.Enabled)
-				{
-					if (showInScreenRecordings)
-					{
-						return ownCapturesInProgress > 0;
-					}
-					return true;
-				}
-				return false;
+				return true;
 			}
-			return true;
+			return CaptureExclusion.Enabled;
 		}
 	}
 
@@ -221,28 +176,23 @@ public class OverlayWindow : Window
 
 	public event Action<uint, nint, nint>? RawMessage;
 
-	public OverlayWindow(string title, bool excludeFromCapture, bool clickThroughEverywhere = false, bool activatable = false, bool topmost = true, bool showInTaskbar = false, bool hiddenFromOwnCapture = false)
+	public OverlayWindow(string title, bool excludeFromCapture, bool clickThroughEverywhere = false, bool activatable = false, bool topmost = true, bool showInTaskbar = false, bool alwaysExcludedFromCapture = false)
 	{
 		this.excludeFromCapture = excludeFromCapture;
-		this.hiddenFromOwnCapture = hiddenFromOwnCapture;
+		this.alwaysExcludedFromCapture = alwaysExcludedFromCapture;
 		noActivate = !activatable;
 		isTopmost = topmost;
-		base.Title = title;
+		Title = title;
 		Root = new AccessibleGrid
 		{
 			Background = null,
 			ControlType = AutomationControlType.Pane
 		};
 		AutomationProperties.SetName(Root, title);
-		base.Content = Root;
-		base.SystemBackdrop = new TransparentBackdrop();
+		Content = Root;
+		SystemBackdrop = new TransparentBackdrop();
 		Hwnd = WindowNative.GetWindowHandle(this);
 		AppWin = AppWindow.GetFromWindowId(Win32Interop.GetWindowIdFromWindow(Hwnd));
-		lock (made)
-		{
-			made.RemoveAll((WeakReference<OverlayWindow> reference) => !reference.TryGetTarget(out OverlayWindow _));
-			made.Add(new WeakReference<OverlayWindow>(this));
-		}
 		try
 		{
 			AppWin.IsShownInSwitchers = showInTaskbar;
@@ -250,17 +200,6 @@ public class OverlayWindow : Window
 		catch (Exception ex)
 		{
 			Log.Warn("shell", "IsShownInSwitchers: " + ex.Message);
-		}
-		if (showInTaskbar)
-		{
-			try
-			{
-				AppWin.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
-			}
-			catch (Exception ex2)
-			{
-				Log.Warn("shell", "window icon: " + ex2.Message);
-			}
 		}
 		if (AppWin.Presenter is OverlappedPresenter overlappedPresenter)
 		{
@@ -298,7 +237,7 @@ public class OverlayWindow : Window
 		placement = (X: rc.Left, Y: rc.Top, W: rc.Width, H: rc.Height);
 		Park();
 		Root.IsHitTestVisible = false;
-		PointerEventHandler handler = delegate(object _, PointerRoutedEventArgs e)
+		PointerEventHandler handler = (object _, PointerRoutedEventArgs e) =>
 		{
 			PointerFrames.Note(e);
 		};
@@ -314,7 +253,7 @@ public class OverlayWindow : Window
 		{
 			StartInputTrace(title);
 		}
-		base.Closed += delegate
+		Closed += (object _, WindowEventArgs _) =>
 		{
 			subclass.Dispose();
 			lock (Live)
@@ -332,41 +271,41 @@ public class OverlayWindow : Window
 		DispatcherQueueTimer dispatcherQueueTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
 		dispatcherQueueTimer.Interval = TimeSpan.FromSeconds(4L);
 		dispatcherQueueTimer.IsRepeating = false;
-		dispatcherQueueTimer.Tick += delegate
+		dispatcherQueueTimer.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			HookChildren();
 		};
 		dispatcherQueueTimer.Start();
-		Root.AddHandler(UIElement.PointerPressedEvent, (PointerEventHandler)delegate(object _, PointerRoutedEventArgs e)
+		Root.AddHandler(UIElement.PointerPressedEvent, (PointerEventHandler)((object _, PointerRoutedEventArgs e) =>
 		{
 			Log.Info("inputtrace", $"{title} xaml PointerPressed on {(e.OriginalSource as FrameworkElement)?.GetType().Name} handled={e.Handled}");
-		}, handledEventsToo: true);
-		Root.AddHandler(UIElement.PointerExitedEvent, (PointerEventHandler)delegate(object _, PointerRoutedEventArgs e)
+		}), handledEventsToo: true);
+		Root.AddHandler(UIElement.PointerExitedEvent, (PointerEventHandler)((object _, PointerRoutedEventArgs e) =>
 		{
 			Log.Info("inputtrace", title + " xaml PointerExited " + Where(e));
-		}, handledEventsToo: true);
-		Root.AddHandler(UIElement.PointerEnteredEvent, (PointerEventHandler)delegate(object _, PointerRoutedEventArgs e)
+		}), handledEventsToo: true);
+		Root.AddHandler(UIElement.PointerEnteredEvent, (PointerEventHandler)((object _, PointerRoutedEventArgs e) =>
 		{
 			Log.Info("inputtrace", title + " xaml PointerEntered " + Where(e));
-		}, handledEventsToo: true);
-		Root.AddHandler(UIElement.PointerReleasedEvent, (PointerEventHandler)delegate(object _, PointerRoutedEventArgs e)
+		}), handledEventsToo: true);
+		Root.AddHandler(UIElement.PointerReleasedEvent, (PointerEventHandler)((object _, PointerRoutedEventArgs e) =>
 		{
 			Log.Info("inputtrace", $"{title} xaml PointerReleased {Where(e)} handled={e.Handled}");
-		}, handledEventsToo: true);
-		Root.AddHandler(UIElement.PointerCaptureLostEvent, (PointerEventHandler)delegate(object _, PointerRoutedEventArgs e)
+		}), handledEventsToo: true);
+		Root.AddHandler(UIElement.PointerCaptureLostEvent, (PointerEventHandler)((object _, PointerRoutedEventArgs e) =>
 		{
 			Log.Info("inputtrace", title + " xaml PointerCaptureLost " + (e.OriginalSource as FrameworkElement)?.GetType().Name);
-		}, handledEventsToo: true);
-		Root.AddHandler(UIElement.PointerMovedEvent, (PointerEventHandler)delegate(object _, PointerRoutedEventArgs e)
+		}), handledEventsToo: true);
+		Root.AddHandler(UIElement.PointerMovedEvent, (PointerEventHandler)((object _, PointerRoutedEventArgs e) =>
 		{
 			if (Environment.TickCount % 8 == 0)
 			{
 				Log.Info("inputtrace", title + " xaml PointerMoved on " + (e.OriginalSource as FrameworkElement)?.GetType().Name);
 			}
-		}, handledEventsToo: true);
+		}), handledEventsToo: true);
 		void Hook(nint h, string label)
 		{
-			traceSubclasses.Add(new WindowSubclass(h, delegate(nint _, uint msg, nint w, nint l)
+			traceSubclasses.Add(new WindowSubclass(h, (nint _, uint msg, nint w, nint l) =>
 			{
 				string text = msg switch
 				{
@@ -429,28 +368,6 @@ public class OverlayWindow : Window
 		}
 	}
 
-	public static bool SetHiddenFromOwnCapture(bool hidden)
-	{
-		bool num = ownCapturesInProgress > 0;
-		ownCapturesInProgress = Math.Max(0, ownCapturesInProgress + (hidden ? 1 : (-1)));
-		if (num == ownCapturesInProgress > 0 || !showInScreenRecordings)
-		{
-			return false;
-		}
-		List<OverlayWindow> list;
-		lock (Live)
-		{
-			list = (from o in Live.Select((WeakReference<OverlayWindow> w) => (!w.TryGetTarget(out var target)) ? null : target).OfType<OverlayWindow>()
-				where o.hiddenFromOwnCapture
-				select o).ToList();
-		}
-		foreach (OverlayWindow item in list)
-		{
-			item.ApplyCapturePolicy();
-		}
-		return list.Count > 0;
-	}
-
 	public void SetTemporarilyHiddenFromOwnCapture(bool hidden)
 	{
 		if (temporarilyHiddenFromCapture != hidden)
@@ -487,35 +404,15 @@ public class OverlayWindow : Window
 				return 3;
 			}
 			break;
-		case 70u:
-			if (isTopmost)
-			{
-				KeepUnderCursor(l);
-			}
-			break;
 		case 6u:
 			if ((((IntPtr)w).ToInt64() & 0xFFFF) != 0L)
 			{
-				FocusWatch.NoteActivated(base.Title);
+				FocusWatch.NoteActivated(Title);
 			}
 			break;
 		}
-		this.RawMessage?.Invoke(msg, w, l);
+		RawMessage?.Invoke(msg, w, l);
 		return null;
-	}
-
-	private static void KeepUnderCursor(nint lParam)
-	{
-		WindowPos structure = Marshal.PtrToStructure<WindowPos>(lParam);
-		if ((structure.Flags & 4) == 0 && (structure.InsertAfter == 0 || structure.InsertAfter == Native.HWND_TOPMOST))
-		{
-			nint num = FullscreenGuard.TopmostInsertAfterFor(structure.Hwnd);
-			if (num != Native.HWND_TOPMOST && num != structure.InsertAfter && num != structure.Hwnd)
-			{
-				structure.InsertAfter = num;
-				Marshal.StructureToPtr(structure, lParam, fDeleteOld: false);
-			}
-		}
 	}
 
 	private void Park()
@@ -582,7 +479,7 @@ public class OverlayWindow : Window
 	public void MoveByBackground(UIElement background)
 	{
 		(Native.POINT Pointer, int Left, int Top)? drag = null;
-		background.PointerPressed += delegate(object _, PointerRoutedEventArgs e)
+		background.PointerPressed += (object _, PointerRoutedEventArgs e) =>
 		{
 			if (e.GetCurrentPoint(background).Properties.IsLeftButtonPressed && !IsPressOnControl(e.OriginalSource, background) && Native.IsPrimaryButtonDown() && Native.GetCursorPos(out var p) && Native.GetWindowRectPublic(Hwnd, out var rc) && background.CapturePointer(e.Pointer))
 			{
@@ -590,7 +487,7 @@ public class OverlayWindow : Window
 				e.Handled = true;
 			}
 		};
-		background.PointerMoved += delegate(object _, PointerRoutedEventArgs e)
+		background.PointerMoved += (object _, PointerRoutedEventArgs e) =>
 		{
 			if (drag.HasValue)
 			{
@@ -606,15 +503,15 @@ public class OverlayWindow : Window
 				}
 			}
 		};
-		background.PointerReleased += delegate(object _, PointerRoutedEventArgs e)
+		background.PointerReleased += (object _, PointerRoutedEventArgs e) =>
 		{
 			End(e.Pointer);
 		};
-		background.PointerCanceled += delegate(object _, PointerRoutedEventArgs e)
+		background.PointerCanceled += (object _, PointerRoutedEventArgs e) =>
 		{
 			End(e.Pointer);
 		};
-		background.PointerCaptureLost += delegate
+		background.PointerCaptureLost += (object _, PointerRoutedEventArgs _) =>
 		{
 			drag = null;
 		};

@@ -9,14 +9,14 @@ public sealed class StepInteractiveSlot : Panel
 {
 	public StepInteractiveSlot(FrameworkElement content)
 	{
-		base.Children.Add(content);
+		Children.Add(content);
 	}
 
 	protected override Size MeasureOverride(Size available)
 	{
 		double val = 0.0;
 		double num = 0.0;
-		foreach (UIElement child in base.Children)
+		foreach (UIElement child in Children)
 		{
 			child.Measure(new Size(available.Width, double.PositiveInfinity));
 			val = Math.Max(val, child.DesiredSize.Width);
@@ -27,7 +27,7 @@ public sealed class StepInteractiveSlot : Panel
 
 	protected override Size ArrangeOverride(Size final)
 	{
-		foreach (UIElement child in base.Children)
+		foreach (UIElement child in Children)
 		{
 			Size desiredSize = child.DesiredSize;
 			double num = Math.Max(desiredSize.Width, final.Width);

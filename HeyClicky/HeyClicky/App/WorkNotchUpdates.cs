@@ -11,8 +11,6 @@ using HeyClicky.App.Home;
 using HeyClicky.App.Notch.Peek;
 using HeyClicky.App.Notch.Surfaces;
 using HeyClicky.App.Wiring;
-using HeyClicky.Contracts;
-using HeyClicky.Core.Browser;
 using HeyClicky.Core.Notch;
 using HeyClicky.Core.Tools;
 
@@ -33,24 +31,24 @@ internal sealed class WorkNotchUpdates : INotchUpdateContentSource
 		this.agents = agents;
 		this.reports = reports;
 		this.host = host;
-		agents.TasksChanged += delegate
+		agents.TasksChanged += (object? _, EventArgs _) =>
 		{
-			this.Changed?.Invoke();
+			Changed?.Invoke();
 		};
-		agents.Jobs.Changed += delegate
+		agents.Jobs.Changed += (object? _, EventArgs _) =>
 		{
-			this.Changed?.Invoke();
+			Changed?.Invoke();
 		};
-		agents.ResultCardShown += delegate
+		agents.ResultCardShown += (string _) =>
 		{
-			this.Changed?.Invoke();
+			Changed?.Invoke();
 		};
 		OneBrainJobReports oneBrainJobReports = reports();
 		if (oneBrainJobReports != null)
 		{
-			oneBrainJobReports.PresentingChanged += delegate
+			oneBrainJobReports.PresentingChanged += () =>
 			{
-				this.Changed?.Invoke();
+				Changed?.Invoke();
 			};
 		}
 	}
@@ -76,10 +74,31 @@ internal sealed class WorkNotchUpdates : INotchUpdateContentSource
 			{
 				return null;
 			}
-			string text = (flag ? "done" : ((kind == NotchUpdateKind.NeedsYou) ? "needs_you" : (notchUpdateContent.IsStopped ? "stopped" : "failed")));
+			string text;
+			if (flag)
+			{
+				text = "done";
+			}
+			else if (kind != NotchUpdateKind.NeedsYou)
+			{
+				text = (notchUpdateContent.IsStopped ? "stopped" : "failed");
+			}
+			else
+			{
+				text = "needs_you";
+			}
 			return ((notchUpdateContent.JobId == null) ? "clicky" : "job", new JsonObject { ["state"] = text });
 		}
-		return ((flag && IsRoutineReturn(arcCardContent)) ? "routine" : ((arcCardContent.JobId == null) ? "clicky" : "job"), NotchUpdateCardAnalytics.ShownProperties(arcCardContent, flag));
+		string item;
+		if (flag && IsRoutineReturn(arcCardContent))
+		{
+			item = "routine";
+		}
+		else
+		{
+			item = ((arcCardContent.JobId == null) ? "clicky" : "job");
+		}
+		return (item, NotchUpdateCardAnalytics.ShownProperties(arcCardContent, flag));
 	}
 
 	private bool IsRoutineReturn(ArcCardContent content)
@@ -239,13 +258,13 @@ internal sealed class WorkNotchUpdates : INotchUpdateContentSource
 		if (text2 != null)
 		{
 			CardFooterRequest cardFooterRequest = new CardFooterRequest(CardFooterRequest.Kinds.ComputerUse, agents.PendingComputerUseSummary(taskId) ?? ClickyNotes.SpeakableSentence(text2, 110));
-			return new NotchUpdateRequest(cardFooterRequest.Title, cardFooterRequest.Detail, new global::_003C_003Ez__ReadOnlyArray<NotchUpdateButton>(new NotchUpdateButton[2]
+			return new NotchUpdateRequest(cardFooterRequest.Title, cardFooterRequest.Detail, new _003C_003Ez__ReadOnlyArray<NotchUpdateButton>(new NotchUpdateButton[2]
 			{
-				new NotchUpdateButton(Strings.Agents.LetHeyclickyDrive, IsPrimary: true, Answered("drive_approved", railKey, taskId, delegate
+				new NotchUpdateButton("Let HeyClicky drive", IsPrimary: true, Answered("drive_approved", railKey, taskId, () =>
 				{
 					host.Dock?.LetClickyDrive(taskId);
 				})),
-				new NotchUpdateButton(Strings.Common.NotNow, IsPrimary: false, Answered("drive_declined", railKey, taskId, delegate
+				new NotchUpdateButton("Not now", IsPrimary: false, Answered("drive_declined", railKey, taskId, () =>
 				{
 					ArcDock dock = host.Dock;
 					if (dock != null)
@@ -261,13 +280,13 @@ internal sealed class WorkNotchUpdates : INotchUpdateContentSource
 		}
 		if (task.RequiresExtraUsageApproval)
 		{
-			return new NotchUpdateRequest(Strings.Agents.NeedsMoreAgentMessages, (text.Length > 0) ? Strings.Notch.IsABigOne(text) : Strings.Agents.ThisOnesBigLet, new global::_003C_003Ez__ReadOnlyArray<NotchUpdateButton>(new NotchUpdateButton[2]
+			return new NotchUpdateRequest("Needs more agent messages", (text.Length > 0) ? (text + " is a big one. Let it keep going?") : "This one's big. Let it keep going?", new _003C_003Ez__ReadOnlyArray<NotchUpdateButton>(new NotchUpdateButton[2]
 			{
-				new NotchUpdateButton(Strings.Common.AlwaysApprove, IsPrimary: true, Answered("extra_usage_always_approve", railKey, taskId, delegate
+				new NotchUpdateButton("Always approve", IsPrimary: true, Answered("extra_usage_always_approve", railKey, taskId, () =>
 				{
 					ApproveExtraUsageAsync(agents, task.Snapshot.TaskId, asManyAsNeeded: true);
 				})),
-				new NotchUpdateButton(Strings.Common.ApproveOnce, IsPrimary: false, Answered("extra_usage_approve_once", railKey, taskId, delegate
+				new NotchUpdateButton("Approve once", IsPrimary: false, Answered("extra_usage_approve_once", railKey, taskId, () =>
 				{
 					ApproveExtraUsageAsync(agents, task.Snapshot.TaskId, asManyAsNeeded: false);
 				}))
@@ -280,28 +299,28 @@ internal sealed class WorkNotchUpdates : INotchUpdateContentSource
 		if (task.Snapshot.Status == AgentTaskStatus.Finished)
 		{
 			ClickyJobUserStep pendingUserStep = task.PendingUserStep;
-			if ((object)pendingUserStep != null && pendingUserStep.IsStillWaiting())
+			if ((object)pendingUserStep != null)
 			{
-				return UserStep(pendingUserStep.Step, pendingUserStep.Page, jobId, taskId, threadId);
+				return UserStep(pendingUserStep.Step, jobId, taskId);
 			}
 		}
 		if (task.Snapshot.Status == AgentTaskStatus.Failed)
 		{
-			return new NotchUpdateRequest((text.Length > 0) ? Strings.Notch.DidntFinish(text) : Strings.Common.DidntFinish, FirstLine(task.FailureMessage) ?? Strings.Agents.SomethingWentWrongPartway, new global::_003C_003Ez__ReadOnlySingleElementList<NotchUpdateButton>(new NotchUpdateButton(Strings.Common.Retry, IsPrimary: true, Answered("retry", railKey, taskId, delegate
+			return new NotchUpdateRequest((text.Length > 0) ? ("Didn't finish " + text) : "Didn't finish", FirstLine(task.FailureMessage) ?? "Something went wrong partway through.", new _003C_003Ez__ReadOnlySingleElementList<NotchUpdateButton>(new NotchUpdateButton("Retry", IsPrimary: true, Answered("retry", railKey, taskId, () =>
 			{
 				Retry(task, jobId);
 			}))));
 		}
 		if (task.Snapshot.Status == AgentTaskStatus.Stopped)
 		{
-			return new NotchUpdateRequest(Strings.Common.Interrupted, StoppedDetail(task.FailureMessage), new global::_003C_003Ez__ReadOnlySingleElementList<NotchUpdateButton>(new NotchUpdateButton(Strings.Common.Retry, IsPrimary: true, Answered("retry", railKey, taskId, delegate
+			return new NotchUpdateRequest("Interrupted", StoppedDetail(task.FailureMessage), new _003C_003Ez__ReadOnlySingleElementList<NotchUpdateButton>(new NotchUpdateButton("Retry", IsPrimary: true, Answered("retry", railKey, taskId, () =>
 			{
 				Retry(task, jobId);
 			}))));
 		}
 		if (task.Snapshot.Status == AgentTaskStatus.WaitingForUser && jobId == null)
 		{
-			return new NotchUpdateRequest(Strings.Common.YourTurn, task.Summary ?? task.ProgressSummary, new global::_003C_003Ez__ReadOnlySingleElementList<NotchUpdateButton>(new NotchUpdateButton(Strings.Agents.ShowInChat, IsPrimary: true, delegate
+			return new NotchUpdateRequest("Your turn", task.Summary ?? task.ProgressSummary, new _003C_003Ez__ReadOnlySingleElementList<NotchUpdateButton>(new NotchUpdateButton("Show in chat", IsPrimary: true, () =>
 			{
 				host.ShowInChat(null, task.ClickySlug);
 			})));
@@ -316,8 +335,8 @@ internal sealed class WorkNotchUpdates : INotchUpdateContentSource
 		{
 			return ConnectChrome(job.Title.Trim(), job.Id, job.ThreadId, "job:" + job.Id, taskId);
 		}
-		ClickyJobUserStep activeWaitingStep = job.ActiveWaitingStep;
-		bool flag = (object)activeWaitingStep != null;
+		ClickyJobUserStep waitingStep = job.WaitingStep;
+		bool flag = (object)waitingStep != null;
 		if (flag)
 		{
 			bool flag2 = (uint)phase <= 1u;
@@ -325,7 +344,7 @@ internal sealed class WorkNotchUpdates : INotchUpdateContentSource
 		}
 		if (flag)
 		{
-			return UserStep(activeWaitingStep.Step, activeWaitingStep.Page, job.Id, taskId, task?.Snapshot.ThreadId);
+			return UserStep(waitingStep.Step, job.Id, taskId);
 		}
 		if ((object)task != null || job.ThreadId == null)
 		{
@@ -334,11 +353,11 @@ internal sealed class WorkNotchUpdates : INotchUpdateContentSource
 		string railKey = "job:" + job.Id;
 		return phase switch
 		{
-			ClickyJobRailPhase.Failed => new NotchUpdateRequest((job.Title.Trim().Length > 0) ? Strings.Notch.DidntFinish(job.Title.Trim()) : Strings.Common.DidntFinish, FirstLine(job.Summary) ?? Strings.Agents.SomethingWentWrongPartway, new global::_003C_003Ez__ReadOnlySingleElementList<NotchUpdateButton>(new NotchUpdateButton(Strings.Common.Retry, IsPrimary: true, Answered("retry", railKey, null, delegate
+			ClickyJobRailPhase.Failed => new NotchUpdateRequest((job.Title.Trim().Length > 0) ? ("Didn't finish " + job.Title.Trim()) : "Didn't finish", FirstLine(job.Summary) ?? "Something went wrong partway through.", new _003C_003Ez__ReadOnlySingleElementList<NotchUpdateButton>(new NotchUpdateButton("Retry", IsPrimary: true, Answered("retry", railKey, null, () =>
 			{
 				RetryJob(job);
 			})))), 
-			ClickyJobRailPhase.Stopped => new NotchUpdateRequest(Strings.Common.Interrupted, StoppedDetail(null), new global::_003C_003Ez__ReadOnlySingleElementList<NotchUpdateButton>(new NotchUpdateButton(Strings.Common.Retry, IsPrimary: true, Answered("retry", railKey, null, delegate
+			ClickyJobRailPhase.Stopped => new NotchUpdateRequest("Interrupted", StoppedDetail(null), new _003C_003Ez__ReadOnlySingleElementList<NotchUpdateButton>(new NotchUpdateButton("Retry", IsPrimary: true, Answered("retry", railKey, null, () =>
 			{
 				RetryJob(job);
 			})))), 
@@ -348,7 +367,7 @@ internal sealed class WorkNotchUpdates : INotchUpdateContentSource
 
 	private Action Answered(string answer, string railKey, string? taskId, Action action)
 	{
-		return delegate
+		return () =>
 		{
 			ArcDock.TrackRequestAnswered(agents, answer, "notch_card", railKey, taskId);
 			action();
@@ -360,48 +379,41 @@ internal sealed class WorkNotchUpdates : INotchUpdateContentSource
 		ChromeSetupFlow flow = ChromeSetupFlow.Shared;
 		ChromeSetupFlow.Target target = new ChromeSetupFlow.Target(jobId, threadId);
 		List<NotchUpdateButton> list = new List<NotchUpdateButton>();
-		string browserName = flow.BrowserName;
 		if (flow.CanDoItForThem)
 		{
-			list.Add(new NotchUpdateButton(Strings.Common.GetNewExtension, IsPrimary: true, Answered("chrome_do_it_for_me", railKey, taskId, delegate
+			list.Add(new NotchUpdateButton("Install for me", IsPrimary: true, Answered("chrome_install_for_me", railKey, taskId, () =>
 			{
 				flow.Choose(ChromeSetupFlow.Choice.DoItForMe, target);
 			})));
 		}
-		list.Add(new NotchUpdateButton(flow.CanDoItForThem ? Strings.Common.IllDoIt : (flow.AddsAgain ? Strings.Common.ShowMeHow : Strings.Common.AddTo(browserName)), !flow.CanDoItForThem, Answered("chrome_show_me_how", railKey, taskId, delegate
+		list.Add(new NotchUpdateButton("I'll install it", !flow.CanDoItForThem, Answered("chrome_show_me_how", railKey, taskId, () =>
 		{
 			flow.Choose(ChromeSetupFlow.Choice.ShowMeHow, target);
 		})));
-		list.Add(new NotchUpdateButton(Strings.Common.NotNow, IsPrimary: false, Answered("chrome_not_now", railKey, taskId, delegate
+		list.Add(new NotchUpdateButton("Not now", IsPrimary: false, Answered("chrome_not_now", railKey, taskId, () =>
 		{
 			flow.Choose(ChromeSetupFlow.Choice.NotNow, target);
 		})));
-		string detail = ((!flow.AddsAgain) ? ((title.Length > 0) ? Strings.Notch.ToFinishHeyclickysExtension(title, browserName) : CardFooterRequest.ConnectChromeDetail(browserName, addsAgain: false)) : ((title.Length > 0) ? Strings.Notch.ToFinishSwapIn(title) : CardFooterRequest.ConnectChromeDetail(browserName, addsAgain: true)));
-		return new NotchUpdateRequest(CardFooterRequest.ConnectChromeTitle(browserName, flow.AddsAgain), detail, list, IsChromeAsk: true);
+		return new NotchUpdateRequest("Needs the Chrome extension", (title.Length > 0) ? ("To finish “" + title + "”, HeyClicky's extension goes in your Chrome once, about 30 seconds.") : "This runs in your Chrome. HeyClicky's extension goes in once, about 30 seconds.", list);
 	}
 
-	private NotchUpdateRequest UserStep(string step, string? page, string? jobId, string? taskId, string? taskThreadId)
+	private NotchUpdateRequest UserStep(string step, string? jobId, string? taskId)
 	{
-		if (jobId == null)
+		IReadOnlyList<NotchUpdateButton> buttons;
+		if (jobId != null)
 		{
-			return new NotchUpdateRequest(Strings.Common.YourTurn, step, Array.Empty<NotchUpdateButton>());
-		}
-		string railKey = "job:" + jobId;
-		string jobThreadId = agents.Jobs.Job(jobId)?.ThreadId;
-		bool flag = CardFooterRequest.UserStepOffersOpenPage(page, jobThreadId != null && ClickyBrowserBridge.Shared.ThreadUsedBrowser(jobThreadId));
-		List<NotchUpdateButton> list = new List<NotchUpdateButton>();
-		if (flag)
-		{
-			list.Add(new NotchUpdateButton(CardFooterRequest.OpenPageTitle, IsPrimary: true, Answered("user_step_open_page", railKey, taskId, delegate
+			IReadOnlyList<NotchUpdateButton> readOnlyList = new _003C_003Ez__ReadOnlySingleElementList<NotchUpdateButton>(new NotchUpdateButton("I'm done", IsPrimary: true, Answered("user_step_done", "job:" + jobId, taskId, () =>
 			{
-				ClickyBrowserBridge.Shared.ShowJobPageAsync(jobThreadId ?? taskThreadId, page);
+				agents.ContinueJobAfterUserStep(jobId);
 			})));
+			buttons = readOnlyList;
 		}
-		list.Add(new NotchUpdateButton(Strings.Common.ImDone, !flag, Answered("user_step_done", railKey, taskId, delegate
+		else
 		{
-			agents.ContinueJobAfterUserStep(jobId);
-		})));
-		return new NotchUpdateRequest(Strings.Common.YourTurn, step, list);
+			IReadOnlyList<NotchUpdateButton> readOnlyList = Array.Empty<NotchUpdateButton>();
+			buttons = readOnlyList;
+		}
+		return new NotchUpdateRequest("Your turn", step, buttons);
 	}
 
 	private static async Task ApproveExtraUsageAsync(AgentService agents, string taskId, bool asManyAsNeeded)
@@ -420,9 +432,9 @@ internal sealed class WorkNotchUpdates : INotchUpdateContentSource
 	{
 		if (reason?.Trim() == "Stopped by you.")
 		{
-			return Strings.Agents.YouStoppedItBefore;
+			return "You stopped it before it finished.";
 		}
-		return FirstLine(reason) ?? Strings.Agents.ItWasCutOff;
+		return FirstLine(reason) ?? "It was cut off before it finished.";
 	}
 
 	private NotchUpdateReadyOutput? ReadyOutput(IReadOnlyList<string> files, string? threadId, string? slug)
@@ -434,7 +446,7 @@ internal sealed class WorkNotchUpdates : INotchUpdateContentSource
 		string first = files[0];
 		bool flag = ArtifactPaths.IsWebLink(first);
 		NotchDocumentStyle notchDocumentStyle = NotchDocumentStyle.For(first, flag);
-		return new NotchUpdateReadyOutput(flag ? Strings.Common.Open : Strings.Common.OpenLastPathComponent(notchDocumentStyle.KindLabel), notchDocumentStyle.Glyph, files.Count > 1, flag, null, delegate
+		return new NotchUpdateReadyOutput(flag ? "Open" : ("Open " + notchDocumentStyle.KindLabel), notchDocumentStyle.Glyph, files.Count > 1, flag, null, () =>
 		{
 			host.OpenChatArtifact(first, threadId, slug);
 		});
@@ -488,7 +500,6 @@ internal sealed class WorkNotchUpdates : INotchUpdateContentSource
 
 	private static string? FirstLine(string? text)
 	{
-		return (from l in text?.Split('\n', StringSplitOptions.RemoveEmptyEntries)
-			select l.Trim()).FirstOrDefault((string l) => l.Length > 0);
+		return text?.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select((string l) => l.Trim()).FirstOrDefault((string l) => l.Length > 0);
 	}
 }

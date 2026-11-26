@@ -18,7 +18,7 @@ public sealed class ClickyInkGrow : Panel, IInkBaseline
 	{
 		this.content = content;
 		Fraction = fraction;
-		base.Children.Add(content);
+		Children.Add(content);
 	}
 
 	protected override Size MeasureOverride(Size availableSize)

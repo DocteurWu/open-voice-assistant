@@ -1,49 +1,35 @@
-using System.Runtime.CompilerServices;
 using HeyClicky.App.Design;
-using HeyClicky.App.Home;
 using Windows.UI;
 
 namespace HeyClicky.App.Documents;
 
-public sealed record MarkdownViewerPalette(bool IsDark, Color PageBackground, Color SecondaryTextColor, Color RaisedChipBackgroundColor, Color HeadingText, Color BodyText, Color SecondaryText, Color LinkText, Color InlineCodeBackground, Color CodeBlockBackground, Color Hairline, Color QuotePlateFill, Color QuotePlateStroke, Color QuotePlateBar, Color RaisedChipBackground)
+public static class MarkdownViewerPalette
 {
-	public static MarkdownViewerPalette Current => For(MessagesPalette.Current);
+	public static readonly Color PageBackground = DS.Rgb(0.105, 0.105, 0.105);
 
-	public static readonly MarkdownViewerPalette Dark = new MarkdownViewerPalette(IsDark: true, Grey(0.105), Grey(0.56), Grey(0.17), Grey(0.97), Grey(0.88), Grey(0.56), DS.Rgb(0.42, 0.63, 0.98), Grey(0.2), Grey(0.155), Grey(0.24), Grey(7.0 / 51.0), Grey(13.0 / 51.0), Grey(0.6), Grey(0.17));
+	public static readonly Color SecondaryTextColor = DS.Rgb(0.56, 0.56, 0.56);
 
-	public static readonly MarkdownViewerPalette Light = new MarkdownViewerPalette(IsDark: false, Grey(0.995), Grey(0.45), Grey(0.93), Grey(0.08), Grey(0.16), Grey(0.45), DS.Rgb(0.0, 0.4, 0.86), Grey(0.925), Grey(0.955), Grey(0.86), Grey(0.965), Grey(0.86), Grey(0.55), Grey(0.93));
+	public static readonly Color RaisedChipBackgroundColor = DS.Rgb(0.17, 0.17, 0.17);
 
-	private static Color Grey(double white)
-	{
-		return DS.Rgb(white, white, white);
-	}
+	public static readonly Color HeadingText = DS.Rgb(0.97, 0.97, 0.97);
 
-	public static MarkdownViewerPalette For(MessagesPalette look)
-	{
-		if (!look.IsDark)
-		{
-			return Light;
-		}
-		return Dark;
-	}
+	public static readonly Color BodyText = DS.Rgb(0.88, 0.88, 0.88);
 
-	[CompilerGenerated]
-	private MarkdownViewerPalette(MarkdownViewerPalette original)
-	{
-		IsDark = original.IsDark;
-		PageBackground = original.PageBackground;
-		SecondaryTextColor = original.SecondaryTextColor;
-		RaisedChipBackgroundColor = original.RaisedChipBackgroundColor;
-		HeadingText = original.HeadingText;
-		BodyText = original.BodyText;
-		SecondaryText = original.SecondaryText;
-		LinkText = original.LinkText;
-		InlineCodeBackground = original.InlineCodeBackground;
-		CodeBlockBackground = original.CodeBlockBackground;
-		Hairline = original.Hairline;
-		QuotePlateFill = original.QuotePlateFill;
-		QuotePlateStroke = original.QuotePlateStroke;
-		QuotePlateBar = original.QuotePlateBar;
-		RaisedChipBackground = original.RaisedChipBackground;
-	}
+	public static readonly Color SecondaryText = DS.Rgb(0.56, 0.56, 0.56);
+
+	public static readonly Color LinkText = DS.Rgb(0.42, 0.63, 0.98);
+
+	public static readonly Color InlineCodeBackground = DS.Rgb(0.2, 0.2, 0.2);
+
+	public static readonly Color CodeBlockBackground = DS.Rgb(0.155, 0.155, 0.155);
+
+	public static readonly Color Hairline = DS.Rgb(0.24, 0.24, 0.24);
+
+	public static readonly Color QuotePlateFill = DS.Rgb(35.0 / 255.0, 35.0 / 255.0, 35.0 / 255.0);
+
+	public static readonly Color QuotePlateStroke = DS.Rgb(65.0 / 255.0, 65.0 / 255.0, 65.0 / 255.0);
+
+	public static readonly Color QuotePlateBar = DS.Rgb(0.6, 0.6, 0.6);
+
+	public static readonly Color RaisedChipBackground = DS.Rgb(0.17, 0.17, 0.17);
 }

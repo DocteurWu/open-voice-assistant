@@ -53,9 +53,9 @@ public sealed class StoredLesson
 		public bool HasNarration { get; set; }
 	}
 
-	public string Folder { get; set; }
+	public required string Folder { get; init; }
 
-	public Meta Data { get; set; }
+	public required Meta Data { get; init; }
 
 	public string ProgramPath => Path.Combine(Folder, "program.js");
 
@@ -87,7 +87,7 @@ public sealed class StoredLesson
 		}
 		try
 		{
-			return ((byte[] Pcm16Mono, int SampleRate)?)(File.Exists(NarrationPath) ? ((ValueType)LessonNarration.FromWav(File.ReadAllBytes(NarrationPath))) : ((ValueType)((byte[], int)?)null));
+			return File.Exists(NarrationPath) ? LessonNarration.FromWav(File.ReadAllBytes(NarrationPath)) : (((byte[], int)?)null);
 		}
 		catch (Exception ex)
 		{

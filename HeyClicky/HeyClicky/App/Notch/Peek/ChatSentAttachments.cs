@@ -14,7 +14,6 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Storage;
 using Windows.Storage.FileProperties;
-using Windows.UI;
 
 namespace HeyClicky.App.Notch.Peek;
 
@@ -28,14 +27,13 @@ public sealed class ChatSentAttachments : StackPanel
 
 	public ChatSentAttachments(IReadOnlyList<string> paths, Action<string> open)
 	{
-		MessagesPalette current = MessagesPalette.Current;
-		base.Orientation = Orientation.Horizontal;
+		Orientation = Orientation.Horizontal;
 		List<string> list = paths.Take(4).ToList();
-		base.Spacing = ((list.Count > 1) ? (-18) : 0);
-		base.Padding = new Thickness(4.0);
+		Spacing = ((list.Count > 1) ? (-18) : 0);
+		Padding = new Thickness(4.0);
 		for (int i = 0; i < list.Count; i++)
 		{
-			base.Children.Add(Preview(list[i], (list.Count > 1) ? Tilts[i % Tilts.Length] : 0.0, open, current));
+			Children.Add(Preview(list[i], (list.Count > 1) ? Tilts[i % Tilts.Length] : 0.0, open));
 		}
 		if (paths.Count > 4)
 		{
@@ -44,17 +42,17 @@ public sealed class ChatSentAttachments : StackPanel
 				Height = 24.0,
 				Padding = new Thickness(8.0, 0.0, 8.0, 0.0),
 				CornerRadius = new CornerRadius(12.0),
-				Background = Ui.Brush(current.InkAt(0.14)),
+				Background = Ui.Brush(DS.White(0.14)),
 				Margin = new Thickness(24.0, 0.0, 0.0, 0.0),
 				VerticalAlignment = VerticalAlignment.Center,
-				Child = Ui.Text($"+{paths.Count - 4}", 11.0, FontWeights.SemiBold, current.InkAt(0.85)).Center()
+				Child = Ui.Text($"+{paths.Count - 4}", 11.0, FontWeights.SemiBold, DS.White(0.85)).Center()
 			};
 			Canvas.SetZIndex(border, 200);
-			base.Children.Add(border);
+			Children.Add(border);
 		}
 	}
 
-	private static FrameworkElement Preview(string path, double tilt, Action<string> open, MessagesPalette look)
+	private static FrameworkElement Preview(string path, double tilt, Action<string> open)
 	{
 		bool flag = File.Exists(path);
 		Pressable p = new Pressable
@@ -68,17 +66,17 @@ public sealed class ChatSentAttachments : StackPanel
 		Border item2 = new Border
 		{
 			CornerRadius = new CornerRadius(11.0),
-			Background = Ui.Brush(look.InkAt(0.3))
+			Background = Ui.Brush(DS.White(0.3))
 		};
 		Border border = new Border
 		{
 			Margin = new Thickness(3.0),
 			CornerRadius = new CornerRadius(8.0),
-			Background = Ui.Brush(look.InkAt(0.08))
+			Background = Ui.Brush(DS.White(0.08))
 		};
 		if (flag && ChatBlockViews.IsImage(path))
 		{
-			border.StaysLeftToRight().Background = new ImageBrush
+			border.Background = new ImageBrush
 			{
 				ImageSource = new BitmapImage(new Uri(path))
 				{
@@ -89,24 +87,24 @@ public sealed class ChatSentAttachments : StackPanel
 		}
 		else if (flag)
 		{
-			ShellIcon(border, path, look.SecondaryText);
+			ShellIcon(border, path);
 		}
 		p.Children.Add(item);
 		p.Children.Add(item2);
 		p.Children.Add(border);
 		p.Rotation = (float)tilt;
-		p.Loaded += delegate
+		p.Loaded += (object _, RoutedEventArgs _) =>
 		{
 			p.CenterPoint = new Vector3((float)p.ActualWidth / 2f, (float)p.ActualHeight / 2f, 0f);
 		};
 		SwiftSpring spring = new SwiftSpring(0.28, 0.78);
-		p.HoverChanged += delegate(bool h)
+		p.HoverChanged += (bool h) =>
 		{
 			Canvas.SetZIndex(p, h ? 100 : 0);
 			Anim.ScaleSpring(p, h ? 1.06f : 1f, spring);
 			p.Rotation = (h ? 0f : ((float)tilt));
 		};
-		p.Click += delegate
+		p.Click += () =>
 		{
 			open(path);
 		};
@@ -114,7 +112,7 @@ public sealed class ChatSentAttachments : StackPanel
 		return p;
 	}
 
-	private static async Task ShellIcon(Border inner, string path, Color fallbackInk)
+	private static async Task ShellIcon(Border inner, string path)
 	{
 		_ = 2;
 		try
@@ -128,7 +126,6 @@ public sealed class ChatSentAttachments : StackPanel
 			await bmp.SetSourceAsync(thumb);
 			inner.Child = new Image
 			{
-				FlowDirection = FlowDirection.LeftToRight,
 				Source = bmp,
 				Margin = new Thickness(4.0),
 				Stretch = Stretch.Uniform
@@ -136,7 +133,7 @@ public sealed class ChatSentAttachments : StackPanel
 		}
 		catch
 		{
-			inner.Child = Icons.Glyph("\ue8a5", 18.0, fallbackInk);
+			inner.Child = Icons.Glyph("\ue8a5", 18.0, HomeTheme.SecondaryText);
 		}
 	}
 }

@@ -120,9 +120,9 @@ public sealed class InkTextView : Panel, IInkBaseline
 		this.content = content;
 		this.font = font;
 		Foreground = foreground;
-		base.Children.Add(behind);
-		base.Children.Add(block);
-		base.Children.Add(overlay);
+		Children.Add(behind);
+		Children.Add(block);
+		Children.Add(overlay);
 		AutomationProperties.SetName(this, content.PlainText);
 	}
 
@@ -295,7 +295,7 @@ public sealed class InkTextView : Panel, IInkBaseline
 					{
 						int index = list.Count - 1;
 						GlyphBox value = list[list.Count - 1];
-						value = value with { Right = Math.Max(list[list.Count - 1].Right, item.Right) };
+						value.Right = Math.Max(list[list.Count - 1].Right, item.Right);
 						list[index] = value;
 						continue;
 					}

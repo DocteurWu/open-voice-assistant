@@ -1,10 +1,8 @@
 using System;
-using System.Globalization;
 using System.IO;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Configuration;
 using HeyClicky.Core.Identity;
 using HeyClicky.Core.Telemetry;
@@ -44,10 +42,6 @@ public sealed class UpdateService : IUpdateService, IDisposable
 
 	private static readonly TimeSpan UpToDateDisplay = TimeSpan.FromSeconds(10L);
 
-	private static readonly TimeSpan IdleInstallAfter = (double.TryParse(Environment.GetEnvironmentVariable("HEYCLICKY_IDLE_INSTALL_AFTER_SECONDS"), NumberStyles.Float, CultureInfo.InvariantCulture, out var result) ? TimeSpan.FromSeconds(result) : IdleInstallPolicy.IdleFor);
-
-	private static readonly TimeSpan IdleInstallCheckInterval = ((IdleInstallAfter < TimeSpan.FromMinutes(1L)) ? TimeSpan.FromSeconds(5L) : TimeSpan.FromSeconds(15L));
-
 	private readonly DispatcherQueue ui;
 
 	private readonly UpdateManager? manager;
@@ -59,12 +53,6 @@ public sealed class UpdateService : IUpdateService, IDisposable
 	private readonly SemaphoreSlim busy = new SemaphoreSlim(1, 1);
 
 	private Timer? timer;
-
-	private Timer? idleInstallTimer;
-
-	private string? idleInstallWait;
-
-	private long lastBusyTicks = Environment.TickCount64;
 
 	private UpdateInfo? pending;
 
@@ -82,34 +70,32 @@ public sealed class UpdateService : IUpdateService, IDisposable
 
 	public Action? QuitApp { get; set; }
 
-	public Func<bool, IdleInstallContext>? ReadIdleContext { get; set; }
-
 	public static string PendingInstallFile => Path.Combine(AppBundleConfiguration.AppDataDirectory, "pending-update.json");
 
 	public string RowTitle => State switch
 	{
-		UpdateState.ReadyToInstall => Strings.Settings.UpdateReadyToInstall, 
-		UpdateState.Downloading => Strings.Common.UpdateAvailable, 
-		_ => Strings.Common.AppUpdates, 
+		UpdateState.ReadyToInstall => "Update ready to install", 
+		UpdateState.Downloading => "Update available", 
+		_ => "App updates", 
 	};
 
 	public string RowSubtitle => State switch
 	{
-		UpdateState.ReadyToInstall => Strings.Settings.VersionIsReadyInstalling(AvailableVersion), 
-		UpdateState.Downloading => Strings.Notch.VersionIsDownloading(AvailableVersion, DownloadPercent), 
-		UpdateState.Checking => Strings.Settings.CheckingForUpdates, 
-		UpdateState.UpToDate => Strings.Notch.YoureUpToDate(CurrentVersion), 
-		UpdateState.Failed => Strings.Settings.CouldntCheckForUpdates, 
-		UpdateState.Unavailable => Strings.Notch.YoureOnVersionThis(CurrentVersion), 
-		_ => Strings.Settings.YoureOnVersion(CurrentVersion), 
+		UpdateState.ReadyToInstall => "Version " + AvailableVersion + " is ready. Installing relaunches HeyClicky.", 
+		UpdateState.Downloading => $"Version {AvailableVersion} is downloading ({DownloadPercent}%).", 
+		UpdateState.Checking => "Checking for updates…", 
+		UpdateState.UpToDate => "You're up to date. You're on version " + CurrentVersion + ".", 
+		UpdateState.Failed => "Couldn't check for updates just now. Try again in a bit.", 
+		UpdateState.Unavailable => "You're on version " + CurrentVersion + ". This copy wasn't installed with the HeyClicky installer, so it can't update itself.", 
+		_ => "You're on version " + CurrentVersion + ".", 
 	};
 
 	public string ButtonTitle => State switch
 	{
-		UpdateState.ReadyToInstall => Strings.Common.InstallRelaunch, 
-		UpdateState.Downloading => Strings.Notch.Downloading, 
-		UpdateState.Checking => Strings.Common.Checking, 
-		_ => Strings.Settings.CheckForUpdates, 
+		UpdateState.ReadyToInstall => "Install & Relaunch", 
+		UpdateState.Downloading => "Downloading…", 
+		UpdateState.Checking => "Checking…", 
+		_ => "Check for updates", 
 	};
 
 	public bool ButtonIsPrimary
@@ -189,66 +175,10 @@ public sealed class UpdateService : IUpdateService, IDisposable
 			Log.Info("updates", "scheduled checks off: the update feed is still the placeholder (set updateFeedUrl, RELEASING.md)");
 			return;
 		}
-		timer = new Timer(delegate(object? _)
+		timer = new Timer((object? _) =>
 		{
 			_ = CheckAsync(manual: false, null);
 		}, null, FirstCheckDelay, CheckInterval);
-		idleInstallTimer = new Timer(delegate
-		{
-			ui.TryEnqueue(InstallIfIdle);
-		}, null, IdleInstallCheckInterval, IdleInstallCheckInterval);
-	}
-
-	public void NoteHeyClickyBusy()
-	{
-		Interlocked.Exchange(ref lastBusyTicks, Environment.TickCount64);
-	}
-
-	public void InstallIfIdle()
-	{
-		if (installOnQuitArmed)
-		{
-			return;
-		}
-		Func<bool, IdleInstallContext> readIdleContext = ReadIdleContext;
-		if (readIdleContext == null)
-		{
-			return;
-		}
-		string text;
-		try
-		{
-			bool flag = State == UpdateState.ReadyToInstall;
-			IdleInstallContext now = readIdleContext(flag);
-			if (IdleInstallPolicy.BusyReason(now) != null)
-			{
-				NoteHeyClickyBusy();
-			}
-			if (!flag)
-			{
-				return;
-			}
-			TimeSpan heyClickyIdle = TimeSpan.FromMilliseconds(Environment.TickCount64 - Interlocked.Read(in lastBusyTicks), 0L);
-			text = IdleInstallPolicy.WhyWait(now, heyClickyIdle, IdleInstallAfter);
-		}
-		catch (Exception ex)
-		{
-			Log.Warn("updates", "idle install check failed: " + ex.Message);
-			return;
-		}
-		if (text != null)
-		{
-			if (text != idleInstallWait)
-			{
-				Log.Info("updates", "v" + AvailableVersion + " waits to install: " + text);
-			}
-			idleInstallWait = text;
-		}
-		else
-		{
-			Log.Info("updates", $"HeyClicky idle for {IdleInstallAfter.TotalMinutes:0.#}+ min: installing v{AvailableVersion} by itself");
-			InstallAndRelaunch("idle_auto");
-		}
 	}
 
 	public Task CheckAfterWakeAsync()
@@ -312,7 +242,7 @@ public sealed class UpdateService : IUpdateService, IDisposable
 				DownloadPercent = 0;
 				Set(UpdateState.Downloading);
 				int lastLogged = -10;
-				await manager.DownloadUpdatesAsync(info, delegate(int percent)
+				await manager.DownloadUpdatesAsync(info, (int percent) =>
 				{
 					DownloadPercent = percent;
 					if (percent - lastLogged >= 10)
@@ -326,13 +256,6 @@ public sealed class UpdateService : IUpdateService, IDisposable
 				RecordPendingInstall(target);
 				Log.Info("updates", "v" + target + " downloaded; installs on quit or with Install & Relaunch");
 				Set(UpdateState.ReadyToInstall);
-				if (Environment.GetEnvironmentVariable("HEYCLICKY_TEST_INSTALL_AND_RELAUNCH") == "1")
-				{
-					ui.TryEnqueue(delegate
-					{
-						InstallAndRelaunch("update_flow_test");
-					});
-				}
 			}
 			catch (Exception ex)
 			{
@@ -357,7 +280,7 @@ public sealed class UpdateService : IUpdateService, IDisposable
 	{
 		upToDateReset?.Cancel();
 		CancellationTokenSource cancellationTokenSource = (upToDateReset = new CancellationTokenSource());
-		Task.Delay(UpToDateDisplay, cancellationTokenSource.Token).ContinueWith(delegate(Task t)
+		Task.Delay(UpToDateDisplay, cancellationTokenSource.Token).ContinueWith((Task t) =>
 		{
 			if (!t.IsCanceled && State == UpdateState.UpToDate)
 			{
@@ -393,13 +316,8 @@ public sealed class UpdateService : IUpdateService, IDisposable
 		try
 		{
 			Log.Info("updates", "installing v" + text + " and relaunching");
-			VelopackAsset velopackAsset = pending?.TargetFullRelease ?? manager.UpdatePendingRestart;
-			manager.WaitExitThenApplyUpdates(velopackAsset, silent: true, restart: true, Array.Empty<string>());
+			manager.WaitExitThenApplyUpdates(pending?.TargetFullRelease ?? manager.UpdatePendingRestart, silent: true, restart: true, Array.Empty<string>());
 			installOnQuitArmed = true;
-			if (surface != "idle_auto")
-			{
-				UpdateWindow.TryShow(velopackAsset?.FileName);
-			}
 			QuitApp?.Invoke();
 		}
 		catch (Exception ex)
@@ -511,34 +429,33 @@ public sealed class UpdateService : IUpdateService, IDisposable
 
 	private void Post()
 	{
-		if (!ui.TryEnqueue(delegate
+		if (!ui.TryEnqueue(() =>
 		{
-			this.Changed?.Invoke(this, EventArgs.Empty);
+			Changed?.Invoke(this, EventArgs.Empty);
 		}))
 		{
-			this.Changed?.Invoke(this, EventArgs.Empty);
+			Changed?.Invoke(this, EventArgs.Empty);
 		}
 	}
 
 	public void Dispose()
 	{
 		timer?.Dispose();
-		idleInstallTimer?.Dispose();
 		upToDateReset?.Cancel();
 	}
 
 	public static VelopackApp ConfigureVelopack(string[] args)
 	{
 		return VelopackApp.Build().SetArgs(args).SetLogger(new VelopackLog())
-			.OnAfterInstallFastCallback(delegate
+			.OnAfterInstallFastCallback((SemanticVersion _) =>
 			{
 				RegisterShellIntegration();
 			})
-			.OnAfterUpdateFastCallback(delegate
+			.OnAfterUpdateFastCallback((SemanticVersion _) =>
 			{
 				RegisterShellIntegration();
 			})
-			.OnBeforeUninstallFastCallback(delegate
+			.OnBeforeUninstallFastCallback((SemanticVersion _) =>
 			{
 				RemoveShellIntegration();
 			});

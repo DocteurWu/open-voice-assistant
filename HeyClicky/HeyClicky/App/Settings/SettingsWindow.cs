@@ -9,9 +9,7 @@ public sealed class SettingsWindow
 	public enum Page
 	{
 		Account,
-		Billing,
 		General,
-		Language,
 		Referral,
 		Voice,
 		Microphone,
@@ -36,7 +34,7 @@ public sealed class SettingsWindow
 	{
 		window = new PanelWindow("HeyClicky Settings", excludeFromCapture, showInTaskbar: true, 14.0, Colors.Black, 0.12);
 		window.SetPanelSize(900.0, 640.0);
-		content = new SettingsContent(services, actions, delegate
+		content = new SettingsContent(services, actions, () =>
 		{
 			window.HideWindow();
 		});

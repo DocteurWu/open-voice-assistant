@@ -11,7 +11,6 @@ using HeyClicky.App.Onboarding;
 using HeyClicky.App.Services;
 using HeyClicky.App.UI;
 using HeyClicky.App.Wiring;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Notch;
 using HeyClicky.Core.Onboarding;
 using HeyClicky.Core.Settings;
@@ -62,7 +61,7 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 		public void Set(PermissionKind kind, PermissionStatus value)
 		{
 			status[kind] = value;
-			this.Changed?.Invoke(this, EventArgs.Empty);
+			Changed?.Invoke(this, EventArgs.Empty);
 		}
 	}
 
@@ -131,33 +130,33 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 		_ = host.Real;
 		NotchPresenter presenter = host.Services.Presenter as NotchPresenter;
 		Mark();
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			presenter?.SetOnboardingPin(0);
 		});
 		await Wait(700);
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			presenter?.SetOnboardingPin(null);
 		});
-		await Expect("notch", new global::_003C_003Ez__ReadOnlyArray<(string, string[])>(new(string, string[])[2]
+		await Expect("notch", new _003C_003Ez__ReadOnlyArray<(string, string[])>(new (string, string[])[2]
 		{
 			("notch_expanded", new string[1] { "trigger" }),
 			("notch_collapsed", new string[1] { "dwell_ms" })
 		}));
 		Mark();
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			host.OpenNotchHome();
 		});
 		await Wait(1200);
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			presenter?.Tabs.Select(NotchTab.Chat);
 		});
 		await Wait(600);
-		await Expect("notch tabs", new global::_003C_003Ez__ReadOnlySingleElementList<(string, string[])>(("notch_peek_action", new string[1] { "action" })));
-		await OnUi(delegate
+		await Expect("notch tabs", new _003C_003Ez__ReadOnlySingleElementList<(string, string[])>(("notch_peek_action", new string[1] { "action" })));
+		await OnUi(() =>
 		{
 			presenter?.DismissNotchAgentPeek();
 		});
@@ -165,54 +164,54 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 		string dropped = Path.Combine(outDir, "analytics-drop.txt");
 		File.WriteAllText(dropped, "dropped on the notch");
 		Mark();
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			host.Services.Presenter.Present(new NotchPresentation.TextInput(""));
 		});
 		await Wait(800);
-		await OnUi(delegate
+		await OnUi(() =>
 		{
-			host.NotchUi.ActiveSurfaceForTest?.AcceptFiles(new global::_003C_003Ez__ReadOnlySingleElementList<string>(dropped));
+			host.NotchUi.ActiveSurfaceForTest?.AcceptFiles(new _003C_003Ez__ReadOnlySingleElementList<string>(dropped));
 		});
 		await Expect("notch drop", "notch_dropped_files_attached", "file_count");
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			host.Services.Presenter.Present(new NotchPresentation.Idle());
 		});
 		await Wait(500);
 		Mark();
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			host.OpenSettings(NotchSettingsSection.General);
 		});
 		await Wait(1500);
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			ClickText(host.NotchUi.Window.Root, "Show in screen recordings", trailingControl: true);
 		});
 		await Wait(400);
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			ClickText(host.NotchUi.Window.Root, "Show in screen recordings", trailingControl: true);
 		});
 		await Wait(400);
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			host.OpenSettings(NotchSettingsSection.Referral);
 		});
 		await Wait(1200);
-		await Expect("settings", new global::_003C_003Ez__ReadOnlyArray<(string, string[])>(new(string, string[])[2]
+		await Expect("settings", new _003C_003Ez__ReadOnlyArray<(string, string[])>(new (string, string[])[2]
 		{
 			("setting_changed", new string[4] { "setting", "value", "surface", "product_event_version" }),
 			("referral_page_opened", new string[1] { "entry_point" })
 		}));
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			presenter?.DismissNotchAgentPeek();
 		});
 		await Wait(800);
 		int before = MainThreadStallMonitor.StallCount;
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			Thread.Sleep(2500);
 		});
@@ -237,7 +236,7 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 	private Task OnUi(Action action)
 	{
 		TaskCompletionSource done = new TaskCompletionSource();
-		host.DispatcherQueue.TryEnqueue(delegate
+		host.DispatcherQueue.TryEnqueue(() =>
 		{
 			try
 			{
@@ -300,7 +299,7 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 
 	private Task Expect(string label, string evt, params string[] keys)
 	{
-		return Expect(label, new global::_003C_003Ez__ReadOnlySingleElementList<(string, string[])>((evt, keys)));
+		return Expect(label, new _003C_003Ez__ReadOnlySingleElementList<(string, string[])>((evt, keys)));
 	}
 
 	public async Task RunAsync()
@@ -357,7 +356,7 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 		bool flag;
 		while (true)
 		{
-			flag = Since().Any(delegate(AnalyticsEvent x)
+			flag = Since().Any((AnalyticsEvent x) =>
 			{
 				if (x.Event == evt)
 				{
@@ -389,7 +388,7 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 	private Task ObOnUiAsync(Func<Task> action)
 	{
 		TaskCompletionSource done = new TaskCompletionSource();
-		host.DispatcherQueue.TryEnqueue(async delegate
+		host.DispatcherQueue.TryEnqueue(async () =>
 		{
 			try
 			{
@@ -414,7 +413,7 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 			return;
 		}
 		SettingsStore store = real.Core.Settings;
-		(bool PreSignInIntroDismissed, bool HasAcknowledgedPermissionIntro, bool HasCompletedOnboarding, double? TutorialCompletedAtEpochSeconds, string DiscoveryChannel, string DiscoveryChannelOther, bool DiscoveryChannelSynced, string SquadPackId, string SquadMemberId, string VoiceIdentifier, string CursorColorHex, string AppLanguageCode, string VoiceLanguageCode) saved = store.Read((AppSettings s) => (PreSignInIntroDismissed: s.Onboarding.PreSignInIntroDismissed, HasAcknowledgedPermissionIntro: s.Onboarding.HasAcknowledgedPermissionIntro, HasCompletedOnboarding: s.Onboarding.HasCompletedOnboarding, TutorialCompletedAtEpochSeconds: s.Onboarding.TutorialCompletedAtEpochSeconds, DiscoveryChannel: s.Onboarding.DiscoveryChannel, DiscoveryChannelOther: s.Onboarding.DiscoveryChannelOther, DiscoveryChannelSynced: s.Onboarding.DiscoveryChannelSynced, SquadPackId: s.Onboarding.SquadPackId, SquadMemberId: s.SquadMemberId, VoiceIdentifier: s.VoiceIdentifier, CursorColorHex: s.CursorColorHex, AppLanguageCode: s.AppLanguageCode, VoiceLanguageCode: s.VoiceLanguageCode));
+		(bool PreSignInIntroDismissed, bool HasAcknowledgedPermissionIntro, bool HasCompletedOnboarding, double? TutorialCompletedAtEpochSeconds, string DiscoveryChannel, string DiscoveryChannelOther, bool DiscoveryChannelSynced, string SquadPackId, string SquadMemberId, string VoiceIdentifier, string CursorColorHex) saved = store.Read((AppSettings s) => (PreSignInIntroDismissed: s.Onboarding.PreSignInIntroDismissed, HasAcknowledgedPermissionIntro: s.Onboarding.HasAcknowledgedPermissionIntro, HasCompletedOnboarding: s.Onboarding.HasCompletedOnboarding, TutorialCompletedAtEpochSeconds: s.Onboarding.TutorialCompletedAtEpochSeconds, DiscoveryChannel: s.Onboarding.DiscoveryChannel, DiscoveryChannelOther: s.Onboarding.DiscoveryChannelOther, DiscoveryChannelSynced: s.Onboarding.DiscoveryChannelSynced, SquadPackId: s.Onboarding.SquadPackId, SquadMemberId: s.SquadMemberId, VoiceIdentifier: s.VoiceIdentifier, CursorColorHex: s.CursorColorHex));
 		string noCues = Environment.GetEnvironmentVariable("HEYCLICKY_NO_VIDEO_CUES");
 		try
 		{
@@ -422,7 +421,7 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 			try
 			{
 				mark = DateTimeOffset.MinValue;
-				await Expect("launch", new(string, string[])[1] { ObE("notch_first_shown", "entry_context") }, 0);
+				await Expect("launch", new (string, string[])[1] { ObE("notch_first_shown", "entry_context") }, 0);
 				await ObIntroAsync(saved.SquadPackId, saved.CursorColorHex);
 				await ObPermissionsAsync(store);
 				await ObVideoAndInviteAsync(store);
@@ -439,7 +438,7 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 		finally
 		{
 			Environment.SetEnvironmentVariable("HEYCLICKY_NO_VIDEO_CUES", noCues);
-			store.Update(delegate(AppSettings s)
+			store.Update((AppSettings s) =>
 			{
 				s.Onboarding.PreSignInIntroDismissed = saved.PreSignInIntroDismissed;
 				s.Onboarding.HasAcknowledgedPermissionIntro = saved.HasAcknowledgedPermissionIntro;
@@ -452,8 +451,6 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 				s.SquadMemberId = saved.SquadMemberId;
 				s.VoiceIdentifier = saved.VoiceIdentifier;
 				s.CursorColorHex = saved.CursorColorHex;
-				s.AppLanguageCode = saved.AppLanguageCode;
-				s.VoiceLanguageCode = saved.VoiceLanguageCode;
 			});
 			string item = saved.DiscoveryChannel;
 			if (item != null)
@@ -467,7 +464,7 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 					say("analytics: onboarding: discovery channel not restored: " + ex2.Message);
 				}
 			}
-			await OnUi(delegate
+			await OnUi(() =>
 			{
 				if (real.Tutorial.Phase == OnboardingTutorialPhase.InvitePresented)
 				{
@@ -493,36 +490,16 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 	{
 		IntroWindow intro = null;
 		Mark();
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			intro = host.DemoIntro(IntroWindow.Step.WhatIsClicky);
 		});
-		await Expect("intro open", new(string, string[])[1] { ObE("intro_viewed", "step") });
+		await Expect("intro open", new (string, string[])[1] { ObE("intro_viewed", "step") });
 		await ObExpectValue("intro open", "intro_viewed", "step", "what_is_clicky");
 		IntroWindow w = intro;
-		await OnUi(delegate
-		{
-			w.Go(IntroWindow.Step.PickLanguage);
-		});
-		await ObExpectValue("intro language", "intro_viewed", "step", "pick_language");
-		Mark();
-		await OnUi(delegate
-		{
-			w.PickAppLanguage(Loc.CurrentCode);
-			w.ContinueAppLanguage();
-		});
-		await ObExpectValue("intro language", "intro_button_tapped", "action", "continue_app_language");
-		await ObExpectValue("intro language", "intro_button_tapped", "value", Loc.CurrentCode);
-		if (w.CurrentStep != IntroWindow.Step.WhatIsClicky)
-		{
-			await OnUi(delegate
-			{
-				w.Go(IntroWindow.Step.WhatIsClicky);
-			});
-		}
 		Mark();
 		await OnUi(w.ContinueFromWelcome);
-		await Expect("intro continue", new(string, string[])[2]
+		await Expect("intro continue", new (string, string[])[2]
 		{
 			ObE("intro_button_tapped", "step", "action"),
 			ObE("intro_viewed", "step")
@@ -530,11 +507,11 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 		await ObExpectValue("intro continue", "intro_button_tapped", "action", "continue");
 		await ObExpectValue("intro continue", "intro_viewed", "step", "where_heard_about");
 		Mark();
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			w.PickChannel("Google");
 		});
-		await Expect("intro channel", new(string, string[])[2]
+		await Expect("intro channel", new (string, string[])[2]
 		{
 			ObE("intro_button_tapped", "step", "action", "value"),
 			ObE("discovery_channel_selected", "channel")
@@ -542,28 +519,27 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 		await ObExpectValue("intro channel", "intro_button_tapped", "value", "google");
 		await ObExpectValue("intro channel", "intro_viewed", "step", "open_clicky");
 		(string, string) tuple = host.Real.Core.Settings.Read((AppSettings s) => (SquadPackId: s.Onboarding.SquadPackId, VoiceIdentifier: s.VoiceIdentifier));
-		string text = AppLanguageCatalog.DefaultVoiceId(Loc.CurrentCode);
-		if (tuple.Item1 == "classicClouds" && tuple.Item2 == text)
+		if (tuple.Item1 == "classicClouds" && tuple.Item2 == "cedar")
 		{
 			passed++;
-			say("analytics: PASS intro look: classicClouds with " + text);
+			say("analytics: PASS intro look: classicClouds with cedar");
 		}
 		else
 		{
 			failed++;
 			say("analytics: FAIL intro look: " + tuple.Item1 + " with " + tuple.Item2);
 		}
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			w.Go(IntroWindow.Step.WhereHeardAbout);
 		});
 		Mark();
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			w.PickChannel("Other");
 			w.CommitOther();
 		});
-		await Expect("intro other", new(string, string[])[2]
+		await Expect("intro other", new (string, string[])[2]
 		{
 			ObE("intro_button_tapped", "step", "action", "value"),
 			ObE("discovery_channel_selected", "channel")
@@ -577,7 +553,7 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 		string id = option.Id;
 		string swatch = string.Concat(readOnlySpan, id.Substring(1, id.Length - 1));
 		Mark();
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			w.PickColor(swatch, DS.CursorColor(option.Hex));
 		});
@@ -587,12 +563,12 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 		Mark();
 		await OnUi(w.GiveHome);
 		await ObExpectValue("intro home", "intro_button_tapped", "action", "give_clicky_a_home");
-		await Expect("intro home", new(string, string[])[1] { ObE("intro_notch_welcome_shown") }, 12000);
+		await Expect("intro home", new (string, string[])[1] { ObE("intro_notch_welcome_shown") }, 12000);
 	}
 
 	private async Task ObPermissionsAsync(SettingsStore store)
 	{
-		store.Update(delegate(AppSettings s)
+		store.Update((AppSettings s) =>
 		{
 			s.Onboarding.HasCompletedOnboarding = false;
 			s.Onboarding.HasAcknowledgedPermissionIntro = false;
@@ -600,7 +576,7 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 		});
 		ObStubPermissions stub = new ObStubPermissions();
 		NotchOnboardingCardViewModel vm = null;
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			vm = new NotchOnboardingCardViewModel(store, stub)
 			{
@@ -610,12 +586,12 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 		});
 		NotchOnboardingCardViewModel card = vm;
 		Mark();
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			card.IsIntroHomeWelcomeActive = true;
 		});
 		await ObOnUiAsync(card.PrimaryActionAsync);
-		await Expect("card welcome", new(string, string[])[5]
+		await Expect("card welcome", new (string, string[])[5]
 		{
 			ObE("intro_notch_welcome_shown"),
 			ObE("intro_notch_final_setup_tapped"),
@@ -629,23 +605,23 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 		stub.Next = PermissionStatus.Denied;
 		await ObOnUiAsync(card.PrimaryActionAsync);
 		await ObOnUiAsync(card.PrimaryActionAsync);
-		await Expect("card microphone", new(string, string[])[2]
+		await Expect("card microphone", new (string, string[])[2]
 		{
 			ObE("permission_denied", "permission"),
 			ObE("permission_settings_opened", "permission")
 		});
 		Mark();
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			stub.Set(PermissionKind.Microphone, PermissionStatus.Granted);
 		});
 		stub.Next = PermissionStatus.WaitingInSettings;
 		await ObOnUiAsync(card.PrimaryActionAsync);
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			stub.Set(PermissionKind.ScreenCapture, PermissionStatus.Granted);
 		});
-		await Expect("card granted", new(string, string[])[5]
+		await Expect("card granted", new (string, string[])[5]
 		{
 			ObE("permission_granted", "permission"),
 			ObE("permission_settings_opened", "permission"),
@@ -658,23 +634,23 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 		await ObExpectValue("card granted", "permission_granted", "permission", "screen_recording");
 		Mark();
 		await ObOnUiAsync(card.PrimaryActionAsync);
-		await Expect("card meet", new(string, string[])[1] { ObE("onboarding_started") });
+		await Expect("card meet", new (string, string[])[1] { ObE("onboarding_started") });
 	}
 
 	private async Task ObVideoAndInviteAsync(SettingsStore store)
 	{
-		store.Update(delegate(AppSettings s)
+		store.Update((AppSettings s) =>
 		{
 			s.Onboarding.TutorialCompletedAtEpochSeconds = null;
 		});
 		Environment.SetEnvironmentVariable("HEYCLICKY_NO_VIDEO_CUES", "1");
 		CursorCompanion companion = host.CursorCompanion;
 		Mark();
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			host.DemoIntroSequence(isReplay: true);
 		});
-		await Expect("video", new(string, string[])[1] { ObE("onboarding_video_started", "video_kind", "phase", "asset_url", "player_status", "item_status", "time_control_status", "source") }, 30000);
+		await Expect("video", new (string, string[])[1] { ObE("onboarding_video_started", "video_kind", "phase", "asset_url", "player_status", "item_status", "time_control_status", "source") }, 30000);
 		if (!companion.IsPlayingVideo)
 		{
 			failed++;
@@ -686,63 +662,39 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 		await ObExpectValue("video escape", "onboarding_video_escape_pressed", "press_type", "armed_skip");
 		await OnUi(companion.OnEscapePressed);
 		await ObExpectValue("video escape", "onboarding_video_escape_pressed", "press_type", "confirmed_skip");
-		await Expect("video escape", new(string, string[])[2]
+		await Expect("video escape", new (string, string[])[2]
 		{
 			ObE("onboarding_video_escape_pressed", "press_type", "seconds_remaining"),
 			ObE("onboarding_skipped_by_shake")
 		});
-		await Expect("invite", new(string, string[])[1] { ObE("onboarding_tutorial_invite_presented") }, 8000);
+		await Expect("invite", new (string, string[])[1] { ObE("onboarding_tutorial_invite_presented") }, 8000);
 		Mark();
-		if (host.Hotkeys?.AllowsTextMode() ?? false)
-		{
-			failed++;
-			say("analytics: FAIL invite: text mode opened over the tour invite");
-		}
-		await ObDismissInvite();
+		host.Hotkeys?.AllowsTextMode();
+		await ObExpectValue("invite bypass", "onboarding_tutorial_resolved", "outcome", "invite_bypassed_by_text");
 		await Wait(500);
 		Mark();
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			host.DemoIntroSequence(isReplay: true);
 		});
-		await Expect("video end", new(string, string[])[1] { ObE("onboarding_video_started", "video_kind") }, 30000);
+		await Expect("video end", new (string, string[])[1] { ObE("onboarding_video_started", "video_kind") }, 30000);
 		Mark();
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			companion.SeekNearEnd(1.0);
 		});
-		await Expect("video end", new(string, string[])[1] { ObE("onboarding_video_completed") }, 8000);
-		await Expect("invite", new(string, string[])[1] { ObE("onboarding_tutorial_invite_presented") }, 8000);
+		await Expect("video end", new (string, string[])[1] { ObE("onboarding_video_completed") }, 8000);
+		await Expect("invite", new (string, string[])[1] { ObE("onboarding_tutorial_invite_presented") }, 8000);
 		Mark();
-		if (host.Hotkeys?.AllowsPushToTalk() ?? false)
-		{
-			failed++;
-			say("analytics: FAIL invite: push-to-talk ran over the tour invite");
-		}
-		await ObDismissInvite();
-	}
-
-	private Task ObDismissInvite()
-	{
-		return OnUi(delegate
-		{
-			RealStack real = host.Real;
-			if (real != null)
-			{
-				if (real.Tutorial.Phase == OnboardingTutorialPhase.InvitePresented)
-				{
-					real.Tutorial.BypassInvite();
-				}
-				host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.OnboardingTutorialInvite));
-			}
-		});
+		host.Hotkeys?.AllowsPushToTalk();
+		await ObExpectValue("invite bypass", "onboarding_tutorial_resolved", "outcome", "invite_bypassed_by_ptt");
 	}
 
 	private async Task ObTutorialAsync()
 	{
 		Mark();
 		await OnUi(host.StartTutorial);
-		await Expect("tour start", new(string, string[])[2]
+		await Expect("tour start", new (string, string[])[2]
 		{
 			ObE("onboarding_tutorial_started"),
 			ObE("onboarding_tutorial_step_viewed", "step", "navigation")
@@ -757,7 +709,7 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 		}
 		Mark();
 		TutorialWindow.Step reached = TutorialWindow.Step.MicCheck;
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			tour.MarkCompleted(TutorialWindow.Step.MicCheck);
 			tour.Advance();
@@ -765,11 +717,11 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 		});
 		await OnUi(tour.ToggleMusic);
 		await OnUi(tour.Back);
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			tour.Go(reached);
 		});
-		await Expect("tour steps", new(string, string[])[3]
+		await Expect("tour steps", new (string, string[])[3]
 		{
 			ObE("onboarding_tutorial_step_completed", "step"),
 			ObE("onboarding_tutorial_step_viewed", "step", "navigation"),
@@ -781,13 +733,13 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 		await ObExpectValue("tour steps", "onboarding_tutorial_step_viewed", "navigation", "jump");
 		Mark();
 		await OnUi(host.ResumeTutorial);
-		await Expect("tour resume", new(string, string[])[1] { ObE("onboarding_tutorial_resumed_from_notch") });
+		await Expect("tour resume", new (string, string[])[1] { ObE("onboarding_tutorial_resumed_from_notch") });
 		Mark();
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			tour.End("skipped");
 		});
-		await Expect("tour skip", new(string, string[])[1] { ObE("onboarding_tutorial_resolved", "outcome", "last_step", "duration_seconds") });
+		await Expect("tour skip", new (string, string[])[1] { ObE("onboarding_tutorial_resolved", "outcome", "last_step", "duration_seconds") });
 		await ObExpectValue("tour skip", "onboarding_tutorial_resolved", "outcome", "skipped");
 		for (int i = 0; i < 30; i++)
 		{
@@ -798,7 +750,7 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 			}
 			await Wait(100);
 		}
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			BillingUi billing2 = host.Billing;
 			if (billing2 != null && billing2.IsPaywallVisible)
@@ -818,14 +770,14 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 			return;
 		}
 		Mark();
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			interview.Start();
 			FlowHooks.LiveStateNote?.Invoke();
 			FlowHooks.SkipInterview?.Invoke();
 		});
 		await OnUi(interview.Stop);
-		await Expect("interview", new(string, string[])[4]
+		await Expect("interview", new (string, string[])[4]
 		{
 			ObE("home_space_new_clicky_interview_started", "mode", "interview_id"),
 			ObE("clicky_interview_answer_submitted", "mode", "source", "answer_number", "interview_id"),
@@ -841,19 +793,19 @@ public sealed class AnalyticsEndToEnd(AppHost host, string outDir, Action<string
 		HomeTour reveal = null;
 		Task<bool> run = null;
 		Mark();
-		await OnUi(delegate
+		await OnUi(() =>
 		{
 			StarterCast.Unlock();
 			reveal = new HomeTour(host, host.Interview);
 			run = reveal.RunAsync();
 		});
-		await Expect("reveal", new(string, string[])[1] { ObE("onboarding_reveal_started", "clicky_count", "suggestion_count", "interview_id", "is_debug_preview") });
-		await OnUi(delegate
+		await Expect("reveal", new (string, string[])[1] { ObE("onboarding_reveal_started", "clicky_count", "suggestion_count", "interview_id", "is_debug_preview") });
+		await OnUi(() =>
 		{
 			reveal.AbortForEscape();
 		});
 		await Task.WhenAny(run, Wait(20000));
-		await Expect("reveal", new(string, string[])[1] { ObE("onboarding_reveal_ended", "interview_id", "outcome", "duration_seconds") }, 3000);
+		await Expect("reveal", new (string, string[])[1] { ObE("onboarding_reveal_ended", "interview_id", "outcome", "duration_seconds") }, 3000);
 		await ObExpectValue("reveal", "onboarding_reveal_ended", "outcome", "aborted");
 	}
 }

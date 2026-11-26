@@ -93,7 +93,7 @@ public sealed class WindowsPageReader : IPageReader
 			}
 		}
 		bool flag = reference.WindowHandle != 0;
-		UiaPageText.PageText shown = default(UiaPageText.PageText);
+		UiaPageText.PageText shown = default;
 		if (flag)
 		{
 			shown = await UiaPageText.ReadAsync(reference.WindowHandle, 60000, ct).ConfigureAwait(continueOnCapturedContext: false);

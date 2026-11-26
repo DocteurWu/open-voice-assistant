@@ -3,7 +3,6 @@ using System.IO;
 using HeyClicky.App.Design;
 using HeyClicky.App.Proactive;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -32,19 +31,19 @@ public sealed class AppTipSurface : NotchSurface
 		FrameworkElement content;
 		if (e is NotchLiveEvent.SidecarLearningSuggestion sidecarLearningSuggestion)
 		{
-			text = Strings.Integrations.ICanHelpYou(sidecarLearningSuggestion.AppDisplayName);
-			text2 = Strings.Integrations.IHaveASpecial(sidecarLearningSuggestion.AppDisplayName);
+			text = "I can help you with " + sidecarLearningSuggestion.AppDisplayName;
+			text2 = "I have a special skill file for " + sidecarLearningSuggestion.AppDisplayName + " so my AI can better answer questions.";
 			num = 2;
-			text3 = Strings.Common.ActivateSkill;
+			text3 = "Activate Skill";
 			iconGlyph = "\uf4a5";
 			content = AppIcon(sidecarLearningSuggestion.AppIconPath);
 		}
 		else
 		{
-			text = Strings.Integrations.ICanPlaySongs;
-			text2 = Strings.Integrations.TrySayingPlayGood;
+			text = "I can play songs on Spotify";
+			text2 = "Try saying \"Play Good Morning by Kanye West on Spotify\"";
 			num = 1;
-			text3 = Strings.Common.GotIt;
+			text3 = "Got it";
 			iconGlyph = "\ue73e";
 			content = IntegrationLogos.Image("spotify-logo", 24.0);
 		}
@@ -78,7 +77,7 @@ public sealed class AppTipSurface : NotchSurface
 		};
 		GelActionButton gelActionButton = new GelActionButton(text3, iconGlyph, GelAppearance.PrimaryBlue, 28.0, 12.0, 86.0, 10.5).Tip(text3);
 		gelActionButton.VerticalAlignment = VerticalAlignment.Center;
-		gelActionButton.Click += delegate
+		gelActionButton.Click += () =>
 		{
 			if (dismissType == typeof(NotchLiveEvent.SpotifyVoiceTip))
 			{
@@ -145,7 +144,6 @@ public sealed class AppTipSurface : NotchSurface
 		{
 			return new Image
 			{
-				FlowDirection = FlowDirection.LeftToRight,
 				Source = new BitmapImage(new Uri(path)),
 				Width = 24.0,
 				Height = 24.0,

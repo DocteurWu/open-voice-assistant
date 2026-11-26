@@ -78,7 +78,7 @@ public static class ClickyInkNoteBridge
 		ClickyInkLiveNote note = ink.Note;
 		ClickyInkActions clickyInkActions = new ClickyInkActions
 		{
-			Send = delegate(string words)
+			Send = (string words) =>
 			{
 				string text = words.Trim();
 				if (text.Length != 0)
@@ -86,12 +86,12 @@ public static class ClickyInkNoteBridge
 					PerformAction(noteID, target, ClickyInkNoteActions.ActionForSentWords(text, note));
 				}
 			},
-			Open = delegate(string opened)
+			Open = (string opened) =>
 			{
 				OpenTarget(opened, noteID, target);
 			},
 			ResolvePath = (string raw) => ResolvedTarget(raw, noteID),
-			Toggle = delegate(string blockID, string itemID)
+			Toggle = (string blockID, string itemID) =>
 			{
 				string text = ItemText(note, blockID, itemID);
 				if (text != null)
@@ -105,16 +105,24 @@ public static class ClickyInkNoteBridge
 					}
 				}
 			},
-			Perform = delegate(ClickyInkNoteAction action)
+			Perform = (ClickyInkNoteAction action) =>
 			{
 				PerformAction(noteID, target, action);
 			},
-			Track = delegate(string action, ClickyInkDocument.Kind kind, JsonObject properties)
+			Track = (string action, ClickyInkDocument.Kind kind, JsonObject properties) =>
 			{
 				TrackNoteObjectAction(action, kind.RawValue(), target, sendsToAgent: false, properties);
 			}
 		};
-		DateTimeOffset? dateTimeOffset = ((target is ClickyInkNoteTarget.Clicky clicky) ? Host?.ClickyLiveStatus(clicky.Slug).FinishedAt : ((!(target is ClickyInkNoteTarget.Job job)) ? ((DateTimeOffset?)null) : Host?.Job(job.Id)?.FinishedAt));
+		DateTimeOffset? dateTimeOffset;
+		if (target is ClickyInkNoteTarget.Clicky clicky)
+		{
+			dateTimeOffset = Host?.ClickyLiveStatus(clicky.Slug).FinishedAt;
+		}
+		else
+		{
+			dateTimeOffset = ((!(target is ClickyInkNoteTarget.Job job)) ? ((DateTimeOffset?)null) : Host?.Job(job.Id)?.FinishedAt);
+		}
 		DateTimeOffset? finishedAt = dateTimeOffset;
 		IReadOnlyList<ClickyInkSentAction> sent = ClickyInkActionsStore.Shared.Sent(noteID);
 		double? lastVersionAt = note.LastVersionAt;
@@ -135,11 +143,11 @@ public static class ClickyInkNoteBridge
 			if (host != null)
 			{
 				clickyInkActions.Routines = host.RoutineControls(clicky2.Slug, DateTimeOffset.Now);
-				clickyInkActions.SetRoutinePaused = delegate(string routineID, bool isPaused)
+				clickyInkActions.SetRoutinePaused = (string routineID, bool isPaused) =>
 				{
 					Host?.SetRoutinePaused(routineID, isPaused, "note");
 				};
-				clickyInkActions.SetRoutineInterval = delegate(string routineID, int minutes)
+				clickyInkActions.SetRoutineInterval = (string routineID, int minutes) =>
 				{
 					Host?.SetRoutineInterval(routineID, minutes, "note");
 				};
@@ -276,12 +284,9 @@ public static class ClickyInkNoteBridge
 		{
 			jsonObject["method"] = analyticsMethod;
 		}
-		foreach (KeyValuePair<string, int> analyticsCount in action.AnalyticsCounts)
+		foreach (var (propertyName, num2) in action.AnalyticsCounts)
 		{
-			analyticsCount.Deconstruct(out var key, out var value);
-			string propertyName = key;
-			int num = value;
-			jsonObject[propertyName] = num;
+			jsonObject[propertyName] = num2;
 		}
 		TrackNoteObjectAction((action.AnalyticsAction.Length == 0) ? ("note_" + action.Kind.ToString().ToLowerInvariant()) : action.AnalyticsAction, action.AnalyticsObject, target, sendsToAgent: true, jsonObject);
 		ClickyInkNoteStore.Shared.NoteActionSent();

@@ -47,7 +47,7 @@ public sealed class ClickyDrawingWindowViewer
 		if ((object)window == null)
 		{
 			window = new OverlayWindow("HeyClicky drawing", service.ExcludesFromCapture, clickThroughEverywhere: false, activatable: true);
-			window.Activated += delegate(object _, WindowActivatedEventArgs e)
+			window.Activated += (object _, WindowActivatedEventArgs e) =>
 			{
 				if (e.WindowActivationState != WindowActivationState.Deactivated)
 				{
@@ -56,10 +56,10 @@ public sealed class ClickyDrawingWindowViewer
 			};
 		}
 		player = newPlayer;
-		view = new ClickyDrawingWindowView(newPlayer, screenSize, stageSize, scale, delegate
+		view = new ClickyDrawingWindowView(newPlayer, screenSize, stageSize, scale, () =>
 		{
 			Dismiss(animated: true);
-		}, delegate
+		}, () =>
 		{
 			Dismiss(animated: false);
 			service.PlayAsync(stored);
@@ -104,7 +104,7 @@ public sealed class ClickyDrawingWindowViewer
 		DispatcherQueueTimer dispatcherQueueTimer = DispatcherQueue.GetForCurrentThread().CreateTimer().Rooted();
 		dispatcherQueueTimer.Interval = TimeSpan.FromSeconds(0.22);
 		dispatcherQueueTimer.IsRepeating = false;
-		dispatcherQueueTimer.Tick += delegate
+		dispatcherQueueTimer.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			if ((object)view == null)
 			{

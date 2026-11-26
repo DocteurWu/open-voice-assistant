@@ -128,18 +128,18 @@ public static class WebPageSnapshotter
 			core.Settings.AreDefaultContextMenusEnabled = false;
 			core.Settings.AreDevToolsEnabled = false;
 			core.Settings.IsStatusBarEnabled = false;
-			core.NavigationStarting += delegate(CoreWebView2 _, CoreWebView2NavigationStartingEventArgs e)
+			core.NavigationStarting += (CoreWebView2 _, CoreWebView2NavigationStartingEventArgs e) =>
 			{
 				if (!e.Uri.StartsWith("file:", StringComparison.OrdinalIgnoreCase) && !e.Uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase))
 				{
 					e.Cancel = true;
 				}
 			};
-			core.NewWindowRequested += delegate(CoreWebView2 _, CoreWebView2NewWindowRequestedEventArgs e)
+			core.NewWindowRequested += (CoreWebView2 _, CoreWebView2NewWindowRequestedEventArgs e) =>
 			{
 				e.Handled = true;
 			};
-			core.NavigationCompleted += delegate(CoreWebView2 _, CoreWebView2NavigationCompletedEventArgs e)
+			core.NavigationCompleted += (CoreWebView2 _, CoreWebView2NavigationCompletedEventArgs e) =>
 			{
 				if (!core.Source.StartsWith("about:", StringComparison.OrdinalIgnoreCase))
 				{

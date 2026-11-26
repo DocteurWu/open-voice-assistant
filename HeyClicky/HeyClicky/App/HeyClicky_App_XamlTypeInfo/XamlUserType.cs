@@ -163,12 +163,12 @@ internal class XamlUserType : XamlSystemBaseType, IXamlType
 				}
 				catch (FormatException)
 				{
-					throw new ArgumentException(input, base.FullName);
+					throw new ArgumentException(input, FullName);
 				}
 			}
-			return Convert.ChangeType(num, Enum.GetUnderlyingType(base.UnderlyingType));
+			return Convert.ChangeType(num, Enum.GetUnderlyingType(UnderlyingType));
 		}
-		throw new ArgumentException(input, base.FullName);
+		throw new ArgumentException(input, FullName);
 	}
 
 	public void SetContentPropertyName(string contentPropertyName)
@@ -227,7 +227,7 @@ internal class XamlUserType : XamlSystemBaseType, IXamlType
 		{
 			_memberNames = new Dictionary<string, string>();
 		}
-		_memberNames.Add(shortName, base.FullName + "." + shortName);
+		_memberNames.Add(shortName, FullName + "." + shortName);
 	}
 
 	public void AddEnumValue(string name, object value)

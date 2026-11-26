@@ -19,8 +19,8 @@ public sealed class MicMeter : Grid
 	public MicMeter(Color tint)
 	{
 		this.tint = tint;
-		base.Width = 234.0;
-		base.Height = 132.0;
+		Width = 234.0;
+		Height = 132.0;
 		StackPanel stackPanel = new StackPanel
 		{
 			Orientation = Orientation.Horizontal,
@@ -40,7 +40,7 @@ public sealed class MicMeter : Grid
 			};
 			stackPanel.Children.Add(bars[i]);
 		}
-		base.Children.Add(stackPanel);
+		Children.Add(stackPanel);
 	}
 
 	public void SetLevel(double level)

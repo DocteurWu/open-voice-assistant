@@ -2,7 +2,6 @@ using System;
 using HeyClicky.App.Design;
 using HeyClicky.App.Onboarding;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -92,13 +91,9 @@ public class PanelWindow : OverlayWindow
 		{
 			Margin = new Thickness(32.0),
 			CornerRadius = new CornerRadius(cornerRadius),
-			Background = Ui.Brush(fill ?? ClickyDottedSurface.Ground(dark: true))
+			Background = Ui.Brush(fill ?? DS.Colors.Background)
 		};
-		Panel = new Grid().FollowsAppLanguage();
-		Loc.LanguageChanged += delegate
-		{
-			Panel.FollowsAppLanguage();
-		};
+		Panel = new Grid();
 		Ui.ClipRounded(Panel, cornerRadius);
 		Border item = new Border
 		{
@@ -107,17 +102,17 @@ public class PanelWindow : OverlayWindow
 			BorderThickness = new Thickness(0.5),
 			IsHitTestVisible = false
 		};
-		Grid grid = new Grid();
-		if (!fill.HasValue)
+		Chrome.Child = new Grid
 		{
-			grid.Children.Add(new ClickyDotGrid(ClickyDottedSurface.Dots(dark: true), cornerRadius));
-		}
-		grid.Children.Add(Panel);
-		grid.Children.Add(item);
-		Chrome.Child = grid;
-		base.Root.Children.Add(shadow);
-		base.Root.Children.Add(Chrome);
-		base.Root.RequestedTheme = ElementTheme.Dark;
+			Children = 
+			{
+				(UIElement)Panel,
+				(UIElement)item
+			}
+		};
+		Root.Children.Add(shadow);
+		Root.Children.Add(Chrome);
+		Root.RequestedTheme = ElementTheme.Dark;
 		MoveByBackground(Chrome);
 	}
 
@@ -144,9 +139,9 @@ public class PanelWindow : OverlayWindow
 			panelW = width;
 			panelH = height;
 			ApplyShownSize(width, height);
-			if (base.IsShown && !OverlayWindow.Offscreen)
+			if (IsShown && !OverlayWindow.Offscreen)
 			{
-				monitor = Displays.ForWindow(base.Hwnd);
+				monitor = Displays.ForWindow(Hwnd);
 			}
 			var (wDip, hDip) = WindowDip;
 			var (x, y, w, h) = Displays.CenteredInWork(monitor, wDip, hDip);
@@ -158,7 +153,7 @@ public class PanelWindow : OverlayWindow
 	public void AnimatePanelSize(double width, double height, SwiftSpring spring)
 	{
 		(double, double)? tuple = envelope;
-		if (!tuple.HasValue || !base.IsShown || Anim.Instant || shownW <= 0.0)
+		if (!tuple.HasValue || !IsShown || Anim.Instant || shownW <= 0.0)
 		{
 			SetPanelSize(width, height);
 		}
@@ -192,7 +187,7 @@ public class PanelWindow : OverlayWindow
 			}
 			if (!OverlayWindow.Offscreen)
 			{
-				monitor = Displays.ForWindow(base.Hwnd);
+				monitor = Displays.ForWindow(Hwnd);
 			}
 			var (wDip, hDip) = WindowDip;
 			var (x, y, w, h) = Displays.CenteredInWork(monitor, wDip, hDip);
@@ -273,7 +268,7 @@ public class PanelWindow : OverlayWindow
 			ApplyShownSize(panelW, panelH);
 			UpdateRegion();
 			double num5 = (double)(Environment.TickCount64 - animationStarted) / 1000.0;
-			Log.Info("panel", $"{base.Title}: {animatedFrom.W:0}x{animatedFrom.H:0} → {panelW:0}x{panelH:0} in {num5:0.00} s, {frames} frames ({((num5 > 0.0) ? ((double)frames / num5) : 0.0):0} fps, first frame {firstFrameMs} ms after the change, longest frame {longestFrameGap * 1000.0:0} ms)");
+			Log.Info("panel", $"{Title}: {animatedFrom.W:0}x{animatedFrom.H:0} → {panelW:0}x{panelH:0} in {num5:0.00} s, {frames} frames ({((num5 > 0.0) ? ((double)frames / num5) : 0.0):0} fps, first frame {firstFrameMs} ms after the change, longest frame {longestFrameGap * 1000.0:0} ms)");
 		}
 	}
 
@@ -300,7 +295,7 @@ public class PanelWindow : OverlayWindow
 			shadow.Width = width;
 			shadow.Height = height;
 		}
-		this.ShownSizeChanged?.Invoke(width, height);
+		ShownSizeChanged?.Invoke(width, height);
 	}
 
 	private void UpdateRegion(double? width = null, double? height = null)
@@ -308,10 +303,10 @@ public class PanelWindow : OverlayWindow
 		(double, double)? tuple = envelope;
 		if (tuple.HasValue && !OverlayWindow.Offscreen)
 		{
-			(int X, int Y, int W, int H) rectPx = base.RectPx;
+			(int X, int Y, int W, int H) rectPx = RectPx;
 			int item = rectPx.W;
 			int item2 = rectPx.H;
-			var (x, y, w, h) = TourMotion.CenteredRegionPx(item, item2, base.Scale, width ?? panelW, height ?? panelH, 32.0);
+			var (x, y, w, h) = TourMotion.CenteredRegionPx(item, item2, Scale, width ?? panelW, height ?? panelH, 32.0);
 			SetRegionPx(x, y, w, h);
 		}
 	}

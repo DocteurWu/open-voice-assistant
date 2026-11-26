@@ -4,7 +4,6 @@ using System.IO;
 using HeyClicky.Agents.Jobs;
 using HeyClicky.App.Design;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -29,7 +28,7 @@ public sealed class ArcFileChip : Pressable
 			ClickyLinkName.Name name = ClickyLinkName.For(entry);
 			if ((object)name == null)
 			{
-				text2 = Strings.Common.Link;
+				text2 = "Link";
 			}
 			else
 			{
@@ -37,7 +36,7 @@ public sealed class ArcFileChip : Pressable
 				text2 = ((thing != null) ? CultureInfo.CurrentCulture.TextInfo.ToTitleCase(thing) : name.Site);
 			}
 		}
-		base.Height = 38.0;
+		Height = 38.0;
 		Border plate = new Border
 		{
 			CornerRadius = new CornerRadius(10.0),
@@ -45,8 +44,8 @@ public sealed class ArcFileChip : Pressable
 			BorderBrush = Ui.Brush(DS.Black(0.1)),
 			BorderThickness = new Thickness(1.0)
 		};
-		base.Children.Add(new ShadowLayer(10.0, DS.Black(0.08), 3.0, 1.0));
-		base.Children.Add(plate);
+		Children.Add(new ShadowLayer(10.0, DS.Black(0.08), 3.0, 1.0));
+		Children.Add(plate);
 		Border border = new Border
 		{
 			Width = 26.0,
@@ -61,12 +60,12 @@ public sealed class ArcFileChip : Pressable
 		StackPanel stackPanel = Ui.H(8.0, border, textBlock);
 		stackPanel.VerticalAlignment = VerticalAlignment.Center;
 		stackPanel.Padding = new Thickness(6.0, 0.0, 12.0, 0.0);
-		base.Children.Add(stackPanel);
-		base.HoverChanged += delegate(bool h)
+		Children.Add(stackPanel);
+		HoverChanged += (bool h) =>
 		{
 			plate.BorderBrush = Ui.Brush(DS.Black(h ? 0.22 : 0.1));
 		};
-		base.Click += open;
+		Click += open;
 		ToolTipService.SetToolTip(this, flag ? entry : text);
 	}
 }

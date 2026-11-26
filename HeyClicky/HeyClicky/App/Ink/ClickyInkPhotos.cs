@@ -29,7 +29,7 @@ public static class ClickyInkPhotos
 			ClickyInkLiveNote.Block block = blocks[i];
 			double develop = ClickyInkClock.Progress(clock, block.LandsAt + 0.2, block.LandsAt + 1.6);
 			FrameworkElement item = ClickyInkPolaroidPicture.Make(block.Source["src"] ?? block.Source["path"] ?? block.Source["url"] ?? block.Source["query"], block.Source["query"], develop, num2 - 14.0, (num2 - 14.0) * 0.78);
-			InkTextView inkTextView = ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand((num == 3) ? 13 : 16), pencil: true, PaperColor.Hex("#2B2620")).With(delegate(InkTextView t)
+			InkTextView inkTextView = ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand((num == 3) ? 13 : 16), pencil: true, PaperColor.Hex("#2B2620")).With((InkTextView t) =>
 			{
 				t.LineLimit = 2;
 				t.TextAlignment = TextAlignment.Center;

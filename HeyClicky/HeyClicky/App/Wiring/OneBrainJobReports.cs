@@ -183,14 +183,14 @@ public sealed class OneBrainJobReports
 			}
 			if (flushTask == null)
 			{
-				flushTask = Task.Run(async delegate
+				flushTask = Task.Run(async () =>
 				{
 					await Task.Delay(Gather).ConfigureAwait(continueOnCapturedContext: false);
 					await FlushAsync().ConfigureAwait(continueOnCapturedContext: false);
 				});
 			}
 		}
-		this.PresentingChanged?.Invoke();
+		PresentingChanged?.Invoke();
 		Log.Info("JobReports", $"[one brain] report queued for {name} ({threadId})");
 		return true;
 	}
@@ -339,11 +339,11 @@ public sealed class OneBrainJobReports
 			["job_count"] = jobCount,
 			["waited_seconds"] = ClickyAnalytics.RoundedSeconds(totalSeconds)
 		});
-		string text = string.Join(", ", batch.Select(delegate(Report r)
+		string text = string.Join(", ", batch.Select((Report r) =>
 		{
 			string name = r.Name;
 			string threadId2 = r.ThreadId;
-			return "\"" + name + "\"" + ((threadId2 != null) ? (" (job_id: " + agents.OneBrainJobId(threadId2) + ")") : "");
+			return "\"" + name + "\"" + ((threadId2 != null) ? (" (codexThreadId: " + threadId2 + ")") : "");
 		}));
 		string fact = ((batch.Count == 1) ? ("[Job ready] The job " + text + " just came back; its report is above. Show its card with show_result, then tell them in one or two short say() lines.") : ("[Job ready] These jobs just came back: " + text + "; their reports are above. Show each one's card with show_result, then tell them, a short say() line for each."));
 		IReadOnlyList<string> lines = await RunReportTurnAsync(fact).ConfigureAwait(continueOnCapturedContext: false);
@@ -371,14 +371,14 @@ public sealed class OneBrainJobReports
 				presentedThreadIds.Add(item.ThreadId);
 			}
 		}
-		this.PresentingChanged?.Invoke();
+		PresentingChanged?.Invoke();
 		if (batch.Any((Report r) => r.PlaysChime))
 		{
 			PlayDoneChime?.Invoke();
 		}
 		foreach (Report item2 in batch.Where((Report r) => r.RaisesHeadsUp))
 		{
-			this.HeadsUpReady?.Invoke(item2.TaskId);
+			HeadsUpReady?.Invoke(item2.TaskId);
 		}
 		if (lines == null || lines.Count <= 0)
 		{
@@ -424,7 +424,7 @@ public sealed class OneBrainJobReports
 		}
 		try
 		{
-			this.ReportPresented?.Invoke(batch.Select((Report r) => r.ThreadId).OfType<string>().ToList(), lines);
+			ReportPresented?.Invoke(batch.Select((Report r) => r.ThreadId).OfType<string>().ToList(), lines);
 		}
 		catch (Exception ex)
 		{

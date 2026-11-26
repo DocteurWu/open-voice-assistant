@@ -74,7 +74,6 @@ public static class ArcSymbols
 			text = "\ue8e4";
 			break;
 		case "rectangle.on.rectangle.fill":
-		case "rectangle.stack.fill":
 			text = "\ue8a1";
 			break;
 		case "film.fill":
@@ -125,7 +124,7 @@ public static class ArcSymbols
 					{
 						if (c != 's' || !(name == "sparkles"))
 						{
-							goto IL_0689;
+							goto IL_0674;
 						}
 						text = "M10,3 C10.6,7.6 12.4,9.4 17,10 C12.4,10.6 10.6,12.4 10,17 C9.4,12.4 7.6,10.6 3,10 C7.6,9.4 9.4,7.6 10,3 Z M18,13 C18.3,15.2 18.8,15.7 21,16 C18.8,16.3 18.3,16.8 18,19 C17.7,16.8 17.2,16.3 15,16 C17.2,15.7 17.7,15.2 18,13 Z M17,2 C17.2,3.4 17.6,3.8 19,4 C17.6,4.2 17.2,4.6 17,6 C16.8,4.6 16.4,4.2 15,4 C16.4,3.8 16.8,3.4 17,2 Z";
 					}
@@ -133,11 +132,11 @@ public static class ArcSymbols
 					{
 						if (!(name == "infinity"))
 						{
-							goto IL_0689;
+							goto IL_0674;
 						}
 						text = null;
 					}
-					goto IL_068b;
+					goto IL_0676;
 				}
 				if (length == 16)
 				{
@@ -147,12 +146,12 @@ public static class ArcSymbols
 						if (c == 's' && name == "stop.circle.fill")
 						{
 							text = "F0 M12 2a10 10 0 1 1 0 20a10 10 0 1 1 0-20Z M8.6 8.6h6.8v6.8H8.6Z";
-							goto IL_068b;
+							goto IL_0676;
 						}
 					}
 					else if (name == "hand.raised.fill")
 					{
-						goto IL_065d;
+						goto IL_0648;
 					}
 				}
 			}
@@ -163,28 +162,28 @@ public static class ArcSymbols
 					if (length == 29 && name == "exclamationmark.triangle.fill")
 					{
 						text = "F0 M12 2.6c.6 0 1.1.3 1.4.8l8.9 15.5c.6 1.1-.2 2.5-1.4 2.5H3.1c-1.2 0-2-1.4-1.4-2.5L10.6 3.4c.3-.5.8-.8 1.4-.8Z M10.9 8.3h2.2l-.3 6.4h-1.6Z M12 16.1a1.3 1.3 0 1 1 0 2.6a1.3 1.3 0 1 1 0-2.6Z";
-						goto IL_068b;
+						goto IL_0676;
 					}
 				}
 				else if (name == "hand.point.up.left.fill")
 				{
-					goto IL_065d;
+					goto IL_0648;
 				}
 			}
 			else if (name == "cursorarrow.click.2")
 			{
 				text = "M8.2 6.4l10.1 6.1-4.4 1.1 2.6 5.2-2 1-2.6-5.2-3.5 3.1Z";
-				goto IL_068b;
+				goto IL_0676;
 			}
 		}
-		goto IL_0689;
-		IL_065d:
+		goto IL_0674;
+		IL_0648:
 		text = "M8.4 4.2a1.45 1.45 0 0 1 2.9 0V10.4h.6V2.9a1.45 1.45 0 0 1 2.9 0V10.4h.6V4.4a1.45 1.45 0 0 1 2.9 0V14c0 4.3-2.9 7.6-7 7.6c-2.6 0-4.4-1.2-5.8-3.4L2.9 13.5a1.45 1.45 0 0 1 2.4-1.6L8.4 15Z";
-		goto IL_068b;
-		IL_0689:
+		goto IL_0676;
+		IL_0674:
 		text = null;
-		goto IL_068b;
-		IL_068b:
+		goto IL_0676;
+		IL_0676:
 		string text3 = text;
 		if (text3 != null)
 		{
@@ -192,7 +191,7 @@ public static class ArcSymbols
 		}
 		return name switch
 		{
-			"arrow.up.right" => Icons.StrokeIcon("M5,19 L19,5 M8,5 L19,5 L19,16", size, color, bold ? 1.9 : 1.5), 
+			"arrow.up.right" => (FrameworkElement)Icons.StrokeIcon("M5,19 L19,5 M8,5 L19,5 L19,16", size, color, bold ? 1.9 : 1.5), 
 			"infinity" => Ui.Text("∞", size * 1.25, FontWeights.Bold, color), 
 			"hand.raised.fill" => Icons.Glyph("\ue768", size, color), 
 			_ => Icons.Glyph("\uf4a5", size, color), 

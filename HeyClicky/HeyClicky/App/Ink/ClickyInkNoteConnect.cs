@@ -5,10 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using HeyClicky.Agents;
 using HeyClicky.Agents.Backend;
-using HeyClicky.App.Billing;
 using HeyClicky.App.Services;
-using HeyClicky.Contracts;
-using HeyClicky.Core.Billing;
 using HeyClicky.Core.Ink;
 using HeyClicky.Core.Telemetry;
 using Microsoft.UI.Dispatching;
@@ -34,8 +31,6 @@ public sealed class ClickyInkNoteConnect
 	private CancellationTokenSource? refresh;
 
 	public Action? BringAppToFront { get; set; }
-
-	public Func<BillingUi?> CurrentBilling { get; set; } = () => (BillingUi?)null;
 
 	public ClickyInkNoteConnect(AgentService agents, DispatcherQueue dispatcher, Action<string> openUrl)
 	{
@@ -92,15 +87,15 @@ public sealed class ClickyInkNoteConnect
 			StartSignIn(agentIntegration, normalizedSlug);
 			return;
 		}
-		Task.Run(async delegate
+		Task.Run(async () =>
 		{
 			await ConnectedApps.RefreshAsync().ConfigureAwait(continueOnCapturedContext: false);
-			dispatcher.TryEnqueue(delegate
+			dispatcher.TryEnqueue(() =>
 			{
 				AgentIntegration agentIntegration2 = IntegrationFor(normalizedSlug);
 				if ((object)agentIntegration2 == null)
 				{
-					ClickyInkConnections.Shared.SetPhase(new ClickyInkConnections.Phase.Failed(Strings.Notes.HeyclickyCantConnectThis), normalizedSlug);
+					ClickyInkConnections.Shared.SetPhase(new ClickyInkConnections.Phase.Failed("HeyClicky can't connect this app yet."), normalizedSlug);
 				}
 				else
 				{
@@ -112,13 +107,6 @@ public sealed class ClickyInkNoteConnect
 
 	private void StartSignIn(AgentIntegration integration, string normalizedSlug)
 	{
-		BillingUi billing = CurrentBilling();
-		if (IntegrationUpgradePaywall.ConnectNeedsUpgrade(billing, integration, ConnectedApps.Catalog) && IntegrationUpgradePaywall.PresentAppLimit(billing, integration.Id))
-		{
-			Log.Info("ink", "note connect: " + integration.Id + " past Free's app limit → paywall");
-			ClickyInkConnections.Shared.SetPhase(new ClickyInkConnections.Phase.Failed(IntegrationLimits.ConnectNeedsUpgradeLine), normalizedSlug);
-			return;
-		}
 		string text = ((!(integration.Status == "needs_reconnect")) ? null : integration.Accounts.FirstOrDefault((AgentIntegrationAccount a) => !a.IsActive)?.ConnectedAccountId);
 		string id = Lowered(integration.PrimaryToolkitSlug);
 		if (text != null)
@@ -132,10 +120,9 @@ public sealed class ClickyInkNoteConnect
 		pending.Add(id);
 		awaitingCallback.Add(id);
 		ClickyAnalytics.TrackIntegrationInitiated(integration.Id, integration.DisplayName, integration.Toolkits.Select((AgentIntegrationToolkit t) => t.Slug).ToList(), "ink_note", integration.Status, integration.ConnectedCount, integration.TotalCount);
-		Task.Run(async delegate
+		Task.Run(async () =>
 		{
 			string url = null;
-			bool reachedFreeAppLimit = false;
 			try
 			{
 				url = await agents.ConnectIntegrationAsync(integration.PrimaryToolkitSlug).ConfigureAwait(continueOnCapturedContext: false);
@@ -143,19 +130,8 @@ public sealed class ClickyInkNoteConnect
 			catch (Exception ex)
 			{
 				Log.Warn("ink", "connect " + integration.Id + " from a note failed: " + ex.Message);
-				int num;
-				if (ex is AgentBackendException ex2)
-				{
-					string errorCode = ex2.ErrorCode;
-					num = (IntegrationLimits.IsFreeAppLimitReached(errorCode) ? 1 : 0);
-				}
-				else
-				{
-					num = 0;
-				}
-				reachedFreeAppLimit = (byte)num != 0;
 			}
-			dispatcher.TryEnqueue(delegate
+			dispatcher.TryEnqueue(() =>
 			{
 				if (url == null)
 				{
@@ -168,9 +144,7 @@ public sealed class ClickyInkNoteConnect
 					Log.Info("ink", "note connect: " + integration.Id + " → browser");
 					openUrl(url);
 				}
-				bool flag = reachedFreeAppLimit && IntegrationUpgradePaywall.PresentAppLimit(CurrentBilling(), integration.Id);
-				ClickyInkConnections.Phase phase = ((url != null) ? ((ClickyInkConnections.Phase)new ClickyInkConnections.Phase.WaitingForSignIn()) : ((ClickyInkConnections.Phase)(flag ? new ClickyInkConnections.Phase.Failed(IntegrationLimits.ConnectNeedsUpgradeLine) : new ClickyInkConnections.Phase.Failed(Strings.Notes.CouldntOpenTheSign))));
-				ClickyInkConnections.Shared.SetPhase(phase, normalizedSlug);
+				ClickyInkConnections.Shared.SetPhase((url != null) ? ((ClickyInkConnections.Phase)new ClickyInkConnections.Phase.WaitingForSignIn()) : ((ClickyInkConnections.Phase)new ClickyInkConnections.Phase.Failed("Couldn't open the sign-in page. Try again.")), normalizedSlug);
 			});
 		});
 	}
@@ -190,7 +164,7 @@ public sealed class ClickyInkNoteConnect
 		string slug = ClickyInkConnections.Normalized(id);
 		if (ClickyInkConnections.Shared.IsConnectingFromNote(slug))
 		{
-			ClickyInkConnections.Shared.SetPhase(didFail ? ((ClickyInkConnections.Phase)new ClickyInkConnections.Phase.Failed(Strings.Notes.TheSignInWasnt)) : ((ClickyInkConnections.Phase)new ClickyInkConnections.Phase.Checking()), slug);
+			ClickyInkConnections.Shared.SetPhase(didFail ? ((ClickyInkConnections.Phase)new ClickyInkConnections.Phase.Failed("The sign-in wasn't finished. Try again.")) : ((ClickyInkConnections.Phase)new ClickyInkConnections.Phase.Checking()), slug);
 			BringAppToFront?.Invoke();
 		}
 		if (didFail)
@@ -201,7 +175,7 @@ public sealed class ClickyInkNoteConnect
 		}
 		refresh?.Cancel();
 		CancellationTokenSource cancel = (refresh = new CancellationTokenSource());
-		Task.Run(async delegate
+		Task.Run(async () =>
 		{
 			for (int attempt = 0; attempt < 4; attempt++)
 			{
@@ -218,7 +192,7 @@ public sealed class ClickyInkNoteConnect
 					return;
 				}
 				await ConnectedApps.RefreshAsync().ConfigureAwait(continueOnCapturedContext: false);
-				if (!(await OnUi(delegate
+				if (!(await OnUi(() =>
 				{
 					TrackPendingConnections(ConnectedApps.Catalog?.Integrations ?? Array.Empty<AgentIntegration>());
 					return pending.Contains(id);
@@ -229,7 +203,7 @@ public sealed class ClickyInkNoteConnect
 			}
 			if (!cancel.IsCancellationRequested)
 			{
-				dispatcher.TryEnqueue(delegate
+				dispatcher.TryEnqueue(() =>
 				{
 					if (pending.Contains(id))
 					{
@@ -244,7 +218,7 @@ public sealed class ClickyInkNoteConnect
 	private Task<T> OnUi<T>(Func<T> work)
 	{
 		TaskCompletionSource<T> done = new TaskCompletionSource<T>();
-		if (!dispatcher.TryEnqueue(delegate
+		if (!dispatcher.TryEnqueue(() =>
 		{
 			try
 			{
@@ -266,7 +240,7 @@ public sealed class ClickyInkNoteConnect
 		string slug = ClickyInkConnections.Normalized(integrationID);
 		if (ClickyInkConnections.Shared.PhaseFor(slug) is ClickyInkConnections.Phase.Checking)
 		{
-			ClickyInkConnections.Shared.SetPhase(new ClickyInkConnections.Phase.Failed(Strings.Notes.ItsStillSyncingTry), slug);
+			ClickyInkConnections.Shared.SetPhase(new ClickyInkConnections.Phase.Failed("It's still syncing. Try again in a moment."), slug);
 		}
 	}
 
@@ -290,7 +264,7 @@ public sealed class ClickyInkNoteConnect
 				AgentIntegrationAccount agentIntegrationAccount = integration.Accounts.FirstOrDefault((AgentIntegrationAccount a) => a.ConnectedAccountId == replacedID);
 				if ((object)agentIntegrationAccount != null && !agentIntegrationAccount.IsActive)
 				{
-					Task.Run(async delegate
+					Task.Run(async () =>
 					{
 						try
 						{

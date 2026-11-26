@@ -35,7 +35,7 @@ public sealed class JsonAppSettings : IAppSettings
 	}
 
 	[JsonSerializable(typeof(Data))]
-	[GeneratedCode("System.Text.Json.SourceGeneration", "9.0.15.2218")]
+	[GeneratedCode("System.Text.Json.SourceGeneration", "9.0.15.404")]
 	private sealed class Ctx : JsonSerializerContext, IJsonTypeInfoResolver
 	{
 		private JsonTypeInfo<bool>? _Boolean;
@@ -68,11 +68,11 @@ public sealed class JsonAppSettings : IAppSettings
 
 		private static readonly JsonEncodedText PropName_ShakeToDetachEnabled = JsonEncodedText.Encode("ShakeToDetachEnabled");
 
-		public JsonTypeInfo<bool> Boolean => _Boolean ?? (_Boolean = (JsonTypeInfo<bool>)base.Options.GetTypeInfo(typeof(bool)));
+		public JsonTypeInfo<bool> Boolean => _Boolean ?? (_Boolean = (JsonTypeInfo<bool>)Options.GetTypeInfo(typeof(bool)));
 
-		public JsonTypeInfo<Data> Data => _Data ?? (_Data = (JsonTypeInfo<Data>)base.Options.GetTypeInfo(typeof(Data)));
+		public JsonTypeInfo<Data> Data => _Data ?? (_Data = (JsonTypeInfo<Data>)Options.GetTypeInfo(typeof(Data)));
 
-		public JsonTypeInfo<string> String => _String ?? (_String = (JsonTypeInfo<string>)base.Options.GetTypeInfo(typeof(string)));
+		public JsonTypeInfo<string> String => _String ?? (_String = (JsonTypeInfo<string>)Options.GetTypeInfo(typeof(string)));
 
 		public static Ctx Default { get; } = new Ctx(new JsonSerializerOptions(s_defaultOptions));
 
@@ -119,7 +119,7 @@ public sealed class JsonAppSettings : IAppSettings
 				DeclaringType = typeof(Data),
 				Converter = null,
 				Getter = (object obj) => ((Data)obj).CursorColorHex,
-				Setter = delegate(object obj, string? value)
+				Setter = (object obj, string? value) =>
 				{
 					((Data)obj).CursorColorHex = value;
 				},
@@ -142,7 +142,7 @@ public sealed class JsonAppSettings : IAppSettings
 				DeclaringType = typeof(Data),
 				Converter = null,
 				Getter = (object obj) => ((Data)obj).ScreenHighlightEnabled,
-				Setter = delegate(object obj, bool value)
+				Setter = (object obj, bool value) =>
 				{
 					((Data)obj).ScreenHighlightEnabled = value;
 				},
@@ -163,7 +163,7 @@ public sealed class JsonAppSettings : IAppSettings
 				DeclaringType = typeof(Data),
 				Converter = null,
 				Getter = (object obj) => ((Data)obj).LibraryModeEnabled,
-				Setter = delegate(object obj, bool value)
+				Setter = (object obj, bool value) =>
 				{
 					((Data)obj).LibraryModeEnabled = value;
 				},
@@ -184,7 +184,7 @@ public sealed class JsonAppSettings : IAppSettings
 				DeclaringType = typeof(Data),
 				Converter = null,
 				Getter = (object obj) => ((Data)obj).HasCompletedIntro,
-				Setter = delegate(object obj, bool value)
+				Setter = (object obj, bool value) =>
 				{
 					((Data)obj).HasCompletedIntro = value;
 				},
@@ -205,7 +205,7 @@ public sealed class JsonAppSettings : IAppSettings
 				DeclaringType = typeof(Data),
 				Converter = null,
 				Getter = (object obj) => ((Data)obj).HasCompletedOnboarding,
-				Setter = delegate(object obj, bool value)
+				Setter = (object obj, bool value) =>
 				{
 					((Data)obj).HasCompletedOnboarding = value;
 				},
@@ -226,7 +226,7 @@ public sealed class JsonAppSettings : IAppSettings
 				DeclaringType = typeof(Data),
 				Converter = null,
 				Getter = (object obj) => ((Data)obj).HasCompletedTutorial,
-				Setter = delegate(object obj, bool value)
+				Setter = (object obj, bool value) =>
 				{
 					((Data)obj).HasCompletedTutorial = value;
 				},
@@ -247,7 +247,7 @@ public sealed class JsonAppSettings : IAppSettings
 				DeclaringType = typeof(Data),
 				Converter = null,
 				Getter = (object obj) => ((Data)obj).SquadPack,
-				Setter = delegate(object obj, string? value)
+				Setter = (object obj, string? value) =>
 				{
 					((Data)obj).SquadPack = value;
 				},
@@ -268,7 +268,7 @@ public sealed class JsonAppSettings : IAppSettings
 				DeclaringType = typeof(Data),
 				Converter = null,
 				Getter = (object obj) => ((Data)obj).DiscoveryChannel,
-				Setter = delegate(object obj, string? value)
+				Setter = (object obj, string? value) =>
 				{
 					((Data)obj).DiscoveryChannel = value;
 				},
@@ -289,7 +289,7 @@ public sealed class JsonAppSettings : IAppSettings
 				DeclaringType = typeof(Data),
 				Converter = null,
 				Getter = (object obj) => ((Data)obj).CursorDocked,
-				Setter = delegate(object obj, bool value)
+				Setter = (object obj, bool value) =>
 				{
 					((Data)obj).CursorDocked = value;
 				},
@@ -310,7 +310,7 @@ public sealed class JsonAppSettings : IAppSettings
 				DeclaringType = typeof(Data),
 				Converter = null,
 				Getter = (object obj) => ((Data)obj).ShakeToDetachEnabled,
-				Setter = delegate(object obj, bool value)
+				Setter = (object obj, bool value) =>
 				{
 					((Data)obj).ShakeToDetachEnabled = value;
 				},
@@ -411,7 +411,7 @@ public sealed class JsonAppSettings : IAppSettings
 
 		public override JsonTypeInfo? GetTypeInfo(Type type)
 		{
-			base.Options.TryGetTypeInfo(type, out JsonTypeInfo typeInfo);
+			Options.TryGetTypeInfo(type, out JsonTypeInfo typeInfo);
 			return typeInfo;
 		}
 
@@ -556,7 +556,7 @@ public sealed class JsonAppSettings : IAppSettings
 		set
 		{
 			paused = value;
-			this.Changed?.Invoke(this, EventArgs.Empty);
+			Changed?.Invoke(this, EventArgs.Empty);
 		}
 	}
 
@@ -614,7 +614,7 @@ public sealed class JsonAppSettings : IAppSettings
 			{
 				registryKey.DeleteValue("HeyClicky", throwOnMissingValue: false);
 			}
-			this.Changed?.Invoke(this, EventArgs.Empty);
+			Changed?.Invoke(this, EventArgs.Empty);
 		}
 	}
 
@@ -646,6 +646,6 @@ public sealed class JsonAppSettings : IAppSettings
 		{
 			Log.Error("settings", "save failed", ex);
 		}
-		this.Changed?.Invoke(this, EventArgs.Empty);
+		Changed?.Invoke(this, EventArgs.Empty);
 	}
 }

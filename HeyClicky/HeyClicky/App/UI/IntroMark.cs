@@ -1,6 +1,5 @@
 using System;
 using System.Numerics;
-using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
@@ -14,7 +13,6 @@ public static class IntroMark
 	{
 		Path path = new Path
 		{
-			FlowDirection = FlowDirection.LeftToRight,
 			Data = Geometry(size),
 			Fill = Ui.Brush(fill),
 			Width = size,

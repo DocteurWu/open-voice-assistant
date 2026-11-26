@@ -10,7 +10,7 @@ public sealed record ClickyLiveLine(ClickyLiveLine.LineKind Kind, ClickyInkWorkS
 		Step
 	}
 
-	public DateTimeOffset ShownAt { get; set; } = DateTimeOffset.MinValue;
+	public DateTimeOffset ShownAt { get; init; } = DateTimeOffset.MinValue;
 
 	public static ClickyLiveLine FromStep(ClickyInkWorkStep step)
 	{

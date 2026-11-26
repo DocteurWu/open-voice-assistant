@@ -27,7 +27,7 @@ public sealed class AgentToolHost : IAgentToolHost
 	public IReadOnlyList<AgentTaskInfo> Tasks => (from t in agents.Tasks
 		select agents.GetTaskDetail(t.TaskId) into d
 		where (object)d != null
-		select TaskInfo(d)with
+		select TaskInfo(d) with
 		{
 			PendingComputerUseRequest = agents.PendingComputerUseRequest(d.Snapshot.TaskId),
 			IsDemo = d.IsDemo
@@ -102,17 +102,17 @@ public sealed class AgentToolHost : IAgentToolHost
 
 	public string? ClickySlugForThread(string threadId)
 	{
-		object obj = agents.Clickys.FirstOrDefault((ClickyInfo c) => c.ThreadId == threadId)?.Slug;
-		if (obj == null)
+		string? text = agents.Clickys.FirstOrDefault((ClickyInfo c) => c.ThreadId == threadId)?.Slug;
+		if (text == null)
 		{
 			AgentTaskInfo? agentTaskInfo = Tasks.FirstOrDefault((AgentTaskInfo t) => t.ThreadId == threadId && t.ClickySlug != null);
 			if ((object)agentTaskInfo == null)
 			{
 				return null;
 			}
-			obj = agentTaskInfo.ClickySlug;
+			text = agentTaskInfo.ClickySlug;
 		}
-		return (string?)obj;
+		return text;
 	}
 
 	public string? WorkspacePath(string clickySlug)
@@ -135,8 +135,7 @@ public sealed class AgentToolHost : IAgentToolHost
 			ImagesJpeg = launch.ImagesJpeg,
 			AttachedFilePaths = launch.AttachedFilePaths,
 			UsageContext = launch.UsageContext,
-			IsGeneratedTaskBrief = launch.IsGeneratedTaskBrief,
-			BuildsOnJobIds = launch.BuildsOnJobIds
+			IsGeneratedTaskBrief = launch.IsGeneratedTaskBrief
 		}, ct).ConfigureAwait(continueOnCapturedContext: false);
 		if (withoutChrome)
 		{
@@ -157,14 +156,9 @@ public sealed class AgentToolHost : IAgentToolHost
 		return text;
 	}
 
-	public Task SteerAsync(string taskId, string text, CancellationToken ct)
+	public async Task SteerAsync(string taskId, string text, CancellationToken ct)
 	{
-		return SteerAsync(taskId, text, null, ct);
-	}
-
-	public async Task SteerAsync(string taskId, string text, IReadOnlyList<byte[]>? imagesJpeg, CancellationToken ct)
-	{
-		await agents.SteerAsync(taskId, text, imagesJpeg, ct, carriesCompanionConversation: true).ConfigureAwait(continueOnCapturedContext: false);
+		await agents.SteerAsync(taskId, text, ct).ConfigureAwait(continueOnCapturedContext: false);
 		try
 		{
 			Steered?.Invoke(taskId, text);
@@ -209,9 +203,9 @@ public sealed class AgentToolHost : IAgentToolHost
 
 	public async Task<IReadOnlyList<(string Role, string Text)>> RecentMessagesAsync(string threadId, int limit, CancellationToken ct)
 	{
-		IReadOnlyList<AgentTranscriptTurn> obj = await agents.ReadThreadAsync(threadId, ct).ConfigureAwait(continueOnCapturedContext: false);
+		IReadOnlyList<AgentTranscriptTurn> readOnlyList = await agents.ReadThreadAsync(threadId, ct).ConfigureAwait(continueOnCapturedContext: false);
 		List<(string, string)> list = new List<(string, string)>();
-		foreach (AgentTranscriptTurn item in obj)
+		foreach (AgentTranscriptTurn item in readOnlyList)
 		{
 			foreach (string userMessage in item.UserMessages)
 			{
@@ -291,34 +285,5 @@ public sealed class AgentToolHost : IAgentToolHost
 	public void DeclineComputerUse(string taskId)
 	{
 		DeclineComputerUseHook?.Invoke(taskId);
-	}
-
-	public async Task<string> FindJobsAsync(string query, int limit)
-	{
-		return ToolResults.Json(await agents.FindJobsAsync(query, limit, forHelper: false).ConfigureAwait(continueOnCapturedContext: false));
-	}
-
-	public (bool IsJob, string? ThreadId) ThreadIdForJobId(string jobId)
-	{
-		return agents.ThreadIdForOneBrainJobId(jobId);
-	}
-
-	public string JobIdForThread(string threadId)
-	{
-		return agents.OneBrainJobId(threadId);
-	}
-
-	public string? BuildsOnContext(IReadOnlyList<string> jobIds, string? receivingThreadId)
-	{
-		return agents.Jobs.BuildsOnContext(jobIds, (receivingThreadId == null) ? null : agents.Jobs.JobForThread(receivingThreadId)?.Id, agents.EarlierWorkElsewhere);
-	}
-
-	public void RetitleJob(string threadId, string title)
-	{
-		ClickyJob clickyJob = agents.Jobs.JobForThread(threadId);
-		if ((object)clickyJob != null)
-		{
-			agents.Jobs.Retitle(clickyJob.Id, title);
-		}
 	}
 }

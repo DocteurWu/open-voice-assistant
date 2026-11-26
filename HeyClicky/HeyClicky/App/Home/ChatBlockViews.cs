@@ -4,7 +4,6 @@ using System.IO;
 using HeyClicky.App.Design;
 using HeyClicky.App.Portraits;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -102,13 +101,13 @@ public static class ChatBlockViews
 		return Ui.Vertical((0.0, DS.Hex(2234520u)), (1.0, DS.Hex(6447714u)));
 	}
 
-	internal static FrameworkElement BubblePlate(Brush fill, Brush? stroke, bool tail, bool mirrored, double corner = 17.0, double tailDrop = 7.0)
+	internal static FrameworkElement BubblePlate(Brush fill, Brush? stroke, bool tail, bool mirrored)
 	{
 		if (!tail)
 		{
 			return new Border
 			{
-				CornerRadius = new CornerRadius(corner),
+				CornerRadius = new CornerRadius(17.0),
 				Background = fill,
 				IsHitTestVisible = false,
 				BorderBrush = stroke,
@@ -126,14 +125,14 @@ public static class ChatBlockViews
 		Grid grid = new Grid();
 		grid.IsHitTestVisible = false;
 		grid.Children.Add(path);
-		grid.SizeChanged += delegate(object _, SizeChangedEventArgs e)
+		grid.SizeChanged += (object _, SizeChangedEventArgs e) =>
 		{
 			double width = e.NewSize.Width;
 			double height = e.NewSize.Height;
 			if (!(width <= 0.0) && !(height <= 0.0))
 			{
 				double num = (((object)stroke == null) ? 0.0 : 0.65);
-				path.Data = BubblePath(width - 2.0 * num, height - 2.0 * num, corner, tailDrop).ToXaml();
+				path.Data = BubblePath(width - 2.0 * num, height - 2.0 * num, 17.0, 7.0).ToXaml();
 				path.RenderTransform = (mirrored ? ((Transform)new CompositeTransform
 				{
 					ScaleX = -1.0,
@@ -263,7 +262,7 @@ public static class ChatBlockViews
 				default:
 					goto end_IL_0021;
 					IL_0713:
-					return Strings.Common.App;
+					return "App";
 				}
 				switch (text)
 				{
@@ -379,7 +378,7 @@ public static class ChatBlockViews
 				goto IL_06d3;
 			case 0:
 				{
-					return Strings.Common.Folder;
+					return "Folder";
 				}
 				IL_01fd:
 				if (text == "jpg")
@@ -425,7 +424,7 @@ public static class ChatBlockViews
 				case "tsv":
 					break;
 				case "txt":
-					return Strings.Common.Text;
+					return "Text";
 				case "tsx":
 					goto IL_070b;
 				case "tar":
@@ -471,11 +470,11 @@ public static class ChatBlockViews
 				}
 				goto IL_070b;
 				IL_0703:
-				return Strings.Common.Data;
+				return "Data";
 				IL_06d3:
-				return Strings.Common.Markdown;
+				return "Markdown";
 				IL_06c3:
-				return Strings.Common.Spreadsheet;
+				return "Spreadsheet";
 				IL_0237:
 				if (text == "bmp")
 				{
@@ -545,7 +544,7 @@ public static class ChatBlockViews
 				}
 				goto IL_070b;
 				IL_071b:
-				return Strings.Common.Archive;
+				return "Archive";
 				IL_04a6:
 				if (text == "webp")
 				{
@@ -575,7 +574,7 @@ public static class ChatBlockViews
 				}
 				goto IL_06bb;
 				IL_06eb:
-				return Strings.Common.Slides;
+				return "Slides";
 				IL_0452:
 				if (!(text == "zip"))
 				{
@@ -609,9 +608,9 @@ public static class ChatBlockViews
 				}
 				goto IL_06f3;
 				IL_06fb:
-				return Strings.Common.Audio;
+				return "Audio";
 				IL_06f3:
-				return Strings.Common.Video;
+				return "Video";
 				IL_0384:
 				if (!(text == "key"))
 				{
@@ -629,9 +628,9 @@ public static class ChatBlockViews
 				}
 				goto IL_070b;
 				IL_06bb:
-				return Strings.Common.Image;
+				return "Image";
 				IL_06e3:
-				return Strings.Common.WebPage;
+				return "Web page";
 				IL_034a:
 				if (!(text == "odt"))
 				{
@@ -655,9 +654,9 @@ public static class ChatBlockViews
 				}
 				goto IL_071b;
 				IL_070b:
-				return Strings.Common.Code;
+				return "Code";
 				IL_06cb:
-				return Strings.Common.Document;
+				return "Document";
 				IL_02eb:
 				if (text == "xls")
 				{

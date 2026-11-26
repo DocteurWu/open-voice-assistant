@@ -52,8 +52,8 @@ public sealed class MarkdownViewerPreparedDocument
 	{
 		Dictionary<string, MarkdownViewerImage> images = new Dictionary<string, MarkdownViewerImage>();
 		List<string> remote = new List<string>();
-		byte[] bytes = default(byte[]);
-		(double Width, double Height) size = default((double Width, double Height));
+		byte[] bytes = default;
+		(double Width, double Height) size = default;
 		foreach (MarkdownViewerBlock.Image image in ImageBlocks(blocks))
 		{
 			ct.ThrowIfCancellationRequested();
@@ -176,7 +176,7 @@ public sealed class MarkdownViewerPreparedDocument
 			{
 				string folderPath = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 				string text4 = item;
-				text3 = Path.Combine(folderPath, text4.Substring(1, text4.Length - 1).TrimStart('/', '\\'));
+				text3 = Path.Combine(folderPath, text4.Substring(1, text4.Length - 1).TrimStart(new char[2] { '/', '\\' }));
 			}
 			string text5 = text3;
 			string resolved;
@@ -190,7 +190,7 @@ public sealed class MarkdownViewerPreparedDocument
 				{
 					continue;
 				}
-				resolved = Path.Combine(baseDirectory, item.TrimStart('/', '\\'));
+				resolved = Path.Combine(baseDirectory, item.TrimStart(new char[2] { '/', '\\' }));
 			}
 			try
 			{
@@ -229,7 +229,7 @@ public sealed class MarkdownViewerPreparedDocument
 				num = num * 72.0 / dpiX;
 				num2 = num2 * 72.0 / bitmapDecoder.DpiY;
 			}
-			return (num > 0.0 && num2 > 0.0) ? new(double, double)?((num, num2)) : (((double, double)?)null);
+			return (num > 0.0 && num2 > 0.0) ? new (double, double)?((num, num2)) : (((double, double)?)null);
 		}
 		catch
 		{

@@ -10,13 +10,13 @@ public static class ClickyInkFrontPagePlanner
 {
 	public sealed record Piece(string GroupID, double Height)
 	{
-		public List<string>? ItemIDs { get; set; }
+		public List<string>? ItemIDs { get; init; }
 
-		public bool TakesOtherItems { get; set; }
+		public bool TakesOtherItems { get; init; }
 
-		public HashSet<string> OtherClaimedItemIDs { get; set; } = new HashSet<string>();
+		public HashSet<string> OtherClaimedItemIDs { get; init; } = new HashSet<string>();
 
-		public int Part { get; set; }
+		public int Part { get; init; }
 	}
 
 	public sealed class Chunk(string storyID, bool isLead, bool isContinuation, List<Piece> pieces, bool isLastOfStory = false)
@@ -49,47 +49,47 @@ public static class ClickyInkFrontPagePlanner
 
 	public sealed record Plan
 	{
-		public ClickyInkFrontPageVariant Variant { get; set; }
+		public ClickyInkFrontPageVariant Variant { get; init; }
 
-		public Size Canvas { get; set; }
+		public Size Canvas { get; init; }
 
-		public int Columns { get; set; }
+		public int Columns { get; init; }
 
-		public double ColumnWidth { get; set; }
+		public double ColumnWidth { get; init; }
 
-		public double InnerWidth { get; set; }
+		public double InnerWidth { get; init; }
 
-		public Rect Masthead { get; set; }
+		public Rect Masthead { get; init; }
 
-		public Rect Headline { get; set; }
+		public Rect Headline { get; init; }
 
-		public Rect? Stats { get; set; }
+		public Rect? Stats { get; init; }
 
-		public List<Band> Bands { get; set; } = new List<Band>();
+		public List<Band> Bands { get; init; } = new List<Band>();
 
-		public Rect? Move { get; set; }
+		public Rect? Move { get; init; }
 
-		public List<Column> Flow { get; set; } = new List<Column>();
+		public List<Column> Flow { get; init; } = new List<Column>();
 
-		public List<Rect> Rules { get; set; } = new List<Rect>();
+		public List<Rect> Rules { get; init; } = new List<Rect>();
 
-		public Rect Footer { get; set; }
+		public Rect Footer { get; init; }
 
-		public double StoryGap { get; set; }
+		public double StoryGap { get; init; }
 
-		public HashSet<string> PlacedGroupIDs { get; set; } = new HashSet<string>();
+		public HashSet<string> PlacedGroupIDs { get; init; } = new HashSet<string>();
 
-		public HashSet<string> StatGroupIDs { get; set; } = new HashSet<string>();
+		public HashSet<string> StatGroupIDs { get; init; } = new HashSet<string>();
 
-		public Dictionary<string, string> StoryOfPage { get; set; } = new Dictionary<string, string>();
+		public Dictionary<string, string> StoryOfPage { get; init; } = new Dictionary<string, string>();
 
-		public string LastStoryID { get; set; } = "";
+		public string LastStoryID { get; init; } = "";
 
-		public List<string> OverflowNames { get; set; } = new List<string>();
+		public List<string> OverflowNames { get; init; } = new List<string>();
 
-		public bool Fits { get; set; } = true;
+		public bool Fits { get; init; } = true;
 
-		public string? LeadFallbackTitle { get; set; }
+		public string? LeadFallbackTitle { get; init; }
 	}
 
 	private sealed record Story(string Id, string Name, bool IsLead, List<Piece> Pieces);

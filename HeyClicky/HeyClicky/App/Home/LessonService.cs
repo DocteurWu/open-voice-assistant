@@ -31,9 +31,9 @@ public sealed class LessonService
 	{
 		public StoredLesson? Saved { get; set; }
 
-		public string Handle { get; set; } = "";
+		public string Handle { get; init; } = "";
 
-		public IReadOnlyDictionary<string, byte[]> Photos { get; set; } = new Dictionary<string, byte[]>();
+		public IReadOnlyDictionary<string, byte[]> Photos { get; init; } = new Dictionary<string, byte[]>();
 	}
 
 	private readonly RealStack real;
@@ -78,23 +78,11 @@ public sealed class LessonService
 
 	public Func<(int X, int Y)>? NotchPoint { get; set; }
 
+	public bool SavesDrawings => real.Core.Settings.Read((AppSettings s) => s.SaveDrawingsEffective);
+
 	public string CursorColorHex => cursorColor();
 
 	public bool ExcludesFromCapture => excludeFromCapture;
-
-	public DrawingSaveOffer Offer => offer ?? (offer = new DrawingSaveOffer(excludeFromCapture));
-
-	private bool LeavesDrawingUp
-	{
-		get
-		{
-			if (real.Canvas.IsShowingDrawing && !real.Canvas.IsDrawingFadedAway && !IsReplaying)
-			{
-				return !DrawnOnboardingTour.IsRunning;
-			}
-			return false;
-		}
-	}
 
 	public event Action? Changed;
 
@@ -105,34 +93,46 @@ public sealed class LessonService
 		this.dq = dq;
 		this.excludeFromCapture = excludeFromCapture;
 		this.cursorColor = cursorColor;
-		real.Companion.DrawingTold += delegate(object? _, DrawingRecord record)
+		real.Companion.DrawingTold += (object? _, DrawingRecord record) =>
 		{
 			_ = lessonService.OnToldAsync(record);
 		};
-		real.Companion.DrawingLeftUp += delegate(object? _, ScreenCaptureFrame frame)
+		real.Companion.DrawingLeftUp += (object? _, ScreenCaptureFrame frame) =>
 		{
-			dq.TryEnqueue(delegate
+			dq.TryEnqueue(() =>
 			{
-				lessonService.ShowOffer(frame.Display, null);
-			});
-		};
-		real.Canvas.Cleared += delegate
-		{
-			dq.TryEnqueue(delegate
-			{
-				DrawingSaveOffer drawingSaveOffer = lessonService.offer;
-				if (drawingSaveOffer != null && !drawingSaveOffer.IsForPillsOnly)
+				if (real.Canvas.IsShowingDrawing && !lessonService.replaying)
 				{
-					lessonService.offer.Hide();
+					lessonService.ShowOffer(frame.Display, null);
 				}
 			});
 		};
-		Store.Changed += delegate
+		real.Canvas.Cleared += (object? _, EventArgs _) =>
 		{
-			dq.TryEnqueue(delegate
+			dq.TryEnqueue(() =>
+			{
+				lessonService.offer?.Hide();
+			});
+		};
+		Store.Changed += () =>
+		{
+			dq.TryEnqueue(() =>
 			{
 				lessonService.Changed?.Invoke();
 			});
+		};
+		bool savesDrawings = SavesDrawings;
+		real.Core.Settings.Changed += (object? _, EventArgs _) =>
+		{
+			if (lessonService.SavesDrawings != savesDrawings)
+			{
+				savesDrawings = lessonService.SavesDrawings;
+				Log.Info("lessons", "save drawings " + (savesDrawings ? "on" : "off"));
+				dq.TryEnqueue(() =>
+				{
+					lessonService.Changed?.Invoke();
+				});
+			}
 		};
 		AgentToolHooks.SaveDrawing = SaveFromToolAsync;
 	}
@@ -149,25 +149,27 @@ public sealed class LessonService
 
 	private void ShowOffer(DisplayInfo display, Recent? entry)
 	{
-		if (!LeavesDrawingUp)
+		if (!DrawnOnboardingTour.IsRunning && !real.Canvas.IsDrawingFadedAway)
 		{
-			Log.Info("lessons", "no clear offer: nothing drawn is left on screen");
-			return;
+			if (offer == null)
+			{
+				offer = new DrawingSaveOffer(excludeFromCapture);
+			}
+			offer.Show(display, ((object)entry == null) ? null : ((Action)(() =>
+			{
+				SaveAsync(entry);
+			})), () =>
+			{
+				Log.Info("lessons", "drawing cleared with the Clear button");
+				real.Canvas.PlayClearSoundIfShowingDrawing();
+				real.Canvas.Clear();
+			});
 		}
-		Offer.Show(display, ((object)entry == null) ? null : ((Action)delegate
-		{
-			SaveAsync(entry);
-		}), delegate
-		{
-			Log.Info("lessons", "drawing cleared with the Clear button");
-			real.Canvas.PlayClearSoundIfShowingDrawing();
-			real.Canvas.Clear();
-		});
 	}
 
 	private async Task OnToldAsync(DrawingRecord record)
 	{
-		byte[] poster = await Task.Run(delegate
+		byte[] poster = await Task.Run(() =>
 		{
 			try
 			{
@@ -203,20 +205,24 @@ public sealed class LessonService
 				}
 			}
 			StoredLesson stored = await Store.SaveAsync(record, poster, entry.Photos);
-			if (stored != null)
+			if (stored == null)
 			{
-				entry.Saved = stored;
-				dq.TryEnqueue(delegate
-				{
-					this.Changed?.Invoke();
-					NotchChat.HandOffs?.NoteDrawingKept(stored.Data.Id, stored.Data.Title);
-					ShowOffer(record.Screen.Display, null);
-				});
+				return;
 			}
+			entry.Saved = stored;
+			dq.TryEnqueue(() =>
+			{
+				Changed?.Invoke();
+				NotchChat.HandOffs?.NoteDrawingKept(stored.Data.Id, stored.Data.Title);
+				if (real.Canvas.IsShowing)
+				{
+					ShowOffer(record.Screen.Display, null);
+				}
+			});
 			return;
 		}
 		real.Core.BrainSession.NoteForNextTurn($"[clicky drawing] \"{record.Title}\" can be saved to the user's Drawings (drawing id: {handle}) if they ask.");
-		dq.TryEnqueue(delegate
+		dq.TryEnqueue(() =>
 		{
 			lock (recentGate)
 			{
@@ -226,8 +232,11 @@ public sealed class LessonService
 					recent.RemoveAt(0);
 				}
 			}
-			this.Changed?.Invoke();
-			ShowOffer(record.Screen.Display, entry);
+			Changed?.Invoke();
+			if (real.Canvas.IsShowing)
+			{
+				ShowOffer(record.Screen.Display, entry);
+			}
 		});
 	}
 
@@ -269,7 +278,7 @@ public sealed class LessonService
 			});
 		}
 		TaskCompletionSource<StoredLesson?> completion = new TaskCompletionSource<StoredLesson>(TaskCreationOptions.RunContinuationsAsynchronously);
-		if (!dq.TryEnqueue(async delegate
+		if (!dq.TryEnqueue(async () =>
 		{
 			try
 			{
@@ -320,9 +329,9 @@ public sealed class LessonService
 			return null;
 		}
 		entry.Saved = stored;
-		dq.TryEnqueue(delegate
+		dq.TryEnqueue(() =>
 		{
-			this.Changed?.Invoke();
+			Changed?.Invoke();
 			if (real.Canvas.IsShowing)
 			{
 				real.Canvas.Clear();
@@ -386,9 +395,9 @@ public sealed class LessonService
 		}
 		async Task ReplayAsync()
 		{
-			real.Canvas.ShowsSubtitles = !narration.HasValue || subtitlesSetting;
+			real.Canvas.ShowsSubtitles = !narration.HasValue | subtitlesSetting;
 			real.Canvas.ReplayPhotosFolder = lesson.PhotosFolder;
-			real.Canvas.BeginProgram(frame, d.CursorColorHex, followsScrolls: false);
+			real.Canvas.BeginProgram(frame, d.CursorColorHex);
 			real.Canvas.IsStreamingNarration = true;
 			real.Canvas.Feed(program, done: true);
 			try
@@ -515,7 +524,7 @@ public sealed class LessonService
 		if ((object)whiteBoard == null)
 		{
 			whiteBoard = new OverlayWindow("HeyClicky board", excludeFromCapture);
-			whiteBoard.Root.PointerPressed += delegate(object _, PointerRoutedEventArgs e)
+			whiteBoard.Root.PointerPressed += (object _, PointerRoutedEventArgs e) =>
 			{
 				e.Handled = true;
 				if (replaying)
@@ -545,16 +554,16 @@ public sealed class LessonService
 	private void EndReplayWhenCleared(CancellationTokenSource cts)
 	{
 		real.Canvas.Cleared += OnCleared;
-		cts.Token.Register(delegate
+		cts.Token.Register(() =>
 		{
-			dq.TryEnqueue(delegate
+			dq.TryEnqueue(() =>
 			{
 				real.Canvas.Cleared -= OnCleared;
 			});
 		});
 		void OnCleared(object? sender, EventArgs e)
 		{
-			dq.TryEnqueue(delegate
+			dq.TryEnqueue(() =>
 			{
 				real.Canvas.Cleared -= OnCleared;
 				if (replay == cts)
@@ -579,14 +588,14 @@ public sealed class LessonService
 	{
 		try
 		{
-			return Task.Run(async delegate
+			return Task.Run(async () =>
 			{
 				byte[] pixels = new byte[w * h * 4];
 				Array.Fill(pixels, byte.MaxValue);
 				using InMemoryRandomAccessStream stream = new InMemoryRandomAccessStream();
-				BitmapEncoder obj2 = await BitmapEncoder.CreateAsync(BitmapEncoder.JpegEncoderId, stream);
-				obj2.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)w, (uint)h, 96.0, 96.0, pixels);
-				await obj2.FlushAsync();
+				BitmapEncoder bitmapEncoder = await BitmapEncoder.CreateAsync(BitmapEncoder.JpegEncoderId, stream);
+				bitmapEncoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)w, (uint)h, 96.0, 96.0, pixels);
+				await bitmapEncoder.FlushAsync();
 				byte[] bytes = new byte[stream.Size];
 				stream.Seek(0uL);
 				using DataReader reader = new DataReader(stream.GetInputStreamAt(0uL));

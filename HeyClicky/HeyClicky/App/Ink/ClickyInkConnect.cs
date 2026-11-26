@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json.Nodes;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -38,7 +37,7 @@ public static class ClickyInkConnect
 		if (!state.Subscribed)
 		{
 			state.Subscribed = true;
-			ClickyInkConnections.Shared.Changed += delegate
+			ClickyInkConnections.Shared.Changed += () =>
 			{
 				state.Animate(InkSpring.SettleSeconds(0.32, 0.85));
 			};
@@ -82,7 +81,7 @@ public static class ClickyInkConnect
 		{
 			stackPanel.Children.Add(InkViews.Plain(ClickyInkNoteActions.Plain(text4), ClickyPaperFonts.Hand(15.0), Ink.Opacity(0.7)));
 		}
-		stackPanel.Children.Add(Controls(phase, text3, appName, isAlreadyConnected, style, delegate
+		stackPanel.Children.Add(Controls(phase, text3, appName, isAlreadyConnected, style, () =>
 		{
 			actions.Perform(ClickyInkNoteActions.Connected(source).ForAnalytics("connect_confirmed", "already_connected"));
 		}, StartConnecting));
@@ -93,7 +92,7 @@ public static class ClickyInkConnect
 			Margin = new Thickness(46.0, 15.0, 16.0, 15.0)
 		};
 		ClickyInkLuggageTagShape shape = new ClickyInkLuggageTagShape();
-		InkPaperSheet background = new InkPaperSheet("connect-tag", shape, new PaperFill.Linear(new(double, Color)[2]
+		InkPaperSheet background = new InkPaperSheet("connect-tag", shape, new PaperFill.Linear(new (double, Color)[2]
 		{
 			(0.0, PaperColor.Hex("#FDF9F0")),
 			(1.0, PaperColor.Hex("#F7EFDE"))
@@ -145,7 +144,7 @@ public static class ClickyInkConnect
 				["is_retry"] = (object)phase != null,
 				["is_reconnect"] = catalogApp?.NeedsReconnect ?? false
 			});
-			connections.StartConnecting(slug, delegate
+			connections.StartConnecting(slug, () =>
 			{
 				perform(ClickyInkNoteActions.Connected(source).ForAnalytics("connect_confirmed", "after_sign_in"));
 			});
@@ -206,7 +205,7 @@ public static class ClickyInkConnect
 		};
 		InkPaperSheet item = new InkPaperSheet("connect-logo", shape, fill, null, shadows);
 		ClickyShapeView item2 = ClickyShapeView.StrokeBorder(ClickyShape.RoundedRectangle(10.0), new PaperStroke(PaperColor.Hex("#A9824B").Opacity(0.4)));
-		Grid obj = new Grid
+		Grid grid = new Grid
 		{
 			Width = 44.0,
 			Height = 44.0,
@@ -218,8 +217,8 @@ public static class ClickyInkConnect
 				(UIElement)item2
 			}
 		};
-		obj.Transformed(0.0, 0.0, -1.5);
-		return obj;
+		grid.Transformed(0.0, 0.0, -1.5);
+		return grid;
 	}
 
 	private static FrameworkElement Controls(ClickyInkConnections.Phase? phase, string title, string appName, bool isAlreadyConnected, ClickyInkStyle style, Action carryOn, Action startConnecting)
@@ -234,22 +233,22 @@ public static class ClickyInkConnect
 					{
 						if (phase is ClickyInkConnections.Phase.Failed failed)
 						{
-							return InkViews.VStack(7.0, InkViews.Plain(failed.Message, ClickyPaperFonts.Typed(12.0), PaperColor.Hex("#C2410C")), new ClickyPaperGelButton(Strings.Common.TryAgain, startConnecting, ClickyPaperGel.Blue, 28.0, 13.0, 12.5, "arrow.clockwise"));
+							return InkViews.VStack(7.0, InkViews.Plain(failed.Message, ClickyPaperFonts.Typed(12.0), PaperColor.Hex("#C2410C")), new ClickyPaperGelButton("Try again", startConnecting, ClickyPaperGel.Blue, 28.0, 13.0, 12.5, "arrow.clockwise"));
 						}
 						if (!isAlreadyConnected)
 						{
 							return new ClickyPaperGelButton(title, startConnecting, ClickyPaperGel.Blue, 28.0, 13.0, 12.5, "link");
 						}
-						return new ClickyPaperGelButton(Strings.Notes.CarryOn, carryOn, ClickyPaperGel.Blue, 28.0, 13.0, 12.5);
+						return new ClickyPaperGelButton("Carry on", carryOn, ClickyPaperGel.Blue, 28.0, 13.0, 12.5);
 					}
-					return InkViews.Plain(Strings.Notes.DoneTheJobIs, ClickyPaperFonts.Hand(15.0), ClickyPaperInk.DoneGreen);
+					return InkViews.Plain("Done. The job is carrying on with it.", ClickyPaperFonts.Hand(15.0), ClickyPaperInk.DoneGreen);
 				}
-				return Progress(Strings.Notes.CheckingTheConnection, style);
+				return Progress("Checking the connection…", style);
 			}
-			Pressable pressable = InkViews.PlainButton(InkViews.Plain(Strings.Notes.OpenTheSignIn, ClickyPaperFonts.Typed(11.5, FontWeights.Medium), style.Fresh), startConnecting);
-			return InkViews.VStack(6.0, Progress(Strings.Notes.SignInToIn(appName), style), pressable);
+			Pressable pressable = InkViews.PlainButton(InkViews.Plain("Open the sign-in page again", ClickyPaperFonts.Typed(11.5, FontWeights.Medium), style.Fresh), startConnecting);
+			return InkViews.VStack(6.0, Progress("Sign in to " + appName + " in your browser, then come back here.", style), pressable);
 		}
-		return Progress(Strings.Notes.OpeningTheSignIn, style);
+		return Progress("Opening the sign-in page…", style);
 	}
 
 	private static FrameworkElement Progress(string words, ClickyInkStyle style)

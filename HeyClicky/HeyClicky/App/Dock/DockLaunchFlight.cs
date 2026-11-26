@@ -147,12 +147,12 @@ public sealed class DockLaunchFlight
 			grid.StartAnimation(scalarKeyFrameAnimation2);
 			inFlight++;
 			window.ShowNoActivate();
-			DispatcherQueue.GetForCurrentThread().TryEnqueue(DispatcherQueuePriority.Low, delegate
+			DispatcherQueue.GetForCurrentThread().TryEnqueue(DispatcherQueuePriority.Low, () =>
 			{
 				onFirstFrame();
 			});
 			Canvas host = layer;
-			DockTimer.After(1.1, delegate
+			DockTimer.After(1.1, () =>
 			{
 				host.Children.Remove(outer);
 				if (--inFlight == 0)
@@ -207,7 +207,7 @@ public sealed class DockLaunchFlight
 		double cy = 3.0 * y1;
 		double by = 3.0 * (y2 - y1) - cy;
 		double ay = 1.0 - cy - by;
-		return delegate(double num)
+		return (double num) =>
 		{
 			if (num <= 0.0)
 			{

@@ -51,13 +51,13 @@ public sealed class BrainContext
 	public string? PlanNote()
 	{
 		RefreshIfStale();
-		return ClickyNotes.PlanNote(plan, core.Billing.DisplayedMessagesUsage);
+		return ClickyNotes.PlanNote(plan);
 	}
 
 	public BrainUserContext UserContext()
 	{
 		RefreshIfStale();
-		return WithLocalApps(apps)with
+		return WithLocalApps(apps) with
 		{
 			RosterNote = (RosterNote() ?? "")
 		};
@@ -92,7 +92,7 @@ public sealed class BrainContext
 		return fromCatalog with
 		{
 			ConnectedApps = list,
-			NeedsReconnect = list2.Order<string>(StringComparer.OrdinalIgnoreCase).ToList(),
+			NeedsReconnect = list2.Order(StringComparer.OrdinalIgnoreCase).ToList(),
 			CustomConnectors = list3.Select((CustomConnector c) => new CustomConnectorDescription(c.Name, c.EffectiveCapabilityDescription)).ToList()
 		};
 	}
@@ -111,7 +111,7 @@ public sealed class BrainContext
 		{
 			return;
 		}
-		Task.Run(async delegate
+		Task.Run(async () =>
 		{
 			_ = 1;
 			try

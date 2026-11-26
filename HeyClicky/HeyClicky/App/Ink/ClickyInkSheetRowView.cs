@@ -12,7 +12,7 @@ public static class ClickyInkSheetRowView
 		ClickyInkEnvironment current = ClickyInkEnvironment.Current;
 		bool isWindowPreview = current.IsWindowPreview;
 		double contentWidth = current.ContentWidth;
-		if (!(kind is ClickyInkSheetRowKind.Title title))
+		if (!(kind is ClickyInkSheetRowKind.Title { Words: var words } title))
 		{
 			if (!(kind is ClickyInkSheetRowKind.PageName pageName))
 			{
@@ -45,7 +45,7 @@ public static class ClickyInkSheetRowView
 				clickyShapeView.Height = 6.0;
 				stackPanel.Children.Add(clickyShapeView);
 			}
-			stackPanel.Children.Add(ClickyInkWordsView.Make(pageName.Name, clock, style, ClickyPaperFonts.Typed(10.5, FontWeights.Bold), pencil: true, style.Quiet).With(delegate(InkTextView t)
+			stackPanel.Children.Add(ClickyInkWordsView.Make(pageName.Name, clock, style, ClickyPaperFonts.Typed(10.5, FontWeights.Bold), pencil: true, style.Quiet).With((InkTextView t) =>
 			{
 				t.Tracking = 1.1;
 				t.Uppercase = true;
@@ -53,28 +53,28 @@ public static class ClickyInkSheetRowView
 			}));
 			return ClickyInkGrow.Around(stackPanel.Column(contentWidth), clock, pageName.LandsAt, pageName.VanishesAt);
 		}
-		InkTextView inkTextView = ClickyInkWordsView.Make(title.Words, clock, style, ClickyPaperFonts.Hand(isWindowPreview ? 24 : 31));
+		InkTextView inkTextView = ClickyInkWordsView.Make(words, clock, style, ClickyPaperFonts.Hand(isWindowPreview ? 24 : 31));
 		inkTextView.Margin = new Thickness(0.0, 0.0, 0.0, isWindowPreview ? 4 : 14);
 		return ClickyInkGrow.Around(inkTextView.Column(contentWidth), clock, title.Words.StartsAt.GetValueOrDefault() - 0.3, null);
 	}
 
 	private static FrameworkElement GroupView(ClickyInkGroup group, double clock, ClickyInkStyle style, ClickyHomeSpreadPaper paper, ClickyInkActions actions, bool isWindowPreview, double inkWidth)
 	{
-		bool num = group.Kind == ClickyInkDocument.Kind.Answer;
+		bool flag = group.Kind == ClickyInkDocument.Kind.Answer;
 		FrameworkElement item = ClickyInkGroupView.Make(group, clock, style, paper, actions);
-		double num2 = (num ? (isWindowPreview ? 8 : 10) : 0);
+		double num = (flag ? (isWindowPreview ? 8 : 10) : 0);
 		FrameworkElement frameworkElement = new Grid
 		{
-			Padding = new Thickness(0.0, num2, 0.0, num2),
+			Padding = new Thickness(0.0, num, 0.0, num),
 			Children = { (UIElement)item }
 		};
-		if (num)
+		if (flag)
 		{
 			ClickyShapeView clickyShapeView = ClickyShapeView.Fill(ClickyShape.RoundedRectangle(10.0), PaperColor.Hex("#E7DBBE").Opacity(0.42));
 			clickyShapeView.Margin = new Thickness(-12.0, 0.0, -12.0, 0.0);
 			frameworkElement = new ClickyInkOverlay(frameworkElement).Behind(clickyShapeView);
 		}
-		double bottom = ((!num) ? (isWindowPreview ? 10 : 14) : (isWindowPreview ? 6 : 18));
+		double bottom = ((!flag) ? (isWindowPreview ? 10 : 14) : (isWindowPreview ? 6 : 18));
 		return new Grid
 		{
 			Width = inkWidth,

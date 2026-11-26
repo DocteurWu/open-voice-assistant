@@ -23,7 +23,7 @@ public sealed class CompanionNotchBridge : IDisposable
 
 	private void OnShortcut(object? sender, ShortcutAction a)
 	{
-		dq.TryEnqueue(delegate
+		dq.TryEnqueue(() =>
 		{
 			if (!s.Settings.IsPaused || a == ShortcutAction.Escape)
 			{
@@ -71,7 +71,7 @@ public sealed class CompanionNotchBridge : IDisposable
 
 	private void OnState(object? sender, EventArgs e)
 	{
-		dq.TryEnqueue(delegate
+		dq.TryEnqueue(() =>
 		{
 			NotchPresentation presentation = s.Presenter.Presentation;
 			bool flag = ((presentation is NotchPresentation.TextResponse || presentation is NotchPresentation.TextInput) ? true : false);
@@ -116,7 +116,7 @@ public sealed class CompanionNotchBridge : IDisposable
 
 	private void OnResponse(object? sender, string text)
 	{
-		dq.TryEnqueue(delegate
+		dq.TryEnqueue(() =>
 		{
 			if (s.Presenter.Presentation is NotchPresentation.TextResponse textResponse)
 			{

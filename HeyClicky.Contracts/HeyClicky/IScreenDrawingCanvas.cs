@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 
 namespace HeyClicky;
 
@@ -54,30 +53,6 @@ public interface IScreenDrawingCanvas : IDisposable
 		}
 	}
 
-	Action<ScreenPageMove>? PageScrolled
-	{
-		get
-		{
-			return null;
-		}
-		set
-		{
-		}
-	}
-
-	IReadOnlyDictionary<string, PointD> PagePositionsNow => new Dictionary<string, PointD>();
-
-	Func<bool>? FollowsPageForPointer
-	{
-		get
-		{
-			return null;
-		}
-		set
-		{
-		}
-	}
-
 	event EventHandler<DrawingAction>? ActionRequested;
 
 	event EventHandler<string>? UserActedOnScreen
@@ -92,11 +67,6 @@ public interface IScreenDrawingCanvas : IDisposable
 
 	void BeginProgram(ScreenCaptureFrame screenshot, string cursorColorHex);
 
-	void BeginProgram(ScreenCaptureFrame screenshot, string cursorColorHex, bool followsScrolls)
-	{
-		BeginProgram(screenshot, cursorColorHex);
-	}
-
 	DrawingFeedResult Feed(string codeSoFar, bool done);
 
 	void ReleaseLine(int index);
@@ -109,10 +79,6 @@ public interface IScreenDrawingCanvas : IDisposable
 	{
 	}
 
-	void NoteAnswerTold()
-	{
-	}
-
 	bool CanContinueDrawing(ScreenCaptureFrame capture)
 	{
 		return false;
@@ -121,16 +87,6 @@ public interface IScreenDrawingCanvas : IDisposable
 	DrawingContinuation? ContinueStream()
 	{
 		return null;
-	}
-
-	DrawingContinuation? ContinueStream(ScreenCaptureFrame capture)
-	{
-		return ContinueStream();
-	}
-
-	DrawingContinuation? ContinueStream(ScreenCaptureFrame capture, bool followsScrolls)
-	{
-		return ContinueStream(capture);
 	}
 
 	string? DrawingStateForModel()
@@ -164,24 +120,6 @@ public interface IScreenDrawingCanvas : IDisposable
 	}
 
 	void SetBelowNotch(bool isBelow)
-	{
-	}
-
-	bool TakePageWentMissingNote()
-	{
-		return false;
-	}
-
-	(double Dx, double Dy, bool Hidden) ScrolledBy(double x, double y)
-	{
-		return (Dx: 0.0, Dy: 0.0, Hidden: false);
-	}
-
-	void PrepareToFollowScrolls(ScreenCaptureFrame screenshot)
-	{
-	}
-
-	void TurnNoLongerAwaitsDrawing(long capturedTicks)
 	{
 	}
 }

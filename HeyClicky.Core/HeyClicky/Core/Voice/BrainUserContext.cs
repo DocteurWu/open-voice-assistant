@@ -8,15 +8,15 @@ namespace HeyClicky.Core.Voice;
 
 public sealed record BrainUserContext
 {
-	public string RosterNote { get; set; } = "";
+	public string RosterNote { get; init; } = "";
 
-	public IReadOnlyList<string> ConnectedApps { get; set; } = Array.Empty<string>();
+	public IReadOnlyList<string> ConnectedApps { get; init; } = Array.Empty<string>();
 
-	public IReadOnlyList<string> NeedsReconnect { get; set; } = Array.Empty<string>();
+	public IReadOnlyList<string> NeedsReconnect { get; init; } = Array.Empty<string>();
 
-	public IReadOnlyList<CustomConnectorDescription> CustomConnectors { get; set; } = Array.Empty<CustomConnectorDescription>();
+	public IReadOnlyList<CustomConnectorDescription> CustomConnectors { get; init; } = Array.Empty<CustomConnectorDescription>();
 
-	public IReadOnlyList<IntegrationAccounts> ConnectedAccounts { get; set; } = Array.Empty<IntegrationAccounts>();
+	public IReadOnlyList<IntegrationAccounts> ConnectedAccounts { get; init; } = Array.Empty<IntegrationAccounts>();
 
 	public static readonly BrainUserContext Empty = new BrainUserContext();
 

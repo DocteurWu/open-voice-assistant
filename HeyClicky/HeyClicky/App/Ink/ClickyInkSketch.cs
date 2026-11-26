@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Text;
@@ -21,8 +20,7 @@ public static class ClickyInkSketch
 	public static FrameworkElement Make(ClickyInkLiveNote.Block block, double clock, ClickyInkStyle style)
 	{
 		double width = ClickyInkEnvironment.Current.ContentWidth;
-		string value;
-		string text = (block.Source.Attributes.TryGetValue("sketch", out value) ? value : "");
+		string text = (block.Source.Attributes.TryGetValue("sketch", out string value) ? value : "");
 		ClickyInkSketchModel model = ClickyInkSketchModel.Cached(text);
 		double val = InkText.ParseDouble(block.Source["h"]) ?? 160.0;
 		double canvasHeight = Math.Min(320.0, Math.Max(50.0, val));
@@ -57,7 +55,7 @@ public static class ClickyInkSketch
 		};
 		if (text2.Length > 0)
 		{
-			stackPanel.Children.Add(InkTextView.Plain(text2, ClickyPaperFonts.Typed(9.5, FontWeights.Bold), ink.Opacity(0.45)).With(delegate(InkTextView v)
+			stackPanel.Children.Add(InkTextView.Plain(text2, ClickyPaperFonts.Typed(9.5, FontWeights.Bold), ink.Opacity(0.45)).With((InkTextView v) =>
 			{
 				v.Tracking = 0.7;
 				v.Uppercase = true;
@@ -67,13 +65,13 @@ public static class ClickyInkSketch
 		if (timeline.MinimumInterval.HasValue)
 		{
 			DispatcherQueue forCurrentThread = DispatcherQueue.GetForCurrentThread();
-			Once.After(Math.Max(0.0, totalSeconds + 0.2 - (DateTimeOffset.Now - shownAt).TotalSeconds), delegate
+			Once.After(Math.Max(0.0, totalSeconds + 0.2 - (DateTimeOffset.Now - shownAt).TotalSeconds), () =>
 			{
 				timeline.MinimumInterval = null;
 			}, forCurrentThread);
 		}
 		stackPanel.Children.Add(timeline);
-		AutomationProperties.SetName(stackPanel, (text2.Length == 0) ? Strings.Notes.Sketch : text2);
+		AutomationProperties.SetName(stackPanel, (text2.Length == 0) ? "Sketch" : text2);
 		return stackPanel;
 		FrameworkElement Drawing(DateTimeOffset now)
 		{

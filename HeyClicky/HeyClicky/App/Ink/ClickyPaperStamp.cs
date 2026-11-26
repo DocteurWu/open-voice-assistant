@@ -14,10 +14,10 @@ public sealed class ClickyPaperStamp : Grid
 	{
 		ClickyPaperTextures.StampImage stampImage = ClickyPaperTextures.Stamp((word ?? status.StampWord()).ToUpperInvariant(), status.StampInk(), fontSize);
 		StampSize = stampImage.Size;
-		base.Width = stampImage.Size.Width;
-		base.Height = stampImage.Size.Height;
-		base.IsHitTestVisible = false;
-		base.Children.Add(new Image
+		Width = stampImage.Size.Width;
+		Height = stampImage.Size.Height;
+		IsHitTestVisible = false;
+		Children.Add(new Image
 		{
 			Source = stampImage.Bitmap,
 			Width = stampImage.Size.Width,
@@ -25,8 +25,8 @@ public sealed class ClickyPaperStamp : Grid
 			Stretch = Stretch.Fill,
 			Opacity = 0.9
 		});
-		base.RenderTransformOrigin = new Point(0.5, 0.5);
-		base.RenderTransform = new RotateTransform
+		RenderTransformOrigin = new Point(0.5, 0.5);
+		RenderTransform = new RotateTransform
 		{
 			Angle = rotationDegrees
 		};

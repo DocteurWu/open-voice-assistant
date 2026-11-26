@@ -66,28 +66,28 @@ public sealed class DeferredCursorOverlay : ICursorOverlay, IDisposable
 				real.SetColor(color);
 			}
 			real.ShakeToDetachEnabled = shakeToDetach;
-			real.DetachedCursorClicked += delegate
+			real.DetachedCursorClicked += () =>
 			{
-				this.DetachedCursorClicked?.Invoke();
+				DetachedCursorClicked?.Invoke();
 			};
-			real.CursorDetached += delegate
+			real.CursorDetached += () =>
 			{
-				this.CursorDetached?.Invoke();
+				CursorDetached?.Invoke();
 			};
-			real.DetachedCursorAutoReattached += delegate
+			real.DetachedCursorAutoReattached += () =>
 			{
-				this.DetachedCursorAutoReattached?.Invoke();
+				DetachedCursorAutoReattached?.Invoke();
 			};
 			if (dockedAtStart)
 			{
-				real.DockAsync(default(PointD));
+				real.DockAsync(default);
 			}
 			if (shown)
 			{
 				real.Show();
 			}
 		}
-		this.Attached?.Invoke(real);
+		Attached?.Invoke(real);
 	}
 
 	public Task ShowMessageAsync(string text, bool streamed = true, double holdSeconds = 6.0, CancellationToken ct = default(CancellationToken))
@@ -219,16 +219,6 @@ public sealed class DeferredCursorOverlay : ICursorOverlay, IDisposable
 	public void HideClickTarget()
 	{
 		inner?.HideClickTarget();
-	}
-
-	public void MoveClickTarget(ClickTargetRing ring)
-	{
-		inner?.MoveClickTarget(ring);
-	}
-
-	public void SetClickTargetOutOfSight(bool isOutOfSight)
-	{
-		inner?.SetClickTargetOutOfSight(isOutOfSight);
 	}
 
 	public void ShowMessage(string text)

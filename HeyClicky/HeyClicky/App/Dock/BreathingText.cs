@@ -4,6 +4,7 @@ using HeyClicky.App.Design;
 using HeyClicky.App.UI;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Text;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
@@ -28,19 +29,19 @@ public sealed class BreathingText : Grid
 	public BreathingText(string text, double fontSize, Color restColor, Color lightColor, bool breathes)
 	{
 		this.breathes = breathes;
-		base.IsHitTestVisible = false;
+		IsHitTestVisible = false;
 		rest = Ui.Text(text, fontSize, FontWeights.Medium, restColor);
 		light = Ui.Text(text, fontSize, FontWeights.Medium, lightColor);
 		light.Opacity = 0.0;
-		base.Children.Add(rest);
-		base.Children.Add(light);
+		Children.Add(rest);
+		Children.Add(light);
 		if (breathes)
 		{
-			base.Loaded += delegate
+			Loaded += (object _, RoutedEventArgs _) =>
 			{
 				Build();
 			};
-			base.SizeChanged += delegate
+			SizeChanged += (object _, SizeChangedEventArgs _) =>
 			{
 				Rebuild();
 			};
@@ -61,7 +62,6 @@ public sealed class BreathingText : Grid
 			band = compositor.CreateSpriteVisual();
 			band.Brush = compositionMaskBrush;
 			ElementCompositionPreview.SetElementChildVisual(this, band);
-			this.StaysLeftToRight();
 			Rebuild();
 		}
 	}
@@ -70,8 +70,8 @@ public sealed class BreathingText : Grid
 	{
 		if ((object)band != null && (object)gradient != null)
 		{
-			float num = (float)base.ActualWidth;
-			float num2 = (float)base.ActualHeight;
+			float num = (float)ActualWidth;
+			float num2 = (float)ActualHeight;
 			if (!(num <= 0f) && !(num2 <= 0f))
 			{
 				band.Size = new Vector2(num, num2);

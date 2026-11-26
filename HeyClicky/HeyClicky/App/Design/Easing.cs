@@ -15,11 +15,6 @@ public static class Easing
 		return c.CreateCubicBezierEasingFunction(new Vector2(0f, 0f), new Vector2(0.58f, 1f));
 	}
 
-	public static CubicBezierEasingFunction EaseIn(Compositor c)
-	{
-		return c.CreateCubicBezierEasingFunction(new Vector2(0.42f, 0f), new Vector2(1f, 1f));
-	}
-
 	public static CubicBezierEasingFunction EaseInOut(Compositor c)
 	{
 		return c.CreateCubicBezierEasingFunction(new Vector2(0.42f, 0f), new Vector2(0.58f, 1f));

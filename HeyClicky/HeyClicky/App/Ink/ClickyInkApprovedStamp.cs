@@ -7,7 +7,7 @@ public static class ClickyInkApprovedStamp
 {
 	public static FrameworkElement Make(string words)
 	{
-		InkTextView inkTextView = InkTextView.Plain(words, ClickyPaperFonts.Rounded(10.5, FontWeights.ExtraBold), ClickyPaperInk.DoneGreen.Opacity(0.85)).With(delegate(InkTextView t)
+		InkTextView inkTextView = InkTextView.Plain(words, ClickyPaperFonts.Rounded(10.5, FontWeights.ExtraBold), ClickyPaperInk.DoneGreen.Opacity(0.85)).With((InkTextView t) =>
 		{
 			t.Tracking = 1.2;
 		});

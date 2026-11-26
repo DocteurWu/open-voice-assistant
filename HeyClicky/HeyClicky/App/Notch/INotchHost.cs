@@ -39,8 +39,4 @@ public interface INotchHost
 	void ReleaseKeyboardIfUnheld();
 
 	IReadOnlyList<string> TakePendingFiles();
-
-	void SetPaneBackdrop(bool shows, bool animated)
-	{
-	}
 }

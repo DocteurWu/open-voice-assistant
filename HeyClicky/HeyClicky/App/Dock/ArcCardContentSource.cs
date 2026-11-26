@@ -4,9 +4,7 @@ using System.Linq;
 using HeyClicky.Agents;
 using HeyClicky.Agents.Clickys;
 using HeyClicky.Agents.Jobs;
-using HeyClicky.App.Notch.Window;
 using HeyClicky.App.Wiring;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Tools;
 
 namespace HeyClicky.App.Dock;
@@ -15,7 +13,7 @@ public sealed class ArcCardContentSource(AgentService agents, Func<OneBrainJobRe
 {
 	public sealed record LatestTurn(ArcLatestKind Kind, string Label, string Text, IReadOnlyList<string> Artifacts, string? ThreadId);
 
-	public static string RestartInterruptionReason => Strings.Notch.HeyclickyRestartedBeforeThis;
+	public const string RestartInterruptionReason = "HeyClicky restarted before this finished.";
 
 	public ArcCardContent ForJob(ClickyJob job)
 	{
@@ -25,7 +23,7 @@ public sealed class ArcCardContentSource(AgentService agents, Func<OneBrainJobRe
 			return new ArcCardContent
 			{
 				RailKey = job.RailKey,
-				Title = HeyClickyWindow.ShortName(job.DisplayName),
+				Title = job.Title,
 				State = ArcCardState.Suggested,
 				Paper = paper,
 				Summary = ((job.Prompt.Length == 0) ? null : job.Prompt),
@@ -39,7 +37,7 @@ public sealed class ArcCardContentSource(AgentService agents, Func<OneBrainJobRe
 		string threadId = agentTaskDetail?.Snapshot.ThreadId ?? job.ThreadId;
 		bool flag = clickyJobRailPhase == ClickyJobRailPhase.Done && (jobReports()?.IsPresenting(threadId) ?? false);
 		ArcCardState state = (flag ? ArcCardState.Working : ArcCardStates.FromJobPhase(clickyJobRailPhase, job.IsSeen));
-		string notePath = (ArcLiveNotes.IsEnabled ? ArcLiveNotes.NotePath(job.FolderPath) : null);
+		string text2 = (ArcLiveNotes.IsEnabled ? ArcLiveNotes.NotePath(job.FolderPath) : null);
 		string railKey = job.RailKey;
 		bool flag2 = clickyJobRailPhase == ClickyJobRailPhase.Done && !flag;
 		bool flag3 = (uint)clickyJobRailPhase <= 1u;
@@ -56,21 +54,23 @@ public sealed class ArcCardContentSource(AgentService agents, Func<OneBrainJobRe
 		}
 		IReadOnlyList<string> files = readOnlyList2;
 		ClickyAnswer clickyAnswer = (flag2 ? ResultCard(agentTaskDetail, threadId, job.Id, null) : null);
-		string text2 = ((!flag2) ? null : (clickyAnswer?.Line ?? agentTaskDetail?.Summary ?? job.Summary));
+		string text3 = ((!flag2) ? null : (clickyAnswer?.Line ?? agentTaskDetail?.Summary ?? job.Summary));
 		CardFooterRequest request = Request(text, agentTaskDetail) ?? JobRequest(job, clickyJobRailPhase, text != null);
-		ArcCardContent arcCardContent = new ArcCardContent();
-		arcCardContent.RailKey = job.RailKey;
-		arcCardContent.Title = HeyClickyWindow.ShortName(job.DisplayName);
-		arcCardContent.State = state;
-		arcCardContent.Paper = paper;
-		arcCardContent.Plan = (flag ? Finalizing(railKey, notePath) : Plan(railKey, notePath));
-		arcCardContent.CurrentStepLine = (flag ? ArcCover.WrappingUpLine : (flag4 ? (agents.LiveSteps.Current(railKey) ?? JobCardText.BodyText(job, clickyJobRailPhase, (object)agentTaskDetail != null, LatestCommentary(agentTaskDetail), agentTaskDetail?.ThinkingHeading, (text == null) ? null : agents.PendingComputerUseRequest(text), agentTaskDetail?.FailureMessage)) : null));
-		arcCardContent.Summary = ((text2 != null && text2.Trim().Length > 0) ? text2 : null);
-		arcCardContent.Files = files;
-		arcCardContent.ThreadId = job.ThreadId;
-		arcCardContent.JobId = job.Id;
-		arcCardContent.TaskId = text;
-		arcCardContent.WorkspacePath = job.FolderPath;
+		ArcCardContent arcCardContent = new ArcCardContent
+		{
+			RailKey = job.RailKey,
+			Title = (((text2 != null) ? host.NoteTitle(text2) : null) ?? job.Title),
+			State = state,
+			Paper = paper,
+			Plan = (flag ? Finalizing(railKey, text2) : Plan(railKey, text2)),
+			CurrentStepLine = (flag ? "Finalizing…" : (flag4 ? (agents.LiveSteps.Current(railKey) ?? JobCardText.BodyText(job, clickyJobRailPhase, (object)agentTaskDetail != null, LatestCommentary(agentTaskDetail), agentTaskDetail?.ThinkingHeading, (text == null) ? null : agents.PendingComputerUseRequest(text), agentTaskDetail?.FailureMessage)) : null)),
+			Summary = ((text3 != null && text3.Trim().Length > 0) ? text3 : null),
+			Files = files,
+			ThreadId = job.ThreadId,
+			JobId = job.Id,
+			TaskId = text,
+			WorkspacePath = job.FolderPath
+		};
 		ArcCardContent arcCardContent2 = arcCardContent;
 		flag3 = !flag;
 		bool flag5;
@@ -83,25 +83,25 @@ public sealed class ArcCardContentSource(AgentService agents, Func<OneBrainJobRe
 				if ((uint)valueOrDefault <= 1u)
 				{
 					flag5 = true;
-					goto IL_0339;
+					goto IL_034c;
 				}
 			}
 			flag5 = false;
-			goto IL_0339;
+			goto IL_034c;
 		}
-		goto IL_033d;
-		IL_033d:
+		goto IL_0350;
+		IL_034c:
+		flag3 = flag5;
+		goto IL_0350;
+		IL_0350:
 		arcCardContent2.TaskIsRunning = flag3;
 		arcCardContent.Request = request;
-		arcCardContent.ReadyOutput = (flag2 ? ReadyOutput(files, text2, job.ThreadId, job.FolderPath) : null);
-		arcCardContent.LiveLine = (flag4 ? agents.LiveSteps.Line(railKey) : null);
+		arcCardContent.ReadyOutput = (flag2 ? ReadyOutput(files, text3, job.ThreadId, job.FolderPath) : null);
+		arcCardContent.LiveLine = ((flag4 && text2 != null) ? agents.LiveSteps.Line(railKey) : null);
 		arcCardContent.Answer = clickyAnswer;
 		arcCardContent.IsFinalizing = flag;
-		arcCardContent.NotePath = notePath;
+		arcCardContent.NotePath = text2;
 		return arcCardContent;
-		IL_0339:
-		flag3 = flag5;
-		goto IL_033d;
 	}
 
 	public ArcCardContent ForClicky(string slug)
@@ -116,7 +116,7 @@ public sealed class ArcCardContentSource(AgentService agents, Func<OneBrainJobRe
 		bool flag2 = (object)latestTurn != null && latestTurn.Kind == ArcLatestKind.Finished && (jobReports()?.IsPresenting(agentTaskDetail?.Snapshot.ThreadId ?? text2) ?? false);
 		bool isUnread = host.UnreadClickySlugs().Contains(slug);
 		ArcCardState arcCardState = (flag2 ? ArcCardState.Working : ArcCardStates.FromLatest(latestTurn?.Kind, isUnread));
-		if (!flag2 && arcCardState == ArcCardState.Failed && (((object)agentTaskDetail != null && agentTaskDetail.Snapshot.Status == AgentTaskStatus.Stopped) || flag))
+		if (!flag2 && arcCardState == ArcCardState.Failed && (((object)agentTaskDetail != null && agentTaskDetail.Snapshot.Status == AgentTaskStatus.Stopped) | flag))
 		{
 			arcCardState = ArcCardState.Stopped;
 		}
@@ -139,48 +139,51 @@ public sealed class ArcCardContentSource(AgentService agents, Func<OneBrainJobRe
 		IReadOnlyList<string> readOnlyList2 = Array.Empty<string>();
 		readOnlyList = readOnlyList2;
 		goto IL_017d;
-		IL_0391:
-		bool flag4;
-		bool flag3 = flag4;
-		goto IL_0395;
-		IL_0395:
+		IL_03b7:
 		ArcCardContent arcCardContent;
+		bool flag3;
 		arcCardContent.TaskIsRunning = flag3;
 		ArcCardContent arcCardContent2;
 		CardFooterRequest request;
 		arcCardContent2.Request = request;
 		ArcCardContent arcCardContent3 = arcCardContent2;
-		bool flag5 = (uint)(arcCardState - 5) <= 1u;
+		bool flag4 = (uint)(arcCardState - 5) <= 1u;
 		IReadOnlyList<string> files;
 		string text4;
 		string text5;
-		arcCardContent3.ReadyOutput = (flag5 ? ReadyOutput(files, text4, text2, text5) : null);
+		arcCardContent3.ReadyOutput = (flag4 ? ReadyOutput(files, text4, text2, text5) : null);
 		arcCardContent2.LiveLine = ((arcCardState == ArcCardState.Working && !flag2 && text3 != null) ? agents.LiveSteps.Line(text3) : null);
 		ClickyAnswer clickyAnswer;
 		arcCardContent2.Answer = clickyAnswer;
 		arcCardContent2.IsFinalizing = flag2;
 		arcCardContent2.NotePath = text3;
 		return arcCardContent2;
+		IL_03b3:
+		bool flag5;
+		flag3 = flag5;
+		goto IL_03b7;
 		IL_017d:
 		files = readOnlyList;
 		clickyAnswer = ((num != 0) ? ResultCard(agentTaskDetail, text2, null, slug) : null);
 		text4 = ((num == 0) ? null : (clickyAnswer?.Line ?? agentTaskDetail?.Summary ?? latestTurn?.Text));
-		request = Request(text, agentTaskDetail) ?? (((object)agentTaskDetail == null && arcCardState == ArcCardState.Failed) ? new CardFooterRequest(CardFooterRequest.Kinds.Failed, latestTurn?.Text ?? "") : null) ?? (flag ? new CardFooterRequest(CardFooterRequest.Kinds.Stopped, RestartInterruptionReason) : null);
+		request = Request(text, agentTaskDetail) ?? (((object)agentTaskDetail == null && arcCardState == ArcCardState.Failed) ? new CardFooterRequest(CardFooterRequest.Kinds.Failed, latestTurn?.Text ?? "") : null) ?? (flag ? new CardFooterRequest(CardFooterRequest.Kinds.Stopped, "HeyClicky restarted before this finished.") : null);
 		text5 = agentTaskDetail?.WorkspacePath ?? agents.WorkspacePath(slug) ?? "";
-		string title = HeyClickyWindow.ShortName(clickyInfo?.Name ?? slug);
-		arcCardContent2 = new ArcCardContent();
-		arcCardContent2.RailKey = slug;
-		arcCardContent2.Title = title;
-		arcCardContent2.State = arcCardState;
-		arcCardContent2.Paper = paper;
-		arcCardContent2.Plan = ((text3 == null) ? null : (flag2 ? Finalizing(text3, text3) : Plan(text3, text3)));
-		arcCardContent2.CurrentStepLine = (flag2 ? ArcCover.WrappingUpLine : ((arcCardState != ArcCardState.Working) ? null : (((text3 != null) ? agents.LiveSteps.Current(text3) : null) ?? latestTurn?.Text)));
-		arcCardContent2.Summary = ((text4 != null && text4.Trim().Length > 0) ? text4 : null);
-		arcCardContent2.Files = files;
-		arcCardContent2.ThreadId = text2;
-		arcCardContent2.ClickySlug = slug;
-		arcCardContent2.TaskId = text;
-		arcCardContent2.WorkspacePath = text5;
+		string title = ((text3 != null) ? host.NoteTitle(text3) : null) ?? TaskName(slug, agentTaskDetail) ?? clickyInfo?.Name ?? slug;
+		arcCardContent2 = new ArcCardContent
+		{
+			RailKey = slug,
+			Title = title,
+			State = arcCardState,
+			Paper = paper,
+			Plan = ((text3 == null) ? null : (flag2 ? Finalizing(text3, text3) : Plan(text3, text3))),
+			CurrentStepLine = (flag2 ? "Finalizing…" : ((arcCardState != ArcCardState.Working) ? null : (((text3 != null) ? agents.LiveSteps.Current(text3) : null) ?? latestTurn?.Text))),
+			Summary = ((text4 != null && text4.Trim().Length > 0) ? text4 : null),
+			Files = files,
+			ThreadId = text2,
+			ClickySlug = slug,
+			TaskId = text,
+			WorkspacePath = text5
+		};
 		arcCardContent = arcCardContent2;
 		flag3 = !flag2;
 		if (flag3)
@@ -191,14 +194,14 @@ public sealed class ArcCardContentSource(AgentService agents, Func<OneBrainJobRe
 				AgentTaskStatus valueOrDefault = agentTaskStatus.GetValueOrDefault();
 				if ((uint)valueOrDefault <= 1u)
 				{
-					flag4 = true;
-					goto IL_0391;
+					flag5 = true;
+					goto IL_03b3;
 				}
 			}
-			flag4 = false;
-			goto IL_0391;
+			flag5 = false;
+			goto IL_03b3;
 		}
-		goto IL_0395;
+		goto IL_03b7;
 	}
 
 	public string? ClickyTaskId(string slug)
@@ -207,17 +210,17 @@ public sealed class ArcCardContentSource(AgentService agents, Func<OneBrainJobRe
 		List<AgentTaskDetail> source = (from d in agents.Tasks.Select((AgentTaskSnapshot t) => agents.GetTaskDetail(t.TaskId)).OfType<AgentTaskDetail>()
 			where !d.IsDemo
 			select d).ToList();
-		object obj = ((bound != null) ? source.FirstOrDefault((AgentTaskDetail d) => d.Snapshot.ThreadId == bound) : null)?.Snapshot.TaskId;
-		if (obj == null)
+		string text = ((bound != null) ? source.FirstOrDefault((AgentTaskDetail d) => d.Snapshot.ThreadId == bound) : null)?.Snapshot.TaskId;
+		if (text == null)
 		{
 			AgentTaskDetail? agentTaskDetail = source.FirstOrDefault((AgentTaskDetail d) => d.ClickySlug == slug);
 			if ((object)agentTaskDetail == null)
 			{
 				return null;
 			}
-			obj = agentTaskDetail.Snapshot.TaskId;
+			text = agentTaskDetail.Snapshot.TaskId;
 		}
-		return (string?)obj;
+		return text;
 	}
 
 	private LatestTurn? Latest(string slug, AgentTaskDetail? detail)
@@ -226,47 +229,45 @@ public sealed class ArcCardContentSource(AgentService agents, Func<OneBrainJobRe
 		switch (clickyAppLiveStatus.Phase)
 		{
 		case ClickyAppLiveStatus.Phases.NeedsYou:
-			return new LatestTurn(ArcLatestKind.NeedsYou, Strings.Common.NeedsYou, clickyAppLiveStatus.Line, Array.Empty<string>(), detail?.Snapshot.ThreadId);
+			return new LatestTurn(ArcLatestKind.NeedsYou, "Needs you", clickyAppLiveStatus.Line, Array.Empty<string>(), detail?.Snapshot.ThreadId);
 		case ClickyAppLiveStatus.Phases.Working:
 		{
-			string working = Strings.Common.Working;
 			DateTimeOffset? finishedAt = clickyAppLiveStatus.StartedAt;
-			object obj2;
+			string text3;
 			if (finishedAt.HasValue)
 			{
 				DateTimeOffset valueOrDefault2 = finishedAt.GetValueOrDefault();
-				obj2 = " · " + Relative(valueOrDefault2);
+				text3 = " · " + Relative(valueOrDefault2);
 			}
 			else
 			{
-				obj2 = "";
+				text3 = "";
 			}
-			return new LatestTurn(ArcLatestKind.Working, working + (string?)obj2, clickyAppLiveStatus.Line, Array.Empty<string>(), detail?.Snapshot.ThreadId);
+			return new LatestTurn(ArcLatestKind.Working, "Working" + text3, clickyAppLiveStatus.Line, Array.Empty<string>(), detail?.Snapshot.ThreadId);
 		}
 		case ClickyAppLiveStatus.Phases.Failed:
-			return new LatestTurn(ArcLatestKind.Failed, Strings.Common.DidntFinish, clickyAppLiveStatus.Line, Array.Empty<string>(), detail?.Snapshot.ThreadId);
+			return new LatestTurn(ArcLatestKind.Failed, "Didn't finish", clickyAppLiveStatus.Line, Array.Empty<string>(), detail?.Snapshot.ThreadId);
 		default:
 		{
 			ClickyWorkPiece openQuestion = agents.ClickyApps.Shelf(slug).OpenQuestion;
 			if ((object)openQuestion != null)
 			{
-				return new LatestTurn(ArcLatestKind.NeedsYou, Strings.Agents.WaitingForYourAnswer, (openQuestion.Summary.Length == 0) ? openQuestion.Title : openQuestion.Summary, Array.Empty<string>(), openQuestion.ThreadId);
+				return new LatestTurn(ArcLatestKind.NeedsYou, "Waiting for your answer", (openQuestion.Summary.Length == 0) ? openQuestion.Title : openQuestion.Summary, Array.Empty<string>(), openQuestion.ThreadId);
 			}
 			if (clickyAppLiveStatus.Phase == ClickyAppLiveStatus.Phases.Finished && (object)detail != null)
 			{
-				string latest = Strings.Agents.Latest;
 				DateTimeOffset? finishedAt = clickyAppLiveStatus.FinishedAt;
-				object obj;
+				string text;
 				if (finishedAt.HasValue)
 				{
 					DateTimeOffset valueOrDefault = finishedAt.GetValueOrDefault();
-					obj = " · " + Relative(valueOrDefault);
+					text = " · " + Relative(valueOrDefault);
 				}
 				else
 				{
-					obj = "";
+					text = "";
 				}
-				return new LatestTurn(ArcLatestKind.Finished, latest + (string?)obj, clickyAppLiveStatus.Line, detail.Artifacts, detail.Snapshot.ThreadId);
+				return new LatestTurn(ArcLatestKind.Finished, "Latest" + text, clickyAppLiveStatus.Line, detail.Artifacts, detail.Snapshot.ThreadId);
 			}
 			ClickyWorkPiece clickyWorkPiece = (from w in agents.ClickyApps.Works(slug)
 				orderby w.FinishedAt descending
@@ -276,7 +277,7 @@ public sealed class ArcCardContentSource(AgentService agents, Func<OneBrainJobRe
 				ClickyRestartInterruptions.Turn turn = agents.RestartInterruptions.Interruption(slug);
 				if ((object)turn != null && ((object)clickyWorkPiece == null || clickyWorkPiece.FinishedAt < turn.StartedAt))
 				{
-					return new LatestTurn(ArcLatestKind.Failed, Strings.Common.Interrupted, RestartInterruptionReason, Array.Empty<string>(), turn.ThreadId);
+					return new LatestTurn(ArcLatestKind.Failed, "Interrupted", "HeyClicky restarted before this finished.", Array.Empty<string>(), turn.ThreadId);
 				}
 			}
 			if ((object)clickyWorkPiece == null)
@@ -284,8 +285,8 @@ public sealed class ArcCardContentSource(AgentService agents, Func<OneBrainJobRe
 				return null;
 			}
 			int kind = (clickyWorkPiece.Failed ? 3 : 2);
-			string label = (clickyWorkPiece.Failed ? Strings.Common.DidntFinish : Strings.Agents.Latest) + " · " + Relative(clickyWorkPiece.FinishedAt);
-			string text = ((clickyWorkPiece.Summary.Length == 0) ? clickyWorkPiece.Title : clickyWorkPiece.Summary);
+			string label = (clickyWorkPiece.Failed ? "Didn't finish" : "Latest") + " · " + Relative(clickyWorkPiece.FinishedAt);
+			string text2 = ((clickyWorkPiece.Summary.Length == 0) ? clickyWorkPiece.Title : clickyWorkPiece.Summary);
 			IReadOnlyList<string> artifacts;
 			if (!clickyWorkPiece.Failed)
 			{
@@ -296,7 +297,7 @@ public sealed class ArcCardContentSource(AgentService agents, Func<OneBrainJobRe
 				IReadOnlyList<string> readOnlyList = Array.Empty<string>();
 				artifacts = readOnlyList;
 			}
-			return new LatestTurn((ArcLatestKind)kind, label, text, artifacts, clickyWorkPiece.ThreadId);
+			return new LatestTurn((ArcLatestKind)kind, label, text2, artifacts, clickyWorkPiece.ThreadId);
 		}
 		}
 	}
@@ -306,17 +307,57 @@ public sealed class ArcCardContentSource(AgentService agents, Func<OneBrainJobRe
 		TimeSpan timeSpan = DateTimeOffset.Now - date;
 		if (timeSpan.TotalSeconds < 60.0)
 		{
-			return Strings.Agents.JustNow;
+			return "just now";
 		}
 		if (timeSpan.TotalMinutes < 60.0)
 		{
-			return Strings.Agents.MinutesAgo((int)timeSpan.TotalMinutes);
+			int num = (int)timeSpan.TotalMinutes;
+			if (num != 1)
+			{
+				return $"{num} minutes ago";
+			}
+			return "1 minute ago";
 		}
 		if (timeSpan.TotalHours < 24.0)
 		{
-			return Strings.Agents.HoursAgo((int)timeSpan.TotalHours);
+			int num2 = (int)timeSpan.TotalHours;
+			if (num2 != 1)
+			{
+				return $"{num2} hours ago";
+			}
+			return "1 hour ago";
 		}
-		return Strings.Agents.DaysAgo((int)timeSpan.TotalDays);
+		int num3 = (int)timeSpan.TotalDays;
+		if (num3 != 1)
+		{
+			return $"{num3} days ago";
+		}
+		return "1 day ago";
+	}
+
+	private string? TaskName(string slug, AgentTaskDetail? detail)
+	{
+		if ((object)detail != null)
+		{
+			string text = detail.DoneTitle?.Trim();
+			if (text != null && text.Length > 0)
+			{
+				return text;
+			}
+			string text2 = detail.Snapshot.Title.Trim();
+			if (text2 != null && text2.Length > 0 && text2 != "HeyClicky Agent Task" && text2 != agents.FindClicky(slug)?.Name)
+			{
+				return text2;
+			}
+		}
+		string text3 = (from w in agents.ClickyApps.Works(slug)
+			orderby w.FinishedAt descending
+			select w).FirstOrDefault()?.Title;
+		if (text3 == null || text3.Length <= 0)
+		{
+			return null;
+		}
+		return text3.Trim();
 	}
 
 	private static string? LatestCommentary(AgentTaskDetail? detail)
@@ -369,14 +410,20 @@ public sealed class ArcCardContentSource(AgentService agents, Func<OneBrainJobRe
 		}
 		string text = agents.PendingComputerUseRequest(taskId);
 		AgentTaskStatus status = detail.Snapshot.Status;
-		string failureSummary = ((status != AgentTaskStatus.Stopped) ? detail.FailureMessage : ((detail.ProgressSummary.Trim() == "Stopped.") ? Strings.Agents.StoppedByYou : detail.ProgressSummary));
-		ClickyJobUserStep pendingUserStep = detail.PendingUserStep;
-		ClickyJobUserStep clickyJobUserStep = (((object)pendingUserStep != null && pendingUserStep.IsStillWaiting()) ? pendingUserStep : null);
+		string failureSummary;
+		if (status != AgentTaskStatus.Stopped)
+		{
+			failureSummary = detail.FailureMessage;
+		}
+		else
+		{
+			failureSummary = ((detail.ProgressSummary.Trim() == "Stopped.") ? "Stopped by you." : detail.ProgressSummary);
+		}
 		string? pendingComputerUseSummary = agents.PendingComputerUseSummary(taskId);
 		string speakableRequest = ((text == null) ? "" : ClickyNotes.SpeakableSentence(text, 110));
 		bool requiresExtraUsageApproval = detail.RequiresExtraUsageApproval;
 		string threadId = detail.Snapshot.ThreadId;
-		return CardFooterRequest.FromTask(hasTask: true, text, pendingComputerUseSummary, speakableRequest, requiresExtraUsageApproval, threadId != null && agents.NeedsChromeConnection(threadId), status == AgentTaskStatus.Finished, clickyJobUserStep?.Step, agents.CanRetryAfterFailure(taskId), agents.CanRetryAfterInterruption(taskId), failureSummary, clickyJobUserStep?.Page);
+		return CardFooterRequest.FromTask(hasTask: true, text, pendingComputerUseSummary, speakableRequest, requiresExtraUsageApproval, threadId != null && agents.NeedsChromeConnection(threadId), status == AgentTaskStatus.Finished, detail.PendingUserStep?.Step, agents.CanRetryAfterFailure(taskId), agents.CanRetryAfterInterruption(taskId), failureSummary);
 	}
 
 	private static CardFooterRequest? JobRequest(ClickyJob job, ClickyJobRailPhase phase, bool hasTask)
@@ -385,8 +432,8 @@ public sealed class ArcCardContentSource(AgentService agents, Func<OneBrainJobRe
 		{
 			return new CardFooterRequest(CardFooterRequest.Kinds.ConnectChrome);
 		}
-		ClickyJobUserStep activeWaitingStep = job.ActiveWaitingStep;
-		bool flag = (object)activeWaitingStep != null;
+		ClickyJobUserStep waitingStep = job.WaitingStep;
+		bool flag = (object)waitingStep != null;
 		if (flag)
 		{
 			bool flag2 = (uint)phase <= 1u;
@@ -394,7 +441,7 @@ public sealed class ArcCardContentSource(AgentService agents, Func<OneBrainJobRe
 		}
 		if (flag)
 		{
-			return new CardFooterRequest(CardFooterRequest.Kinds.UserStep, activeWaitingStep.Step, null, activeWaitingStep.Page);
+			return new CardFooterRequest(CardFooterRequest.Kinds.UserStep, waitingStep.Step);
 		}
 		if (hasTask || job.ThreadId == null)
 		{

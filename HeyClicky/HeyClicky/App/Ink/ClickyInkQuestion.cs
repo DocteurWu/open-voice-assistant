@@ -1,4 +1,3 @@
-using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -19,11 +18,11 @@ public static class ClickyInkQuestion
 			Spacing = 10.0,
 			Padding = new Thickness(13.0)
 		};
-		stackPanel.Children.Add(new ClickyInkHStack(8.0, InkVerticalAlignment.FirstBaseline, InkTextView.Plain(Strings.Notes.NeedsYou3, ClickyPaperFonts.Hand(17.0), Amber), ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Typed(14.0, FontWeights.SemiBold))));
+		stackPanel.Children.Add(new ClickyInkHStack(8.0, InkVerticalAlignment.FirstBaseline, InkTextView.Plain("needs you", ClickyPaperFonts.Hand(17.0), Amber), ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Typed(14.0, FontWeights.SemiBold))));
 		string text = block.Source["since"] ?? block.Source["asked"];
 		if (text != null && text.Length > 0)
 		{
-			stackPanel.Children.Add(InkTextView.Plain(Strings.Notes.WaitingSince(text), ClickyPaperFonts.Hand(14.0), Amber.Opacity(0.75)));
+			stackPanel.Children.Add(InkTextView.Plain("waiting since " + text, ClickyPaperFonts.Hand(14.0), Amber.Opacity(0.75)));
 		}
 		if (block.Source["yes"] != null || block.Source["no"] != null)
 		{
@@ -35,7 +34,7 @@ public static class ClickyInkQuestion
 			string yes = block.Source["yes"];
 			if (yes != null)
 			{
-				stackPanel2.Children.Add(new ClickyPaperGelButton(block.Source["yes_label"] ?? Strings.Common.Yes, delegate
+				stackPanel2.Children.Add(new ClickyPaperGelButton(block.Source["yes_label"] ?? "Yes", () =>
 				{
 					actions.Send(yes);
 				}, ClickyPaperGel.Blue, 28.0, 13.0, 12.5));
@@ -43,7 +42,7 @@ public static class ClickyInkQuestion
 			string no = block.Source["no"];
 			if (no != null)
 			{
-				stackPanel2.Children.Add(new ClickyPaperGelButton(block.Source["no_label"] ?? Strings.Common.No, delegate
+				stackPanel2.Children.Add(new ClickyPaperGelButton(block.Source["no_label"] ?? "No", () =>
 				{
 					actions.Send(no);
 				}, ClickyPaperGel.White, 28.0, 13.0, 12.5));

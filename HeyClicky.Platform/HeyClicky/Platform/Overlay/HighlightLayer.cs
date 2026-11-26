@@ -16,7 +16,7 @@ internal sealed class HighlightLayer : IOverlayLayer, IDisposable
 {
 	private sealed class InkPiece
 	{
-		public IDCompositionVisual2 Visual;
+		public required IDCompositionVisual2 Visual;
 
 		public IDCompositionVisual3? Visual3;
 

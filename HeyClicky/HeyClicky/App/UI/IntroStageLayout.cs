@@ -19,35 +19,20 @@ public sealed class IntroStageLayout : Panel
 
 	public double MinimumHeight { get; set; }
 
-	public bool CentersBetweenHeaderAndFooter { get; set; }
+	private double ContentOffset => (!HasFooter) ? 24 : 0;
 
-	private double ContentOffset
+	public void SetParts(UIElement header, UIElement body, UIElement? footer, bool hasFooter)
 	{
-		get
-		{
-			if (!CentersBetweenHeaderAndFooter)
-			{
-				return (!HasFooter) ? 24 : 0;
-			}
-			double num = Header?.DesiredSize.Height ?? 0.0;
-			double num2 = ((HasFooter && (object)Footer != null) ? (Footer.DesiredSize.Height + 16.0) : 0.0);
-			return (num - num2) / 2.0;
-		}
-	}
-
-	public void SetParts(UIElement header, UIElement body, UIElement? footer, bool hasFooter, bool centersBetweenHeaderAndFooter = false)
-	{
-		base.Children.Clear();
+		Children.Clear();
 		Header = header;
 		Body = body;
 		Footer = footer;
 		HasFooter = hasFooter;
-		CentersBetweenHeaderAndFooter = centersBetweenHeaderAndFooter;
-		base.Children.Add(header);
-		base.Children.Add(body);
+		Children.Add(header);
+		Children.Add(body);
 		if ((object)footer != null)
 		{
-			base.Children.Add(footer);
+			Children.Add(footer);
 		}
 		InvalidateMeasure();
 	}

@@ -14,7 +14,7 @@ public static class ClickyInkSparkLine
 	public static FrameworkElement Create(IReadOnlyList<double> values, IReadOnlyList<double>? previous = null, double progress = 1.0, double appear = 1.0, double? goal = null, ClickyInkStyle? style = null, Color? color = null, int seed = 1, bool marksNew = true, double? width = null, double? height = null)
 	{
 		ClickyInkStyle inkStyle = style ?? new ClickyInkStyle(ClickyInkDashboardPalette.Pencil, ClickyInkDashboardPalette.Pencil.Opacity(0.58));
-		return new ClickyInkDashboardCanvas(delegate(PaperDrawing drawing, Size size)
+		return new ClickyInkDashboardCanvas((PaperDrawing drawing, Size size) =>
 		{
 			Draw(drawing, size, values, previous, progress, appear, goal, inkStyle, color, seed, marksNew);
 		}, width, height);
@@ -82,7 +82,7 @@ public static class ClickyInkSparkLine
 			bool flag = marksNew && change.HasValue && j >= list.Count - 1 - change.Value.Added;
 			drawing.Stroke(new PaperPath().MoveTo(p).LineTo(p2), PaperStroke.Round(flag ? style.Fresh : color2.Opacity(0.85), 1.6));
 		}
-		bool flag2 = change.HasValue && marksNew;
+		bool flag2 = change.HasValue & marksNew;
 		for (int k = 0; k < list.Count; k++)
 		{
 			if (!((double)k > num10 + 0.001))
@@ -90,7 +90,18 @@ public static class ClickyInkSparkLine
 				Point point2 = list[k];
 				bool flag3 = k == list.Count - 1;
 				double num12 = (flag3 ? 2.8 : 1.4);
-				drawing.Fill(new PaperPath().AddEllipse(new Rect(point2.X - num12, point2.Y - num12, num12 * 2.0, num12 * 2.0)), (!flag3) ? color2.Opacity(0.55) : (flag2 ? style.Fresh : color2));
+				PaperDrawing paperDrawing = drawing;
+				PaperPath p3 = new PaperPath().AddEllipse(new Rect(point2.X - num12, point2.Y - num12, num12 * 2.0, num12 * 2.0));
+				Color color3;
+				if (flag3)
+				{
+					color3 = (flag2 ? style.Fresh : color2);
+				}
+				else
+				{
+					color3 = color2.Opacity(0.55);
+				}
+				paperDrawing.Fill(p3, color3);
 				if (flag3)
 				{
 					Rect rect = new Rect(point2.X - 6.0, point2.Y - 6.0, 12.0, 12.0);

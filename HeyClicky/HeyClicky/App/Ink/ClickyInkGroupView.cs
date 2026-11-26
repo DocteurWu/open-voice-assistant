@@ -92,14 +92,14 @@ public static class ClickyInkGroupView
 			bool flag3 = ((kind == ClickyInkDocument.Kind.Table || kind == ClickyInkDocument.Kind.Status || kind == ClickyInkDocument.Kind.Tiles) ? true : false);
 			flag2 = !flag3;
 		}
-		bool num5 = flag2;
+		bool flag4 = flag2;
 		FrameworkElement frameworkElement = ClickyInkActedOn.Wrap(Content(group, clock, style, paper, actions), group, clock, style, actions);
-		if (num4 > 0.0 && flag)
+		if ((num4 > 0.0) & flag)
 		{
 			frameworkElement.Opacity *= 1.0 - 0.45 * num4;
 		}
 		FrameworkElement frameworkElement2 = frameworkElement;
-		if (num5 && num4 > 0.0)
+		if (flag4 && num4 > 0.0)
 		{
 			ClickyShapeView clickyShapeView = ClickyShapeView.Stroke(new ClickyInkCrossOut(block.Id.CharacterCount()).Trim(0.0, num4), new PaperStroke(style.Fresh.Opacity(0.85), 2.2, PenLineCap.Round));
 			clickyShapeView.Margin = new Thickness(8.0, 6.0, 8.0, 6.0);

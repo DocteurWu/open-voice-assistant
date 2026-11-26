@@ -55,7 +55,7 @@ public static class ClickyInkStatusBoard
 		double? goneAt = block.GoneAt;
 		InkTextView inkTextView = ClickyInkLine.Make(words, clock, style, font, null, goneAt, null, fillsWidth: false);
 		Color color = ClickyInkDashboardPalette.Word(clickyInkStatusState);
-		InkTextView inkTextView2 = InkTextView.Plain(ClickyInkStatus.Word(source["state"] ?? source["status"], clickyInkStatusState), ClickyPaperFonts.Typed(10.0, FontWeights.ExtraBold), color).With(delegate(InkTextView t)
+		InkTextView inkTextView2 = InkTextView.Plain(ClickyInkStatus.Word(source["state"] ?? source["status"], clickyInkStatusState), ClickyPaperFonts.Typed(10.0, FontWeights.ExtraBold), color).With((InkTextView t) =>
 		{
 			t.Tracking = 0.9;
 		});
@@ -79,7 +79,7 @@ public static class ClickyInkStatusBoard
 		string text2 = source["note"];
 		if (text2 != null && text2.Length > 0)
 		{
-			InkTextView inkTextView3 = InkTextView.Plain(text2, ClickyPaperFonts.Typed(11.5), style.Quiet).With(delegate(InkTextView t)
+			InkTextView inkTextView3 = InkTextView.Plain(text2, ClickyPaperFonts.Typed(11.5), style.Quiet).With((InkTextView t) =>
 			{
 				t.LineLimit = 2;
 			});

@@ -9,7 +9,7 @@ namespace HeyClicky.App.Ink;
 
 public sealed class ClickyBrandMark : Grid
 {
-	public static readonly (double Offset, Color Color)[] GradientStops = new(double, Color)[3]
+	public static readonly (double Offset, Color Color)[] GradientStops = new (double, Color)[3]
 	{
 		(0.0, PaperColor.White),
 		(0.55, PaperColor.Hex("#C2DBFF")),
@@ -19,9 +19,9 @@ public sealed class ClickyBrandMark : Grid
 	public ClickyBrandMark(double width = 22.0, Color? color = null, double lineWidth = 3.0)
 	{
 		double num = width * ClickyBrandMarkShape.CropSize.Height / ClickyBrandMarkShape.CropSize.Width;
-		base.Width = width;
-		base.Height = num;
-		base.IsHitTestVisible = false;
+		Width = width;
+		Height = num;
+		IsHitTestVisible = false;
 		double strokeThickness = lineWidth * width / ClickyBrandMarkShape.CropSize.Width;
 		Geometry data = new ClickyBrandMarkShape().PathIn(new Rect(0.0, 0.0, width, num)).ToGeometry();
 		Brush stroke;
@@ -50,7 +50,7 @@ public sealed class ClickyBrandMark : Grid
 			}
 			stroke = linearGradientBrush;
 		}
-		base.Children.Add(new Path
+		Children.Add(new Path
 		{
 			Data = data,
 			Stroke = stroke,

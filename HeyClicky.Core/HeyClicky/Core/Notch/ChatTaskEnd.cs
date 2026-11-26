@@ -6,33 +6,33 @@ namespace HeyClicky.Core.Notch;
 
 public sealed record ChatTaskEnd
 {
-	public string? JobId { get; set; }
+	public string? JobId { get; init; }
 
-	public string? ClickySlug { get; set; }
+	public string? ClickySlug { get; init; }
 
-	public string? ThreadId { get; set; }
+	public string? ThreadId { get; init; }
 
-	public bool IsDemo { get; set; }
+	public bool IsDemo { get; init; }
 
-	public string? PendingComputerUseRequest { get; set; }
+	public string? PendingComputerUseRequest { get; init; }
 
-	public string? PendingUserStep { get; set; }
+	public string? PendingUserStep { get; init; }
 
-	public bool NeedsChromeConnection { get; set; }
+	public bool NeedsChromeConnection { get; init; }
 
-	public string? FinalSummary { get; set; }
+	public string? FinalSummary { get; init; }
 
-	public string? FinalResponseMarkdown { get; set; }
+	public string? FinalResponseMarkdown { get; init; }
 
-	public IReadOnlyList<string> CompletedAssistantMessages { get; set; } = Array.Empty<string>();
+	public IReadOnlyList<string> CompletedAssistantMessages { get; init; } = Array.Empty<string>();
 
-	public IReadOnlyList<string> UserFacingArtifactPaths { get; set; } = Array.Empty<string>();
+	public IReadOnlyList<string> UserFacingArtifactPaths { get; init; } = Array.Empty<string>();
 
-	public JsonObject? FinalAnswer { get; set; }
+	public JsonObject? FinalAnswer { get; init; }
 
-	public IReadOnlyList<string> SuggestedNextActions { get; set; } = Array.Empty<string>();
+	public IReadOnlyList<string> SuggestedNextActions { get; init; } = Array.Empty<string>();
 
-	public bool IsScheduledRoutineRun { get; set; }
+	public bool IsScheduledRoutineRun { get; init; }
 
-	public string? CompletedThreadName { get; set; }
+	public string? CompletedThreadName { get; init; }
 }

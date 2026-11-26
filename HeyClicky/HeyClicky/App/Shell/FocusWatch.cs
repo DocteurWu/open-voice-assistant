@@ -30,8 +30,6 @@ internal static class FocusWatch
 
 	private static nint lastGame;
 
-	public static event Action<bool, bool>? ForegroundChanged;
-
 	public static void Start()
 	{
 		if (callback == null)
@@ -67,12 +65,6 @@ internal static class FocusWatch
 			nint num = lastForeground;
 			lastForeground = hwnd;
 			GetWindowThreadProcessId(hwnd, out var pid);
-			if (num != hwnd)
-			{
-				uint pid2;
-				bool arg = num != 0 && GetWindowThreadProcessId(num, out pid2) != 0 && pid2 == Environment.ProcessId;
-				FocusWatch.ForegroundChanged?.Invoke(arg, pid == Environment.ProcessId);
-			}
 			bool flag = num != 0 && num == lastGame;
 			if (pid == Environment.ProcessId)
 			{

@@ -42,20 +42,20 @@ internal sealed class PointerEvaluationDriver
 		dq = DispatcherQueue.GetForCurrentThread();
 		slowCheckTimer = dq.CreateTimer();
 		slowCheckTimer.Interval = TimeSpan.FromSeconds(slowCheckIntervalSeconds);
-		slowCheckTimer.Tick += delegate
+		slowCheckTimer.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			RunEvaluation();
 		};
 		deadlineTimer = dq.CreateTimer();
 		deadlineTimer.IsRepeating = false;
-		deadlineTimer.Tick += delegate
+		deadlineTimer.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			scheduledDeadline = null;
 			RunEvaluation();
 		};
 		soonTimer = dq.CreateTimer();
 		soonTimer.IsRepeating = false;
-		soonTimer.Tick += delegate
+		soonTimer.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			isEvaluationScheduled = false;
 			RunEvaluation();
@@ -71,11 +71,11 @@ internal sealed class PointerEvaluationDriver
 		IsRunning = true;
 		if (!OverlayWindow.Offscreen)
 		{
-			pointerFeed = new PointerMoveFeed(maximumPointerRateHz, delegate
+			pointerFeed = new PointerMoveFeed(maximumPointerRateHz, () =>
 			{
 				if (Interlocked.Exchange(ref isMoveQueued, 1) == 0)
 				{
-					dq.TryEnqueue(delegate
+					dq.TryEnqueue(() =>
 					{
 						Volatile.Write(ref isMoveQueued, 0);
 						RunEvaluation();
@@ -109,7 +109,7 @@ internal sealed class PointerEvaluationDriver
 		double num = Math.Max(0.0, lastEvaluationTime + 1.0 / maximumPointerRateHz - Now);
 		if (num <= 0.0)
 		{
-			dq.TryEnqueue(DispatcherQueuePriority.Low, delegate
+			dq.TryEnqueue(DispatcherQueuePriority.Low, () =>
 			{
 				if (isEvaluationScheduled)
 				{

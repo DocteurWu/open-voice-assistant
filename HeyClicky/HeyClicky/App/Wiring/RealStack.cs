@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -10,14 +9,12 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using HeyClicky.Agents;
-using HeyClicky.App.Notch.Peek;
-using HeyClicky.App.Notch.Window;
-using HeyClicky.App.OneBrain;
+using HeyClicky.Agents.Harness;
 using HeyClicky.App.Proactive;
 using HeyClicky.App.Shell;
-using HeyClicky.Contracts;
 using HeyClicky.Core;
 using HeyClicky.Core.Billing;
+using HeyClicky.Core.Connectors;
 using HeyClicky.Core.Dictation;
 using HeyClicky.Core.Net;
 using HeyClicky.Core.Onboarding;
@@ -35,14 +32,11 @@ using HeyClicky.Platform.Permissions;
 using HeyClicky.Platform.Win32;
 using Microsoft.UI.Dispatching;
 using Microsoft.Win32;
-using Windows.System.UserProfile;
 
 namespace HeyClicky.App.Wiring;
 
 public sealed class RealStack : IAsyncDisposable
 {
-	private static (IReadOnlyList<string> Tags, long ReadAtTicks)? cachedEarsSystemLanguages;
-
 	public CoreServices Core { get; private set; }
 
 	public PermissionService Permissions { get; private set; }
@@ -50,8 +44,6 @@ public sealed class RealStack : IAsyncDisposable
 	public IMicrophoneCapture Microphone { get; private set; }
 
 	public WasapiAudioOutput Audio { get; private set; }
-
-	public MicrophoneStartCue MicrophoneStartCue { get; private set; }
 
 	public ScreenCaptureService Capture { get; private set; }
 
@@ -92,7 +84,7 @@ public sealed class RealStack : IAsyncDisposable
 		try
 		{
 			byte[] array = await Core.Worker.SendRawAsync(HttpMethod.Post, path, new StringContent(jsonBody, Encoding.UTF8, "application/json"), authenticated: true, ct, TimeSpan.FromSeconds(30L), "companion").ConfigureAwait(continueOnCapturedContext: false);
-			return (array == null) ? (((int, string)?)null) : new(int, string)?((200, Encoding.UTF8.GetString(array)));
+			return (array == null) ? (((int, string)?)null) : new (int, string)?((200, Encoding.UTF8.GetString(array)));
 		}
 		catch (WorkerHttpException ex)
 		{
@@ -111,32 +103,6 @@ public sealed class RealStack : IAsyncDisposable
 			return TimeZoneInfo.Local.Id;
 		}
 		return ianaId;
-	}
-
-	private static IReadOnlyList<string> SystemLanguageTagsForEars()
-	{
-		(IReadOnlyList<string>, long)? tuple = cachedEarsSystemLanguages;
-		if (tuple.HasValue)
-		{
-			(IReadOnlyList<string>, long) valueOrDefault = tuple.GetValueOrDefault();
-			if (Environment.TickCount64 - valueOrDefault.Item2 < 600000)
-			{
-				return valueOrDefault.Item1;
-			}
-		}
-		List<string> list = new List<string>();
-		try
-		{
-			list.AddRange(GlobalizationPreferences.Languages);
-		}
-		catch
-		{
-			list.Add(CultureInfo.CurrentUICulture.Name);
-		}
-		list.AddRange(KeyboardLayoutInfo.InstalledLayoutLanguageTags());
-		IReadOnlyList<string> readOnlyList = list.Distinct<string>(StringComparer.OrdinalIgnoreCase).ToList();
-		cachedEarsSystemLanguages = (readOnlyList, Environment.TickCount64);
-		return readOnlyList;
 	}
 
 	private static bool OpenUri(string uri)
@@ -175,12 +141,12 @@ public sealed class RealStack : IAsyncDisposable
 			return true;
 		}
 		int count = 0;
-		core.Settings.Update(delegate(AppSettings s)
+		core.Settings.Update((AppSettings s) =>
 		{
 			count = ++s.DocumentAccessNoticeShowCount;
 		});
 		string text = ProtectedFolderName(path);
-		core.Notch.ShowLiveEvent(new NotchLiveEvent.DocumentFolderAccessDenied((text == null) ? Strings.Notch.AllowYourAccountTo : Strings.Notch.AllowYourAccountToOpenThis(text), count >= 2, path));
+		core.Notch.ShowLiveEvent(new NotchLiveEvent.DocumentFolderAccessDenied((text == null) ? "Allow your account to open this file" : ("Allow your account to open this file in " + text), count >= 2, path));
 		Log.Info("PageRead", $"document access card ({text ?? "unrecognized folder"}, show #{count})");
 		return true;
 	}
@@ -192,7 +158,7 @@ public sealed class RealStack : IAsyncDisposable
 
 	private static string? ProtectedFolderName(string path)
 	{
-		(Environment.SpecialFolder, string)[] array = new(Environment.SpecialFolder, string)[5]
+		(Environment.SpecialFolder, string)[] array = new (Environment.SpecialFolder, string)[5]
 		{
 			(Environment.SpecialFolder.Personal, "Documents"),
 			(Environment.SpecialFolder.Desktop, "Desktop"),
@@ -222,16 +188,15 @@ public sealed class RealStack : IAsyncDisposable
 	public static RealStack CreateCore()
 	{
 		Stopwatch stopwatch = Stopwatch.StartNew();
-		CoreServices core = CoreServices.Create();
+		CoreServices coreServices = CoreServices.Create();
 		PermissionService permissionService = new PermissionService();
 		permissionService.StartPolling();
-		VoicePreviewStore.Shared = new VoicePreviewStore(core.Http, (CancellationToken ct) => core.Auth.GetValidAccessTokenAsync(ct));
 		Log.Info("startup", $"core services in {stopwatch.Elapsed.TotalMilliseconds:0} ms");
 		return new RealStack
 		{
-			Core = core,
+			Core = coreServices,
 			Permissions = permissionService,
-			Tutorial = new OnboardingTutorialViewModel(core.Settings, () => SystemVolume.EffectiveLevel())
+			Tutorial = new OnboardingTutorialViewModel(coreServices.Settings, () => SystemVolume.EffectiveLevel())
 		};
 	}
 
@@ -244,56 +209,36 @@ public sealed class RealStack : IAsyncDisposable
 		wasapiMicrophoneCapture.Prewarm();
 		IMicrophoneCapture microphone = wasapiMicrophoneCapture;
 		_ = AudioTopologyMonitor.Shared;
-		AudioOutputRoute.Changed += delegate(AudioOutputRouteChange change)
+		AudioOutputRoute.Changed += (AudioOutputRouteChange change) =>
 		{
 			if (!(change.StreamName != "voice"))
 			{
 				ClickyAnalytics.TrackRealtimeAudioOutputRouteChange(change.FromTransport, change.ToTransport, change.FromDevice, change.ToDevice, change.DroppedBuffers, change.EngineWasRunning, change.RestartSucceeded);
 			}
 		};
-		AudioOutputRoute.OutputUnavailable += delegate(string stream, string transport, string device)
-		{
-			if (stream == "voice")
-			{
-				ClickyAnalytics.ReportRealtimeAudioRouteRebuildFailed(transport, device, 0);
-			}
-		};
 		WasapiAudioOutput audio = new WasapiAudioOutput();
 		Task.Run((Action)audio.PreloadEarcons);
-		MicrophoneStartCue microphoneStartCue = new MicrophoneStartCue(microphone, delegate(string name, float? volume)
-		{
-			if (volume.HasValue)
-			{
-				float valueOrDefault = volume.GetValueOrDefault();
-				audio.PlayEarcon(name, valueOrDefault);
-			}
-			else
-			{
-				audio.PlayEarcon(name);
-			}
-		});
 		ScreenCaptureService capture = new ScreenCaptureService();
 		double value = Lap();
 		DeferredCursorOverlay cursor = new DeferredCursorOverlay();
 		DeferredHighlightOverlay highlight = new DeferredHighlightOverlay();
-		ScreenDrawingCanvas screenDrawingCanvas = new ScreenDrawingCanvas((CancellationToken ct) => core.Auth.GetValidAccessTokenAsync(ct), core.Endpoints.WorkerBaseUrl, ui, delegate(HttpRequestMessage request)
+		ScreenDrawingCanvas screenDrawingCanvas = new ScreenDrawingCanvas((CancellationToken ct) => core.Auth.GetValidAccessTokenAsync(ct), core.Endpoints.WorkerBaseUrl, ui, (HttpRequestMessage request) =>
 		{
 			ClickyClientHeadersHandler.Apply(request.Headers, core.Identity);
 		});
-		screenDrawingCanvas.PenStrokes += delegate(object? _, IReadOnlyList<PenStrokePath> strokes)
+		screenDrawingCanvas.PenStrokes += (object? _, IReadOnlyList<PenStrokePath> strokes) =>
 		{
 			cursor.RidePen(strokes);
 		};
-		screenDrawingCanvas.Cleared += delegate
+		screenDrawingCanvas.Cleared += (object? _, EventArgs _) =>
 		{
 			cursor.EndPenRide();
 		};
-		screenDrawingCanvas.PenHandedBack += delegate
+		screenDrawingCanvas.PenHandedBack += (object? _, EventArgs _) =>
 		{
 			cursor.EndPenRide();
 		};
-		screenDrawingCanvas.ScreenChangeWatchFactory = (DisplayInfo display, Action<string> onChanged, Func<long, bool> dragMovedThePage) => new ScreenDrawingStaleWatch(display, onChanged, keepsWatchingAfterScroll: true, dragMovedThePage);
-		screenDrawingCanvas.ScrollFollowFactory = (DisplayInfo display, Action<ScreenScrollUpdate> onUpdate, Action onStopped) => capture.FollowScrolling(display, onUpdate, onStopped);
+		screenDrawingCanvas.ScreenChangeWatchFactory = (DisplayInfo display, Action<string> onChanged) => new ScreenDrawingStaleWatch(display, onChanged);
 		double value2 = Lap();
 		AgentRuntimeOptions agentRuntimeOptions = new AgentRuntimeOptions();
 		AppHost.PrepareStoredSettings(core.Settings, agentRuntimeOptions);
@@ -321,7 +266,7 @@ public sealed class RealStack : IAsyncDisposable
 		CoreServices coreServices = core;
 		ScreenCaptureService screens = capture;
 		DeferredCursorOverlay cursor2 = cursor;
-		CompanionSessionOptions obj = new CompanionSessionOptions
+		CompanionSessionOptions companionSessionOptions = new CompanionSessionOptions
 		{
 			UiContext = uiContext,
 			DesktopActions = new PlatformDesktopActions(),
@@ -333,23 +278,23 @@ public sealed class RealStack : IAsyncDisposable
 			DocumentAccessDenied = (string path) => ShowDocumentAccessCard(core, path)
 		};
 		string silence = TestSpeakerSilence();
-		obj.OutputSilenceKind = ((silence != null) ? ((Func<string>)(() => silence)) : new Func<string>(SystemAudioOutputVolume.CurrentSilenceKind));
-		obj.IsOnboardingTutorialRestrictingNormalUse = () => tutorial.IsRestrictingNormalUse;
-		obj.UsageContext = () => (!tutorial.IsEngaged) ? "companion" : "onboarding";
-		obj.LiveStateNote = delegate
+		companionSessionOptions.OutputSilenceKind = ((silence != null) ? ((Func<string>)(() => silence)) : new Func<string>(SystemAudioOutputVolume.CurrentSilenceKind));
+		companionSessionOptions.IsOnboardingTutorialRestrictingNormalUse = () => tutorial.IsRestrictingNormalUse;
+		companionSessionOptions.UsageContext = () => (!tutorial.IsEngaged) ? "companion" : "onboarding";
+		companionSessionOptions.LiveStateNote = () =>
 		{
 			Func<bool>? isInterviewSendOffInProgress = FlowHooks.IsInterviewSendOffInProgress;
-			object obj2;
+			object obj;
 			if (isInterviewSendOffInProgress == null || !isInterviewSendOffInProgress())
 			{
-				obj2 = FlowHooks.LiveStateNote?.Invoke();
-				if (obj2 == null)
+				obj = FlowHooks.LiveStateNote?.Invoke();
+				if (obj == null)
 				{
-					obj2 = ProactiveHooks.LiveStateNote?.Invoke();
-					if (obj2 == null)
+					obj = ProactiveHooks.LiveStateNote?.Invoke();
+					if (obj == null)
 					{
-						obj2 = ((!tutorial.IsRestrictingNormalUse) ? null : FlowHooks.TourStepNote?.Invoke());
-						if (obj2 == null)
+						obj = ((!tutorial.IsRestrictingNormalUse) ? null : FlowHooks.TourStepNote?.Invoke());
+						if (obj == null)
 						{
 							return FlowHooks.NotchNote?.Invoke();
 						}
@@ -358,17 +303,17 @@ public sealed class RealStack : IAsyncDisposable
 			}
 			else
 			{
-				obj2 = null;
+				obj = null;
 			}
-			return (string?)obj2;
+			return (string?)obj;
 		};
-		obj.TurnFlow = delegate
+		companionSessionOptions.TurnFlow = () =>
 		{
-			object obj2 = FlowHooks.TurnFlow?.Invoke();
-			if (obj2 == null)
+			object obj = FlowHooks.TurnFlow?.Invoke();
+			if (obj == null)
 			{
-				obj2 = ((ProactiveCoordinator.Current?.AdjustingCardId).HasValue ? "suggestion_adjust" : null);
-				if (obj2 == null)
+				obj = ((ProactiveCoordinator.Current?.AdjustingCardId).HasValue ? "suggestion_adjust" : null);
+				if (obj == null)
 				{
 					if (!tutorial.IsEngaged)
 					{
@@ -378,14 +323,14 @@ public sealed class RealStack : IAsyncDisposable
 							return (string?)null;
 						}
 					}
-					obj2 = "onboarding_tour";
+					obj = "onboarding_tour";
 				}
 			}
-			return (string?)obj2;
+			return (string?)obj;
 		};
-		obj.SnapTargetToControl = (RectD modelBox, DisplayInfo display, CancellationToken ct) => UIAutomationHelpers.ControlFrameNearAsync(modelBox, display.BoundsPx, display.Scale, ct);
-		obj.PointerInput = new PointerInput();
-		obj.RefuseTurnOverMessageCap = delegate
+		companionSessionOptions.SnapTargetToControl = (RectD modelBox, DisplayInfo display, CancellationToken ct) => UIAutomationHelpers.ControlFrameNearAsync(modelBox, display.BoundsPx, display.Scale, ct);
+		companionSessionOptions.PointerInput = new PointerInput();
+		companionSessionOptions.RefuseTurnOverMessageCap = (string _) =>
 		{
 			if (!core.Billing.ShouldBlockFreeUserMessageTurnLocally())
 			{
@@ -398,7 +343,7 @@ public sealed class RealStack : IAsyncDisposable
 			}
 			return true;
 		};
-		obj.MessageCounted = delegate(bool counted)
+		companionSessionOptions.MessageCounted = (bool counted) =>
 		{
 			if (counted)
 			{
@@ -409,12 +354,12 @@ public sealed class RealStack : IAsyncDisposable
 				core.Billing.RollbackLocalMessageTurnConsumed();
 			}
 		};
-		obj.KeepMouthWarm = () => agents.Tasks.Any(delegate(AgentTaskSnapshot t)
+		companionSessionOptions.KeepMouthWarm = () => agents.Tasks.Any((AgentTaskSnapshot t) =>
 		{
 			AgentTaskStatus status = t.Status;
 			return (uint)status <= 1u;
 		});
-		obj.HighlightText = async delegate(IReadOnlyList<HighlightStroke> strokes, CancellationToken ct)
+		companionSessionOptions.HighlightText = async (IReadOnlyList<HighlightStroke> strokes, CancellationToken ct) =>
 		{
 			if (QuietContext.FullscreenForegroundMonitor() == 0)
 			{
@@ -431,17 +376,12 @@ public sealed class RealStack : IAsyncDisposable
 				return (string?)null;
 			}
 		};
-		obj.MutedSpeakerReplyExempt = () => FlowHooks.MutedSpeakerReplyExempt?.Invoke() ?? false;
-		obj.TakeFlowBrief = () => FlowHooks.TakeFlowBrief?.Invoke();
-		obj.TakePillPlanNote = () => FlowHooks.TakePillPlanNote?.Invoke();
-		obj.EdgeDockFocusNote = (bool typed) => FlowHooks.EdgeDockFocusNote?.Invoke(typed);
-		obj.TakeSpokenWordsDirectly = (string words) => FlowHooks.TakeSpokenWordsDirectly?.Invoke(words) ?? Task.FromResult(result: false);
-		obj.TakeHeldKeyWordsAsSuggestionsFeedback = (string words) => FlowHooks.TakeHeldKeyWordsAsSuggestionsFeedback?.Invoke(words) ?? false;
-		obj.AnswerPillsNote = () => ClickyAnswerPills.Shared.LiveStateNote();
-		obj.AnswerPillsFlags = () => ClickyAnswerPills.Shared.RequestFlags();
-		obj.TakePrefetchedTurnForPress = (string words, IReadOnlyList<ScreenCaptureFrame> pressFrames) => FlowHooks.TakePrefetchedTurnForPress?.Invoke(words, pressFrames) ?? Task.FromResult<CompanionSession.PrefetchedTurn>(null);
-		obj.BrowserStateNote = (bool canDrive) => FlowHooks.BrowserStateNote?.Invoke(canDrive);
-		obj.IsOnboardingTurn = delegate
+		companionSessionOptions.MutedSpeakerReplyExempt = () => FlowHooks.MutedSpeakerReplyExempt?.Invoke() ?? false;
+		companionSessionOptions.TakeFlowBrief = () => FlowHooks.TakeFlowBrief?.Invoke();
+		companionSessionOptions.TakePillPlanNote = () => FlowHooks.TakePillPlanNote?.Invoke();
+		companionSessionOptions.EdgeDockFocusNote = () => FlowHooks.EdgeDockFocusNote?.Invoke();
+		companionSessionOptions.BrowserStateNote = (bool canDrive) => FlowHooks.BrowserStateNote?.Invoke(canDrive);
+		companionSessionOptions.IsOnboardingTurn = () =>
 		{
 			if (!tutorial.IsEngaged)
 			{
@@ -453,41 +393,29 @@ public sealed class RealStack : IAsyncDisposable
 			}
 			return true;
 		};
-		obj.CaptureSettleSeconds = () => FlowHooks.CaptureSettleSeconds?.Invoke() ?? 0.0;
-		obj.RendersTextInNotchChat = () => FlowHooks.RendersTextInNotchChat?.Invoke() ?? false;
-		obj.StepNotchChatAsideForDrawing = () => FlowHooks.StepNotchChatAsideForDrawing?.Invoke() ?? false;
-		obj.ChatHistory = () => NotchChat.History;
-		obj.SystemLanguageTags = SystemLanguageTagsForEars;
-		CompanionSession companion = coreServices.CreateCompanionSession(microphone, audio2, screens, screenDrawingCanvas, cursor2, highlight, obj);
+		companionSessionOptions.CaptureSettleSeconds = () => FlowHooks.CaptureSettleSeconds?.Invoke() ?? 0.0;
+		companionSessionOptions.RendersTextInNotchChat = () => FlowHooks.RendersTextInNotchChat?.Invoke() ?? false;
+		companionSessionOptions.StepNotchChatAsideForDrawing = () => FlowHooks.StepNotchChatAsideForDrawing?.Invoke() ?? false;
+		CompanionSession companion = coreServices.CreateCompanionSession(microphone, audio2, screens, screenDrawingCanvas, cursor2, highlight, companionSessionOptions);
 		companion.Prewarm();
 		PermissionService permissions = Permissions;
 		DictationController dictationController = new DictationController(core.Http, core.Auth, core.Settings, microphone, new DictationTextTarget(), core.Notch, new DictationControllerOptions
 		{
 			UsageContext = () => (!tutorial.IsEngaged) ? "companion" : "onboarding",
 			IsOnboardingTutorialRestricting = () => tutorial.IsRestrictingNormalUse,
-			OnboardingTutorialAllowsPress = () => DictationHooks.TutorialAllowsPress?.Invoke() ?? tutorial.AllowsDictationPress,
-			IsOnboardingTutorialDictationStepActive = () => tutorial.IsOnDictationStep,
-			ConsumeOnboardingTutorialTranscript = (string transcript) => DictationHooks.ConsumeTutorialTranscript?.Invoke(transcript) ?? false,
 			CanStartRecording = () => companion.State != VoiceState.Listening,
 			IsMicrophoneDenied = () => permissions.GetStatus(PermissionKind.Microphone) == PermissionStatus.Denied,
-			PlayCue = ((Environment.GetEnvironmentVariable("HEYCLICKY_MUTE_AUDIO") == "1") ? ((Action<string, float>)delegate
+			PlayCue = ((Environment.GetEnvironmentVariable("HEYCLICKY_MUTE_AUDIO") == "1") ? ((Action<string, float>)((string _, float _) =>
 			{
-			}) : ((Action<string, float>)delegate(string name, float volume)
+			})) : ((Action<string, float>)((string name, float volume) =>
 			{
 				audio.PlayEarcon(name, volume);
-			})),
-			PlayMicrophoneStartCue = ((Environment.GetEnvironmentVariable("HEYCLICKY_MUTE_AUDIO") == "1") ? ((Action<string, float>)delegate
-			{
-			}) : ((Action<string, float>)delegate(string name, float volume)
-			{
-				microphoneStartCue.Play(name, volume);
-			}))
+			})))
 		});
 		DictationHooks.RemoveLearnedWord = dictationController.RemoveLearnedWord;
 		double value3 = Lap();
 		Microphone = microphone;
 		Audio = audio;
-		MicrophoneStartCue = microphoneStartCue;
 		Capture = capture;
 		Cursor = cursor;
 		Highlight = highlight;
@@ -496,7 +424,7 @@ public sealed class RealStack : IAsyncDisposable
 		Companion = companion;
 		Dictation = dictationController;
 		Shortcuts = new ShortcutMonitor();
-		companion.StateChanged += delegate
+		companion.StateChanged += (object? _, EventArgs _) =>
 		{
 			VoiceState state = companion.State;
 			if ((uint)(state - 1) <= 1u)
@@ -508,7 +436,7 @@ public sealed class RealStack : IAsyncDisposable
 		Tools = companionTools;
 		AgentVoice = new AgentVoiceRelay(agents, core, companion, brainContext);
 		WireJobsAndHarness(core, agents, companion, brainContext, audio);
-		agents.TaskEvent += delegate(object? _, AgentTaskEvent e)
+		agents.TaskEvent += (object? _, AgentTaskEvent e) =>
 		{
 			AgentTaskEventKind kind = e.Kind;
 			if ((uint)(kind - 8) <= 1u)
@@ -516,9 +444,9 @@ public sealed class RealStack : IAsyncDisposable
 				brainContext.Refresh();
 			}
 		};
-		FlowHooks.SuppressDocumentAccessNotice = delegate
+		FlowHooks.SuppressDocumentAccessNotice = () =>
 		{
-			core.Settings.Update(delegate(AppSettings s)
+			core.Settings.Update((AppSettings s) =>
 			{
 				s.DocumentAccessNoticeSuppressed = true;
 			});
@@ -542,7 +470,7 @@ public sealed class RealStack : IAsyncDisposable
 	{
 		if (!AppPaths.IsOverridden)
 		{
-			Task.Run(delegate
+			Task.Run(() =>
 			{
 				try
 				{
@@ -558,7 +486,7 @@ public sealed class RealStack : IAsyncDisposable
 		{
 			Log.Info("startup", "clicky:// and Open-with registration skipped: the data folder is moved (a test run)");
 		}
-		Thread thread = new Thread((ThreadStart)delegate
+		Thread thread = new Thread(() =>
 		{
 			if (OverlayWindow.Offscreen)
 			{
@@ -599,42 +527,38 @@ public sealed class RealStack : IAsyncDisposable
 
 	public async ValueTask DisposeAsync()
 	{
-		Try(delegate
+		Try(() =>
 		{
 			Shortcuts?.Dispose();
 		}, "shortcuts");
 		await TryAsync(Dictation, "dictation");
 		await TryAsync(Companion, "companion");
 		await TryAsync(Agents, "agents");
-		Try(delegate
+		Try(() =>
 		{
 			Canvas?.Dispose();
 		}, "canvas");
-		Try(delegate
+		Try(() =>
 		{
 			Highlight?.Dispose();
 		}, "highlight");
-		Try(delegate
+		Try(() =>
 		{
 			Cursor?.Dispose();
 		}, "cursor");
-		Try(delegate
+		Try(() =>
 		{
 			Capture?.Dispose();
 		}, "capture");
-		Try(delegate
-		{
-			MicrophoneStartCue?.Dispose();
-		}, "microphone start cue");
-		Try(delegate
+		Try(() =>
 		{
 			Audio?.Dispose();
 		}, "audio");
-		Try(delegate
+		Try(() =>
 		{
 			Microphone?.Dispose();
 		}, "microphone");
-		Try(delegate
+		Try(() =>
 		{
 			Permissions?.Dispose();
 		}, "permissions");
@@ -673,8 +597,8 @@ public sealed class RealStack : IAsyncDisposable
 		bool muted = Environment.GetEnvironmentVariable("HEYCLICKY_MUTE_AUDIO") == "1";
 		JobReports = new OneBrainJobReports(agents, companion)
 		{
-			Speak = (string line) => companion.AnnounceAsync(line, core.Settings.Read((AppSettings s) => s.AgentCursorTextAnnouncementsEnabled) && !HeyClickyWindow.KeepsAgentLinesOffCursor),
-			PlayDoneChime = delegate
+			Speak = (string line) => companion.AnnounceAsync(line, core.Settings.Read((AppSettings s) => s.AgentCursorTextAnnouncementsEnabled)),
+			PlayDoneChime = () =>
 			{
 				if (!muted)
 				{
@@ -685,8 +609,7 @@ public sealed class RealStack : IAsyncDisposable
 		AgentVoice.JobReports = JobReports;
 		AgentToolHooks.ShowResult = JobReports.ShowResult;
 		AgentToolHooks.Routines = async (string argumentsJson) => (await agents.RoutinesTool.RunAsync(argumentsJson).ConfigureAwait(continueOnCapturedContext: false)).ToJsonString();
-		AgentToolHooks.JobIdForThread = agents.OneBrainJobId;
-		agents.StepWatcher.FrontmostBrowserAddress = delegate
+		agents.StepWatcher.FrontmostBrowserAddress = () =>
 		{
 			try
 			{
@@ -700,18 +623,20 @@ public sealed class RealStack : IAsyncDisposable
 			}
 		};
 		brainContext.JobsNote = () => agents.WorkContextNoteForBrainTurn(ProactiveHooks.LiveCardIds());
-		agents.HarnessTurnEnded += delegate(string harness, string place, string status, double seconds, IReadOnlyDictionary<string, double> stats)
+		AppRemoteConfig.Shared.AgentHarnessDefaultFetched += AgentHarnessPreferences.SaveServerDefaultHarness;
+		agents.HarnessTurnEnded += (string harness, string place, string status, double seconds, IReadOnlyDictionary<string, double> stats) =>
 		{
 			ClickyAnalytics.TrackAgentHarnessTurn(harness, place, status, seconds, stats);
 		};
-		agents.InternalError += delegate(string subsystem, string stage, string detail, string key)
+		agents.InternalError += (string subsystem, string stage, string detail, string key) =>
 		{
 			ClickyAnalytics.ReportInternalError(subsystem, stage, null, detail, CrashReportLevel.Error, key);
 		};
-		agents.JobAction += delegate(string _, string? threadId, IReadOnlyDictionary<string, object?> properties)
+		agents.JobAction += (string _, string? threadId, IReadOnlyDictionary<string, object?> properties) =>
 		{
 			ClickyAnalytics.TrackProductEvent("job_action", null, threadId, Json(properties));
 		};
+		agents.CodexStoredConnectorToken = (Uri url, string serverKey) => McpProbe.CodexStoredAccessToken(url, agents.CodexHome, serverKey);
 	}
 
 	private static JsonObject Json(IReadOnlyDictionary<string, object?> properties)
@@ -724,7 +649,31 @@ public sealed class RealStack : IAsyncDisposable
 			object obj = value;
 			JsonObject jsonObject2 = jsonObject;
 			key = text;
-			JsonValue value2 = ((obj == null) ? null : ((obj is bool value3) ? JsonValue.Create(value3) : ((obj is int value4) ? JsonValue.Create(value4) : ((obj is long value5) ? JsonValue.Create(value5) : ((obj is double value6) ? JsonValue.Create(value6) : ((!(obj is string value7)) ? JsonValue.Create(obj.ToString()) : JsonValue.Create(value7)))))));
+			JsonValue value2;
+			if (obj == null)
+			{
+				value2 = null;
+			}
+			else if (obj is bool value3)
+			{
+				value2 = JsonValue.Create(value3);
+			}
+			else if (obj is int value4)
+			{
+				value2 = JsonValue.Create(value4);
+			}
+			else if (obj is long value5)
+			{
+				value2 = JsonValue.Create(value5);
+			}
+			else if (obj is double value6)
+			{
+				value2 = JsonValue.Create(value6);
+			}
+			else
+			{
+				value2 = ((!(obj is string value7)) ? JsonValue.Create(obj.ToString()) : JsonValue.Create(value7));
+			}
 			jsonObject2[key] = value2;
 		}
 		return jsonObject;

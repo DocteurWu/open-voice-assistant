@@ -37,14 +37,14 @@ public static class ClickyInkPolaroidPicture
 		{
 			Task<ClickyInkPicture?> task = ClickyInkImages.LoadAsync(source);
 			DispatcherQueue dispatcher = DispatcherQueue.GetForCurrentThread();
-			task.ContinueWith(delegate(Task<ClickyInkPicture?> t)
+			task.ContinueWith((Task<ClickyInkPicture?> t) =>
 			{
 				if (t.IsCompletedSuccessfully)
 				{
 					ClickyInkPicture found = t.Result;
 					if ((object)found != null)
 					{
-						dispatcher.TryEnqueue(delegate
+						dispatcher.TryEnqueue(() =>
 						{
 							Show(found);
 						});

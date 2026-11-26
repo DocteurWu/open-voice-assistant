@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using HeyClicky.App.Design;
 using HeyClicky.App.Notch.Peek;
 using HeyClicky.App.Notch.Surfaces;
-using HeyClicky.Contracts;
 using Windows.UI;
 
 namespace HeyClicky.App.Notch;
@@ -12,34 +11,10 @@ public static class NotchSurfaces
 {
 	public static Func<string, IReadOnlyList<string>> UseCasesFor { get; set; } = (string toolkit) => toolkit.ToLowerInvariant() switch
 	{
-		"gmail" => new string[4]
-		{
-			Strings.Notch.DraftRepliesFromYour,
-			Strings.Notch.SummarizeUnreadThreads,
-			Strings.Notch.FindThatOneEmail,
-			Strings.Notch.CleanUpNewsletters
-		}, 
-		"github" => new string[4]
-		{
-			Strings.Notch.ReviewOpenPullRequests,
-			Strings.Notch.TriageNewIssues,
-			Strings.Notch.SummarizeARepo,
-			Strings.Notch.WriteReleaseNotes
-		}, 
-		"googlecalendar" => new string[4]
-		{
-			Strings.Notch.PlanYourWeek,
-			Strings.Notch.FindAFreeSlot,
-			Strings.Notch.PrepForYourNext,
-			Strings.Notch.MoveAMeeting
-		}, 
-		_ => new string[4]
-		{
-			Strings.Notch.AnswerQuestionsWithYour,
-			Strings.Common.AutomateBusywork,
-			Strings.Notch.DraftAndSummarize,
-			Strings.Notch.KeepThingsInSync
-		}, 
+		"gmail" => (IReadOnlyList<string>)new string[4] { "Draft replies from your inbox", "Summarize unread threads", "Find that one email", "Clean up newsletters" }, 
+		"github" => new string[4] { "Review open pull requests", "Triage new issues", "Summarize a repo", "Write release notes" }, 
+		"googlecalendar" => new string[4] { "Plan your week", "Find a free slot", "Prep for your next meeting", "Move a meeting" }, 
+		_ => new string[4] { "Answer questions with your data", "Automate busywork", "Draft and summarize", "Keep things in sync" }, 
 	};
 
 	public static NotchSurface? Create(NotchPresentation p, INotchHost host)
@@ -80,37 +55,21 @@ public static class NotchSurfaces
 						{
 							return new AppUpdatedSurface(e);
 						}
-						if (notchLiveEvent is NotchLiveEvent.PlanChanging e2)
-						{
-							return new PlanChangingSurface(e2);
-						}
-						if (notchLiveEvent is NotchLiveEvent.VoiceOffer e3)
-						{
-							return new VoiceOfferSurface(e3);
-						}
-						if (notchLiveEvent is NotchLiveEvent.SuggestionsFeedback e4)
-						{
-							return new SuggestionsFeedbackSurface(e4);
-						}
-						if (notchLiveEvent is NotchLiveEvent.UsageNudgeHeadsUp e5)
-						{
-							return new UsageNudgeHeadsUpSurface(e5);
-						}
 						if (notchLiveEvent is NotchLiveEvent.DictationCopiedToClipboard)
 						{
 							return new DictationClipboardSurface();
 						}
-						if (notchLiveEvent is NotchLiveEvent.VoiceReplyMutedCopiedToClipboard e6)
+						if (notchLiveEvent is NotchLiveEvent.VoiceReplyMutedCopiedToClipboard e2)
 						{
-							return new MutedSpeakerSurface(e6);
+							return new MutedSpeakerSurface(e2);
 						}
-						if (notchLiveEvent is NotchLiveEvent.MicrophoneTrouble e7)
+						if (notchLiveEvent is NotchLiveEvent.MicrophoneTrouble e3)
 						{
-							return new MicrophoneTroubleSurface(e7);
+							return new MicrophoneTroubleSurface(e3);
 						}
-						if (notchLiveEvent is NotchLiveEvent.MeetingCountdown e8)
+						if (notchLiveEvent is NotchLiveEvent.MeetingCountdown e4)
 						{
-							return new MeetingCountdownSurface(e8);
+							return new MeetingCountdownSurface(e4);
 						}
 						if (notchLiveEvent is NotchLiveEvent.OnboardingTutorialInvite)
 						{
@@ -120,9 +79,9 @@ public static class NotchSurfaces
 						{
 							return new TutorialInviteSurface(TutorialInviteSurface.Mode.Resume, host.SizeContext.TutorialResumeShowsContinue);
 						}
-						if (notchLiveEvent is NotchLiveEvent.MorningSuggestions e9)
+						if (notchLiveEvent is NotchLiveEvent.MorningSuggestions e5)
 						{
-							return new MorningSuggestionsSurface(e9);
+							return new MorningSuggestionsSurface(e5);
 						}
 						if (notchLiveEvent is NotchLiveEvent.IntegrationSuggestion integrationSuggestion)
 						{
@@ -144,25 +103,25 @@ public static class NotchSurfaces
 						{
 							return new HandoffSurface(notchLiveEvent);
 						}
-						if (notchLiveEvent is NotchLiveEvent.SkillPinned e10)
+						if (notchLiveEvent is NotchLiveEvent.SkillPinned e6)
 						{
-							return new SkillPinnedSurface(e10);
+							return new SkillPinnedSurface(e6);
 						}
-						if (notchLiveEvent is NotchLiveEvent.IntroSkillPing e11)
+						if (notchLiveEvent is NotchLiveEvent.IntroSkillPing e7)
 						{
-							return new IntroSkillPingSurface(e11, Cursor());
+							return new IntroSkillPingSurface(e7, Cursor());
 						}
 						if (notchLiveEvent is NotchLiveEvent.SidecarLearningSuggestion || notchLiveEvent is NotchLiveEvent.SpotifyVoiceTip)
 						{
 							return new AppTipSurface(notchLiveEvent);
 						}
-						if (notchLiveEvent is NotchLiveEvent.DictionaryWordLearned e12)
+						if (notchLiveEvent is NotchLiveEvent.DictionaryWordLearned e8)
 						{
-							return new DictionaryLearnedSurface(e12);
+							return new DictionaryLearnedSurface(e8);
 						}
-						if (notchLiveEvent is NotchLiveEvent.DocumentFolderAccessDenied e13)
+						if (notchLiveEvent is NotchLiveEvent.DocumentFolderAccessDenied e9)
 						{
-							return new DocumentAccessSurface(e13);
+							return new DocumentAccessSurface(e9);
 						}
 					}
 					return null;

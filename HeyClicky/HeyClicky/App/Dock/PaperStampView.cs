@@ -11,9 +11,9 @@ public sealed class PaperStampView : Grid
 	public PaperStampView(string word, Color color, double fontSize, double degrees)
 	{
 		PaperStampView paperStampView = this;
-		base.IsHitTestVisible = false;
-		base.VerticalAlignment = VerticalAlignment.Center;
-		base.Loaded += delegate
+		IsHitTestVisible = false;
+		VerticalAlignment = VerticalAlignment.Center;
+		Loaded += (object _, RoutedEventArgs _) =>
 		{
 			double num = paperStampView.XamlRoot?.RasterizationScale ?? 1.0;
 			var (writeableBitmap, num2, num3) = DriveArt.Stamp(word.ToUpperInvariant(), color, fontSize, num * 2.0);

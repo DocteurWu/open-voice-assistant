@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.InteropServices;
-using HeyClicky.Contracts;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Text;
 
@@ -16,10 +15,6 @@ public static class ClickyHandLineBreaker
 	{
 		using CanvasTextFormat canvasTextFormat = font.TextFormat();
 		canvasTextFormat.WordWrapping = ((!wraps) ? CanvasWordWrapping.NoWrap : CanvasWordWrapping.Wrap);
-		if (BidiLayout.IsRightToLeftParagraph(text))
-		{
-			canvasTextFormat.Direction = CanvasTextDirection.RightToLeftThenTopToBottom;
-		}
 		return new CanvasTextLayout(CanvasDevice.GetSharedDevice(), text, canvasTextFormat, (float)Math.Min(width, 1000000.0), 1000000f);
 	}
 
@@ -56,7 +51,7 @@ public static class ClickyHandLineBreaker
 	{
 		if (string.IsNullOrEmpty(text))
 		{
-			return new global::_003C_003Ez__ReadOnlySingleElementList<string>("");
+			return new _003C_003Ez__ReadOnlySingleElementList<string>("");
 		}
 		double width2 = Math.Max(width, 1.0);
 		List<string> list = new List<string>();
@@ -132,7 +127,7 @@ public static class ClickyHandLineBreaker
 				length = textElementEnumerator.ElementIndex;
 			}
 			text = text.Substring(0, length);
-			string text2 = text.TrimEnd(' ', '\t').TrimStart(' ', '\t') + "…";
+			string text2 = text.TrimEnd(new char[2] { ' ', '\t' }).TrimStart(new char[2] { ' ', '\t' }) + "…";
 			if (Width(text2, font) <= width)
 			{
 				return text2;

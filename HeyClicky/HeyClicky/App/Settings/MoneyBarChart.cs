@@ -34,12 +34,12 @@ public sealed class MoneyBarChart : Grid
 		this.chartHeight = chartHeight;
 		this.wholeDollars = wholeDollars;
 		callouts = calloutIndices.ToHashSet();
-		base.ColumnSpacing = 5.0;
-		base.Padding = new Thickness(0.0, 16.0, 0.0, 0.0);
+		ColumnSpacing = 5.0;
+		Padding = new Thickness(0.0, 16.0, 0.0, 0.0);
 		AutomationProperties.SetAccessibilityView(this, AccessibilityView.Raw);
 		for (int i = 0; i < amountsUsdCents.Count; i++)
 		{
-			base.ColumnDefinitions.Add(new ColumnDefinition());
+			ColumnDefinitions.Add(new ColumnDefinition());
 			GelSurface gelSurface = new GelSurface(GelAppearance.PrimaryBlue, 5.0)
 			{
 				Height = chartHeight,
@@ -76,10 +76,10 @@ public sealed class MoneyBarChart : Grid
 				}
 			};
 			Grid.SetColumn(stackPanel, i);
-			base.Children.Add(stackPanel);
+			Children.Add(stackPanel);
 			bars.Add((gelSurface, textBlock));
 		}
-		base.Loaded += delegate
+		Loaded += (object _, RoutedEventArgs _) =>
 		{
 			moneyBarChart.Update(amountsUsdCents, animate: false);
 		};
@@ -110,7 +110,17 @@ public sealed class MoneyBarChart : Grid
 				item.StartAnimation(springVector3NaturalMotionAnimation);
 			}
 			bool flag = callouts.Contains(i) && num2 > 0;
-			item2.Text = (flag ? (wholeDollars ? ReferralFormatting.WholeDollars(num2) : ReferralFormatting.CompactDollars(num2)) : "");
+			TextBlock textBlock = item2;
+			string text;
+			if (flag)
+			{
+				text = (wholeDollars ? ReferralFormatting.WholeDollars(num2) : ReferralFormatting.CompactDollars(num2));
+			}
+			else
+			{
+				text = "";
+			}
+			textBlock.Text = text;
 			item2.Margin = new Thickness(-40.0, 0.0, -40.0, 0.0);
 			item2.Translation = new Vector3(0f, 0f - (float)(chartHeight * (double)num3 + 4.0), 0f);
 		}

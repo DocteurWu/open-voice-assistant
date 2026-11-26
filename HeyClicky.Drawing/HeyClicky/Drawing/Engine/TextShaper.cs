@@ -18,24 +18,24 @@ internal sealed class TextShaper
 {
 	public sealed class ShapedLine
 	{
-		public double Advance { get; set; }
+		public required double Advance { get; init; }
 
-		public double LayoutAdvance { get; set; }
+		public required double LayoutAdvance { get; init; }
 
-		public Glyph[] Glyphs { get; set; }
+		public required Glyph[] Glyphs { get; init; }
 
-		public bool HasOutlines { get; set; }
+		public bool HasOutlines { get; init; }
 	}
 
 	public sealed class Glyph
 	{
-		public CanvasGeometry? Outline { get; set; }
+		public CanvasGeometry? Outline { get; init; }
 
-		public double X { get; set; }
+		public required double X { get; init; }
 
-		public double Advance { get; set; }
+		public required double Advance { get; init; }
 
-		public ColorGlyph? Color { get; set; }
+		public ColorGlyph? Color { get; init; }
 	}
 
 	public sealed record ColorGlyph(CanvasFontFace Face, float Size, ushort Index, float Advance, string Text);
@@ -44,28 +44,28 @@ internal sealed class TextShaper
 
 	public sealed class Font
 	{
-		public CanvasFontFace Face { get; set; }
+		public required CanvasFontFace Face { get; init; }
 
-		public float Size { get; set; }
+		public required float Size { get; init; }
 
-		public FontMetrics Metrics { get; set; }
+		public required FontMetrics Metrics { get; init; }
 
-		public string Key { get; set; }
+		public required string Key { get; init; }
 
-		public CanvasFontFace[] Fallbacks { get; set; }
+		public required CanvasFontFace[] Fallbacks { get; init; }
 	}
 
 	private sealed class BundledFace
 	{
-		public int Weight;
+		public required int Weight;
 
-		public CanvasFontFace Face;
+		public required CanvasFontFace Face;
 
-		public double Ascent;
+		public required double Ascent;
 
-		public double Descent;
+		public required double Descent;
 
-		public double XHeight;
+		public required double XHeight;
 	}
 
 	private readonly CanvasDevice device;

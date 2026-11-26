@@ -3,6 +3,7 @@ using System.Numerics;
 using HeyClicky.App.Design;
 using HeyClicky.App.UI;
 using Microsoft.UI.Composition;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 
@@ -20,8 +21,8 @@ public sealed class ShimmerSweep : Grid
 	{
 		peak = peakWhiteOpacity;
 		seconds = sweepSeconds;
-		base.IsHitTestVisible = false;
-		base.SizeChanged += delegate
+		IsHitTestVisible = false;
+		SizeChanged += (object _, SizeChangedEventArgs _) =>
 		{
 			Rebuild();
 		};
@@ -29,8 +30,8 @@ public sealed class ShimmerSweep : Grid
 
 	private void Rebuild()
 	{
-		float num = (float)base.ActualWidth;
-		float num2 = (float)base.ActualHeight;
+		float num = (float)ActualWidth;
+		float num2 = (float)ActualHeight;
 		if (!(num <= 0f) && !(num2 <= 0f) && !Anim.ReduceMotion)
 		{
 			Compositor compositor = Ui.Compositor;
@@ -48,7 +49,6 @@ public sealed class ShimmerSweep : Grid
 				containerVisual.Clip = compositor.CreateInsetClip();
 				containerVisual.Children.InsertAtTop(sprite);
 				ElementCompositionPreview.SetElementChildVisual(this, containerVisual);
-				this.StaysLeftToRight();
 				ElementCompositionPreview.GetElementChildVisual(this).Size = new Vector2(num, num2);
 			}
 			Visual elementChildVisual = ElementCompositionPreview.GetElementChildVisual(this);

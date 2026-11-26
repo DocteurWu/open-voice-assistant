@@ -67,7 +67,7 @@ public static class ClickyInkPipelineView
 				where p.Label.ToLowerInvariant() == label
 				select p.Value).FirstOrDefault();
 			FrameworkElement item = ClickyInkTickingNumber.Create(source, "steps", clock, style, (num < 80.0) ? 22 : 26, 0.2 + (double)num2 * 0.15, stage.Value, previous, showsWas: false);
-			InkTextView item2 = InkTextView.Plain(stage.Label, ClickyPaperFonts.Typed(9.5, FontWeights.SemiBold), style.Quiet).With(delegate(InkTextView t)
+			InkTextView item2 = InkTextView.Plain(stage.Label, ClickyPaperFonts.Typed(9.5, FontWeights.SemiBold), style.Quiet).With((InkTextView t) =>
 			{
 				t.Uppercase = true;
 				t.Tracking = 0.5;

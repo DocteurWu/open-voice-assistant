@@ -130,7 +130,7 @@ public sealed class SpreadsheetTextAttributes : ISpreadsheetTextMeasurer
 	public CanvasTextLayout WrappedLayout(ICanvasResourceCreator device, string text, SpreadsheetCellStyle style, double width, CanvasHorizontalAlignment alignment, bool underline)
 	{
 		CanvasTextLayout canvasTextLayout = new CanvasTextLayout(device, text, CellFormat(style, wraps: true, alignment), (float)Math.Max(1.0, width), 100000f);
-		if ((style.IsUnderlined || underline) && text.Length > 0)
+		if ((style.IsUnderlined | underline) && text.Length > 0)
 		{
 			canvasTextLayout.SetUnderline(0, text.Length, hasUnderline: true);
 		}

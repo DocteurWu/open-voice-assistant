@@ -13,20 +13,20 @@ public static class ClickyInkSpark
 		ClickyInkDocument.Block source = block.Source;
 		ClickyInkSparkReading clickyInkSparkReading = new ClickyInkSparkReading(source);
 		double num = ClickyInkClock.Progress(clock, block.LandsAt + 0.1, block.LandsAt + 0.9);
-		InkTextView item = ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(19.0)).With(delegate(InkTextView t)
+		InkTextView item = ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(19.0)).With((InkTextView t) =>
 		{
 			t.LineLimit = 2;
 		});
-		UIElement[] obj = new UIElement[3]
+		UIElement[] array = new UIElement[3]
 		{
 			ClickyInkTickingNumber.Create(source, "values", clock, style, 26.0, 0.5, clickyInkSparkReading.Last, clickyInkSparkReading.PreviousLast),
 			null,
 			null
 		};
 		string text = source["unit"];
-		obj[1] = ((text != null && text.Length > 0) ? InkDashboardLayout.Fixed(InkTextView.Plain(text, ClickyPaperFonts.Hand(15.0), style.Quiet)) : null);
-		obj[2] = ClickyInkDeltaTag.Create(source, clock, source["delta"], clickyInkSparkReading.Step);
-		ClickyInkHStack item2 = InkDashboardLayout.HStack(6.0, InkVerticalAlignment.FirstBaseline, obj);
+		array[1] = ((text != null && text.Length > 0) ? InkDashboardLayout.Fixed(InkTextView.Plain(text, ClickyPaperFonts.Hand(15.0), style.Quiet)) : null);
+		array[2] = ClickyInkDeltaTag.Create(source, clock, source["delta"], clickyInkSparkReading.Step);
+		ClickyInkHStack item2 = InkDashboardLayout.HStack(6.0, InkVerticalAlignment.FirstBaseline, array);
 		StackPanel stackPanel = InkDashboardLayout.Width(new StackPanel
 		{
 			Spacing = 2.0,
@@ -58,7 +58,7 @@ public static class ClickyInkSpark
 			string text3 = source["note"];
 			if (text3 != null && text3.Length > 0)
 			{
-				clickyInkHStack.Children.Add(InkTextView.Plain(text3, ClickyPaperFonts.Hand(15.0), style.Fresh).With(delegate(InkTextView t)
+				clickyInkHStack.Children.Add(InkTextView.Plain(text3, ClickyPaperFonts.Hand(15.0), style.Fresh).With((InkTextView t) =>
 				{
 					t.LineLimit = 1;
 				}));
@@ -69,7 +69,7 @@ public static class ClickyInkSpark
 				UIElementCollection children = clickyInkHStack.Children;
 				string text4 = clickyInkSparkReading.Labels[0];
 				List<string> labels = clickyInkSparkReading.Labels;
-				children.Add(InkDashboardLayout.Fixed(InkTextView.Plain(text4 + " → " + labels[labels.Count - 1], ClickyPaperFonts.Typed(10.5), style.Quiet).With(delegate(InkTextView t)
+				children.Add(InkDashboardLayout.Fixed(InkTextView.Plain(text4 + " → " + labels[labels.Count - 1], ClickyPaperFonts.Typed(10.5), style.Quiet).With((InkTextView t) =>
 				{
 					t.LineLimit = 1;
 				})));

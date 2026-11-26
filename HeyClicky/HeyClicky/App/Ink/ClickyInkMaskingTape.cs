@@ -15,15 +15,15 @@ public static class ClickyInkMaskingTape
 		{
 			new PaperShadow(PaperColor.Black.Opacity(0.05), 0.6, 0.0, 0.4)
 		}, null, PaperFill.Vertical((0.0, PaperColor.White.Opacity(0.25)), (1.0, PaperColor.White.Opacity(0.0))));
-		Grid obj = new Grid
+		Grid grid = new Grid
 		{
 			Width = width,
 			Height = 14.0,
 			IsHitTestVisible = false,
 			Children = { (UIElement)item }
 		};
-		obj.Transformed(0.0, 0.0, angle * 0.6);
-		AutomationProperties.SetAccessibilityView(obj, AccessibilityView.Raw);
-		return obj;
+		grid.Transformed(0.0, 0.0, angle * 0.6);
+		AutomationProperties.SetAccessibilityView(grid, AccessibilityView.Raw);
+		return grid;
 	}
 }

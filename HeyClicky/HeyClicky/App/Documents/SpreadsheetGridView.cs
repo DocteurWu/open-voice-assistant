@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Documents.Spreadsheet;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.UI.Xaml;
@@ -28,23 +27,23 @@ public sealed class SpreadsheetGridView : UserControl
 
 	private sealed record CellsDrag : DragMode;
 
-	private sealed record ColumnsDrag(int AnchorColumn) : DragMode();
+	private sealed record ColumnsDrag(int AnchorColumn) : DragMode;
 
-	private sealed record RowsDrag(int AnchorRow) : DragMode();
+	private sealed record RowsDrag(int AnchorRow) : DragMode;
 
-	private sealed record ResizeColumnDrag(int Column, double StartX, double StartWidth) : DragMode();
+	private sealed record ResizeColumnDrag(int Column, double StartX, double StartWidth) : DragMode;
 
-	private sealed record ResizeRowDrag(int Row, double StartY, double StartHeight) : DragMode();
+	private sealed record ResizeRowDrag(int Row, double StartY, double StartHeight) : DragMode;
 
 	private abstract record Hit;
 
 	private sealed record CornerHit : Hit;
 
-	private sealed record ColumnHeaderHit(int Column, double ContentX) : Hit();
+	private sealed record ColumnHeaderHit(int Column, double ContentX) : Hit;
 
-	private sealed record RowHeaderHit(int Row, double ContentY) : Hit();
+	private sealed record RowHeaderHit(int Row, double ContentY) : Hit;
 
-	private sealed record CellHit(SpreadsheetCellAddress Address) : Hit();
+	private sealed record CellHit(SpreadsheetCellAddress Address) : Hit;
 
 	private SpreadsheetGridLayout? layout;
 
@@ -126,9 +125,9 @@ public sealed class SpreadsheetGridView : UserControl
 		}
 	}
 
-	private double ViewportWidth => Math.Max(0.0, base.ActualWidth - FixedLeft);
+	private double ViewportWidth => Math.Max(0.0, ActualWidth - FixedLeft);
 
-	private double ViewportHeight => Math.Max(0.0, base.ActualHeight - FixedTop);
+	private double ViewportHeight => Math.Max(0.0, ActualHeight - FixedTop);
 
 	public event Action<SpreadsheetSelectionSummary>? SelectionChanged;
 
@@ -136,49 +135,49 @@ public sealed class SpreadsheetGridView : UserControl
 
 	public SpreadsheetGridView()
 	{
-		base.IsTabStop = true;
-		base.UseSystemFocusVisuals = false;
+		IsTabStop = true;
+		UseSystemFocusVisuals = false;
 		scrollView.Content = bodySpacer;
 		root.Children.Add(canvas);
 		root.Children.Add(scrollView);
-		base.Content = root;
-		canvas.Draw += delegate(CanvasControl _, CanvasDrawEventArgs e)
+		Content = root;
+		canvas.Draw += (CanvasControl _, CanvasDrawEventArgs e) =>
 		{
 			DrawPanes(e.DrawingSession);
 		};
-		scrollView.ViewChanging += delegate(object? _, ScrollViewerViewChangingEventArgs e)
+		scrollView.ViewChanging += (object? _, ScrollViewerViewChangingEventArgs e) =>
 		{
 			originX = e.NextView.HorizontalOffset;
 			originY = e.NextView.VerticalOffset;
 			canvas.Invalidate();
 		};
-		scrollView.ViewChanged += delegate
+		scrollView.ViewChanged += (object? _, ScrollViewerViewChangedEventArgs _) =>
 		{
 			originX = scrollView.HorizontalOffset;
 			originY = scrollView.VerticalOffset;
 			canvas.Invalidate();
 		};
-		base.SizeChanged += delegate
+		SizeChanged += (object _, SizeChangedEventArgs _) =>
 		{
 			ApplyGeometry();
 		};
 		root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnPointerPressed), handledEventsToo: true);
 		root.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(OnPointerMoved), handledEventsToo: true);
 		root.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(OnPointerReleased), handledEventsToo: true);
-		root.AddHandler(UIElement.PointerCaptureLostEvent, (PointerEventHandler)delegate
+		root.AddHandler(UIElement.PointerCaptureLostEvent, (PointerEventHandler)((object _, PointerRoutedEventArgs _) =>
 		{
 			dragMode = null;
-		}, handledEventsToo: true);
-		root.PointerExited += delegate
+		}), handledEventsToo: true);
+		root.PointerExited += (object _, PointerRoutedEventArgs _) =>
 		{
 			if ((object)dragMode == null)
 			{
-				base.ProtectedCursor = null;
+				ProtectedCursor = null;
 			}
 		};
 		root.PointerWheelChanged += OnWheelOutsideBody;
-		base.KeyDown += OnKeyDown;
-		base.Unloaded += delegate
+		KeyDown += OnKeyDown;
+		Unloaded += (object _, RoutedEventArgs _) =>
 		{
 			renderer?.Dispose();
 		};
@@ -228,8 +227,8 @@ public sealed class SpreadsheetGridView : UserControl
 			double rowHeaderWidth = layout.RowHeaderWidth;
 			double fixedTop = FixedTop;
 			double fixedLeft = FixedLeft;
-			double actualWidth = base.ActualWidth;
-			double actualHeight = base.ActualHeight;
+			double actualWidth = ActualWidth;
+			double actualHeight = ActualHeight;
 			int frozenRowCount = layout.FrozenRowCount;
 			int frozenColumnCount = layout.FrozenColumnCount;
 			oldTransform = ds.Transform;
@@ -272,7 +271,7 @@ public sealed class SpreadsheetGridView : UserControl
 	{
 		if (layout == null)
 		{
-			return default(Point);
+			return default;
 		}
 		double num = point.X - layout.RowHeaderWidth;
 		double num2 = point.Y - layout.ColumnHeaderHeight;
@@ -290,7 +289,7 @@ public sealed class SpreadsheetGridView : UserControl
 		Point point2 = ContentPoint(point);
 		bool flag = point.Y < layout.ColumnHeaderHeight;
 		bool flag2 = point.X < layout.RowHeaderWidth;
-		if (flag && flag2)
+		if (flag & flag2)
 		{
 			return new CornerHit();
 		}
@@ -469,7 +468,17 @@ public sealed class SpreadsheetGridView : UserControl
 		Point position = e.GetCurrentPoint(this).Position;
 		if ((object)this.dragMode == null)
 		{
-			base.ProtectedCursor = (ColumnResizeTarget(position).HasValue ? InputSystemCursor.Create(InputSystemCursorShape.SizeWestEast) : (RowResizeTarget(position).HasValue ? InputSystemCursor.Create(InputSystemCursorShape.SizeNorthSouth) : null));
+			SpreadsheetGridView spreadsheetGridView = this;
+			InputCursor protectedCursor;
+			if (ColumnResizeTarget(position).HasValue)
+			{
+				protectedCursor = InputSystemCursor.Create(InputSystemCursorShape.SizeWestEast);
+			}
+			else
+			{
+				protectedCursor = (RowResizeTarget(position).HasValue ? InputSystemCursor.Create(InputSystemCursorShape.SizeNorthSouth) : null);
+			}
+			spreadsheetGridView.ProtectedCursor = protectedCursor;
 			return;
 		}
 		DragMode dragMode = this.dragMode;
@@ -519,17 +528,17 @@ public sealed class SpreadsheetGridView : UserControl
 	{
 		double num = 0.0;
 		double num2 = 0.0;
-		if (point.X > base.ActualWidth)
+		if (point.X > ActualWidth)
 		{
-			num = point.X - base.ActualWidth;
+			num = point.X - ActualWidth;
 		}
 		else if (point.X < FixedLeft && originX > 0.0)
 		{
 			num = point.X - FixedLeft;
 		}
-		if (point.Y > base.ActualHeight)
+		if (point.Y > ActualHeight)
 		{
-			num2 = point.Y - base.ActualHeight;
+			num2 = point.Y - ActualHeight;
 		}
 		else if (point.Y < FixedTop && originY > 0.0)
 		{
@@ -561,7 +570,7 @@ public sealed class SpreadsheetGridView : UserControl
 			{
 				scrollView.ChangeView(Math.Max(0.0, originX + num), null, null);
 			}
-			else if ((e.KeyModifiers & VirtualKeyModifiers.Shift) != VirtualKeyModifiers.None)
+			else if ((e.KeyModifiers & VirtualKeyModifiers.Shift) != 0)
 			{
 				scrollView.ChangeView(Math.Max(0.0, originX - num), null, null);
 			}
@@ -577,7 +586,7 @@ public sealed class SpreadsheetGridView : UserControl
 	{
 		if (!link.StartsWith('#'))
 		{
-			this.OpenHyperlink?.Invoke(link);
+			OpenHyperlink?.Invoke(link);
 		}
 	}
 
@@ -802,7 +811,7 @@ public sealed class SpreadsheetGridView : UserControl
 			if (spreadsheetSelectionSummary != lastSummary)
 			{
 				lastSummary = spreadsheetSelectionSummary;
-				this.SelectionChanged?.Invoke(spreadsheetSelectionSummary);
+				SelectionChanged?.Invoke(spreadsheetSelectionSummary);
 			}
 		}
 	}
@@ -855,8 +864,7 @@ public sealed class SpreadsheetGridView : UserControl
 		SpreadsheetCell? spreadsheetCell = sheet.Cell(anchor.Row, anchor.Column);
 		string reference = anchor.Reference;
 		string formulaBarText = spreadsheetCell?.FormulaBarText ?? "";
-		string value;
-		string hyperlink = ((sheet.Hyperlinks.TryGetValue(anchor, out value) && !value.StartsWith('#')) ? value : null);
+		string hyperlink = ((sheet.Hyperlinks.TryGetValue(anchor, out string value) && !value.StartsWith('#')) ? value : null);
 		SpreadsheetSelectionSummary spreadsheetSelectionSummary = new SpreadsheetSelectionSummary(reference, formulaBarText, hyperlink);
 		if (!range.IsSingleCell)
 		{
@@ -912,14 +920,14 @@ public sealed class SpreadsheetGridView : UserControl
 					double value3 = num6 / (double)num4;
 					return spreadsheetSelectionSummary with
 					{
-						Statistics = Strings.App.SumAverageCount(StatisticText(num6), StatisticText(value3), num3)
+						Statistics = $"Sum: {StatisticText(num6)}   Average: {StatisticText(value3)}   Count: {num3}"
 					};
 				}
 				if (num3 > 0)
 				{
 					return spreadsheetSelectionSummary with
 					{
-						Statistics = Strings.Common.Count(num3)
+						Statistics = $"Count: {num3}"
 					};
 				}
 				return spreadsheetSelectionSummary;

@@ -8,7 +8,7 @@ public static class DrawStepStagePolicy
 		{
 			if (!narrationStreaming)
 			{
-				return showingDrawing && sawThisPressNarrate;
+				return showingDrawing & sawThisPressNarrate;
 			}
 			return true;
 		}

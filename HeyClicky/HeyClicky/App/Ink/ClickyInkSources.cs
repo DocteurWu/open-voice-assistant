@@ -29,7 +29,7 @@ public static class ClickyInkSources
 			}
 			bool flag = block.IsStruck(clock);
 			ClickyInkHStack clickyInkHStack = new ClickyInkHStack(6.0, InkVerticalAlignment.Center, InkTextView.Plain("↗", ClickyPaperFonts.Typed(11.0, FontWeights.Bold), style.Fresh));
-			InkTextView inkTextView = ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Typed(12.5, FontWeights.Medium), pencil: false, flag ? style.Quiet : style.Ink).With(delegate(InkTextView t)
+			InkTextView inkTextView = ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Typed(12.5, FontWeights.Medium), pencil: false, flag ? style.Quiet : style.Ink).With((InkTextView t) =>
 			{
 				t.LineLimit = 1;
 			});
@@ -41,7 +41,7 @@ public static class ClickyInkSources
 			string text = block.Source["url"];
 			if (text != null)
 			{
-				clickyInkHStack.Children.Add(InkTextView.Plain(ClickyInkClipping.Domain(text), ClickyPaperFonts.Typed(11.0), style.Quiet).With(delegate(InkTextView t)
+				clickyInkHStack.Children.Add(InkTextView.Plain(ClickyInkClipping.Domain(text), ClickyPaperFonts.Typed(11.0), style.Quiet).With((InkTextView t) =>
 				{
 					t.LineLimit = 1;
 				}));
@@ -51,7 +51,7 @@ public static class ClickyInkSources
 				Children = { (UIElement)clickyInkHStack },
 				HorizontalAlignment = HorizontalAlignment.Left
 			};
-			pressable.Click += delegate
+			pressable.Click += () =>
 			{
 				string text2 = block.Source["url"];
 				if (text2 != null)

@@ -4,13 +4,13 @@ using System.Linq;
 using System.Numerics;
 using HeyClicky.App.Design;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Notch;
 using HeyClicky.Core.Telemetry;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
@@ -101,7 +101,7 @@ public sealed class TextResponseSurface : NotchSurface
 	public TextResponseSurface(NotchPresentation.TextResponse r)
 	{
 		question = r.Question;
-		thinkingRow = Ui.Row(8.0, new UIElement[1] { Ui.Semibold(Strings.Notch.Thinking, 11.0, DS.Colors.TextPrimary) }, new UIElement[1] { ActivityIndicators.ThinkingDots(DS.Colors.ThinkingAccent) }, 6.0);
+		thinkingRow = Ui.Row(8.0, new UIElement[1] { Ui.Semibold("Thinking", 11.0, DS.Colors.TextPrimary) }, new UIElement[1] { ActivityIndicators.ThinkingDots(DS.Colors.ThinkingAccent) }, 6.0);
 		thinkingRow.Margin = new Thickness(14.0, 0.0, 14.0, 0.0);
 		thinkingRow.Height = 18.0;
 		thinkingRow.VerticalAlignment = VerticalAlignment.Top;
@@ -117,7 +117,7 @@ public sealed class TextResponseSurface : NotchSurface
 			Margin = new Thickness(0.0, 0.0, 0.0, 8.0)
 		};
 		copy.Children.Add(copyGlyph);
-		copy.HoverChanged += delegate(bool h)
+		copy.HoverChanged += (bool h) =>
 		{
 			if (copyGlyph.Text == "\ue8c8")
 			{
@@ -125,7 +125,7 @@ public sealed class TextResponseSurface : NotchSurface
 			}
 		};
 		copy.Click += CopyAnswer;
-		copy.Tip(Strings.Notch.CopyResponse);
+		copy.Tip("Copy response");
 		gallery = new ScrollViewer
 		{
 			Content = galleryRow,
@@ -190,11 +190,11 @@ public sealed class TextResponseSurface : NotchSurface
 		TextBlock textBlock = Icons.Glyph("\ue711", 9.0, DS.White(0.75));
 		textBlock.FontWeight = FontWeights.Bold;
 		close.Children.Add(textBlock);
-		close.Click += delegate
+		close.Click += () =>
 		{
-			base.Host.Services.Presenter.Present(new NotchPresentation.Idle());
+			Host.Services.Presenter.Present(new NotchPresentation.Idle());
 		};
-		close.Tip(Strings.Common.Close);
+		close.Tip("Close");
 		BuildCountdownChrome();
 		view.Children.Add(thinkingRow);
 		view.Children.Add(answerArea);
@@ -244,13 +244,13 @@ public sealed class TextResponseSurface : NotchSurface
 		textBlock.FontWeight = FontWeights.Bold;
 		clock.Children.Add(textBlock);
 		clock.Click += Dismiss;
-		clock.Tip(Strings.Notch.DismissNow);
-		GelActionButton gelActionButton = Pill("\ue769", Strings.Common.Pause, Strings.Notch.PauseAutoDismiss);
-		gelActionButton.Click += delegate
+		clock.Tip("Dismiss now");
+		GelActionButton gelActionButton = Pill("\ue769", "Pause", "Pause auto-dismiss");
+		gelActionButton.Click += () =>
 		{
-			(base.Host.Services.Presenter as NotchPresenter)?.PauseTextResponseAutoDismiss();
+			(Host.Services.Presenter as NotchPresenter)?.PauseTextResponseAutoDismiss();
 		};
-		GelActionButton gelActionButton2 = Pill("\ue70e", Strings.Common.Dismiss, Strings.Common.Dismiss);
+		GelActionButton gelActionButton2 = Pill("\ue70e", "Dismiss", "Dismiss");
 		gelActionButton2.Click += Dismiss;
 		hoverPills = new StackPanel
 		{
@@ -263,7 +263,7 @@ public sealed class TextResponseSurface : NotchSurface
 				(UIElement)gelActionButton2
 			}
 		};
-		pausedDismiss = Pill("\ue70e", Strings.Common.Dismiss, Strings.Common.Dismiss);
+		pausedDismiss = Pill("\ue70e", "Dismiss", "Dismiss");
 		pausedDismiss.HorizontalAlignment = HorizontalAlignment.Right;
 		pausedDismiss.Click += Dismiss;
 		countdownChrome.Children.Add(clock);
@@ -274,17 +274,17 @@ public sealed class TextResponseSurface : NotchSurface
 
 	private static GelActionButton Pill(string glyph, string title, string tip)
 	{
-		GelActionButton obj = new GelActionButton(title, glyph, GelAppearance.SecondaryWhite, 24.0, 8.0, 0.0, 11.0, 9.0, 4.0)
+		GelActionButton gelActionButton = new GelActionButton(title, glyph, GelAppearance.SecondaryWhite, 24.0, 8.0, 0.0, 11.0, 9.0, 4.0)
 		{
 			VerticalAlignment = VerticalAlignment.Top
 		};
-		obj.Tip(tip);
-		return obj;
+		gelActionButton.Tip(tip);
+		return gelActionButton;
 	}
 
 	private void Dismiss()
 	{
-		base.Host.Services.Presenter.Present(new NotchPresentation.Idle());
+		Host.Services.Presenter.Present(new NotchPresentation.Idle());
 	}
 
 	public override bool AcceptFiles(IReadOnlyList<string> paths)
@@ -314,18 +314,37 @@ public sealed class TextResponseSurface : NotchSurface
 
 	public override void SetDropTargeting(bool on)
 	{
-		followUp?.SetDropTargeting(on, DS.CursorColor(base.Host.Services.Settings.CursorColorHex));
+		followUp?.SetDropTargeting(on, DS.CursorColor(Host.Services.Settings.CursorColorHex));
 	}
 
 	private void UpdateChrome()
 	{
-		if (base.Host == null)
+		if (Host == null)
 		{
 			return;
 		}
-		(TimeSpan, TimeSpan, bool)? tuple = (base.Host.Services.Presenter as NotchPresenter)?.TextResponseCountdown;
+		(TimeSpan, TimeSpan, bool)? tuple = (Host.Services.Presenter as NotchPresenter)?.TextResponseCountdown;
 		bool flag = finished && tuple.HasValue;
-		string text = (thinking ? "none" : ((!flag) ? "close" : (tuple.Value.Item3 ? "paused" : (base.Host.IsHovering ? "hover" : "clock"))));
+		string text;
+		if (thinking)
+		{
+			text = "none";
+		}
+		else if (flag)
+		{
+			if (tuple.Value.Item3)
+			{
+				text = "paused";
+			}
+			else
+			{
+				text = (Host.IsHovering ? "hover" : "clock");
+			}
+		}
+		else
+		{
+			text = "close";
+		}
 		if (text != chromeMode)
 		{
 			chromeMode = text;
@@ -402,11 +421,11 @@ public sealed class TextResponseSurface : NotchSurface
 	{
 		view.Height = double.NaN;
 		view.VerticalAlignment = VerticalAlignment.Stretch;
-		base.Host.Services.Companion.StateChanged += OnCompanionState;
+		Host.Services.Companion.StateChanged += OnCompanionState;
 		renderThrottle = DispatcherQueue.GetForCurrentThread().CreateTimer();
 		renderThrottle.Interval = TimeSpan.FromMilliseconds(33L, 0L);
 		renderThrottle.IsRepeating = false;
-		renderThrottle.Tick += delegate
+		renderThrottle.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			renderPending = false;
 			RenderNow();
@@ -414,7 +433,7 @@ public sealed class TextResponseSurface : NotchSurface
 		UpdateFinished();
 		countdownTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
 		countdownTimer.Interval = TimeSpan.FromMilliseconds(100L, 0L);
-		countdownTimer.Tick += delegate
+		countdownTimer.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			UpdateChrome();
 		};
@@ -430,15 +449,15 @@ public sealed class TextResponseSurface : NotchSurface
 			ClickyAnalytics.TrackNotchDroppedAttachmentsDiscarded(pendingDrop.Count);
 			pendingDrop.Clear();
 		}
-		base.Host.Services.Companion.StateChanged -= OnCompanionState;
-		base.Host.SizeContext.ResponseFinishedStreaming = false;
-		base.Host.SizeContext.ResponseHasGallery = false;
-		base.Host.SizeContext.FollowUpExtraLines = 0;
+		Host.Services.Companion.StateChanged -= OnCompanionState;
+		Host.SizeContext.ResponseFinishedStreaming = false;
+		Host.SizeContext.ResponseHasGallery = false;
+		Host.SizeContext.FollowUpExtraLines = 0;
 		countdownTimer?.Stop();
-		(base.Host.Services.Presenter as NotchPresenter)?.SetTextResponseFollowUpActive(active: false);
+		(Host.Services.Presenter as NotchPresenter)?.SetTextResponseFollowUpActive(active: false);
 		if ((object)followUp != null)
 		{
-			base.Host.Services.Presenter.PresentationChanged -= ReleaseIfLeaving;
+			Host.Services.Presenter.PresentationChanged -= ReleaseIfLeaving;
 		}
 	}
 
@@ -448,10 +467,10 @@ public sealed class TextResponseSurface : NotchSurface
 
 	private void OnCompanionState(object? s, EventArgs e)
 	{
-		view.DispatcherQueue.TryEnqueue(delegate
+		view.DispatcherQueue.TryEnqueue(() =>
 		{
 			UpdateFinished();
-			base.Host.Relayout();
+			Host.Relayout();
 		});
 	}
 
@@ -464,11 +483,11 @@ public sealed class TextResponseSurface : NotchSurface
 		answerArea.Visibility = (thinking ? Visibility.Collapsed : Visibility.Visible);
 		close.Visibility = (thinking ? Visibility.Collapsed : Visibility.Visible);
 		chromeMode = "";
-		if (base.Host != null)
+		if (Host != null)
 		{
 			UpdateChrome();
 		}
-		if (base.Host != null)
+		if (Host != null)
 		{
 			if (!renderPending)
 			{
@@ -485,8 +504,7 @@ public sealed class TextResponseSurface : NotchSurface
 		{
 			return;
 		}
-		List<(string, string)> images;
-		StackPanel content = Markdown.Render(answer, Markdown.NotchResponse, out images);
+		StackPanel content = Markdown.Render(answer, Markdown.NotchResponse, out List<(string, string)> images);
 		markdownSlot.Content = content;
 		copy.Visibility = ((answer.Trim().Length <= 0) ? Visibility.Collapsed : Visibility.Visible);
 		bool flag = images.Count > 0;
@@ -510,7 +528,6 @@ public sealed class TextResponseSurface : NotchSurface
 				{
 					pressable.Children.Add(new Border
 					{
-						FlowDirection = FlowDirection.LeftToRight,
 						CornerRadius = new CornerRadius(8.0),
 						Background = new ImageBrush
 						{
@@ -522,39 +539,39 @@ public sealed class TextResponseSurface : NotchSurface
 						}
 					});
 				}
-				pressable.Click += delegate
+				pressable.Click += () =>
 				{
-					base.Host.Actions.OpenUrl(link);
+					Host.Actions.OpenUrl(link);
 				};
 				galleryRow.Children.Add(pressable);
 			}
 		}
 		gallery.Visibility = ((!flag) ? Visibility.Collapsed : Visibility.Visible);
-		if (base.Host.SizeContext.ResponseHasGallery != flag)
+		if (Host.SizeContext.ResponseHasGallery != flag)
 		{
-			base.Host.SizeContext.ResponseHasGallery = flag;
-			base.Host.Relayout();
+			Host.SizeContext.ResponseHasGallery = flag;
+			Host.Relayout();
 		}
 	}
 
 	private void UpdateFinished()
 	{
-		if (base.Host == null)
+		if (Host == null)
 		{
 			return;
 		}
-		bool flag = !thinking && base.Host.Services.Companion.State == VoiceState.Idle;
+		bool flag = !thinking && Host.Services.Companion.State == VoiceState.Idle;
 		if (flag == finished)
 		{
 			return;
 		}
 		finished = flag;
-		base.Host.SizeContext.ResponseFinishedStreaming = finished;
+		Host.SizeContext.ResponseFinishedStreaming = finished;
 		if (!finished || (object)followUp != null)
 		{
 			return;
 		}
-		followUp = new ComposerBox(Strings.Notch.AskAFollowUp, base.Host.Services.Auth.IsSignedIn)
+		followUp = new ComposerBox("ask a follow-up…", Host.Services.Auth.IsSignedIn)
 		{
 			Margin = new Thickness(8.0, 0.0, 8.0, 0.0)
 		};
@@ -563,40 +580,40 @@ public sealed class TextResponseSurface : NotchSurface
 		followUp.Opacity = 0.0;
 		ComposerBox box = followUp;
 		followUp.SizeChanged += Grow;
-		followUp.MetricsChanged += delegate(int extra, int files)
+		followUp.MetricsChanged += (int extra, int files) =>
 		{
-			base.Host.SizeContext.FollowUpExtraLines = extra;
-			base.Host.SizeContext.FollowUpAttachmentCount = files;
-			base.Host.Relayout();
+			Host.SizeContext.FollowUpExtraLines = extra;
+			Host.SizeContext.FollowUpAttachmentCount = files;
+			Host.Relayout();
 		};
-		followUp.Input.GotFocus += delegate
+		followUp.Input.GotFocus += (object _, RoutedEventArgs _) =>
 		{
-			base.Host.RequestKeyboard();
+			Host.RequestKeyboard();
 		};
-		followUp.Input.PointerPressed += delegate
+		followUp.Input.PointerPressed += (object _, PointerRoutedEventArgs _) =>
 		{
-			base.Host.RequestKeyboard();
+			Host.RequestKeyboard();
 		};
-		followUp.Input.TextChanged += delegate
+		followUp.Input.TextChanged += (object _, TextChangedEventArgs _) =>
 		{
 			SyncSuspension();
 		};
 		followUp.AttachmentsChanged += SyncSuspension;
 		AttachDropped(followUp, pendingDrop.ToList());
 		pendingDrop.Clear();
-		followUp.Submitted += delegate(string text, IReadOnlyList<string> files)
+		followUp.Submitted += (string text, IReadOnlyList<string> files) =>
 		{
-			base.Host.ReleaseKeyboard();
-			if (base.Host.Services.Settings.LibraryModeEnabled)
+			Host.ReleaseKeyboard();
+			if (Host.Services.Settings.LibraryModeEnabled)
 			{
-				base.Host.Services.Presenter.Present(new NotchPresentation.Idle());
+				Host.Services.Presenter.Present(new NotchPresentation.Idle());
 			}
-			base.Host.Services.Companion.SubmitTextAsync(text, files);
+			Host.Services.Companion.SubmitTextAsync(text, files);
 		};
-		followUp.Cancelled += delegate
+		followUp.Cancelled += () =>
 		{
-			base.Host.ReleaseKeyboard();
-			base.Host.Services.Presenter.Present(new NotchPresentation.Idle());
+			Host.ReleaseKeyboard();
+			Host.Services.Presenter.Present(new NotchPresentation.Idle());
 		};
 		void Grow(object sender, SizeChangedEventArgs e)
 		{
@@ -606,7 +623,7 @@ public sealed class TextResponseSurface : NotchSurface
 		}
 		void SyncSuspension()
 		{
-			(base.Host.Services.Presenter as NotchPresenter)?.SetTextResponseFollowUpActive(followUp.HasDraft);
+			(Host.Services.Presenter as NotchPresenter)?.SetTextResponseFollowUpActive(followUp.HasDraft);
 		}
 	}
 
@@ -617,15 +634,15 @@ public sealed class TextResponseSurface : NotchSurface
 		Clipboard.SetContent(dataPackage);
 		copyGlyph.Text = "\ue73e";
 		copyGlyph.Foreground = Ui.Brush(DS.Colors.Blue300.WithAlpha(0.95));
-		ToolTipService.SetToolTip(copy, Strings.Common.Copied);
+		ToolTipService.SetToolTip(copy, "Copied");
 		DispatcherQueueTimer dispatcherQueueTimer = DispatcherQueue.GetForCurrentThread().CreateTimer().Rooted();
 		dispatcherQueueTimer.Interval = TimeSpan.FromSeconds(1.5);
 		dispatcherQueueTimer.IsRepeating = false;
-		dispatcherQueueTimer.Tick += delegate
+		dispatcherQueueTimer.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			copyGlyph.Text = "\ue8c8";
 			copyGlyph.Foreground = Ui.Brush(DS.White(copy.IsHovered ? 0.9 : 0.5));
-			ToolTipService.SetToolTip(copy, Strings.Notch.CopyResponse);
+			ToolTipService.SetToolTip(copy, "Copy response");
 		};
 		dispatcherQueueTimer.Start();
 	}

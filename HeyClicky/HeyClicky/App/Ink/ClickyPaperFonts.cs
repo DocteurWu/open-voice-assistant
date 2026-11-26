@@ -23,19 +23,19 @@ public static class ClickyPaperFonts
 	{
 		get
 		{
-			string[] obj = new string[2]
+			string[] array = new string[2]
 			{
 				Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts", "ClickyDraw-PatrickHand.ttf"),
 				null
 			};
-			global::_003C_003Ey__InlineArray5<string> buffer = default(global::_003C_003Ey__InlineArray5<string>);
-			global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray5<string>, string>(ref buffer, 0) = AppContext.BaseDirectory;
-			global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray5<string>, string>(ref buffer, 1) = "HeyClicky.Drawing";
-			global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray5<string>, string>(ref buffer, 2) = "Assets";
-			global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray5<string>, string>(ref buffer, 3) = "Fonts";
-			global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray5<string>, string>(ref buffer, 4) = "ClickyDraw-PatrickHand.ttf";
-			obj[1] = Path.Combine(global::_003CPrivateImplementationDetails_003E.InlineArrayAsReadOnlySpan<global::_003C_003Ey__InlineArray5<string>, string>(in buffer, 5));
-			return obj.FirstOrDefault(File.Exists);
+			_003C_003Ey__InlineArray5<string> buffer = default;
+			buffer[0] = AppContext.BaseDirectory;
+			buffer[1] = "HeyClicky.Drawing";
+			buffer[2] = "Assets";
+			buffer[3] = "Fonts";
+			buffer[4] = "ClickyDraw-PatrickHand.ttf";
+			array[1] = Path.Combine(buffer);
+			return array.FirstOrDefault(File.Exists);
 		}
 	}
 

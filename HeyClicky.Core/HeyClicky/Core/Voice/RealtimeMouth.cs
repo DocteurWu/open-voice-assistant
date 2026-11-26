@@ -291,10 +291,7 @@ public sealed class RealtimeMouth : IAsyncDisposable
 				timeout.CancelAfter(TimeSpan.FromSeconds(10L));
 				try
 				{
-					// HeyClicky: the local server speaks the OpenAI Realtime protocol (backed by ElevenLabs).
-					UriBuilder realtime = new UriBuilder(http.WorkerUrl("/v1/realtime?model=" + Uri.EscapeDataString(minted.Value.Model)));
-					realtime.Scheme = (realtime.Scheme == Uri.UriSchemeHttps) ? "wss" : "ws";
-					await ws.ConnectAsync(realtime.Uri, http.Invoker, timeout.Token).ConfigureAwait(continueOnCapturedContext: false);
+					await ws.ConnectAsync(new Uri("wss://api.openai.com/v1/realtime?model=" + Uri.EscapeDataString(minted.Value.Model)), http.Invoker, timeout.Token).ConfigureAwait(continueOnCapturedContext: false);
 				}
 				catch (Exception inner) when (!ct.IsCancellationRequested)
 				{

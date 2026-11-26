@@ -4,8 +4,8 @@ using System.Numerics;
 using HeyClicky.App.Design;
 using HeyClicky.App.Shell;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Drive;
+using Microsoft.Graphics.Canvas;
 using Microsoft.UI;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Dispatching;
@@ -29,12 +29,6 @@ public sealed class TakeOverConsentCard
 		}
 	}
 
-	private const double CardCornerRadius = 26.0;
-
-	private const double SideInset = 30.0;
-
-	private const double TopInset = 14.0;
-
 	private OverlayWindow? window;
 
 	private DispatcherQueueTimerHandle? timeout;
@@ -42,8 +36,6 @@ public sealed class TakeOverConsentCard
 	private int generation;
 
 	private Action? acceptForTest;
-
-	public static string DrivingNote => Strings.Drive.HandsOffTheMouse;
 
 	public bool IsShown => window?.IsShown ?? false;
 
@@ -55,20 +47,15 @@ public sealed class TakeOverConsentCard
 		}
 	}
 
-	public void Present(string goal, string? line, Color accent, Action onAccept, Action onDecline, Action<string, double>? playChime = null, Action? onTimedOut = null, string? note = null, string? acceptTitle = null, bool asksTheUser = false, int timeoutSeconds = 45, string? alwaysTitle = null, Action? onAlways = null)
+	public void Present(string goal, string? line, Color accent, Action onAccept, Action onDecline, Action<string, double>? playChime = null, Action? onTimedOut = null)
 	{
-		if (note == null)
-		{
-			note = DrivingNote;
-		}
 		Dismiss(animated: false);
-		DriveNotchOwnership.SetConsentShown(shown: true);
 		int presentGeneration = ++generation;
 		Displays.Monitor monitor = Displays.UnderCursor();
 		double scale = monitor.Scale;
-		double width = ((alwaysTitle == null) ? Math.Max(360.0, 500.0) : Math.Max(460.0, 600.0));
-		double num = 4.0;
-		double num2 = width - 60.0 - 42.0;
+		double num = Math.Max(360.0, 500.0);
+		double num2 = 8.0;
+		double num3 = num - 60.0 - 42.0;
 		object obj;
 		if (line != null)
 		{
@@ -81,86 +68,77 @@ public sealed class TakeOverConsentCard
 		}
 		string text2 = (string)obj;
 		TextBlock textBlock = Ui.Text(text2 ?? ClickyDriveLines.Brief(goal), (text2 == null) ? 11 : 14, (text2 == null) ? FontWeights.Normal : FontWeights.SemiBold, Colors.White, TextAlignment.Left, 0, wrap: true);
-		double num3 = DriveArt.Stamp(Strings.Drive.You, DriveArt.NeedsYouOnBlack, 7.5, scale).Width + 8.0;
-		textBlock.Measure(new Size((text2 == null) ? num2 : (num2 - num3), double.PositiveInfinity));
+		textBlock.Measure(new Size(num3, double.PositiveInfinity));
 		double height = textBlock.DesiredSize.Height;
-		TextBlock textBlock2 = Ui.Text(note, 11.0, FontWeights.Normal, Colors.White);
-		textBlock2.TextWrapping = TextWrapping.WrapWholeWords;
-		textBlock2.Measure(new Size(num2, double.PositiveInfinity));
-		double num4 = ((textBlock2.DesiredSize.Height > 16.0) ? 14 : 0);
-		double height2 = 4.0 + num4 + (double)((text2 != null) ? ((height > 20.0) ? 128 : 110) : ((height > 16.0) ? 138 : 124));
+		double num4 = num2 + (double)((text2 != null) ? ((height > 20.0) ? 128 : 110) : ((height > 16.0) ? 138 : 124));
 		if ((object)window == null)
 		{
-			window = new OverlayWindow("HeyClicky drive", excludeFromCapture: true, clickThroughEverywhere: false, activatable: false, topmost: true, showInTaskbar: false, hiddenFromOwnCapture: true);
+			window = new OverlayWindow("HeyClicky drive", excludeFromCapture: true, clickThroughEverywhere: false, activatable: false, topmost: true, showInTaskbar: false, alwaysExcludedFromCapture: true);
 		}
-		int x = monitor.Bounds.Left + (int)Math.Round(((double)monitor.Bounds.Width - width * scale) / 2.0);
-		double num5 = num + height2 + 30.0;
-		window.PlacePx(x, monitor.Bounds.Top, (int)Math.Ceiling(width * scale), (int)Math.Ceiling(num5 * scale));
-		window.SetRegionPx(0, 0, (int)Math.Ceiling(width * scale), (int)Math.Ceiling(num5 * scale));
+		int x = monitor.Bounds.Left + (int)Math.Round(((double)monitor.Bounds.Width - num * scale) / 2.0);
+		window.PlacePx(x, monitor.Bounds.Top, (int)Math.Ceiling(num * scale), (int)Math.Ceiling((num4 + 30.0) * scale));
+		window.SetRegionPx(0, 0, (int)Math.Ceiling(num * scale), (int)Math.Ceiling((num4 + 30.0) * scale));
 		Grid grid = new Grid
 		{
-			Width = width,
-			Height = num5,
+			Width = num,
+			Height = num4 + 30.0,
 			VerticalAlignment = VerticalAlignment.Top
 		};
 		Grid grid2 = new Grid
 		{
-			Width = width,
-			Height = height2,
-			VerticalAlignment = VerticalAlignment.Top,
-			Margin = new Thickness(0.0, num, 0.0, 0.0)
+			Width = num,
+			Height = num4,
+			VerticalAlignment = VerticalAlignment.Top
 		};
 		grid.Children.Add(grid2);
-		Compositor c = Ui.Compositor;
-		ShapeVisual shapeVisual = c.CreateShapeVisual();
-		shapeVisual.Size = new Vector2((float)width, (float)height2);
-		CompositionSpriteShape compositionSpriteShape = c.CreateSpriteShape(Island());
-		compositionSpriteShape.FillBrush = c.CreateColorBrush(Colors.Black);
+		Compositor compositor = Ui.Compositor;
+		CompositionPath path = new CompositionPath(DriveArt.NotchAttachedPath(CanvasDevice.GetSharedDevice(), num, num4, 26.0));
+		ShapeVisual shapeVisual = compositor.CreateShapeVisual();
+		shapeVisual.Size = new Vector2((float)num, (float)num4);
+		CompositionSpriteShape compositionSpriteShape = compositor.CreateSpriteShape(compositor.CreatePathGeometry(path));
+		compositionSpriteShape.FillBrush = compositor.CreateColorBrush(Colors.Black);
 		shapeVisual.Shapes.Add(compositionSpriteShape);
-		ShapeVisual shapeVisual2 = c.CreateShapeVisual();
+		ShapeVisual shapeVisual2 = compositor.CreateShapeVisual();
 		shapeVisual2.Size = shapeVisual.Size;
-		CompositionSpriteShape compositionSpriteShape2 = c.CreateSpriteShape(Island());
-		compositionSpriteShape2.FillBrush = c.CreateColorBrush(Colors.Black);
+		CompositionSpriteShape compositionSpriteShape2 = compositor.CreateSpriteShape(compositor.CreatePathGeometry(path));
+		compositionSpriteShape2.FillBrush = compositor.CreateColorBrush(Colors.Black);
 		shapeVisual2.Shapes.Add(compositionSpriteShape2);
-		CompositionVisualSurface compositionVisualSurface = c.CreateVisualSurface();
+		CompositionVisualSurface compositionVisualSurface = compositor.CreateVisualSurface();
 		compositionVisualSurface.SourceVisual = shapeVisual2;
 		compositionVisualSurface.SourceSize = shapeVisual.Size;
-		CompositionSurfaceBrush compositionSurfaceBrush = c.CreateSurfaceBrush(compositionVisualSurface);
+		CompositionSurfaceBrush compositionSurfaceBrush = compositor.CreateSurfaceBrush(compositionVisualSurface);
 		compositionSurfaceBrush.Stretch = CompositionStretch.None;
-		DropShadow dropShadow = c.CreateDropShadow();
+		DropShadow dropShadow = compositor.CreateDropShadow();
 		dropShadow.Color = DS.Black(0.45);
 		dropShadow.BlurRadius = 36f;
 		dropShadow.Offset = new Vector3(0f, 8f, 0f);
 		dropShadow.Mask = compositionSurfaceBrush;
-		SpriteVisual spriteVisual = c.CreateSpriteVisual();
+		SpriteVisual spriteVisual = compositor.CreateSpriteVisual();
 		spriteVisual.Size = shapeVisual.Size;
 		spriteVisual.Shadow = dropShadow;
-		ContainerVisual containerVisual = c.CreateContainerVisual();
+		ContainerVisual containerVisual = compositor.CreateContainerVisual();
 		containerVisual.Size = shapeVisual.Size;
 		containerVisual.Children.InsertAtTop(spriteVisual);
 		containerVisual.Children.InsertAtTop(shapeVisual);
-		grid2.FollowsAppLanguage();
-		Grid grid3 = new Grid().StaysLeftToRight();
+		Grid grid3 = new Grid();
 		ElementCompositionPreview.SetElementChildVisual(grid3, containerVisual);
 		grid2.Children.Add(grid3);
 		Image item = new Image
 		{
-			FlowDirection = FlowDirection.LeftToRight,
 			Width = 44.0,
 			Height = 44.0,
 			Margin = new Thickness(-6.0),
-			Source = (asksTheUser ? DriveArt.YourTurnChip(32.0, 44.0, scale) : DriveArt.DriveChip(32.0, 44.0, scale)),
+			Source = DriveArt.DriveChip(32.0, 44.0, scale),
 			VerticalAlignment = VerticalAlignment.Top
 		};
-		TextBlock textBlock3 = Ui.Text(text2 ?? Strings.Drive.WantMeToDo, 14.0, FontWeights.SemiBold, DS.White(0.95), TextAlignment.Left, 2);
-		textBlock3.TextWrapping = TextWrapping.WrapWholeWords;
-		(WriteableBitmap? Image, double Width, double Height) tuple = DriveArt.Stamp(Strings.Drive.You, DriveArt.NeedsYouOnBlack, 7.5, scale);
+		TextBlock textBlock2 = Ui.Text(text2 ?? "Want me to do it?", 14.0, FontWeights.SemiBold, DS.White(0.95), TextAlignment.Left, 2);
+		textBlock2.TextWrapping = TextWrapping.WrapWholeWords;
+		(WriteableBitmap? Image, double Width, double Height) tuple = DriveArt.Stamp("YOU", DriveArt.NeedsYouOnBlack, 7.5, scale);
 		WriteableBitmap item2 = tuple.Image;
 		double item3 = tuple.Width;
 		double item4 = tuple.Height;
 		Image image = new Image
 		{
-			FlowDirection = FlowDirection.LeftToRight,
 			Source = item2,
 			Width = item3,
 			Height = item4,
@@ -181,11 +159,11 @@ public sealed class TakeOverConsentCard
 		{
 			Width = new GridLength(1.0, GridUnitType.Star)
 		});
-		grid4.Children.Add(textBlock3);
+		grid4.Children.Add(textBlock2);
 		Grid.SetColumn(image, 1);
 		image.HorizontalAlignment = HorizontalAlignment.Left;
 		grid4.Children.Add(image);
-		textBlock3.MaxWidth = num2 - item3 - 8.0;
+		textBlock2.MaxWidth = num3 - item3 - 8.0;
 		StackPanel stackPanel = new StackPanel
 		{
 			Spacing = 3.0
@@ -196,9 +174,7 @@ public sealed class TakeOverConsentCard
 			TextBlock item5 = Ui.Text(ClickyDriveLines.Brief(goal), 11.0, FontWeights.Normal, DS.White(0.62), TextAlignment.Left, 2);
 			stackPanel.Children.Add(item5);
 		}
-		TextBlock textBlock4 = Ui.Text(note, 11.0, FontWeights.Normal, DS.White(0.42), TextAlignment.Left, 2);
-		textBlock4.TextWrapping = TextWrapping.WrapWholeWords;
-		stackPanel.Children.Add(textBlock4);
+		stackPanel.Children.Add(Ui.Text("You watch. Esc takes it back.", 11.0, FontWeights.Normal, DS.White(0.42)));
 		Grid grid5 = new Grid
 		{
 			ColumnSpacing = 10.0
@@ -214,46 +190,29 @@ public sealed class TakeOverConsentCard
 		grid5.Children.Add(item);
 		Grid.SetColumn(stackPanel, 1);
 		grid5.Children.Add(stackPanel);
-		GelButton gelButton = ((alwaysTitle == null) ? null : new GelButton(alwaysTitle, GelAppearance.PrimaryBlue, GelButton.Sizing.Normal, 100.0, "infinity", 13.0, 34.0));
-		GelButton gelButton2 = new GelButton(acceptTitle ?? Strings.Common.GoAhead, ((object)gelButton != null) ? GelAppearance.SecondaryWhite : GelAppearance.PrimaryBlue, GelButton.Sizing.Normal, 100.0, null, 13.0, 34.0);
-		GelButton gelButton3 = new GelButton(Strings.Common.NotNow, ((object)gelButton == null) ? GelAppearance.SecondaryWhite : GelAppearance.SecondaryOutline, GelButton.Sizing.Normal, 100.0, null, 13.0, 34.0);
+		GelButton gelButton = new GelButton("Go ahead", GelAppearance.PrimaryBlue, GelButton.Sizing.Normal, 100.0, null, 13.0, 34.0);
+		GelButton gelButton2 = new GelButton("Not now", GelAppearance.SecondaryWhite, GelButton.Sizing.Normal, 100.0, null, 13.0, 34.0);
 		StackPanel stackPanel2 = new StackPanel
 		{
 			Orientation = Orientation.Horizontal,
 			Spacing = 8.0,
 			Margin = new Thickness(42.0, 0.0, 0.0, 0.0)
 		};
-		if ((object)gelButton != null)
-		{
-			stackPanel2.Children.Add(gelButton);
-		}
+		stackPanel2.Children.Add(gelButton);
 		stackPanel2.Children.Add(gelButton2);
-		stackPanel2.Children.Add(gelButton3);
 		StackPanel stackPanel3 = new StackPanel
 		{
 			Spacing = 9.0,
 			VerticalAlignment = VerticalAlignment.Top,
-			Margin = new Thickness(30.0, 14.0, 30.0, 0.0)
+			Margin = new Thickness(30.0, num2 + 10.0, 30.0, 0.0)
 		};
 		stackPanel3.Children.Add(grid5);
 		stackPanel3.Children.Add(stackPanel2);
 		grid2.Children.Add(stackPanel3);
 		bool answered = false;
-		gelButton2.Click += Accept;
+		gelButton.Click += Accept;
 		acceptForTest = Accept;
-		if ((object)gelButton != null)
-		{
-			gelButton.Click += delegate
-			{
-				if (!answered)
-				{
-					answered = true;
-					Dismiss(animated: false);
-					onAlways?.Invoke();
-				}
-			};
-		}
-		gelButton3.Click += delegate
+		gelButton2.Click += () =>
 		{
 			if (!answered)
 			{
@@ -267,7 +226,7 @@ public sealed class TakeOverConsentCard
 		window.ShowNoActivate();
 		playChime?.Invoke("agent-needs-you", 0.5);
 		SwiftSpring spring = new SwiftSpring(0.42, 0.78);
-		grid2.CenterPoint = new Vector3((float)width / 2f, 0f, 0f);
+		grid2.CenterPoint = new Vector3((float)num / 2f, 0f, 0f);
 		stackPanel3.Opacity = 0.0;
 		if (Anim.ReduceMotion)
 		{
@@ -275,18 +234,18 @@ public sealed class TakeOverConsentCard
 		}
 		else
 		{
-			grid2.Scale = Vector3.One;
-			Vector3KeyFrameAnimation vector3KeyFrameAnimation = SpringCurve.Scale(c, spring, new Vector3(0.4f, 0.2f, 1f), Vector3.One);
-			vector3KeyFrameAnimation.Target = "Scale";
-			grid2.StartAnimation(vector3KeyFrameAnimation);
+			grid2.Scale = new Vector3(0.4f, 0.2f, 1f);
+			SpringVector3NaturalMotionAnimation springVector3NaturalMotionAnimation = spring.Vector3(compositor, Vector3.One);
+			springVector3NaturalMotionAnimation.Target = "Scale";
+			grid2.StartAnimation(springVector3NaturalMotionAnimation);
 			Anim.OpacitySpring(stackPanel3, 1f, spring);
 		}
 		DispatcherQueueTimer dispatcherQueueTimer = window.DispatcherQueue.CreateTimer();
-		dispatcherQueueTimer.Interval = TimeSpan.FromSeconds(timeoutSeconds);
+		dispatcherQueueTimer.Interval = TimeSpan.FromSeconds(45L);
 		dispatcherQueueTimer.IsRepeating = false;
-		dispatcherQueueTimer.Tick += delegate
+		dispatcherQueueTimer.Tick += (DispatcherQueueTimer _, object _) =>
 		{
-			if (!(generation != presentGeneration || answered))
+			if (!((generation != presentGeneration) | answered))
 			{
 				OverlayWindow? overlayWindow = window;
 				if ((object)overlayWindow != null && overlayWindow.IsShown)
@@ -308,20 +267,12 @@ public sealed class TakeOverConsentCard
 				onAccept();
 			}
 		}
-		CompositionRoundedRectangleGeometry Island()
-		{
-			CompositionRoundedRectangleGeometry compositionRoundedRectangleGeometry = c.CreateRoundedRectangleGeometry();
-			compositionRoundedRectangleGeometry.Size = new Vector2((float)width, (float)height2);
-			compositionRoundedRectangleGeometry.CornerRadius = new Vector2((float)Math.Min(26.0, height2 / 2.0));
-			return compositionRoundedRectangleGeometry;
-		}
 	}
 
 	public void Dismiss(bool animated = true)
 	{
 		timeout?.Stop();
 		timeout = null;
-		DriveNotchOwnership.SetConsentShown(shown: false);
 		if ((object)window == null || !window.IsShown)
 		{
 			return;
@@ -342,7 +293,7 @@ public sealed class TakeOverConsentCard
 		DispatcherQueueTimer dispatcherQueueTimer = closing.DispatcherQueue.CreateTimer();
 		dispatcherQueueTimer.Interval = TimeSpan.FromSeconds(0.18);
 		dispatcherQueueTimer.IsRepeating = false;
-		dispatcherQueueTimer.Tick += delegate
+		dispatcherQueueTimer.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			if (generation == dismissGeneration)
 			{

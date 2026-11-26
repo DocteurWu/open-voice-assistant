@@ -6,7 +6,7 @@ public static class ReferralFixture
 {
 	internal static JsonObject ReferralBody(bool earned)
 	{
-		JsonObject obj = new JsonObject
+		JsonObject jsonObject = new JsonObject
 		{
 			["enabled"] = true,
 			["code"] = "nilesh",
@@ -43,28 +43,28 @@ public static class ReferralFixture
 				["paid_out_usd_cents"] = 0
 			})
 		};
-		JsonObject obj2 = new JsonObject
+		JsonObject jsonObject2 = new JsonObject
 		{
 			["max_referrals_per_month"] = 50,
 			["default_months_retained"] = 6
 		};
-		global::_003C_003Ey__InlineArray2<JsonNode> buffer = default(global::_003C_003Ey__InlineArray2<JsonNode>);
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray2<JsonNode>, JsonNode>(ref buffer, 0) = new JsonObject
+		_003C_003Ey__InlineArray2<JsonNode> buffer = default;
+		buffer[0] = new JsonObject
 		{
 			["key"] = "pro",
 			["name"] = "Pro",
 			["monthly_price_usd_cents"] = 2000,
 			["default_referrals_per_month"] = 3
 		};
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray2<JsonNode>, JsonNode>(ref buffer, 1) = new JsonObject
+		buffer[1] = new JsonObject
 		{
 			["key"] = "max",
 			["name"] = "Max",
 			["monthly_price_usd_cents"] = 10000,
 			["default_referrals_per_month"] = 1
 		};
-		obj2["plans"] = new JsonArray(global::_003CPrivateImplementationDetails_003E.InlineArrayAsReadOnlySpan<global::_003C_003Ey__InlineArray2<JsonNode>, JsonNode>(in buffer, 2));
-		obj["estimator"] = obj2;
+		jsonObject2["plans"] = new JsonArray(buffer);
+		jsonObject["estimator"] = jsonObject2;
 		JsonArray value;
 		if (!earned)
 		{
@@ -72,8 +72,8 @@ public static class ReferralFixture
 		}
 		else
 		{
-			global::_003C_003Ey__InlineArray2<JsonNode> buffer2 = default(global::_003C_003Ey__InlineArray2<JsonNode>);
-			global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray2<JsonNode>, JsonNode>(ref buffer2, 0) = new JsonObject
+			_003C_003Ey__InlineArray2<JsonNode> buffer2 = default;
+			buffer2[0] = new JsonObject
 			{
 				["display_name"] = "Sam",
 				["plan"] = "max",
@@ -81,7 +81,7 @@ public static class ReferralFixture
 				["earned_usd_cents"] = 5000,
 				["joined_at"] = "2026-08-02T10:00:00Z"
 			};
-			global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray2<JsonNode>, JsonNode>(ref buffer2, 1) = new JsonObject
+			buffer2[1] = new JsonObject
 			{
 				["display_name"] = "Ada",
 				["plan"] = "pro",
@@ -89,10 +89,10 @@ public static class ReferralFixture
 				["earned_usd_cents"] = 1500,
 				["joined_at"] = "2026-07-12T10:00:00Z"
 			};
-			value = new JsonArray(global::_003CPrivateImplementationDetails_003E.InlineArrayAsReadOnlySpan<global::_003C_003Ey__InlineArray2<JsonNode>, JsonNode>(in buffer2, 2));
+			value = new JsonArray(buffer2);
 		}
-		obj["invited_friends"] = value;
-		obj["monthly_earnings"] = new JsonArray();
-		return obj;
+		jsonObject["invited_friends"] = value;
+		jsonObject["monthly_earnings"] = new JsonArray();
+		return jsonObject;
 	}
 }

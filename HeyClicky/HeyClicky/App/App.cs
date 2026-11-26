@@ -59,8 +59,6 @@ public class App : Application, IXamlMetadataProvider
 		string value = typeof(App).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?";
 		Log.Info("app", $"launched {value} (+{Program.MillisecondsSinceProcessStart():0} ms since process start) args=[{string.Join(' ', Program.Args)}]");
 		AppOptions appOptions = AppOptions.Parse(Program.Args);
-		LocalServer.EnsureRunning();
-		LaunchAtLogin.ReleaseOriginalEntry();
 		if (appOptions.AllowCapture)
 		{
 			ScreenDrawingCanvas.ExcludeFromCapture = false;
@@ -93,7 +91,7 @@ public class App : Application, IXamlMetadataProvider
 			catch
 			{
 			}
-			MessageBoxW(0, $"HeyClicky couldn't start.\n\n{ex.GetType().Name}: {ex.Message}\n\nThe details are in the logs folder.", "HeyClicky", 65552u);
+			MessageBoxW(0, $"HeyClicky couldn't start.\n\n{ex.GetType().Name}: {ex.Message}\n\nWe've been sent the details. If it keeps happening, email hi@heyclicky.com with a screenshot of this message.", "HeyClicky", 65552u);
 			Exit();
 		}
 	}

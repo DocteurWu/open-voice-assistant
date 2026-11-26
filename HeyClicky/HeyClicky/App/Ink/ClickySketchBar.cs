@@ -11,13 +11,13 @@ public sealed class ClickySketchBar : Grid
 {
 	public ClickySketchBar(double fraction, double height = 10.0, Color? fill = null, Color? rest = null, long seed = 8L)
 	{
-		base.Height = height + 4.0;
-		base.IsHitTestVisible = false;
+		Height = height + 4.0;
+		IsHitTestVisible = false;
 		PaperDrawing drawing = new PaperDrawing();
-		base.Children.Add(drawing);
+		Children.Add(drawing);
 		Color f = fill ?? PaperColor.Hex("#7FA6D6");
 		Color r = rest ?? PaperColor.Hex("#F1F6FC");
-		base.SizeChanged += delegate(object _, SizeChangedEventArgs e)
+		SizeChanged += (object _, SizeChangedEventArgs e) =>
 		{
 			drawing.Children.Clear();
 			double width = e.NewSize.Width;

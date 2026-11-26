@@ -68,7 +68,7 @@ internal struct ITypeInfo_unmanaged : IComIID
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		get
 		{
-			return ref Unsafe.As<byte, Guid>(ref MemoryMarshal.GetReference((ReadOnlySpan<byte>)new byte[16]
+			return ref Unsafe.As<byte, Guid>(ref MemoryMarshal.GetReference(new byte[16]
 			{
 				1, 4, 2, 0, 0, 0, 0, 0, 192, 0,
 				0, 0, 0, 0, 0, 70
@@ -195,9 +195,9 @@ internal struct ITypeInfo_unmanaged : IComIID
 		pBstrName = new SysFreeStringSafeHandle(0);
 		pBstrDocString = new SysFreeStringSafeHandle(0);
 		pBstrHelpFile = new SysFreeStringSafeHandle(0);
-		BSTR bSTR = default(BSTR);
-		BSTR bSTR2 = default(BSTR);
-		BSTR bSTR3 = default(BSTR);
+		BSTR bSTR = default;
+		BSTR bSTR2 = default;
+		BSTR bSTR3 = default;
 		GetDocumentation(memid, &bSTR, &bSTR2, out pdwHelpContext, &bSTR3);
 		Marshal.InitHandle(pBstrName, (nint)bSTR);
 		Marshal.InitHandle(pBstrDocString, (nint)bSTR2);
@@ -219,8 +219,8 @@ internal struct ITypeInfo_unmanaged : IComIID
 	{
 		pBstrDllName = new SysFreeStringSafeHandle(0);
 		pBstrName = new SysFreeStringSafeHandle(0);
-		BSTR bSTR = default(BSTR);
-		BSTR bSTR2 = default(BSTR);
+		BSTR bSTR = default;
+		BSTR bSTR2 = default;
 		GetDllEntry(memid, invKind, &bSTR, &bSTR2, out pwOrdinal);
 		Marshal.InitHandle(pBstrDllName, (nint)bSTR);
 		Marshal.InitHandle(pBstrName, (nint)bSTR2);
@@ -282,7 +282,7 @@ internal struct ITypeInfo_unmanaged : IComIID
 	internal unsafe void GetMops(int memid, out SysFreeStringSafeHandle pBstrMops)
 	{
 		pBstrMops = new SysFreeStringSafeHandle(0);
-		BSTR bSTR = default(BSTR);
+		BSTR bSTR = default;
 		GetMops(memid, &bSTR);
 		Marshal.InitHandle(pBstrMops, (nint)bSTR);
 	}

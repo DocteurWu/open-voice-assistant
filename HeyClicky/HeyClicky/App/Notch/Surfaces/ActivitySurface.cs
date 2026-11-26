@@ -5,7 +5,6 @@ using HeyClicky.App.Design;
 using HeyClicky.App.Portraits;
 using HeyClicky.App.Services;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -44,33 +43,7 @@ public sealed class ActivitySurface : NotchSurface
 
 	private readonly Func<Color> cursorColor;
 
-	private readonly Grid labelStack = new Grid
-	{
-		VerticalAlignment = VerticalAlignment.Center,
-		HorizontalAlignment = HorizontalAlignment.Left
-	};
-
-	private readonly Grid indicatorStack = new Grid
-	{
-		VerticalAlignment = VerticalAlignment.Center,
-		HorizontalAlignment = HorizontalAlignment.Right
-	};
-
-	private FrameworkElement? shownLabel;
-
-	private FrameworkElement? shownIndicator;
-
-	private bool built;
-
-	private const double ChangeSeconds = 0.3;
-
-	private const double LeaveSeconds = 0.18;
-
-	private const float ChangeRise = 6f;
-
 	private readonly bool isCompact;
-
-	private readonly string? labelOverride;
 
 	private AppServices? pillServices;
 
@@ -88,18 +61,17 @@ public sealed class ActivitySurface : NotchSurface
 	{
 		get
 		{
-			if (base.Host != null)
+			if (Host != null)
 			{
-				return AgentColors.RunningTasks(base.Host.Services.Agents).Count > 0;
+				return AgentColors.RunningTasks(Host.Services.Agents).Count > 0;
 			}
 			return false;
 		}
 	}
 
-	public ActivitySurface(ActivityPhase phase, string label, bool recording, Func<Color> cursorColor, double? compactGap = null, string? labelOverride = null)
+	public ActivitySurface(ActivityPhase phase, string label, bool recording, Func<Color> cursorColor, double? compactGap = null)
 	{
 		this.cursorColor = cursorColor;
-		this.labelOverride = labelOverride;
 		isCompact = compactGap.HasValue;
 		root = new Grid
 		{
@@ -132,53 +104,9 @@ public sealed class ActivitySurface : NotchSurface
 		{
 			Grid.SetColumn(indicatorSlot, 2);
 		}
-		labelSlot.Content = labelStack;
-		indicatorSlot.Content = indicatorStack;
 		root.Children.Add(labelSlot);
 		root.Children.Add(indicatorSlot);
 		Set(phase, label, recording);
-	}
-
-	private void SetLabel(FrameworkElement? next, bool animated)
-	{
-		Swap(labelStack, ref shownLabel, next, animated, HorizontalAlignment.Left, 6f);
-	}
-
-	private void SetIndicator(FrameworkElement? next, bool animated)
-	{
-		Swap(indicatorStack, ref shownIndicator, next, animated, HorizontalAlignment.Right, 0f);
-	}
-
-	private static void Swap(Grid stack, ref FrameworkElement? shown, FrameworkElement? next, bool animated, HorizontalAlignment alignment, float rise)
-	{
-		FrameworkElement old = shown;
-		shown = next;
-		if ((object)next != null)
-		{
-			next.HorizontalAlignment = alignment;
-		}
-		if (!animated || (object)old == null || (object)next == null || Anim.ReduceMotion || Anim.Instant)
-		{
-			stack.Children.Clear();
-			if ((object)next != null)
-			{
-				stack.Children.Add(next);
-			}
-			return;
-		}
-		foreach (UIElement item in stack.Children.Where((UIElement c) => c != old).ToList())
-		{
-			stack.Children.Remove(item);
-		}
-		CubicBezierEasingFunction easing = Easing.Expressive(Ui.Compositor);
-		next.Opacity = 0.0;
-		next.Translation = new Vector3(0f, rise, 0f);
-		stack.Children.Add(next);
-		Anim.Translate(next, Vector3.Zero, 0.3, easing);
-		Anim.Opacity(next, 1f, 0.3, easing, 0.04);
-		Anim.Translate(old, new Vector3(0f, 0f - rise, 0f), 0.3, easing);
-		Anim.Opacity(old, 0f, 0.18, easing);
-		RemoveAfterFade(stack, old);
 	}
 
 	public void AttachAsPill(AppServices services)
@@ -209,11 +137,11 @@ public sealed class ActivitySurface : NotchSurface
 	{
 		return p switch
 		{
-			ActivityPhase.Listening => Strings.Notch.Listening, 
-			ActivityPhase.Thinking => Strings.Notch.Thinking, 
-			ActivityPhase.Speaking => Strings.Notch.Speaking, 
-			ActivityPhase.AgentMulti => Strings.Common.Agents, 
-			ActivityPhase.Docked => Strings.Notch.HeyclickyIsDocked, 
+			ActivityPhase.Listening => "Listening", 
+			ActivityPhase.Thinking => "Thinking", 
+			ActivityPhase.Speaking => "Speaking", 
+			ActivityPhase.AgentMulti => "Agents", 
+			ActivityPhase.Docked => "HeyClicky is docked", 
 			_ => custom, 
 		};
 	}
@@ -230,7 +158,7 @@ public sealed class ActivitySurface : NotchSurface
 					{
 						if (!(e is NotchLiveEvent.AgentMultiActivity agentMultiActivity))
 						{
-							if (!(e is NotchLiveEvent.IntroHatchPeek))
+							if (!(e is NotchLiveEvent.DockedIdle) && !(e is NotchLiveEvent.IntroHatchPeek))
 							{
 								if (e is NotchLiveEvent.Dictation dictation)
 								{
@@ -279,8 +207,8 @@ public sealed class ActivitySurface : NotchSurface
 	{
 		if (phase == ActivityPhase.AgentMulti)
 		{
-			SetLabel(AgentMultiLabel(), animated: false);
-			SetIndicator(AgentMultiDots(), animated: false);
+			labelSlot.Content = AgentMultiLabel();
+			indicatorSlot.Content = AgentMultiDots();
 		}
 		else
 		{
@@ -290,85 +218,87 @@ public sealed class ActivitySurface : NotchSurface
 			{
 				if (phase == ActivityPhase.Custom)
 				{
-					SetLabel(AgentCustomLabel(), animated: false);
+					labelSlot.Content = AgentCustomLabel();
 				}
-				SetIndicator(ActivityIndicators.ThinkingDots(ThinkingTint()), animated: false);
+				indicatorSlot.Content = ActivityIndicators.ThinkingDots(ThinkingTint());
 			}
 		}
-		base.Host.MultiAgentRotated += OnMultiAgentRotated;
-		base.Host.BindToEdges(labelSlot, -1.0, 0.5);
-		base.Host.BindToEdges(indicatorSlot, 1.0, 0.5);
+		Host.MultiAgentRotated += OnMultiAgentRotated;
+		Host.BindToEdges(labelSlot, -1.0, 0.5);
+		Host.BindToEdges(indicatorSlot, 1.0, 0.5);
 		StartLevelPump();
 	}
 
 	public override void Detached()
 	{
 		levelTimer?.Stop();
-		base.Host.MultiAgentRotated -= OnMultiAgentRotated;
+		Host.MultiAgentRotated -= OnMultiAgentRotated;
 	}
 
 	private void Set(ActivityPhase newPhase, string newLabel, bool newRecording)
 	{
-		bool flag = built;
-		bool flag2 = newPhase != phase || !built;
-		bool flag3 = flag2 || newLabel != label;
-		bool num = flag2 || newRecording != recording;
+		bool flag = newPhase != phase || labelSlot.Content == null;
+		bool num = flag || newRecording != recording;
 		phase = newPhase;
 		label = newLabel;
 		recording = newRecording;
-		built = true;
 		if (phase == ActivityPhase.Docked)
 		{
-			SetLabel(null, flag);
+			labelSlot.Content = null;
 		}
 		else if (phase == ActivityPhase.AgentMulti)
 		{
-			SetLabel(AgentMultiLabel(), flag && flag2);
+			labelSlot.Content = AgentMultiLabel();
 		}
 		else if (phase == ActivityPhase.Custom && AgentDriving)
 		{
-			SetLabel(AgentCustomLabel(), flag && flag3);
+			labelSlot.Content = AgentCustomLabel();
 		}
 		else
 		{
-			string text = labelOverride ?? DisplayLabel(phase, (phase == ActivityPhase.Custom) ? ClampForStrip(label) : label);
-			if (!(shownLabel is TextBlock textBlock) || textBlock.Text != text)
+			string text = DisplayLabel(phase, (phase == ActivityPhase.Custom) ? ClampForStrip(label) : label);
+			if (labelSlot.Content is TextBlock textBlock && !flag)
 			{
-				SetLabel(StripText(text), flag);
+				textBlock.Text = text;
+			}
+			else
+			{
+				labelSlot.Content = StripText(text);
 			}
 		}
 		if (num)
 		{
 			listeningClock = null;
-			FrameworkElement next;
+			ContentControl contentControl = indicatorSlot;
+			FrameworkElement content;
 			switch (phase)
 			{
 			case ActivityPhase.Listening:
-				next = Listening();
+				content = Listening();
 				break;
 			case ActivityPhase.Speaking:
-				next = ActivityIndicators.SpeakingBars(DS.Colors.SpeakingAccent);
+				content = ActivityIndicators.SpeakingBars(DS.Colors.SpeakingAccent);
 				break;
 			case ActivityPhase.Docked:
-				next = ActivityIndicators.DockedCursor(cursorColor());
+				content = ActivityIndicators.DockedCursor(cursorColor());
 				break;
 			case ActivityPhase.Dictation:
-				next = ActivityIndicators.DictationDashes(DS.Colors.DictationAccent, recording);
+				content = ActivityIndicators.DictationDashes(DS.Colors.DictationAccent, recording);
 				break;
 			case ActivityPhase.AgentMulti:
-				if (base.Host != null)
+				if (Host != null)
 				{
-					next = AgentMultiDots();
+					content = AgentMultiDots();
 					break;
 				}
 				goto default;
 			default:
-				next = ActivityIndicators.ThinkingDots(ThinkingTint());
+				content = ActivityIndicators.ThinkingDots(ThinkingTint());
 				break;
 			}
-			SetIndicator(next, flag);
+			contentControl.Content = content;
 		}
-		if (base.Host != null || pillServices != null)
+		if (Host != null || pillServices != null)
 		{
 			StartLevelPump();
 		}
@@ -394,9 +324,9 @@ public sealed class ActivitySurface : NotchSurface
 		{
 			levelTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
 			levelTimer.Interval = TimeSpan.FromMilliseconds(33L, 0L);
-			levelTimer.Tick += delegate
+			levelTimer.Tick += (DispatcherQueueTimer _, object _) =>
 			{
-				listeningClock?.InsertScalar("Level", Math.Max(0.15f, Math.Min(1f, (pillServices ?? base.Host.Services).Microphone.Level)));
+				listeningClock?.InsertScalar("Level", Math.Max(0.15f, Math.Min(1f, (pillServices ?? Host.Services).Microphone.Level)));
 			};
 		}
 		levelTimer.Start();
@@ -411,13 +341,13 @@ public sealed class ActivitySurface : NotchSurface
 
 	private Color ThinkingTint()
 	{
-		return ((base.Host != null) ? AgentColors.FirstRunning(base.Host.Services.Agents) : ((Color?)null)) ?? DS.Colors.ThinkingAccent;
+		return ((Host != null) ? AgentColors.FirstRunning(Host.Services.Agents) : ((Color?)null)) ?? DS.Colors.ThinkingAccent;
 	}
 
 	private FrameworkElement AgentCustomLabel()
 	{
-		PortraitView portraitView = ClickyFace.NotchBadge(AgentColors.FirstRunningTask(base.Host.Services.Agents)?.TaskId ?? "agent-0");
-		if (base.Host.SizeContext.AgentLabelsHidden)
+		PortraitView portraitView = ClickyFace.NotchBadge(AgentColors.FirstRunningTask(Host.Services.Agents)?.TaskId ?? "agent-0");
+		if (Host.SizeContext.AgentLabelsHidden)
 		{
 			return portraitView;
 		}
@@ -437,7 +367,7 @@ public sealed class ActivitySurface : NotchSurface
 		};
 	}
 
-	internal static string ClampForStrip(string s)
+	private static string ClampForStrip(string s)
 	{
 		s = s.Trim();
 		if (s.Length > 25)
@@ -449,9 +379,9 @@ public sealed class ActivitySurface : NotchSurface
 
 	private AgentTaskSnapshot? DisplayedAgent()
 	{
-		if (base.Host != null)
+		if (Host != null)
 		{
-			return AgentColors.DisplayedRunningTask(base.Host.Services.Agents, base.Host.MultiAgentRotation, isMultiAgentPhase: true);
+			return AgentColors.DisplayedRunningTask(Host.Services.Agents, Host.MultiAgentRotation, isMultiAgentPhase: true);
 		}
 		return null;
 	}
@@ -466,7 +396,7 @@ public sealed class ActivitySurface : NotchSurface
 		faceHost.Children.Add(ClickyFace.NotchBadge(agentTaskSnapshot?.TaskId ?? "agent-0"));
 		titleHost = null;
 		currentTitle = null;
-		INotchHost host = base.Host;
+		INotchHost host = Host;
 		if (host == null || host.SizeContext.AgentLabelsHidden)
 		{
 			return faceHost;
@@ -478,7 +408,7 @@ public sealed class ActivitySurface : NotchSurface
 			VerticalAlignment = VerticalAlignment.Center
 		};
 		Ui.ClipRounded(titleHost, 0.0);
-		currentTitle = TitleText(agentTaskSnapshot?.Title ?? Strings.Notch.AgentWorking);
+		currentTitle = TitleText(agentTaskSnapshot?.Title ?? "Agent working");
 		titleHost.Children.Add(currentTitle);
 		return new StackPanel
 		{
@@ -541,7 +471,10 @@ public sealed class ActivitySurface : NotchSurface
 			faceHost.Children.Add(portraitView);
 			Anim.Opacity(portraitView, 1f, 0.34, easing);
 		}
-		SetIndicator(AgentMultiDots(), animated: true);
+		FrameworkElement frameworkElement = AgentMultiDots();
+		frameworkElement.Opacity = 0.0;
+		indicatorSlot.Content = frameworkElement;
+		Anim.Opacity(frameworkElement, 1f, 0.34, easing);
 	}
 
 	private static void RemoveAfterFade(Panel host, UIElement element)
@@ -549,7 +482,7 @@ public sealed class ActivitySurface : NotchSurface
 		DispatcherQueueTimer dispatcherQueueTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
 		dispatcherQueueTimer.Interval = TimeSpan.FromSeconds(0.4);
 		dispatcherQueueTimer.IsRepeating = false;
-		dispatcherQueueTimer.Tick += delegate
+		dispatcherQueueTimer.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			host.Children.Remove(element);
 		};

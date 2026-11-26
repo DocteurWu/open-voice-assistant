@@ -38,7 +38,7 @@ public sealed class InkMiddleTruncatedText : Panel, IInkBaseline
 		});
 		block.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
 		block.LineHeight = font.Size * 1.193;
-		base.Children.Add(block);
+		Children.Add(block);
 	}
 
 	protected override Size MeasureOverride(Size availableSize)

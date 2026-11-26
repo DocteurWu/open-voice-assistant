@@ -15,7 +15,7 @@ public static class ClickySketchPressStyle
 		};
 		pressable.Children.Add(veil);
 		pressable.WithPressScale(0.96f, 0.12, easeOut: true);
-		pressable.PressedChanged += delegate(bool pressed)
+		pressable.PressedChanged += (bool pressed) =>
 		{
 			veil.Opacity = (pressed ? 1 : 0);
 		};

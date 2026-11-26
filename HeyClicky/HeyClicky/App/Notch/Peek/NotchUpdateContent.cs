@@ -5,27 +5,27 @@ namespace HeyClicky.App.Notch.Peek;
 
 public sealed record NotchUpdateContent
 {
-	public string RailKey { get; set; }
+	public required string RailKey { get; init; }
 
-	public string? ClickySlug { get; set; }
+	public string? ClickySlug { get; init; }
 
-	public string? JobId { get; set; }
+	public string? JobId { get; init; }
 
-	public string? ThreadId { get; set; }
+	public string? ThreadId { get; init; }
 
-	public string Title { get; set; }
+	public required string Title { get; init; }
 
-	public string? Summary { get; set; }
+	public string? Summary { get; init; }
 
-	public NotchUpdateRequest? Request { get; set; }
+	public NotchUpdateRequest? Request { get; init; }
 
-	public NotchUpdateReadyOutput? ReadyOutput { get; set; }
+	public NotchUpdateReadyOutput? ReadyOutput { get; init; }
 
-	public IReadOnlyList<string> Files { get; set; } = Array.Empty<string>();
+	public IReadOnlyList<string> Files { get; init; } = Array.Empty<string>();
 
-	public bool IsStopped { get; set; }
+	public bool IsStopped { get; init; }
 
-	public string? RoutineBadge { get; set; }
+	public string? RoutineBadge { get; init; }
 
-	public string? RoutineTitle { get; set; }
+	public string? RoutineTitle { get; init; }
 }

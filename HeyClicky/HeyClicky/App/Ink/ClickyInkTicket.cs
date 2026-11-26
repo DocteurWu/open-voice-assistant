@@ -1,5 +1,4 @@
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -30,7 +29,7 @@ public static class ClickyInkTicket
 			VerticalAlignment = VerticalAlignment.Center
 		};
 		string text3 = (block.Source["what"] ?? block.Source["carrier"] ?? block.Source["kind"] ?? "ticket").ToUpperInvariant();
-		ClickyInkHStack clickyInkHStack = new ClickyInkHStack(8.0, InkVerticalAlignment.Center, InkTextView.Plain(text3, ClickyPaperFonts.Typed(10.0, FontWeights.Bold), Blue).With(delegate(InkTextView t)
+		ClickyInkHStack clickyInkHStack = new ClickyInkHStack(8.0, InkVerticalAlignment.Center, InkTextView.Plain(text3, ClickyPaperFonts.Typed(10.0, FontWeights.Bold), Blue).With((InkTextView t) =>
 		{
 			t.Tracking = 1.2;
 			t.LineLimit = 1;
@@ -72,7 +71,7 @@ public static class ClickyInkTicket
 		}
 		else
 		{
-			stackPanel.Children.Add(ClickyInkWordsView.Make(block.Words, clock, style, ClickyInkObjectFonts.Rounded(19.0, FontWeights.ExtraBold), pencil: true, Navy).With(delegate(InkTextView t)
+			stackPanel.Children.Add(ClickyInkWordsView.Make(block.Words, clock, style, ClickyInkObjectFonts.Rounded(19.0, FontWeights.ExtraBold), pencil: true, Navy).With((InkTextView t) =>
 			{
 				t.LineLimit = 2;
 			}));
@@ -85,7 +84,7 @@ public static class ClickyInkTicket
 		string text4 = block.Source["when"] ?? block.Source["date"];
 		if (text4 != null)
 		{
-			stackPanel2.Children.Add(Field(Strings.Notes.When, text4));
+			stackPanel2.Children.Add(Field("WHEN", text4));
 		}
 		string text5 = block.Source["price"];
 		if (text5 != null)
@@ -95,7 +94,7 @@ public static class ClickyInkTicket
 		stackPanel.Children.Add(stackPanel2);
 		if (text != null && block.Words.Current.Length > 0)
 		{
-			stackPanel.Children.Add(ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(15.0), pencil: false, Navy.Opacity(0.75)).With(delegate(InkTextView t)
+			stackPanel.Children.Add(ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(15.0), pencil: false, Navy.Opacity(0.75)).With((InkTextView t) =>
 			{
 				t.LineLimit = 1;
 			}));
@@ -115,14 +114,14 @@ public static class ClickyInkTicket
 		string text6 = block.Source["seat"] ?? block.Source["gate"];
 		if (text6 != null)
 		{
-			stackPanel3.Children.Add(Field((block.Source["seat"] != null) ? Strings.Notes.Seat : Strings.Notes.Gate, text6));
+			stackPanel3.Children.Add(Field((block.Source["seat"] != null) ? "SEAT" : "GATE", text6));
 		}
 		else
 		{
 			stackPanel3.Children.Add(Field("ADMIT", "1"));
 		}
 		stackPanel3.Children.Add(ClickyInkBarcode.Make(block.Id.CharacterCount(), 64.0, 30.0, Navy.Opacity(0.8)));
-		Grid obj = new Grid
+		Grid grid2 = new Grid
 		{
 			Width = 370.0,
 			Height = 130.0,
@@ -144,10 +143,10 @@ public static class ClickyInkTicket
 		};
 		Grid.SetColumn(paperDrawing, 1);
 		Grid.SetColumn(stackPanel3, 2);
-		obj.Children.Add(stackPanel);
-		obj.Children.Add(paperDrawing);
-		obj.Children.Add(stackPanel3);
-		ClickyInkOverlay clickyInkOverlay = new ClickyInkOverlay(obj, ClickyShapeView.Stroke(new ClickyInkTicketShape(), Navy.Opacity(0.12), 1.0)).Behind(new ClickyInkShadowedShape(new ClickyInkTicketShape(), "ticket", new LinearGradientBrush
+		grid2.Children.Add(stackPanel);
+		grid2.Children.Add(paperDrawing);
+		grid2.Children.Add(stackPanel3);
+		ClickyInkOverlay clickyInkOverlay = new ClickyInkOverlay(grid2, ClickyShapeView.Stroke(new ClickyInkTicketShape(), Navy.Opacity(0.12), 1.0)).Behind(new ClickyInkShadowedShape(new ClickyInkTicketShape(), "ticket", new LinearGradientBrush
 		{
 			StartPoint = new Point(0.5, 0.0),
 			EndPoint = new Point(0.5, 1.0),
@@ -177,12 +176,12 @@ public static class ClickyInkTicket
 			Spacing = 1.0,
 			Children = 
 			{
-				(UIElement)InkTextView.Plain(label, ClickyPaperFonts.Typed(8.5, FontWeights.Bold), Navy.Opacity(0.45)).With(delegate(InkTextView t)
+				(UIElement)InkTextView.Plain(label, ClickyPaperFonts.Typed(8.5, FontWeights.Bold), Navy.Opacity(0.45)).With((InkTextView t) =>
 				{
 					t.Tracking = 1.0;
 					t.LineLimit = 1;
 				}),
-				(UIElement)InkTextView.Plain(value, ClickyPaperFonts.Typed(12.5, FontWeights.SemiBold), Navy).With(delegate(InkTextView t)
+				(UIElement)InkTextView.Plain(value, ClickyPaperFonts.Typed(12.5, FontWeights.SemiBold), Navy).With((InkTextView t) =>
 				{
 					t.LineLimit = 1;
 				})

@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -23,7 +22,7 @@ public static class ClickyInkReceipt
 			Width = num,
 			Padding = new Thickness(16.0, 14.0, 16.0, 20.0)
 		};
-		InkTextView inkTextView = InkTextView.Plain(((block.Words.Current.Length == 0) ? Strings.Notes.Receipt : block.Words.Current).ToUpperInvariant(), ClickyInkObjectFonts.Mono(11.0, FontWeights.Bold), Ink).With(delegate(InkTextView t)
+		InkTextView inkTextView = InkTextView.Plain(((block.Words.Current.Length == 0) ? "Receipt" : block.Words.Current).ToUpperInvariant(), ClickyInkObjectFonts.Mono(11.0, FontWeights.Bold), Ink).With((InkTextView t) =>
 		{
 			t.Tracking = 1.5;
 		});
@@ -49,7 +48,7 @@ public static class ClickyInkReceipt
 				num2 = 0;
 			}
 			bool flag = (byte)num2 != 0;
-			InkTextView inkTextView2 = InkTextView.Plain((item.Source.Cells.Count > 0) ? item.Source.Cells[0] : item.Source.Text, font, Ink).With(delegate(InkTextView t)
+			InkTextView inkTextView2 = InkTextView.Plain((item.Source.Cells.Count > 0) ? item.Source.Cells[0] : item.Source.Text, font, Ink).With((InkTextView t) =>
 			{
 				t.LineLimit = 3;
 			});
@@ -97,7 +96,7 @@ public static class ClickyInkReceipt
 					Margin = new Thickness(0.0, 3.0, 0.0, 0.0),
 					Background = Ui.Brush(Ink.Opacity(0.6))
 				});
-				InkTextView content = InkTextView.Plain(text, ClickyInkObjectFonts.Mono(15.0, FontWeights.ExtraBold), Ink).With(delegate(InkTextView t)
+				InkTextView content = InkTextView.Plain(text, ClickyInkObjectFonts.Mono(15.0, FontWeights.ExtraBold), Ink).With((InkTextView t) =>
 				{
 					t.LineLimit = 1;
 					t.MinimumScale = 0.7;

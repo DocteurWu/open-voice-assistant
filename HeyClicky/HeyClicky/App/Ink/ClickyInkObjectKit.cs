@@ -1,7 +1,6 @@
 using System;
 using HeyClicky.App.Home;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.UI;
@@ -23,7 +22,7 @@ public static class ClickyInkObjectKit
 
 	public static InkTextView Line(string text, PaperFont font, Color color, int? lineLimit = 1)
 	{
-		return InkTextView.Plain(text, font, color).With(delegate(InkTextView t)
+		return InkTextView.Plain(text, font, color).With((InkTextView t) =>
 		{
 			t.LineLimit = lineLimit;
 		});
@@ -34,9 +33,9 @@ public static class ClickyInkObjectKit
 		MenuFlyout menuFlyout = new MenuFlyout();
 		MenuFlyoutItem menuFlyoutItem = new MenuFlyoutItem
 		{
-			Text = Strings.Common.Open
+			Text = "Open"
 		};
-		menuFlyoutItem.Click += delegate
+		menuFlyoutItem.Click += (object _, RoutedEventArgs _) =>
 		{
 			open();
 		};
@@ -45,9 +44,9 @@ public static class ClickyInkObjectKit
 		{
 			MenuFlyoutItem menuFlyoutItem2 = new MenuFlyoutItem
 			{
-				Text = Strings.Common.ShowInExplorer
+				Text = "Show in Explorer"
 			};
-			menuFlyoutItem2.Click += delegate
+			menuFlyoutItem2.Click += (object _, RoutedEventArgs _) =>
 			{
 				ArtifactPaths.Reveal(resolvedPath);
 			};

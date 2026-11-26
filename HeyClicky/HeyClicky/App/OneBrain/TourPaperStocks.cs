@@ -10,7 +10,7 @@ public static class TourPaperStocks
 	{
 		return raw?.Trim().ToLowerInvariant() switch
 		{
-			"sky" => TourPaperStock.Sky, 
+			"sky" => (TourPaperStock?)TourPaperStock.Sky, 
 			"butter" => TourPaperStock.Butter, 
 			"mint" => TourPaperStock.Mint, 
 			"periwinkle" => TourPaperStock.Periwinkle, 

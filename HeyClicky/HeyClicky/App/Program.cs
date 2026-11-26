@@ -6,7 +6,6 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using HeyClicky.App.Services;
 using HeyClicky.App.Services.Updates;
-using HeyClicky.App.Shell;
 using HeyClicky.Platform.Win32;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -42,7 +41,7 @@ public static class Program
 			CultureInfo.CurrentCulture = (CultureInfo.DefaultThreadCurrentCulture = CultureInfo.GetCultureInfo(environmentVariable));
 		}
 		bool flag = Environment.GetEnvironmentVariable("HEYCLICKY_OFFSCREEN") == "1";
-		if (!args.Any(delegate(string a)
+		if (!args.Any((string a) =>
 		{
 			switch (a)
 			{
@@ -53,23 +52,22 @@ public static class Program
 			default:
 				return false;
 			}
-		}) && (!flag || (!args.Contains("--e2e") && !AppPaths.IsOverridden)) && (!args.Contains("--e2e") || !OverlayWindow.OnscreenBesideReal))
+		}) && (!flag || (!Enumerable.Contains(args, "--e2e") && !AppPaths.IsOverridden)))
 		{
 			if (!SingleInstance.TryClaim(args))
 			{
 				return 0;
 			}
 			ownsInstance = true;
-			SingleInstance.ArgumentsReceived += delegate(string[] forwarded)
+			SingleInstance.ArgumentsReceived += (string[] forwarded) =>
 			{
-				Program.ArgumentsForwarded?.Invoke(forwarded);
+				ArgumentsForwarded?.Invoke(forwarded);
 			};
 		}
 		CrashReporting.Install();
 		GpuScheduling.RaiseForProcess();
 		ComWrappersSupport.InitializeComWrappers();
-		AppLanguageStartup.Apply();
-		Application.Start(delegate
+		Application.Start((ApplicationInitializationCallbackParams startParams) =>
 		{
 			SynchronizationContext.SetSynchronizationContext(new CrashReporting.ReportingSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
 			new App();
@@ -85,7 +83,7 @@ public static class Program
 
 	internal static void Exit()
 	{
-		Thread thread = new Thread((ThreadStart)delegate
+		Thread thread = new Thread(() =>
 		{
 			Thread.Sleep(TimeSpan.FromSeconds(5L));
 			Log.Warn("shutdown", "still exiting 5 s later: terminating");

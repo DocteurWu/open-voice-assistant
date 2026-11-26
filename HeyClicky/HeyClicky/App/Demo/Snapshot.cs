@@ -66,10 +66,10 @@ public static class Snapshot
 			IBuffer pixels = await rtb.GetPixelsAsync();
 			string path = Path.Combine(dir, name + ".png");
 			using IRandomAccessStream stream = await (await StorageFile.GetFileFromPathAsync(await EnsureFile(path))).OpenAsync(FileAccessMode.ReadWrite);
-			BitmapEncoder obj = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
+			BitmapEncoder bitmapEncoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
 			double num = root.XamlRoot?.RasterizationScale ?? 1.0;
-			obj.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, (uint)rtb.PixelWidth, (uint)rtb.PixelHeight, 96.0 * num, 96.0 * num, pixels.ToArray());
-			await obj.FlushAsync();
+			bitmapEncoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, (uint)rtb.PixelWidth, (uint)rtb.PixelHeight, 96.0 * num, 96.0 * num, pixels.ToArray());
+			await bitmapEncoder.FlushAsync();
 			Log.Info("snapshot", $"saved {path} {rtb.PixelWidth}x{rtb.PixelHeight}");
 		}
 		catch (Exception ex)
@@ -154,9 +154,9 @@ public static class Snapshot
 				}
 				string path = Path.Combine(directory, name + ".png");
 				using IRandomAccessStream stream = await (await StorageFile.GetFileFromPathAsync(await EnsureFile(path))).OpenAsync(FileAccessMode.ReadWrite);
-				BitmapEncoder obj2 = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
-				obj2.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)w, (uint)h, 96.0, 96.0, pixels);
-				await obj2.FlushAsync();
+				BitmapEncoder bitmapEncoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
+				bitmapEncoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)w, (uint)h, 96.0, 96.0, pixels);
+				await bitmapEncoder.FlushAsync();
 				Log.Info("snapshot", $"saved {path} {w}x{h} (window)");
 			}
 		}

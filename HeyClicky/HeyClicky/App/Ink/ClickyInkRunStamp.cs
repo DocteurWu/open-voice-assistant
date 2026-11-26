@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Numerics;
 using HeyClicky.App.Design;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -65,13 +64,13 @@ public static class ClickyInkRunStamp
 				string next = clickyInkRunLine.Next;
 				if (next != null)
 				{
-					clickyInkHStack.Children.Add(InkTextView.Plain(Strings.Notes.NextNext(next), ClickyPaperFonts.Hand(15.0), style.Quiet));
+					clickyInkHStack.Children.Add(InkTextView.Plain("next: " + next, ClickyPaperFonts.Hand(15.0), style.Quiet));
 				}
 			}
 			string extra = clickyInkRunLine.Extra;
 			if (extra != null)
 			{
-				clickyInkHStack.Children.Add(InkTextView.Plain(extra, ClickyPaperFonts.Hand(15.0), style.Quiet).With(delegate(InkTextView t)
+				clickyInkHStack.Children.Add(InkTextView.Plain(extra, ClickyPaperFonts.Hand(15.0), style.Quiet).With((InkTextView t) =>
 				{
 					t.LineLimit = 1;
 				}));
@@ -85,7 +84,7 @@ public static class ClickyInkRunStamp
 			{
 				TextBlock item = ClickyPaperFonts.Typed(12.0, FontWeights.SemiBold).Apply(new TextBlock
 				{
-					Text = (flag ? Strings.Common.Done : Strings.Common.Edit),
+					Text = (flag ? "Done" : "Edit"),
 					Foreground = Ui.Brush(style.Fresh),
 					IsTextScaleFactorEnabled = false,
 					Margin = new Thickness(6.0, 3.0, 6.0, 3.0)
@@ -95,8 +94,8 @@ public static class ClickyInkRunStamp
 					Background = Ui.Transparent,
 					Children = { (UIElement)item }
 				};
-				AutomationProperties.SetName(pressable, flag ? Strings.Notes.DoneEditingTheRoutine : Strings.Notes.EditTheRoutine);
-				pressable.Click += delegate
+				AutomationProperties.SetName(pressable, flag ? "Done editing the routine" : "Edit the routine");
+				pressable.Click += () =>
 				{
 					if (!editing.Remove(block.Id))
 					{
@@ -113,7 +112,7 @@ public static class ClickyInkRunStamp
 			};
 			if (flag)
 			{
-				FrameworkElement editor = ClickyInkRoutineEditor.Create(actions.Routines, style, actions, delegate
+				FrameworkElement editor = ClickyInkRoutineEditor.Create(actions.Routines, style, actions, () =>
 				{
 					Build(editorAppears: false);
 				});
@@ -124,7 +123,7 @@ public static class ClickyInkRunStamp
 					ElementCompositionPreview.SetIsTranslationEnabled(editor, value: true);
 					editor.Opacity = 0.0;
 					editor.Translation = new Vector3(0f, -12f, 0f);
-					editor.Loaded += delegate
+					editor.Loaded += (object _, RoutedEventArgs _) =>
 					{
 						Anim.OpacitySpring(editor, 1f, spring);
 						Anim.TranslationSpring(editor, Vector3.Zero, spring);

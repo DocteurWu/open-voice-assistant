@@ -12,9 +12,9 @@ public sealed class ClickyPaperStatusTag : Grid
 {
 	public ClickyPaperStatusTag(ClickyThingStatus status, string text, double height = 22.0, double fontSize = 11.0)
 	{
-		base.Height = height;
-		base.HorizontalAlignment = HorizontalAlignment.Left;
-		base.IsHitTestVisible = false;
+		Height = height;
+		HorizontalAlignment = HorizontalAlignment.Left;
+		IsHitTestVisible = false;
 		bool flag = (uint)(status - 4) <= 1u;
 		Color color;
 		switch (status)
@@ -37,20 +37,20 @@ public sealed class ClickyPaperStatusTag : Grid
 		switch (status)
 		{
 		case ClickyThingStatus.NeedsYou:
-			base.Children.Add(new ClickyPaperGelPlate(ClickyPaperGel.Butter));
+			Children.Add(new ClickyPaperGelPlate(ClickyPaperGel.Butter));
 			break;
 		case ClickyThingStatus.Ready:
-			base.Children.Add(new ClickyPaperGelPlate(ClickyPaperGel.Mint));
+			Children.Add(new ClickyPaperGelPlate(ClickyPaperGel.Mint));
 			break;
 		case ClickyThingStatus.Watching:
-			base.Children.Add(new ClickyPaperGelPlate());
+			Children.Add(new ClickyPaperGelPlate());
 			break;
 		case ClickyThingStatus.Working:
-			base.Children.Add(new ClickyPaperGelPlate());
-			base.Children.Add(new PaperSurface(ClickyShape.Capsule, PaperFill.Of(PaperColor.Clear)).WithWash(PaperFill.Of(PaperColor.White.Opacity(0.45)), (Size s) => new ClickyPaperStripes().PathIn(new Rect(0.0, 0.0, s.Width, s.Height))).WithOutline(new PaperStroke(ClickyPaperGel.Blue.Rim())));
+			Children.Add(new ClickyPaperGelPlate());
+			Children.Add(new PaperSurface(ClickyShape.Capsule, PaperFill.Of(PaperColor.Clear)).WithWash(PaperFill.Of(PaperColor.White.Opacity(0.45)), (Size s) => new ClickyPaperStripes().PathIn(new Rect(0.0, 0.0, s.Width, s.Height))).WithOutline(new PaperStroke(ClickyPaperGel.Blue.Rim())));
 			break;
 		default:
-			base.Children.Add(new PaperSurface(ClickyShape.Capsule, PaperFill.Of(PaperColor.White.Opacity(0.1))).WithOutline(new PaperStroke(PaperColor.White.Opacity(0.18), 0.75)));
+			Children.Add(new PaperSurface(ClickyShape.Capsule, PaperFill.Of(PaperColor.White.Opacity(0.1))).WithOutline(new PaperStroke(PaperColor.White.Opacity(0.18), 0.75)));
 			break;
 		}
 		StackPanel stackPanel = new StackPanel
@@ -82,6 +82,6 @@ public sealed class ClickyPaperStatusTag : Grid
 		}
 		TextBlock textBlock = PaperText.Line(text, ClickyPaperFonts.Typed(fontSize, FontWeights.SemiBold), color2);
 		stackPanel.Children.Add(flag ? ((FrameworkElement)textBlock) : ((FrameworkElement)Ui.Embossed(textBlock, 0.6, 1.0)));
-		base.Children.Add(stackPanel);
+		Children.Add(stackPanel);
 	}
 }

@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -36,8 +35,8 @@ public sealed class ClickyCardView : Canvas
 	public ClickyCardView(ClickyCardFace face, bool showsSticker = true)
 	{
 		this.face = face;
-		base.Width = BoxSize.Width;
-		base.Height = BoxSize.Height;
+		Width = BoxSize.Width;
+		Height = BoxSize.Height;
 		PaperSurface e = new PaperSurface(CardShape, PaperFill.Of(face.Stock.Paper().Brightness(-0.07).Saturation(0.95))).WithShadow(PaperColor.Hex("#0A101E").Opacity(0.16), 1.0, 0.0, 1.0);
 		Place(e, SheetOrigin.X + 2.5, SheetOrigin.Y + 2.0, SheetSize.Width, SheetSize.Height);
 		Place(Front(), SheetOrigin.X, SheetOrigin.Y, SheetSize.Width, SheetSize.Height);
@@ -64,14 +63,14 @@ public sealed class ClickyCardView : Canvas
 		}
 		Canvas.SetLeft(e, x);
 		Canvas.SetTop(e, y);
-		base.Children.Add(e);
+		Children.Add(e);
 	}
 
 	private FrameworkElement Front()
 	{
 		Color color = face.Stock.Ink();
 		Grid grid = new Grid();
-		PaperSurface item = new PaperSurface(CardShape, PaperFill.Of(face.Stock.Paper()), 0.5).WithWash(PaperFill.Horizontal((0.0, PaperColor.Black.Opacity(0.14)), (0.38, PaperColor.Black.Opacity(0.04)), (0.68, PaperColor.White.Opacity(0.3)), (1.0, PaperColor.White.Opacity(0.0))), (Size s) => new Rect(0.0, 0.0, 15.0, s.Height), clipped: false).WithWash(new PaperFill.Linear(new(double, Color)[4]
+		PaperSurface item = new PaperSurface(CardShape, PaperFill.Of(face.Stock.Paper()), 0.5).WithWash(PaperFill.Horizontal((0.0, PaperColor.Black.Opacity(0.14)), (0.38, PaperColor.Black.Opacity(0.04)), (0.68, PaperColor.White.Opacity(0.3)), (1.0, PaperColor.White.Opacity(0.0))), (Size s) => new Rect(0.0, 0.0, 15.0, s.Height), clipped: false).WithWash(new PaperFill.Linear(new (double, Color)[4]
 		{
 			(0.0, PaperColor.White.Opacity(0.22)),
 			(0.45, PaperColor.White.Opacity(0.0)),
@@ -100,7 +99,7 @@ public sealed class ClickyCardView : Canvas
 			Width = SheetSize.Width,
 			Height = SheetSize.Height
 		};
-		Grid obj = new Grid
+		Grid grid = new Grid
 		{
 			Width = SheetSize.Width - 34.0,
 			Height = 21.0,
@@ -125,8 +124,8 @@ public sealed class ClickyCardView : Canvas
 		textBlock.Margin = new Thickness(0.0, 1.0, 0.0, 0.0);
 		textBlock.VerticalAlignment = VerticalAlignment.Center;
 		Grid.SetColumn(textBlock, 1);
-		obj.Children.Add(textBlock);
-		At(obj, 22.0, 18.0);
+		grid.Children.Add(textBlock);
+		At(grid, 22.0, 18.0);
 		bool flag = face.Headline is ClickyCardFace.CardHeadline.Message;
 		string caps = face.Caps;
 		if (caps != null)
@@ -187,12 +186,12 @@ public sealed class ClickyCardView : Canvas
 				{
 					if (headline is ClickyCardFace.CardHeadline.Message message)
 					{
-						StackPanel obj = new StackPanel
+						StackPanel stackPanel = new StackPanel
 						{
 							Spacing = 0.0
 						};
 						PaperFont paperFont = ClickyPaperFonts.Typed(12.0);
-						obj.Children.Add(paperFont.Apply(new TextBlock
+						stackPanel.Children.Add(paperFont.Apply(new TextBlock
 						{
 							Text = message.Text,
 							Foreground = Ui.Brush(ink.Opacity(0.92)),
@@ -203,11 +202,11 @@ public sealed class ClickyCardView : Canvas
 							LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
 							LineHeight = ClickyHandLineBreaker.NaturalLineHeight(paperFont) + 2.0
 						}));
-						TextBlock textBlock = PaperText.Line(Strings.Notes.MyDraft, ClickyPaperFonts.Hand(14.0), ink.Opacity(0.6));
+						TextBlock textBlock = PaperText.Line("my draft", ClickyPaperFonts.Hand(14.0), ink.Opacity(0.6));
 						textBlock.Margin = new Thickness(0.0, 12.0, 0.0, 0.0);
-						obj.Children.Add(textBlock);
+						stackPanel.Children.Add(textBlock);
 						PaperFont paperFont2 = ClickyPaperFonts.Hand(19.0);
-						obj.Children.Add(paperFont2.Apply(new TextBlock
+						stackPanel.Children.Add(paperFont2.Apply(new TextBlock
 						{
 							Text = message.Draft,
 							Foreground = Ui.Brush(ink),
@@ -219,8 +218,8 @@ public sealed class ClickyCardView : Canvas
 							LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
 							LineHeight = ClickyHandLineBreaker.NaturalLineHeight(paperFont2) - 1.0
 						}));
-						AutomationProperties.SetName(obj, Strings.Notes.WroteDraft(message.From, message.Text, message.Draft));
-						return (obj, 22.0, 70.0);
+						AutomationProperties.SetName(stackPanel, $"{message.From} wrote: {message.Text}. Draft: {message.Draft}");
+						return (stackPanel, 22.0, 70.0);
 					}
 					return null;
 				}
@@ -243,7 +242,7 @@ public sealed class ClickyCardView : Canvas
 			TextBlock t = PaperText.Line(count.Word, font2, ink);
 			double num = ClickyHandLineBreaker.Ascent(font);
 			double num2 = ClickyHandLineBreaker.Ascent(font2);
-			Grid obj2 = new Grid
+			Grid grid = new Grid
 			{
 				Width = SheetSize.Width - 40.0,
 				ColumnSpacing = 8.0,
@@ -260,13 +259,13 @@ public sealed class ClickyCardView : Canvas
 				}
 			};
 			textBlock2.VerticalAlignment = VerticalAlignment.Top;
-			obj2.Children.Add(textBlock2);
+			grid.Children.Add(textBlock2);
 			FrameworkElement frameworkElement = Ui.Shrink(t, HorizontalAlignment.Left, 0.7);
 			frameworkElement.VerticalAlignment = VerticalAlignment.Top;
 			frameworkElement.Margin = new Thickness(0.0, num - num2, 0.0, 0.0);
 			Grid.SetColumn(frameworkElement, 1);
-			obj2.Children.Add(frameworkElement);
-			return (obj2, 20.0, 62.0);
+			grid.Children.Add(frameworkElement);
+			return (grid, 20.0, 62.0);
 		}
 		TextBlock textBlock3 = Tabular(PaperText.Line(big.Text, ClickyPaperFonts.BigNumber(42.0), ink));
 		textBlock3.CharacterSpacing = (int)Math.Round(-33.333333333333336);

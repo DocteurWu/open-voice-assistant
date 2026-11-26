@@ -15,104 +15,106 @@
   <ItemGroup />
   <ItemGroup>
     <Reference Include="System.Runtime.InteropServices">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Runtime.InteropServices.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Runtime.InteropServices.dll</HintPath>
     </Reference>
     <Reference Include="System.Numerics.Vectors">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Numerics.Vectors.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Numerics.Vectors.dll</HintPath>
     </Reference>
     <Reference Include="System.Text.RegularExpressions">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Text.RegularExpressions.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Text.RegularExpressions.dll</HintPath>
     </Reference>
     <Reference Include="System.Threading.Thread">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Threading.Thread.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Threading.Thread.dll</HintPath>
     </Reference>
     <Reference Include="System.Threading">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Threading.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Threading.dll</HintPath>
     </Reference>
     <Reference Include="Microsoft.Windows.SDK.NET">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Microsoft.Windows.SDK.NET.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\Microsoft.Windows.SDK.NET.dll</HintPath>
     </Reference>
     <Reference Include="System.Collections">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Collections.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Collections.dll</HintPath>
     </Reference>
     <Reference Include="System.Text.Json">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Text.Json.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Text.Json.dll</HintPath>
     </Reference>
     <Reference Include="Microsoft.Graphics.Canvas.Interop">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Microsoft.Graphics.Canvas.Interop.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\Microsoft.Graphics.Canvas.Interop.dll</HintPath>
+    </Reference>
+    <Reference Include="HeyClicky.Contracts">
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\HeyClicky.Contracts.dll</HintPath>
     </Reference>
     <Reference Include="WinRT.Runtime">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\WinRT.Runtime.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\WinRT.Runtime.dll</HintPath>
     </Reference>
     <Reference Include="Vortice.Direct2D1">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Vortice.Direct2D1.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\Vortice.Direct2D1.dll</HintPath>
     </Reference>
     <Reference Include="Vortice.DirectX">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Vortice.DirectX.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\Vortice.DirectX.dll</HintPath>
     </Reference>
     <Reference Include="Microsoft.InteractiveExperiences.Projection">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Microsoft.InteractiveExperiences.Projection.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\Microsoft.InteractiveExperiences.Projection.dll</HintPath>
     </Reference>
     <Reference Include="System.Net.Http">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Net.Http.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Net.Http.dll</HintPath>
+    </Reference>
+    <Reference Include="HeyClicky.Drawing3D">
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\HeyClicky.Drawing3D.dll</HintPath>
     </Reference>
     <Reference Include="Vortice.DXGI">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Vortice.DXGI.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\Vortice.DXGI.dll</HintPath>
     </Reference>
     <Reference Include="Vortice.Direct3D11">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Vortice.Direct3D11.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\Vortice.Direct3D11.dll</HintPath>
     </Reference>
     <Reference Include="SharpGen.Runtime">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\SharpGen.Runtime.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\SharpGen.Runtime.dll</HintPath>
     </Reference>
     <Reference Include="System.Collections.Concurrent">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Collections.Concurrent.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Collections.Concurrent.dll</HintPath>
     </Reference>
     <Reference Include="System.Net.Primitives">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Net.Primitives.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Net.Primitives.dll</HintPath>
     </Reference>
     <Reference Include="System.Net.Sockets">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Net.Sockets.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Net.Sockets.dll</HintPath>
     </Reference>
     <Reference Include="ClearScript.V8">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\ClearScript.V8.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\ClearScript.V8.dll</HintPath>
     </Reference>
     <Reference Include="ClearScript.Core">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\ClearScript.Core.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\ClearScript.Core.dll</HintPath>
     </Reference>
     <Reference Include="System.Linq.Expressions">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Linq.Expressions.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Linq.Expressions.dll</HintPath>
     </Reference>
     <Reference Include="Vortice.XAudio2">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Vortice.XAudio2.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\Vortice.XAudio2.dll</HintPath>
     </Reference>
     <Reference Include="System.Linq">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Linq.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Linq.dll</HintPath>
     </Reference>
     <Reference Include="Vortice.Mathematics">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Vortice.Mathematics.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\Vortice.Mathematics.dll</HintPath>
     </Reference>
     <Reference Include="System.Memory">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Memory.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Memory.dll</HintPath>
     </Reference>
     <Reference Include="Microsoft.WinUI">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Microsoft.WinUI.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\Microsoft.WinUI.dll</HintPath>
     </Reference>
     <Reference Include="Microsoft.CSharp">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Microsoft.CSharp.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\Microsoft.CSharp.dll</HintPath>
     </Reference>
     <Reference Include="System.Security.Cryptography">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Security.Cryptography.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Security.Cryptography.dll</HintPath>
     </Reference>
     <Reference Include="System.Threading.ThreadPool">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Threading.ThreadPool.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Threading.ThreadPool.dll</HintPath>
     </Reference>
     <Reference Include="System.Net.NameResolution">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\System.Net.NameResolution.dll</HintPath>
+      <HintPath>..\..\..\..\..\AppData\Local\HeyClickyApp\current\System.Net.NameResolution.dll</HintPath>
     </Reference>
-  </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\HeyClicky.Contracts\HeyClicky.Contracts.csproj" />
-    <ProjectReference Include="..\HeyClicky.Drawing3D\HeyClicky.Drawing3D.csproj" />
   </ItemGroup>
 </Project>

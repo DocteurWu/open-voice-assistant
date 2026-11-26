@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using HeyClicky.App.Design;
 using HeyClicky.App.Notch.Peek;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Notch;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -195,28 +194,29 @@ public static class ClickyUpdateLayout
 		string text = (content.RoutineTitle ?? content.Title).Trim();
 		if (text.Length == 0 || (content.RoutineTitle == null && text == clickyName))
 		{
-			string who = clickyName ?? Strings.Common.YourJob;
+			string text2 = clickyName ?? "Your job";
 			if (!flag)
 			{
-				return Strings.Common.IsDone(who);
+				return text2 + " is done";
 			}
-			return Strings.Notch.HasSomethingReady(who);
+			return text2 + " has something ready";
 		}
-		string text2 = text.Split(' ').FirstOrDefault() ?? "";
-		if (text2.Length > 4 && text2.EndsWith("ing", StringComparison.Ordinal) && char.IsUpper(text2[0]))
+		string text3 = text.Split(' ').FirstOrDefault() ?? "";
+		if (text3.Length > 4 && text3.EndsWith("ing", StringComparison.Ordinal) && char.IsUpper(text3[0]))
 		{
-			string buttonTitle = text2;
-			if (buttonTitle.Substring(1, buttonTitle.Length - 1).All(char.IsLower) && !IngWordsThatAreThings.Contains(text2.ToLowerInvariant()))
+			string buttonTitle = text3;
+			if (buttonTitle.Substring(1, buttonTitle.Length - 1).All(char.IsLower) && !IngWordsThatAreThings.Contains(text3.ToLowerInvariant()))
 			{
-				ReadOnlySpan<char> readOnlySpan = new ReadOnlySpan<char>(char.ToLowerInvariant(text[0]));
+				ReadOnlySpan<char> readOnlySpan = "Finished ";
+				ReadOnlySpan<char> readOnlySpan2 = new ReadOnlySpan<char>(char.ToLowerInvariant(text[0]));
 				buttonTitle = text;
-				return Strings.Common.Finished(string.Concat(readOnlySpan, buttonTitle.Substring(1, buttonTitle.Length - 1)));
+				return string.Concat(readOnlySpan, readOnlySpan2, buttonTitle.Substring(1, buttonTitle.Length - 1));
 			}
 		}
 		if (!flag)
 		{
-			return Strings.Common.IsDone(text);
+			return text + " is done";
 		}
-		return Strings.Common.IsReady(text);
+		return text + " is ready";
 	}
 }

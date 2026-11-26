@@ -18,13 +18,13 @@ public sealed class ClickyInkPencilLayers : Grid
 	{
 		public sealed record Tapping : Motion;
 
-		public sealed record Resting(double Elapsed) : Motion();
+		public sealed record Resting(double Elapsed) : Motion;
 	}
 
 	public ClickyInkPencilLayers(Motion motion, Color tint, double size)
 	{
 		ClickyInkPencilLayers clickyInkPencilLayers = this;
-		base.IsHitTestVisible = false;
+		IsHitTestVisible = false;
 		FrameworkElement pencil = ClickyInkPencilGlyph.Make(size, tint, bold: true);
 		ElementCompositionPreview.SetIsTranslationEnabled(pencil, value: true);
 		Grid holder = new Grid
@@ -39,7 +39,7 @@ public sealed class ClickyInkPencilLayers : Grid
 		{
 			Children = { (UIElement)holder }
 		};
-		base.Children.Add(canvas);
+		Children.Add(canvas);
 		List<FrameworkElement> dots = new List<FrameworkElement>();
 		if (motion is Motion.Resting)
 		{
@@ -56,7 +56,7 @@ public sealed class ClickyInkPencilLayers : Grid
 				dots.Add(item);
 			}
 		}
-		base.SizeChanged += delegate
+		SizeChanged += (object _, SizeChangedEventArgs _) =>
 		{
 			if (motion is Motion.Tapping)
 			{
@@ -76,7 +76,7 @@ public sealed class ClickyInkPencilLayers : Grid
 				}
 			}
 		};
-		base.Loaded += delegate
+		Loaded += (object _, RoutedEventArgs _) =>
 		{
 			pencil.CenterPoint = new Vector3((float)(size / 2.0), (float)(size / 2.0), 0f);
 			if (motion is Motion.Tapping)
@@ -101,7 +101,7 @@ public sealed class ClickyInkPencilLayers : Grid
 				if (elapsed < 2.4)
 				{
 					DispatcherQueue forCurrentThread = DispatcherQueue.GetForCurrentThread();
-					Once.After(2.4 - elapsed, delegate
+					Once.After(2.4 - elapsed, () =>
 					{
 						Anim.LoopVector3(pencil, "Translation", 2.4, (double t) => new Vector3(0f, (float)Tap(t), 0f), 96);
 					}, forCurrentThread);
@@ -113,7 +113,7 @@ public sealed class ClickyInkPencilLayers : Grid
 				for (int num = 0; num < dots.Count; num++)
 				{
 					int i2 = num;
-					Anim.LoopScalar(dots[i2], "Opacity", 2.0, delegate(double t)
+					Anim.LoopScalar(dots[i2], "Opacity", 2.0, (double t) =>
 					{
 						double num2 = (t * 0.9 - (double)i2 * 0.22) % 1.8;
 						return (float)((num2 < 0.0) ? 0.0 : (Math.Max(0.0, Math.Sin(Math.Min(1.0, num2 / 1.2) * Math.PI)) * 0.55));

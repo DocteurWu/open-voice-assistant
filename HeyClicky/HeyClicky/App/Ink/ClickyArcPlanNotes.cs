@@ -38,7 +38,7 @@ public static class ClickyArcPlanNotes
 		{
 			return null;
 		}
-		return new ClickyArcPlan(readOnlyList.Select<(string, bool), ClickyArcPlan.Step>(((string Text, bool IsDone) i) => new ClickyArcPlan.Step(i.Text, i.IsDone)).ToList());
+		return new ClickyArcPlan(readOnlyList.Select(((string Text, bool IsDone) i) => new ClickyArcPlan.Step(i.Text, i.IsDone)).ToList());
 	}
 
 	public static ClickyArcPlan? FinalizingFor(ClickyLiveSteps steps, string? key)

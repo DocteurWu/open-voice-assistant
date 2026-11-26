@@ -7,5 +7,5 @@ public sealed record DrawingRecord(string Question, string Title, string Program
 {
 	public sealed record Line(string Text, double Start, double? Length);
 
-	public bool KeepsInChat { get; set; }
+	public bool KeepsInChat { get; init; }
 }

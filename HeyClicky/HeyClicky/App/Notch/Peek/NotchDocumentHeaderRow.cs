@@ -4,7 +4,6 @@ using HeyClicky.App.Design;
 using HeyClicky.App.Home;
 using HeyClicky.App.Services;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Notch;
 using Microsoft.UI;
 using Microsoft.UI.Text;
@@ -18,16 +17,16 @@ public sealed class NotchDocumentHeaderRow : Grid
 {
 	public NotchDocumentHeaderRow(INotchHost host)
 	{
-		base.ColumnSpacing = 8.0;
-		base.ColumnDefinitions.Add(new ColumnDefinition
+		ColumnSpacing = 8.0;
+		ColumnDefinitions.Add(new ColumnDefinition
 		{
 			Width = GridLength.Auto
 		});
-		base.ColumnDefinitions.Add(new ColumnDefinition
+		ColumnDefinitions.Add(new ColumnDefinition
 		{
 			Width = new GridLength(1.0, GridUnitType.Star)
 		});
-		base.ColumnDefinitions.Add(new ColumnDefinition
+		ColumnDefinitions.Add(new ColumnDefinition
 		{
 			Width = GridLength.Auto
 		});
@@ -74,21 +73,21 @@ public sealed class NotchDocumentHeaderRow : Grid
 			grid.Children.Add(textBlock2);
 			grid.Children.Add(textBlock3);
 			grid.Tip(path);
-			base.Children.Add(grid);
-			StackPanel stackPanel = Ui.H(0.0, HeaderButton("\ue8a7", Strings.Notch.OpenInItsApp, delegate
+			Children.Add(grid);
+			StackPanel stackPanel = Ui.H(0.0, HeaderButton("\ue8a7", "Open in its app", () =>
 			{
 				NotchPeekSurface.PeekAction("document_open_in_app");
 				(host.Actions as INotchActions)?.OpenInItsApp(path, tabs.DocumentThreadId);
-			}), HeaderButton("\ue8b7", Strings.Common.ShowInExplorer, delegate
+			}), HeaderButton("\ue8b7", "Show in Explorer", () =>
 			{
 				(host.Actions as INotchActions)?.RevealInExplorer(path);
-			}), HeaderButton("\ue711", Strings.Common.CloseEsc, delegate
+			}), HeaderButton("\ue711", "Close (esc)", () =>
 			{
 				tabs.CloseDocument();
 			}));
 			stackPanel.VerticalAlignment = VerticalAlignment.Center;
 			Grid.SetColumn(stackPanel, 2);
-			base.Children.Add(stackPanel);
+			Children.Add(stackPanel);
 		}
 	}
 
@@ -103,7 +102,7 @@ public sealed class NotchDocumentHeaderRow : Grid
 		TextBlock icon = Icons.Glyph(glyph, 12.5, HomeTheme.SecondaryText);
 		icon.FontWeight = FontWeights.Medium;
 		p.Children.Add(icon);
-		p.HoverChanged += delegate(bool h)
+		p.HoverChanged += (bool h) =>
 		{
 			icon.Foreground = Ui.Brush(h ? HomeTheme.PrimaryText : HomeTheme.SecondaryText);
 			p.Background = Ui.Brush(DS.White(h ? 0.08 : 0.0));

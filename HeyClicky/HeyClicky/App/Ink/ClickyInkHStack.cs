@@ -31,7 +31,7 @@ public sealed class ClickyInkHStack : Panel, IInkBaseline
 		Alignment = alignment;
 		foreach (UIElement item in children)
 		{
-			base.Children.Add(item);
+			Children.Add(item);
 		}
 	}
 
@@ -50,7 +50,7 @@ public sealed class ClickyInkHStack : Panel, IInkBaseline
 
 	protected override Size MeasureOverride(Size availableSize)
 	{
-		List<UIElement> list = base.Children.Where((UIElement c) => c.Visibility == Visibility.Visible).ToList();
+		List<UIElement> list = Children.Where((UIElement c) => c.Visibility == Visibility.Visible).ToList();
 		double num = Spacing * (double)Math.Max(0, list.Count - 1);
 		foreach (UIElement item3 in list.Where((UIElement c) => !IsFlexible(c)))
 		{
@@ -69,8 +69,7 @@ public sealed class ClickyInkHStack : Panel, IInkBaseline
 			item5.Measure(new Size(0f, 0f));
 		}
 		double width = ((list.Any((UIElement c) => c is ClickyInkSpacer) && !double.IsInfinity(availableSize.Width)) ? Math.Max(num, availableSize.Width) : num);
-		Dictionary<UIElement, double> tops;
-		(double Height, double? Baseline) tuple = VerticalLayout(list, out tops);
+		(double Height, double? Baseline) tuple = VerticalLayout(list, out Dictionary<UIElement, double> _);
 		double item = tuple.Height;
 		double? item2 = tuple.Baseline;
 		firstBaseline = item2;
@@ -123,9 +122,9 @@ public sealed class ClickyInkHStack : Panel, IInkBaseline
 
 	protected override Size ArrangeOverride(Size finalSize)
 	{
-		List<UIElement> list = base.Children.Where((UIElement c) => c.Visibility == Visibility.Visible).ToList();
+		List<UIElement> list = Children.Where((UIElement c) => c.Visibility == Visibility.Visible).ToList();
 		double num = list.Where((UIElement c) => !(c is ClickyInkSpacer)).Sum((UIElement c) => c.DesiredSize.Width) + Spacing * (double)Math.Max(0, list.Count - 1);
-		int num2 = list.Count((UIElement c) => c is ClickyInkSpacer);
+		int num2 = Enumerable.Count(list, (UIElement c) => c is ClickyInkSpacer);
 		double num3 = ((num2 == 0) ? 0.0 : (Math.Max(0.0, finalSize.Width - num) / (double)num2));
 		VerticalLayout(list, out Dictionary<UIElement, double> tops);
 		double num4 = 0.0;
@@ -135,7 +134,7 @@ public sealed class ClickyInkHStack : Panel, IInkBaseline
 			item.Arrange(new Rect(num4, tops[item], num5, item.DesiredSize.Height));
 			num4 += num5 + Spacing;
 		}
-		foreach (UIElement item2 in base.Children.Where((UIElement c) => c.Visibility != Visibility.Visible))
+		foreach (UIElement item2 in Children.Where((UIElement c) => c.Visibility != Visibility.Visible))
 		{
 			item2.Arrange(new Rect(0f, 0f, 0f, 0f));
 		}

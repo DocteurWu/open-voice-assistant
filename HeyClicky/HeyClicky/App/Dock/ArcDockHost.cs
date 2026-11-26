@@ -12,23 +12,17 @@ public sealed class ArcDockHost
 
 	public Func<bool> NotchIsOpenOnHome { get; set; } = () => false;
 
-	public Func<bool> NotchTabIsHome { get; set; } = () => true;
-
 	public Func<bool> NotchHoldsOpenWithoutArc { get; set; } = () => false;
 
-	public Action<bool> SetNotchHeldOpenByArc { get; set; } = delegate
+	public Action<bool> SetNotchHeldOpenByArc { get; set; } = (bool _) =>
 	{
 	};
 
-	public Action OpenNotchHome { get; set; } = delegate
+	public Action OpenNotchHome { get; set; } = () =>
 	{
 	};
 
-	public Action DismissNotch { get; set; } = delegate
-	{
-	};
-
-	public Action<string> OpenAgentInWindow { get; set; } = delegate
+	public Action DismissNotch { get; set; } = () =>
 	{
 	};
 
@@ -36,15 +30,15 @@ public sealed class ArcDockHost
 
 	public Func<string?, string?, bool> HasLatestReply { get; set; } = (string? _, string? _) => false;
 
-	public Action<string?, string?> ShowFullReply { get; set; } = delegate
+	public Action<string?, string?> ShowFullReply { get; set; } = (string? _, string? _) =>
 	{
 	};
 
-	public Action<string?, string?> ShowChat { get; set; } = delegate
+	public Action<string?, string?> ShowChat { get; set; } = (string? _, string? _) =>
 	{
 	};
 
-	public Action RequestComposerFocus { get; set; } = delegate
+	public Action RequestComposerFocus { get; set; } = () =>
 	{
 	};
 
@@ -58,7 +52,7 @@ public sealed class ArcDockHost
 
 	public Action<string, string>? PresentNotchUpdate { get; set; }
 
-	public Action<string> DismissNotchUpdate { get; set; } = delegate
+	public Action<string> DismissNotchUpdate { get; set; } = (string _) =>
 	{
 	};
 
@@ -70,10 +64,6 @@ public sealed class ArcDockHost
 
 	public Func<bool> IsTourRunning { get; set; } = () => false;
 
-	public Func<bool> LooksOnly { get; set; } = () => false;
-
-	public Func<IReadOnlyCollection<string>?> OnlyJobIds { get; set; } = () => (IReadOnlyCollection<string>?)null;
-
 	public Func<bool> PlaysSounds { get; set; } = () => true;
 
 	public Func<string> VoiceHoldDescription { get; set; } = () => "Ctrl + Alt";
@@ -82,7 +72,7 @@ public sealed class ArcDockHost
 
 	public Func<IReadOnlyList<string>> UnreadClickySlugs { get; set; } = () => Array.Empty<string>();
 
-	public Action<string> MarkClickyRead { get; set; } = delegate
+	public Action<string> MarkClickyRead { get; set; } = (string _) =>
 	{
 	};
 

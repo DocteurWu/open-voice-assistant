@@ -616,10 +616,6 @@ public sealed class ScreenDrawingCanvas : IScreenDrawingCanvas, IDisposable
 	{
 		using JsonDocument jsonDocument = JsonDocument.Parse(json);
 		JsonElement raw = jsonDocument.RootElement.Clone();
-		if (done && raw.TryGetProperty("error", out var programError) && programError.ValueKind == JsonValueKind.String)
-		{
-			Log.Warn("Drawing", "the program stopped early: " + programError.GetString());
-		}
 		List<string> list = new List<string>();
 		if (raw.TryGetProperty("lines", out var value) && value.ValueKind == JsonValueKind.Array)
 		{

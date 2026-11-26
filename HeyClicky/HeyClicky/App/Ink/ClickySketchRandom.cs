@@ -1,13 +1,8 @@
 namespace HeyClicky.App.Ink;
 
-public struct ClickySketchRandom
+public struct ClickySketchRandom(long seed)
 {
-	private ulong state;
-
-	public ClickySketchRandom(long seed)
-	{
-		state = (ulong)(seed + -7046029254386353131L);
-	}
+	private ulong state = (ulong)(seed + -7046029254386353131L);
 
 	public double Next()
 	{

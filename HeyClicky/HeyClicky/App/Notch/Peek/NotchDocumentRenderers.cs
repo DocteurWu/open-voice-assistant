@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using HeyClicky.App.Design;
 using HeyClicky.App.Home;
 using HeyClicky.App.UI;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Documents;
 using HeyClicky.Core.Voice;
 using Microsoft.UI;
@@ -19,7 +18,6 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Data.Pdf;
 using Windows.Storage;
 using Windows.Storage.Streams;
-using Windows.UI;
 
 namespace HeyClicky.App.Notch.Peek;
 
@@ -38,37 +36,19 @@ public static class NotchDocumentRenderers
 		}
 	}
 
-	private static readonly Markdown.Options DarkReaderStyle = ReaderStyleIn(MessagesPalette.Dark);
-
-	private static readonly Markdown.Options LightReaderStyle = ReaderStyleIn(MessagesPalette.Light);
-
-	private static Markdown.Options ReaderStyle
+	private static readonly Markdown.Options ReaderStyle = new Markdown.Options(14.0, HomeTheme.PrimaryText, DS.Colors.Blue300, HomeTheme.SecondaryText)
 	{
-		get
-		{
-			if (!MessagesPalette.Current.IsDark)
-			{
-				return LightReaderStyle;
-			}
-			return DarkReaderStyle;
-		}
-	}
-
-	private static Markdown.Options ReaderStyleIn(MessagesPalette p)
-	{
-		Markdown.Options options = new Markdown.Options(14.0, p.PrimaryText, p.LinkBlue, p.SecondaryText);
-		options.BlockSpacing = 12.0;
-		options.HeadingSizes = new double[4] { 20.0, 17.0, 15.0, 14.0 };
-		options.LineSpacing = 6.0;
-		options.ListRowSpacing = 4.0;
-		options.BulletIndent = 20.0;
-		options.NumberIndent = 28.0;
-		options.CodeFill = p.ComposerFieldFill;
-		options.CodeStroke = p.ComposerFieldStroke;
-		options.CodePadding = new Thickness(12.0, 10.0, 12.0, 10.0);
-		options.CodeCopyButton = true;
-		return options;
-	}
+		BlockSpacing = 12.0,
+		HeadingSizes = new double[4] { 20.0, 17.0, 15.0, 14.0 },
+		LineSpacing = 6.0,
+		ListRowSpacing = 4.0,
+		BulletIndent = 20.0,
+		NumberIndent = 28.0,
+		CodeFill = HomeTheme.ComposerFieldFill,
+		CodeStroke = HomeTheme.ComposerFieldStroke,
+		CodePadding = new Thickness(12.0, 10.0, 12.0, 10.0),
+		CodeCopyButton = true
+	};
 
 	public static INotchDocumentRenderer For(string path)
 	{
@@ -77,10 +57,9 @@ public static class NotchDocumentRenderers
 		case ".mdx":
 		case ".md":
 		case ".markdown":
-			return new Renderer((string p, Action _) => Async(p, delegate(string text)
+			return new Renderer((string p, Action _) => Async(p, (string text) =>
 			{
-				List<(string, string)> images;
-				StackPanel stackPanel = Markdown.Render(text, ReaderStyle, out images);
+				StackPanel stackPanel = Markdown.Render(text, ReaderStyle, out List<(string, string)> _);
 				stackPanel.Margin = new Thickness(22.0, 18.0, 22.0, 28.0);
 				stackPanel.MaxWidth = 760.0;
 				return Scroll(stackPanel);
@@ -100,7 +79,6 @@ public static class NotchDocumentRenderers
 				VerticalAlignment = VerticalAlignment.Center,
 				Child = new Image
 				{
-					FlowDirection = FlowDirection.LeftToRight,
 					Source = new BitmapImage(new Uri(p)),
 					Stretch = Stretch.Uniform,
 					Margin = new Thickness(16.0)
@@ -121,11 +99,10 @@ public static class NotchDocumentRenderers
 			{
 				return new Renderer((string p, Action _) => Async(p, (string text) => Scroll(new TextBlock
 				{
-					FlowDirection = FlowDirection.LeftToRight,
 					Text = text,
 					FontFamily = DS.Fonts.Mono,
 					FontSize = 12.0,
-					Foreground = Ui.Brush(MessagesPalette.Current.PrimaryText),
+					Foreground = Ui.Brush(HomeTheme.PrimaryText),
 					TextWrapping = TextWrapping.Wrap,
 					IsTextSelectionEnabled = true,
 					IsTextScaleFactorEnabled = false,
@@ -140,11 +117,10 @@ public static class NotchDocumentRenderers
 	{
 		Grid host = new Grid
 		{
-			Children = { (UIElement)Message(Strings.Common.LoadingDocument) }
+			Children = { (UIElement)Message("Loading document…") }
 		};
 		DispatcherQueue dq = DispatcherQueue.GetForCurrentThread();
-		MessagesPalette look = MessagesPalette.Current;
-		Task.Run(delegate
+		Task.Run(() =>
 		{
 			try
 			{
@@ -159,15 +135,12 @@ public static class NotchDocumentRenderers
 				Log.Warn("notch-doc", "read: " + ex.Message);
 				return (string)null;
 			}
-		}).ContinueWith((Task<string> t) => dq.TryEnqueue(delegate
+		}).ContinueWith((Task<string> t) => dq.TryEnqueue(() =>
 		{
-			using (MessagesPalette.Use(look))
-			{
-				host.Children.Clear();
-				UIElementCollection children = host.Children;
-				string result = t.Result;
-				children.Add((result != null) ? build(result) : Message(Strings.Common.ThisDocumentCouldntBe));
-			}
+			host.Children.Clear();
+			UIElementCollection children = host.Children;
+			string result = t.Result;
+			children.Add((result != null) ? build(result) : Message("This document couldn’t be loaded."));
 		}), TaskScheduler.Default);
 		return host;
 	}
@@ -176,20 +149,16 @@ public static class NotchDocumentRenderers
 	{
 		Grid host = new Grid
 		{
-			Children = { (UIElement)Message(Strings.Common.LoadingDocument) }
+			Children = { (UIElement)Message("Loading document…") }
 		};
 		DispatcherQueue dq = DispatcherQueue.GetForCurrentThread();
-		MessagesPalette look = MessagesPalette.Current;
-		Task.Run(() => HeyClicky.Core.Documents.DocumentText.Extract(path)).ContinueWith(delegate(Task<PageContext> t)
+		Task.Run(() => HeyClicky.Core.Documents.DocumentText.Extract(path)).ContinueWith((Task<PageContext> t) =>
 		{
 			string text = (t.IsCompletedSuccessfully ? t.Result.Text : null);
-			dq.TryEnqueue(delegate
+			dq.TryEnqueue(() =>
 			{
-				using (MessagesPalette.Use(look))
-				{
-					host.Children.Clear();
-					host.Children.Add(string.IsNullOrWhiteSpace(text) ? Message(Strings.Notch.ThisDocumentHasNo) : Scroll(Paragraphs(text)));
-				}
+				host.Children.Clear();
+				host.Children.Add(string.IsNullOrWhiteSpace(text) ? Message("This document has no text to show.") : Scroll(Paragraphs(text)));
 			});
 		}, TaskScheduler.Default);
 		return host;
@@ -202,7 +171,6 @@ public static class NotchDocumentRenderers
 			Spacing = 12.0,
 			Padding = new Thickness(16.0, 16.0, 16.0, 24.0)
 		};
-		MessagesPalette look = MessagesPalette.Current;
 		ScrollViewer result = Scroll(pages);
 		Load();
 		return result;
@@ -235,7 +203,6 @@ public static class NotchDocumentRenderers
 						Height = height,
 						Child = new Image
 						{
-							FlowDirection = FlowDirection.LeftToRight,
 							Source = bmp,
 							Stretch = Stretch.Uniform
 						}
@@ -243,17 +210,14 @@ public static class NotchDocumentRenderers
 				}
 				if (doc.PageCount > count)
 				{
-					pages.Children.Add(Ui.Text(Strings.Notch.MorePagesOpenTo(doc.PageCount - count), 12.0, FontWeights.Medium, look.SecondaryText, TextAlignment.Center));
+					pages.Children.Add(Ui.Text($"{doc.PageCount - count} more pages · Open to read the rest", 12.0, FontWeights.Medium, HomeTheme.SecondaryText, TextAlignment.Center));
 				}
 			}
 			catch (Exception ex)
 			{
 				Log.Warn("notch-doc", "pdf: " + ex.Message);
-				using (MessagesPalette.Use(look))
-				{
-					pages.Children.Clear();
-					pages.Children.Add(Message(Strings.Common.ThisDocumentCouldntBe));
-				}
+				pages.Children.Clear();
+				pages.Children.Add(Message("This document couldn’t be loaded."));
 			}
 		}
 	}
@@ -303,7 +267,7 @@ public static class NotchDocumentRenderers
 			where p.Length > 0
 			select p).Take(1500))
 		{
-			TextBlock textBlock = Ui.Text(item, 13.5, FontWeights.Normal, MessagesPalette.Current.PrimaryText, TextAlignment.Left, 0, wrap: true);
+			TextBlock textBlock = Ui.Text(item, 13.5, FontWeights.Normal, HomeTheme.PrimaryText, TextAlignment.Left, 0, wrap: true);
 			textBlock.IsTextSelectionEnabled = true;
 			stackPanel.Children.Add(textBlock);
 		}
@@ -312,29 +276,30 @@ public static class NotchDocumentRenderers
 
 	public static FrameworkElement Message(string text)
 	{
-		return Ui.Text(text, 13.0, FontWeights.Normal, MessagesPalette.Current.SecondaryText, TextAlignment.Center).Center();
+		return Ui.Text(text, 13.0, FontWeights.Normal, HomeTheme.SecondaryText, TextAlignment.Center).Center();
 	}
 
 	private static FrameworkElement NoPreview(string path)
 	{
-		GelButton gelButton = new GelButton(Strings.Common.Open, GelAppearance.SecondaryOutline, GelButton.Sizing.Compact, 100.0, "\ue8a7")
+		GelButton gelButton = new GelButton("Open", GelAppearance.SecondaryOutline, GelButton.Sizing.Compact, 100.0, "\ue8a7")
 		{
 			HorizontalAlignment = HorizontalAlignment.Center
 		};
-		gelButton.Click += delegate
+		gelButton.Click += () =>
 		{
 			ChatBlockViews.OpenPath(path);
 		};
-		StackPanel obj = new StackPanel
+		return new StackPanel
 		{
 			Spacing = 12.0,
 			HorizontalAlignment = HorizontalAlignment.Center,
-			VerticalAlignment = VerticalAlignment.Center
+			VerticalAlignment = VerticalAlignment.Center,
+			Children = 
+			{
+				(UIElement)Icons.Glyph("\ue8e5", 30.0, HomeTheme.SecondaryText),
+				(UIElement)Ui.Text("No preview for this " + ChatBlockViews.Kind(path).ToLowerInvariant() + " yet.", 13.0, FontWeights.Normal, HomeTheme.SecondaryText, TextAlignment.Center),
+				(UIElement)gelButton
+			}
 		};
-		Color secondaryText = MessagesPalette.Current.SecondaryText;
-		obj.Children.Add(Icons.Glyph("\ue8e5", 30.0, secondaryText));
-		obj.Children.Add(Ui.Text(Strings.Notch.NoPreviewForThis(ChatBlockViews.Kind(path).ToLowerInvariant()), 13.0, FontWeights.Normal, secondaryText, TextAlignment.Center));
-		obj.Children.Add(gelButton);
-		return obj;
 	}
 }

@@ -1157,15 +1157,15 @@ public sealed class BrainSession : IDisposable
 			}
 			JsonObject jsonObject = (JsonObject)item.DeepClone();
 			JsonArray jsonArray2 = new JsonArray();
-			foreach (JsonNode block in jsonArray)
+			foreach (JsonNode item in jsonArray)
 			{
-				if (toDrop > 0 && IsScreenshotBlock(block))
+				if (toDrop > 0 && IsScreenshotBlock(item))
 				{
 					toDrop--;
 				}
 				else
 				{
-					jsonArray2.Add(block.DeepClone());
+					jsonArray2.Add(item.DeepClone());
 				}
 			}
 			jsonObject["content"] = jsonArray2;

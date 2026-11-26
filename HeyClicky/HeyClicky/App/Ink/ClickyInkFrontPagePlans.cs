@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -46,7 +45,7 @@ public static class ClickyInkFrontPagePlans
 				{
 					Spacing = 4.0
 				};
-				stackPanel.Children.Add(ClickyInkWordsView.Make(quiet.Blocks[0].Words, clock, style, ClickyPaperFonts.Hand(isMission ? 34 : 42)).With(delegate(InkTextView t)
+				stackPanel.Children.Add(ClickyInkWordsView.Make(quiet.Blocks[0].Words, clock, style, ClickyPaperFonts.Hand(isMission ? 34 : 42)).With((InkTextView t) =>
 				{
 					t.LineLimit = 2;
 				}));
@@ -54,9 +53,9 @@ public static class ClickyInkFrontPagePlans
 				ClickyInkLiveNote.Block block = board.Answer?.Blocks.FirstOrDefault();
 				if (block != null)
 				{
-					stackPanel.Children.Add(ClickyInkFormKit.Text(Strings.Notes.LastNewsCurrent(block.Words.Current), ClickyPaperFonts.Hand(21.0), style.Ink, 0.0, 1.0, 2).Padding(0.0, 4.0, 0.0, 0.0));
+					stackPanel.Children.Add(ClickyInkFormKit.Text("last news " + block.Words.Current, ClickyPaperFonts.Hand(21.0), style.Ink, 0.0, 1.0, 2).Padding(0.0, 4.0, 0.0, 0.0));
 				}
-				frameworkElement = new ClickyInkHStack(22.0, InkVerticalAlignment.Center, new ClickyPaperStamp(ClickyThingStatus.Ready, Strings.Notes.AllQuiet, 22.0), ClickyInkHStack.Flexible(stackPanel), new ClickyInkSpacer())
+				frameworkElement = new ClickyInkHStack(22.0, InkVerticalAlignment.Center, new ClickyPaperStamp(ClickyThingStatus.Ready, "ALL QUIET", 22.0), ClickyInkHStack.Flexible(stackPanel), new ClickyInkSpacer())
 				{
 					Width = width2
 				};
@@ -80,7 +79,7 @@ public static class ClickyInkFrontPagePlans
 							Height = 28.0
 						});
 					}
-					clickyInkHStack.Children.Add(ClickyInkWordsView.Make(block2.Words, clock, style, ClickyPaperFonts.Hand(size)).With(delegate(InkTextView t)
+					clickyInkHStack.Children.Add(ClickyInkWordsView.Make(block2.Words, clock, style, ClickyPaperFonts.Hand(size)).With((InkTextView t) =>
 					{
 						t.LineSpacing = -2.0;
 					}));
@@ -96,7 +95,7 @@ public static class ClickyInkFrontPagePlans
 						string text2 = block2.Source["note"];
 						if (text2 != null && text2.Length > 0)
 						{
-							stackPanel2.Children.Add(ClickyInkFormKit.Text(text2, ClickyPaperFonts.Hand(19.0), style.Ink, 0.0, 1.0, 2).With(delegate(InkTextView t)
+							stackPanel2.Children.Add(ClickyInkFormKit.Text(text2, ClickyPaperFonts.Hand(19.0), style.Ink, 0.0, 1.0, 2).With((InkTextView t) =>
 							{
 								t.TextAlignment = TextAlignment.Center;
 							}).MaxWidthOf(220.0));

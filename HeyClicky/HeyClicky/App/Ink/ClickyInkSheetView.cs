@@ -521,8 +521,8 @@ public sealed class ClickyInkSheetView : Panel, IClickyInkClocked
 					Span<string> span = CollectionsMarshal.AsSpan(list4);
 					span.CopyTo(new Span<string>(array).Slice(num2, span.Length));
 					num2 += span.Length;
-					row4 = row4 with { CollapsedBelow = new _003C_003Ez__ReadOnlyArray<string>(array) };
-					row2 = row2 with { Info = row4 };
+					row5.CollapsedBelow = new _003C_003Ez__ReadOnlyArray<string>(array);
+					row3.Info = row4;
 					list2[index] = row2;
 				}
 			}
@@ -555,8 +555,8 @@ public sealed class ClickyInkSheetView : Panel, IClickyInkClocked
 					Span<string> span2 = CollectionsMarshal.AsSpan(list6);
 					span2.CopyTo(new Span<string>(array2).Slice(num3, span2.Length));
 					num3 += span2.Length;
-					row9 = row9 with { CollapsedAbove = new _003C_003Ez__ReadOnlyArray<string>(array2) };
-					row7 = row7 with { Info = row9 };
+					row10.CollapsedAbove = new _003C_003Ez__ReadOnlyArray<string>(array2);
+					row8.Info = row9;
 					list5[index2] = row7;
 				}
 				pending = new List<string>();

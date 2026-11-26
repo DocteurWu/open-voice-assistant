@@ -10,7 +10,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using HeyClicky.Agents.Runtime;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Auth;
 using HeyClicky.Core.Connectors;
 
@@ -20,7 +19,7 @@ public static class CustomConnectorStore
 {
 	[JsonSerializable(typeof(List<CustomConnector>))]
 	[JsonSerializable(typeof(Dictionary<string, string>))]
-	[GeneratedCode("System.Text.Json.SourceGeneration", "9.0.15.2218")]
+	[GeneratedCode("System.Text.Json.SourceGeneration", "9.0.15.404")]
 	private sealed class ConnectorJsonContext : JsonSerializerContext, IJsonTypeInfoResolver
 	{
 		private JsonTypeInfo<bool>? _Boolean;
@@ -69,19 +68,19 @@ public static class CustomConnectorStore
 
 		private static readonly JsonEncodedText PropName_CreatedAt = JsonEncodedText.Encode("CreatedAt");
 
-		public JsonTypeInfo<bool> Boolean => _Boolean ?? (_Boolean = (JsonTypeInfo<bool>)base.Options.GetTypeInfo(typeof(bool)));
+		public JsonTypeInfo<bool> Boolean => _Boolean ?? (_Boolean = (JsonTypeInfo<bool>)Options.GetTypeInfo(typeof(bool)));
 
-		public JsonTypeInfo<CustomConnector> CustomConnector => _CustomConnector ?? (_CustomConnector = (JsonTypeInfo<CustomConnector>)base.Options.GetTypeInfo(typeof(CustomConnector)));
+		public JsonTypeInfo<CustomConnector> CustomConnector => _CustomConnector ?? (_CustomConnector = (JsonTypeInfo<CustomConnector>)Options.GetTypeInfo(typeof(CustomConnector)));
 
-		public JsonTypeInfo<Dictionary<string, string>> DictionaryStringString => _DictionaryStringString ?? (_DictionaryStringString = (JsonTypeInfo<Dictionary<string, string>>)base.Options.GetTypeInfo(typeof(Dictionary<string, string>)));
+		public JsonTypeInfo<Dictionary<string, string>> DictionaryStringString => _DictionaryStringString ?? (_DictionaryStringString = (JsonTypeInfo<Dictionary<string, string>>)Options.GetTypeInfo(typeof(Dictionary<string, string>)));
 
-		public JsonTypeInfo<IReadOnlyList<string>> IReadOnlyListString => _IReadOnlyListString ?? (_IReadOnlyListString = (JsonTypeInfo<IReadOnlyList<string>>)base.Options.GetTypeInfo(typeof(IReadOnlyList<string>)));
+		public JsonTypeInfo<IReadOnlyList<string>> IReadOnlyListString => _IReadOnlyListString ?? (_IReadOnlyListString = (JsonTypeInfo<IReadOnlyList<string>>)Options.GetTypeInfo(typeof(IReadOnlyList<string>)));
 
-		public JsonTypeInfo<List<CustomConnector>> ListCustomConnector => _ListCustomConnector ?? (_ListCustomConnector = (JsonTypeInfo<List<CustomConnector>>)base.Options.GetTypeInfo(typeof(List<CustomConnector>)));
+		public JsonTypeInfo<List<CustomConnector>> ListCustomConnector => _ListCustomConnector ?? (_ListCustomConnector = (JsonTypeInfo<List<CustomConnector>>)Options.GetTypeInfo(typeof(List<CustomConnector>)));
 
-		public JsonTypeInfo<DateTimeOffset> DateTimeOffset => _DateTimeOffset ?? (_DateTimeOffset = (JsonTypeInfo<DateTimeOffset>)base.Options.GetTypeInfo(typeof(DateTimeOffset)));
+		public JsonTypeInfo<DateTimeOffset> DateTimeOffset => _DateTimeOffset ?? (_DateTimeOffset = (JsonTypeInfo<DateTimeOffset>)Options.GetTypeInfo(typeof(DateTimeOffset)));
 
-		public JsonTypeInfo<string> String => _String ?? (_String = (JsonTypeInfo<string>)base.Options.GetTypeInfo(typeof(string)));
+		public JsonTypeInfo<string> String => _String ?? (_String = (JsonTypeInfo<string>)Options.GetTypeInfo(typeof(string)));
 
 		public static ConnectorJsonContext Default { get; } = new ConnectorJsonContext(new JsonSerializerOptions(s_defaultOptions));
 
@@ -137,7 +136,7 @@ public static class CustomConnectorStore
 
 		private static JsonPropertyInfo[] CustomConnectorPropInit(JsonSerializerOptions options)
 		{
-			JsonPropertyInfo[] array = new JsonPropertyInfo[23];
+			JsonPropertyInfo[] array = new JsonPropertyInfo[24];
 			JsonPropertyInfoValues<string> propertyInfo = new JsonPropertyInfoValues<string>
 			{
 				IsProperty = true,
@@ -146,7 +145,7 @@ public static class CustomConnectorStore
 				DeclaringType = typeof(CustomConnector),
 				Converter = null,
 				Getter = (object obj) => ((CustomConnector)obj).Id,
-				Setter = delegate
+				Setter = (object obj, string? value) =>
 				{
 					throw new InvalidOperationException("Setting init-only properties is not supported in source generation mode.");
 				},
@@ -169,7 +168,7 @@ public static class CustomConnectorStore
 				DeclaringType = typeof(CustomConnector),
 				Converter = null,
 				Getter = (object obj) => ((CustomConnector)obj).Name,
-				Setter = delegate
+				Setter = (object obj, string? value) =>
 				{
 					throw new InvalidOperationException("Setting init-only properties is not supported in source generation mode.");
 				},
@@ -192,7 +191,7 @@ public static class CustomConnectorStore
 				DeclaringType = typeof(CustomConnector),
 				Converter = null,
 				Getter = (object obj) => ((CustomConnector)obj).Kind,
-				Setter = delegate
+				Setter = (object obj, string? value) =>
 				{
 					throw new InvalidOperationException("Setting init-only properties is not supported in source generation mode.");
 				},
@@ -215,7 +214,7 @@ public static class CustomConnectorStore
 				DeclaringType = typeof(CustomConnector),
 				Converter = null,
 				Getter = (object obj) => ((CustomConnector)obj).Url,
-				Setter = delegate
+				Setter = (object obj, string? value) =>
 				{
 					throw new InvalidOperationException("Setting init-only properties is not supported in source generation mode.");
 				},
@@ -236,7 +235,7 @@ public static class CustomConnectorStore
 				DeclaringType = typeof(CustomConnector),
 				Converter = null,
 				Getter = (object obj) => ((CustomConnector)obj).Command,
-				Setter = delegate
+				Setter = (object obj, string? value) =>
 				{
 					throw new InvalidOperationException("Setting init-only properties is not supported in source generation mode.");
 				},
@@ -257,7 +256,7 @@ public static class CustomConnectorStore
 				DeclaringType = typeof(CustomConnector),
 				Converter = null,
 				Getter = (object obj) => ((CustomConnector)obj).Arguments,
-				Setter = delegate
+				Setter = (object obj, IReadOnlyList<string>? value) =>
 				{
 					throw new InvalidOperationException("Setting init-only properties is not supported in source generation mode.");
 				},
@@ -280,7 +279,7 @@ public static class CustomConnectorStore
 				DeclaringType = typeof(CustomConnector),
 				Converter = null,
 				Getter = (object obj) => ((CustomConnector)obj).EnvironmentNames,
-				Setter = delegate
+				Setter = (object obj, IReadOnlyList<string>? value) =>
 				{
 					throw new InvalidOperationException("Setting init-only properties is not supported in source generation mode.");
 				},
@@ -303,7 +302,7 @@ public static class CustomConnectorStore
 				DeclaringType = typeof(CustomConnector),
 				Converter = null,
 				Getter = (object obj) => ((CustomConnector)obj).HasApiKey,
-				Setter = delegate
+				Setter = (object obj, bool value) =>
 				{
 					throw new InvalidOperationException("Setting init-only properties is not supported in source generation mode.");
 				},
@@ -324,7 +323,7 @@ public static class CustomConnectorStore
 				DeclaringType = typeof(CustomConnector),
 				Converter = null,
 				Getter = (object obj) => ((CustomConnector)obj).OAuthClientId,
-				Setter = delegate
+				Setter = (object obj, string? value) =>
 				{
 					throw new InvalidOperationException("Setting init-only properties is not supported in source generation mode.");
 				},
@@ -345,7 +344,7 @@ public static class CustomConnectorStore
 				DeclaringType = typeof(CustomConnector),
 				Converter = null,
 				Getter = (object obj) => ((CustomConnector)obj).HeaderNames,
-				Setter = delegate
+				Setter = (object obj, IReadOnlyList<string>? value) =>
 				{
 					throw new InvalidOperationException("Setting init-only properties is not supported in source generation mode.");
 				},
@@ -368,7 +367,7 @@ public static class CustomConnectorStore
 				DeclaringType = typeof(CustomConnector),
 				Converter = null,
 				Getter = (object obj) => ((CustomConnector)obj).TokenFromSignIn,
-				Setter = delegate
+				Setter = (object obj, bool value) =>
 				{
 					throw new InvalidOperationException("Setting init-only properties is not supported in source generation mode.");
 				},
@@ -389,7 +388,7 @@ public static class CustomConnectorStore
 				DeclaringType = typeof(CustomConnector),
 				Converter = null,
 				Getter = (object obj) => ((CustomConnector)obj).DerivedCapabilityDescription,
-				Setter = delegate
+				Setter = (object obj, string? value) =>
 				{
 					throw new InvalidOperationException("Setting init-only properties is not supported in source generation mode.");
 				},
@@ -410,7 +409,7 @@ public static class CustomConnectorStore
 				DeclaringType = typeof(CustomConnector),
 				Converter = null,
 				Getter = (object obj) => ((CustomConnector)obj).BrowserSignInSupport,
-				Setter = delegate
+				Setter = (object obj, string? value) =>
 				{
 					throw new InvalidOperationException("Setting init-only properties is not supported in source generation mode.");
 				},
@@ -431,7 +430,7 @@ public static class CustomConnectorStore
 				DeclaringType = typeof(CustomConnector),
 				Converter = null,
 				Getter = (object obj) => ((CustomConnector)obj).CreatedAt,
-				Setter = delegate
+				Setter = (object obj, DateTimeOffset value) =>
 				{
 					throw new InvalidOperationException("Setting init-only properties is not supported in source generation mode.");
 				},
@@ -532,12 +531,30 @@ public static class CustomConnectorStore
 				HasJsonInclude = false,
 				IsExtensionData = false,
 				NumberHandling = null,
-				PropertyName = "UsesBrowserSignIn",
+				PropertyName = "UsesAppSideOAuth",
 				JsonPropertyName = null,
-				AttributeProviderFactory = () => typeof(CustomConnector).GetProperty("UsesBrowserSignIn", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, typeof(bool), Array.Empty<Type>(), null)
+				AttributeProviderFactory = () => typeof(CustomConnector).GetProperty("UsesAppSideOAuth", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, typeof(bool), Array.Empty<Type>(), null)
 			};
 			array[18] = JsonMetadataServices.CreatePropertyInfo(options, propertyInfo19);
 			JsonPropertyInfoValues<bool> propertyInfo20 = new JsonPropertyInfoValues<bool>
+			{
+				IsProperty = true,
+				IsPublic = true,
+				IsVirtual = false,
+				DeclaringType = typeof(CustomConnector),
+				Converter = null,
+				Getter = null,
+				Setter = null,
+				IgnoreCondition = JsonIgnoreCondition.Always,
+				HasJsonInclude = false,
+				IsExtensionData = false,
+				NumberHandling = null,
+				PropertyName = "UsesCodexBrowserSignIn",
+				JsonPropertyName = null,
+				AttributeProviderFactory = () => typeof(CustomConnector).GetProperty("UsesCodexBrowserSignIn", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, typeof(bool), Array.Empty<Type>(), null)
+			};
+			array[19] = JsonMetadataServices.CreatePropertyInfo(options, propertyInfo20);
+			JsonPropertyInfoValues<bool> propertyInfo21 = new JsonPropertyInfoValues<bool>
 			{
 				IsProperty = true,
 				IsPublic = true,
@@ -554,8 +571,8 @@ public static class CustomConnectorStore
 				JsonPropertyName = null,
 				AttributeProviderFactory = () => typeof(CustomConnector).GetProperty("UsesPlainBearerToken", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, typeof(bool), Array.Empty<Type>(), null)
 			};
-			array[19] = JsonMetadataServices.CreatePropertyInfo(options, propertyInfo20);
-			JsonPropertyInfoValues<string> propertyInfo21 = new JsonPropertyInfoValues<string>
+			array[20] = JsonMetadataServices.CreatePropertyInfo(options, propertyInfo21);
+			JsonPropertyInfoValues<string> propertyInfo22 = new JsonPropertyInfoValues<string>
 			{
 				IsProperty = true,
 				IsPublic = true,
@@ -572,9 +589,9 @@ public static class CustomConnectorStore
 				JsonPropertyName = null,
 				AttributeProviderFactory = () => typeof(CustomConnector).GetProperty("LocationSummary", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, typeof(string), Array.Empty<Type>(), null)
 			};
-			array[20] = JsonMetadataServices.CreatePropertyInfo(options, propertyInfo21);
-			array[20].IsGetNullable = false;
-			JsonPropertyInfoValues<string> propertyInfo22 = new JsonPropertyInfoValues<string>
+			array[21] = JsonMetadataServices.CreatePropertyInfo(options, propertyInfo22);
+			array[21].IsGetNullable = false;
+			JsonPropertyInfoValues<string> propertyInfo23 = new JsonPropertyInfoValues<string>
 			{
 				IsProperty = true,
 				IsPublic = true,
@@ -591,9 +608,9 @@ public static class CustomConnectorStore
 				JsonPropertyName = null,
 				AttributeProviderFactory = () => typeof(CustomConnector).GetProperty("Summary", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, typeof(string), Array.Empty<Type>(), null)
 			};
-			array[21] = JsonMetadataServices.CreatePropertyInfo(options, propertyInfo22);
-			array[21].IsGetNullable = false;
-			JsonPropertyInfoValues<string> propertyInfo23 = new JsonPropertyInfoValues<string>
+			array[22] = JsonMetadataServices.CreatePropertyInfo(options, propertyInfo23);
+			array[22].IsGetNullable = false;
+			JsonPropertyInfoValues<string> propertyInfo24 = new JsonPropertyInfoValues<string>
 			{
 				IsProperty = true,
 				IsPublic = true,
@@ -610,8 +627,8 @@ public static class CustomConnectorStore
 				JsonPropertyName = null,
 				AttributeProviderFactory = () => typeof(CustomConnector).GetProperty("EffectiveCapabilityDescription", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, typeof(string), Array.Empty<Type>(), null)
 			};
-			array[22] = JsonMetadataServices.CreatePropertyInfo(options, propertyInfo23);
-			array[22].IsGetNullable = false;
+			array[23] = JsonMetadataServices.CreatePropertyInfo(options, propertyInfo24);
+			array[23].IsGetNullable = false;
 			return array;
 		}
 
@@ -937,7 +954,7 @@ public static class CustomConnectorStore
 
 		public override JsonTypeInfo? GetTypeInfo(Type type)
 		{
-			base.Options.TryGetTypeInfo(type, out JsonTypeInfo typeInfo);
+			Options.TryGetTypeInfo(type, out JsonTypeInfo typeInfo);
 			return typeInfo;
 		}
 
@@ -1055,7 +1072,7 @@ public static class CustomConnectorStore
 		{
 			return (from kv in LoadSecrets()
 				where kv.Key.StartsWith(id + "|", StringComparison.Ordinal)
-				select kv).ToDictionary(delegate(KeyValuePair<string, string> kv)
+				select kv).ToDictionary((KeyValuePair<string, string> kv) =>
 			{
 				string key = kv.Key;
 				int num = id.Length + 1;
@@ -1067,7 +1084,6 @@ public static class CustomConnectorStore
 	public static CustomConnectorSecrets ReadSecrets(string id)
 	{
 		Dictionary<string, string> dictionary = SecretsFor(id);
-		DateTimeOffset result;
 		CustomConnectorSecrets customConnectorSecrets = new CustomConnectorSecrets
 		{
 			BearerToken = dictionary.GetValueOrDefault("api_key"),
@@ -1075,8 +1091,7 @@ public static class CustomConnectorStore
 			TokenEndpoint = dictionary.GetValueOrDefault("oauth_token_endpoint"),
 			RegisteredClientId = dictionary.GetValueOrDefault("oauth_client_id"),
 			RegisteredClientSecret = dictionary.GetValueOrDefault("oauth_client_secret"),
-			RegisteredClientRedirectUri = dictionary.GetValueOrDefault("oauth_client_redirect"),
-			ExpiresAt = (DateTimeOffset.TryParse(dictionary.GetValueOrDefault("oauth_expires"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out result) ? new DateTimeOffset?(result) : ((DateTimeOffset?)null))
+			ExpiresAt = (DateTimeOffset.TryParse(dictionary.GetValueOrDefault("oauth_expires"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var result) ? new DateTimeOffset?(result) : ((DateTimeOffset?)null))
 		};
 		foreach (KeyValuePair<string, string> item in dictionary)
 		{
@@ -1110,7 +1125,6 @@ public static class CustomConnectorStore
 		Put("oauth_token_endpoint", s.TokenEndpoint);
 		Put("oauth_client_id", s.RegisteredClientId);
 		Put("oauth_client_secret", s.RegisteredClientSecret);
-		Put("oauth_client_redirect", s.RegisteredClientRedirectUri);
 		Put("oauth_expires", s.ExpiresAt?.ToString("O", CultureInfo.InvariantCulture));
 		string value;
 		string key;
@@ -1148,7 +1162,7 @@ public static class CustomConnectorStore
 			string text = names.FirstOrDefault((string n) => other.EnvironmentNames.Contains(n));
 			if (text != null)
 			{
-				return Strings.Integrations.AlreadyUsesUseDifferent(other.Name, text);
+				return other.Name + " already uses " + text + ". Use different environment variable names or remove that connector first.";
 			}
 		}
 		return null;
@@ -1162,7 +1176,7 @@ public static class CustomConnectorStore
 			List<CustomConnector> list = Load();
 			if (list.Any((CustomConnector c) => c.Id != connector.Id && string.Equals(c.Name, connector.Name, StringComparison.OrdinalIgnoreCase)))
 			{
-				return Strings.Integrations.YouAlreadyHaveA;
+				return "You already have a connector with that name.";
 			}
 			string text = EnvironmentConflict(connector, secrets.Environment.Keys, list);
 			if (text != null)
@@ -1171,7 +1185,7 @@ public static class CustomConnectorStore
 			}
 			if (connector.IsRemote && Uri.TryCreate(connector.Url, UriKind.Absolute, out Uri result) && result.UserInfo.Length > 0)
 			{
-				return Strings.Integrations.RemoveCredentialsFromThe;
+				return "Remove credentials from the URL and use the authentication fields.";
 			}
 			Dictionary<string, string> dictionary = LoadSecrets();
 			CustomConnector customConnector = list.FirstOrDefault((CustomConnector c) => c.Id == connector.Id);
@@ -1204,7 +1218,6 @@ public static class CustomConnectorStore
 						secrets.TokenEndpoint = customConnectorSecrets.TokenEndpoint;
 						secrets.RegisteredClientId = customConnectorSecrets.RegisteredClientId;
 						secrets.RegisteredClientSecret = customConnectorSecrets.RegisteredClientSecret;
-						secrets.RegisteredClientRedirectUri = customConnectorSecrets.RegisteredClientRedirectUri;
 						connector = connector with
 						{
 							TokenFromSignIn = customConnector.TokenFromSignIn
@@ -1258,7 +1271,7 @@ public static class CustomConnectorStore
 			SaveSecrets(dictionary);
 			Log.Info("connectors", $"saved {connector.Name} ({connector.Kind}{(connector.HasApiKey ? ", bearer" : "")}{((connector.TrimmedOAuthClientId.Length > 0) ? ", client id" : "")}{((connector.HeaderNames.Count > 0) ? $", {connector.HeaderNames.Count} header(s)" : "")}{((connector.EnvironmentNames.Count > 0) ? $", {connector.EnvironmentNames.Count} env" : "")})");
 		}
-		CustomConnectorStore.Changed?.Invoke();
+		Changed?.Invoke();
 		return null;
 	}
 
@@ -1294,9 +1307,6 @@ public static class CustomConnectorStore
 			case "oauth_client_secret":
 				customConnectorSecrets.RegisteredClientSecret = text2;
 				continue;
-			case "oauth_client_redirect":
-				customConnectorSecrets.RegisteredClientRedirectUri = text2;
-				continue;
 			case "oauth_expires":
 			{
 				customConnectorSecrets.ExpiresAt = (DateTimeOffset.TryParse(text2, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var result) ? new DateTimeOffset?(result) : ((DateTimeOffset?)null));
@@ -1319,7 +1329,7 @@ public static class CustomConnectorStore
 		return customConnectorSecrets;
 	}
 
-	public static void StoreSignInTokens(string id, McpOAuthTokens tokens, Uri? tokenEndpoint, McpOAuthClientRegistration? registered, string? registeredRedirectUri = null)
+	public static void StoreSignInTokens(string id, McpOAuthTokens tokens, Uri tokenEndpoint, McpOAuthClientRegistration? registered)
 	{
 		lock (Gate)
 		{
@@ -1334,18 +1344,14 @@ public static class CustomConnectorStore
 			customConnectorSecrets.BearerToken = tokens.AccessToken;
 			customConnectorSecrets.RefreshToken = tokens.RefreshToken ?? customConnectorSecrets.RefreshToken;
 			customConnectorSecrets.ExpiresAt = tokens.ExpiresAt;
-			if ((object)tokenEndpoint != null)
-			{
-				customConnectorSecrets.TokenEndpoint = tokenEndpoint.AbsoluteUri;
-			}
+			customConnectorSecrets.TokenEndpoint = tokenEndpoint.AbsoluteUri;
 			if ((object)registered != null)
 			{
 				customConnectorSecrets.RegisteredClientId = registered.ClientId;
 				customConnectorSecrets.RegisteredClientSecret = registered.ClientSecret;
-				customConnectorSecrets.RegisteredClientRedirectUri = registeredRedirectUri;
 			}
 			WriteSecrets(dictionary, id, customConnectorSecrets);
-			list[num] = list[num]with
+			list[num] = list[num] with
 			{
 				HasApiKey = true,
 				TokenFromSignIn = true,
@@ -1356,18 +1362,18 @@ public static class CustomConnectorStore
 		}
 		string text = id;
 		DateTimeOffset? expiresAt = tokens.ExpiresAt;
-		object obj;
+		string text2;
 		if (expiresAt.HasValue)
 		{
 			DateTimeOffset valueOrDefault = expiresAt.GetValueOrDefault();
-			obj = $" (expires {valueOrDefault:u})";
+			text2 = $" (expires {valueOrDefault:u})";
 		}
 		else
 		{
-			obj = "";
+			text2 = "";
 		}
-		Log.Info("connectors", "sign-in token stored for " + text + (string?)obj);
-		CustomConnectorStore.Changed?.Invoke();
+		Log.Info("connectors", "sign-in token stored for " + text + text2);
+		Changed?.Invoke();
 	}
 
 	public static void UpdateQuietly(string id, Func<CustomConnector, CustomConnector> mutate)
@@ -1391,7 +1397,7 @@ public static class CustomConnectorStore
 		}
 		if (flag)
 		{
-			CustomConnectorStore.Updated?.Invoke();
+			Updated?.Invoke();
 		}
 	}
 
@@ -1410,7 +1416,7 @@ public static class CustomConnectorStore
 			SaveSecrets(dictionary);
 		}
 		Log.Info("connectors", "removed " + id);
-		CustomConnectorStore.Changed?.Invoke();
+		Changed?.Invoke();
 	}
 
 	public static IReadOnlyList<CustomConnectorRegistration> Registrations()
@@ -1429,8 +1435,7 @@ public static class CustomConnectorStore
 			CustomConnectorTransport transport;
 			if (item.IsRemote)
 			{
-				Uri result;
-				bool flag = !Uri.TryCreate(item.Url?.Trim(), UriKind.Absolute, out result);
+				bool flag = !Uri.TryCreate(item.Url?.Trim(), UriKind.Absolute, out Uri result);
 				if (!flag)
 				{
 					string scheme = result.Scheme;

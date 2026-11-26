@@ -1,6 +1,5 @@
 using System.IO;
 using HeyClicky.App.Design;
-using HeyClicky.Contracts;
 using Windows.UI;
 
 namespace HeyClicky.App.Notch.Peek;
@@ -11,7 +10,7 @@ public sealed record NotchDocumentStyle(string Glyph, Color Tint, string KindLab
 	{
 		if (isWebLink)
 		{
-			return new NotchDocumentStyle("\ue71b", DS.Hex(3900150u), Strings.Common.Link);
+			return new NotchDocumentStyle("\ue71b", DS.Hex(3900150u), "Link");
 		}
 		string text = Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
 		if (text != null)
@@ -74,12 +73,12 @@ public sealed record NotchDocumentStyle(string Glyph, Color Tint, string KindLab
 				default:
 					goto end_IL_0047;
 					IL_08c5:
-					return new NotchDocumentStyle("\ue737", DS.Hex(959977u), Strings.Common.App);
+					return new NotchDocumentStyle("\ue737", DS.Hex(959977u), "App");
 				}
 				switch (text)
 				{
 				case "pdf":
-					return new NotchDocumentStyle("\uea90", DS.Hex(15680580u), Strings.Common.Pdf);
+					return new NotchDocumentStyle("\uea90", DS.Hex(15680580u), "PDF");
 				case "png":
 					break;
 				case "ppt":
@@ -190,7 +189,7 @@ public sealed record NotchDocumentStyle(string Glyph, Color Tint, string KindLab
 				goto IL_0785;
 			case 0:
 				{
-					return new NotchDocumentStyle("\ue8b7", DS.Hex(959977u), Strings.Common.Folder);
+					return new NotchDocumentStyle("\ue8b7", DS.Hex(959977u), "Folder");
 				}
 				IL_0223:
 				if (text == "jpg")
@@ -236,7 +235,7 @@ public sealed record NotchDocumentStyle(string Glyph, Color Tint, string KindLab
 				case "tsv":
 					break;
 				case "txt":
-					return new NotchDocumentStyle("\ue8a5", DS.Hex(6583435u), Strings.Common.Text);
+					return new NotchDocumentStyle("\ue8a5", DS.Hex(6583435u), "Text");
 				case "tsx":
 					goto IL_089d;
 				case "tar":
@@ -282,11 +281,11 @@ public sealed record NotchDocumentStyle(string Glyph, Color Tint, string KindLab
 				}
 				goto IL_089d;
 				IL_0875:
-				return new NotchDocumentStyle("\ue943", DS.Hex(15381256u), Strings.Common.Data);
+				return new NotchDocumentStyle("\ue943", DS.Hex(15381256u), "Data");
 				IL_0785:
-				return new NotchDocumentStyle("\ue8e4", DS.Hex(6514417u), Strings.Common.Markdown);
+				return new NotchDocumentStyle("\ue8e4", DS.Hex(6514417u), "Markdown");
 				IL_0735:
-				return new NotchDocumentStyle("\ue80a", DS.Hex(2278750u), Strings.Common.Spreadsheet);
+				return new NotchDocumentStyle("\ue80a", DS.Hex(2278750u), "Spreadsheet");
 				IL_025d:
 				if (text == "bmp")
 				{
@@ -356,7 +355,7 @@ public sealed record NotchDocumentStyle(string Glyph, Color Tint, string KindLab
 				}
 				goto IL_089d;
 				IL_08ea:
-				return new NotchDocumentStyle("\uf012", DS.Hex(7893356u), Strings.Common.Archive);
+				return new NotchDocumentStyle("\uf012", DS.Hex(7893356u), "Archive");
 				IL_04cc:
 				if (text == "webp")
 				{
@@ -386,7 +385,7 @@ public sealed record NotchDocumentStyle(string Glyph, Color Tint, string KindLab
 				}
 				goto IL_070d;
 				IL_07fd:
-				return new NotchDocumentStyle("\ue8fd", DS.Hex(16096779u), Strings.Common.Slides);
+				return new NotchDocumentStyle("\ue8fd", DS.Hex(16096779u), "Slides");
 				IL_0478:
 				if (!(text == "zip"))
 				{
@@ -420,9 +419,9 @@ public sealed record NotchDocumentStyle(string Glyph, Color Tint, string KindLab
 				}
 				goto IL_0825;
 				IL_084d:
-				return new NotchDocumentStyle("\ue8d6", DS.Hex(1357990u), Strings.Common.Audio);
+				return new NotchDocumentStyle("\ue8d6", DS.Hex(1357990u), "Audio");
 				IL_0825:
-				return new NotchDocumentStyle("\ue8b2", DS.Hex(9133302u), Strings.Common.Video);
+				return new NotchDocumentStyle("\ue8b2", DS.Hex(9133302u), "Video");
 				IL_03aa:
 				if (!(text == "key"))
 				{
@@ -440,9 +439,9 @@ public sealed record NotchDocumentStyle(string Glyph, Color Tint, string KindLab
 				}
 				goto IL_089d;
 				IL_070d:
-				return new NotchDocumentStyle("\ue91b", DS.Hex(15485081u), Strings.Common.Image);
+				return new NotchDocumentStyle("\ue91b", DS.Hex(15485081u), "Image");
 				IL_07d5:
-				return new NotchDocumentStyle("\ue774", DS.Hex(16347926u), Strings.Common.WebPage);
+				return new NotchDocumentStyle("\ue774", DS.Hex(16347926u), "Web page");
 				IL_0370:
 				if (!(text == "odt"))
 				{
@@ -466,9 +465,9 @@ public sealed record NotchDocumentStyle(string Glyph, Color Tint, string KindLab
 				}
 				goto IL_08ea;
 				IL_089d:
-				return new NotchDocumentStyle("\ue943", DS.Hex(11032055u), Strings.Common.Code);
+				return new NotchDocumentStyle("\ue943", DS.Hex(11032055u), "Code");
 				IL_075d:
-				return new NotchDocumentStyle("\ue8a5", DS.Hex(2450411u), Strings.Common.Document);
+				return new NotchDocumentStyle("\ue8a5", DS.Hex(2450411u), "Document");
 				IL_0311:
 				if (text == "xls")
 				{

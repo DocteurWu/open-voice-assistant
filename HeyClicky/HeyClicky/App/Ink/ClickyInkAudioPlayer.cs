@@ -31,18 +31,18 @@ public sealed class ClickyInkAudioPlayer
 			{
 				Source = MediaSource.CreateFromUri(new Uri(path))
 			};
-			mediaPlayer.MediaEnded += delegate
+			mediaPlayer.MediaEnded += (MediaPlayer _, object _) =>
 			{
 				dispatcher?.TryEnqueue(Stop);
 			};
-			mediaPlayer.MediaFailed += delegate(MediaPlayer _, MediaPlayerFailedEventArgs e)
+			mediaPlayer.MediaFailed += (MediaPlayer _, MediaPlayerFailedEventArgs e) =>
 			{
 				Log.Warn("ink", "note gallery sound failed: " + e.ErrorMessage);
 				dispatcher?.TryEnqueue(Stop);
 			};
 			player = mediaPlayer;
 			PlayingPath = path;
-			this.Changed?.Invoke();
+			Changed?.Invoke();
 			mediaPlayer.Play();
 		}
 		catch (Exception ex)
@@ -71,7 +71,7 @@ public sealed class ClickyInkAudioPlayer
 		if (PlayingPath != null)
 		{
 			PlayingPath = null;
-			this.Changed?.Invoke();
+			Changed?.Invoke();
 		}
 	}
 }

@@ -46,9 +46,6 @@ public sealed record PortraitAppearance(Hairstyle Hairstyle, Colorway HairColor,
 
 	public Color Background => BackgroundColor.AvatarBackground();
 
-	// Declared before HomeClouds: static initializers run in source order.
-	public static readonly IReadOnlyList<string> HomeCloudColorNames = new _003C_003Ez__ReadOnlyArray<string>(new string[4] { "red", "blue", "yellow", "green" });
-
 	public static IReadOnlyList<PortraitAppearance> HomeClouds { get; } = HomeCloudColorNames.Select(HomeCloud).ToList();
 
 	public bool IsHomeCloud => HomeClouds.Any(SameCloud);
@@ -67,6 +64,8 @@ public sealed record PortraitAppearance(Hairstyle Hairstyle, Colorway HairColor,
 			return null;
 		}
 	}
+
+	public static readonly IReadOnlyList<string> HomeCloudColorNames = new _003C_003Ez__ReadOnlyArray<string>(new string[4] { "red", "blue", "yellow", "green" });
 
 	public static PortraitAppearance Make(Hairstyle hairstyle = Hairstyle.Bob, Colorway colorway = Colorway.Blue)
 	{

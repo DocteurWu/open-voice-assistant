@@ -1,5 +1,4 @@
 using System.Linq;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -20,7 +19,7 @@ public static class ClickyInkGallery
 			ClickyInkHStack clickyInkHStack = new ClickyInkHStack(9.0, InkVerticalAlignment.Center, ClickyInkHStack.Flexible(InkViews.Words(block.Words, clock, style, ClickyPaperFonts.Hand(19.0))));
 			if ((object)clickyInkSentAction == null && !block.Items.Any((ClickyInkLiveNote.Item i) => i.Source.Mark == ClickyInkDocument.Mark.Pick))
 			{
-				clickyInkHStack.Children.Add(ClickyInkRubberStamp.Make(Strings.Notes.PickOne, PaperColor.Hex("#2D5BE3")));
+				clickyInkHStack.Children.Add(ClickyInkRubberStamp.Make("pick one", PaperColor.Hex("#2D5BE3")));
 			}
 			stackPanel.Children.Add(clickyInkHStack);
 		}
@@ -48,7 +47,7 @@ public static class ClickyInkGallery
 				});
 			}
 			ClickyInkLiveNote.Item item = block.Items[num4];
-			FrameworkElement frameworkElement = ClickyInkGalleryTile.Make(block, item, num4, num2, style, actions, item.Source.Mark == ClickyInkDocument.Mark.Pick, (object)clickyInkSentAction == null && item.Source.Mark != ClickyInkDocument.Mark.Gone, delegate
+			FrameworkElement frameworkElement = ClickyInkGalleryTile.Make(block, item, num4, num2, style, actions, item.Source.Mark == ClickyInkDocument.Mark.Pick, (object)clickyInkSentAction == null && item.Source.Mark != ClickyInkDocument.Mark.Gone, () =>
 			{
 				ClickyInkNoteAction clickyInkNoteAction = ClickyInkNoteActions.Pick(block.Source, ClickyInkGalleryRules.PickCaption(item.Source));
 				if ((object)clickyInkNoteAction != null)

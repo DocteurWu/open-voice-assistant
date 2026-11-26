@@ -81,7 +81,7 @@ public static class ShellOpenRules
 		{
 			return (Key: target.Substring(0, target.IndexOf(':')).ToLowerInvariant(), IsProtocol: true);
 		}
-		string extension = Path.GetExtension(target.TrimEnd('\\', '/'));
+		string extension = Path.GetExtension(target.TrimEnd(new char[2] { '\\', '/' }));
 		if (!string.IsNullOrEmpty(extension))
 		{
 			return (Key: extension.ToLowerInvariant(), IsProtocol: false);

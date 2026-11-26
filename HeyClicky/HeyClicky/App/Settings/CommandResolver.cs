@@ -16,22 +16,22 @@ public static class CommandResolver
 		string folderPath = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 		string folderPath2 = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 		string folderPath3 = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-		global::_003C_003Ey__InlineArray7<string> buffer = default(global::_003C_003Ey__InlineArray7<string>);
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray7<string>, string>(ref buffer, 0) = Path.Combine(folderPath, "npm");
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray7<string>, string>(ref buffer, 1) = Path.Combine(folderPath2, "Programs", "nodejs");
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray7<string>, string>(ref buffer, 2) = "C:\\Program Files\\nodejs";
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray7<string>, string>(ref buffer, 3) = Path.Combine(folderPath3, ".local", "bin");
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray7<string>, string>(ref buffer, 4) = Path.Combine(folderPath3, ".cargo", "bin");
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray7<string>, string>(ref buffer, 5) = Path.Combine(folderPath3, ".bun", "bin");
-		global::_003CPrivateImplementationDetails_003E.InlineArrayElementRef<global::_003C_003Ey__InlineArray7<string>, string>(ref buffer, 6) = Path.Combine(folderPath2, "Volta", "bin");
-		Add(string.Join(';', global::_003CPrivateImplementationDetails_003E.InlineArrayAsReadOnlySpan<global::_003C_003Ey__InlineArray7<string>, string>(in buffer, 7)));
+		_003C_003Ey__InlineArray7<string> buffer = default;
+		buffer[0] = Path.Combine(folderPath, "npm");
+		buffer[1] = Path.Combine(folderPath2, "Programs", "nodejs");
+		buffer[2] = "C:\\Program Files\\nodejs";
+		buffer[3] = Path.Combine(folderPath3, ".local", "bin");
+		buffer[4] = Path.Combine(folderPath3, ".cargo", "bin");
+		buffer[5] = Path.Combine(folderPath3, ".bun", "bin");
+		buffer[6] = Path.Combine(folderPath2, "Volta", "bin");
+		Add(string.Join(';', (ReadOnlySpan<string?>)buffer));
 		return string.Join(';', entries);
 		void Add(string? value)
 		{
 			string[] array = (value ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 			foreach (string text in array)
 			{
-				if (!entries.Contains<string>(text, StringComparer.OrdinalIgnoreCase))
+				if (!entries.Contains(text, StringComparer.OrdinalIgnoreCase))
 				{
 					entries.Add(text);
 				}

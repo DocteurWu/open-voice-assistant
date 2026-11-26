@@ -27,10 +27,10 @@ public sealed class ClickyInkReviewCompactLine : Panel, IInkBaseline
 	{
 		this.head = head;
 		this.reason = reason;
-		base.Children.Add(head);
+		Children.Add(head);
 		if ((object)reason != null)
 		{
-			base.Children.Add(reason);
+			Children.Add(reason);
 		}
 	}
 

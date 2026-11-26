@@ -7,29 +7,29 @@ namespace HeyClicky.Agents.Jobs;
 
 public sealed record ClickyWorkPiece
 {
-	public string Id { get; set; }
+	public required string Id { get; init; }
 
-	public string Slug { get; set; }
+	public required string Slug { get; init; }
 
-	public string? ThreadId { get; set; }
+	public string? ThreadId { get; init; }
 
-	public string? ClientTurnKey { get; set; }
+	public string? ClientTurnKey { get; init; }
 
-	public string Ask { get; set; } = "";
+	public string Ask { get; init; } = "";
 
-	public string Title { get; set; } = "";
+	public string Title { get; init; } = "";
 
-	public string Summary { get; set; } = "";
+	public string Summary { get; init; } = "";
 
-	public string Reply { get; set; } = "";
+	public string Reply { get; init; } = "";
 
-	public IReadOnlyList<string> ArtifactPaths { get; set; } = Array.Empty<string>();
+	public IReadOnlyList<string> ArtifactPaths { get; init; } = Array.Empty<string>();
 
-	public DateTimeOffset FinishedAt { get; set; }
+	public DateTimeOffset FinishedAt { get; init; }
 
-	public bool Failed { get; set; }
+	public bool Failed { get; init; }
 
-	public bool IsRoutineRun { get; set; }
+	public bool IsRoutineRun { get; init; }
 
 	public string DisplayTitle
 	{

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Numerics;
 using System.Text.Json.Nodes;
 using HeyClicky.App.Design;
@@ -10,14 +9,12 @@ using HeyClicky.App.Shell;
 using HeyClicky.App.UI;
 using HeyClicky.Core.Telemetry;
 using HeyClicky.Platform.Audio;
-using HeyClicky.Platform.Overlay;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
-using Microsoft.UI.Xaml.Media;
 using Windows.Media.Core;
 using Windows.Media.Playback;
 
@@ -34,18 +31,6 @@ public sealed class CursorCompanion
 	private const double StageWidth = 440.0;
 
 	private const double StageHeight = 320.0;
-
-	private const double CardLeftInStage = 10.0;
-
-	private const double CardTopInStage = 18.0;
-
-	private const double HintRowHeight = 28.0;
-
-	private const double AnchorFromPointerX = 35.0;
-
-	private const double AnchorFromPointerY = 25.0;
-
-	private const double GapFromPointer = 12.0;
 
 	private readonly OverlayWindow window;
 
@@ -70,37 +55,23 @@ public sealed class CursorCompanion
 
 	private readonly Grid countdownHost;
 
-	private CursorAdjacentPlacement.Sides cardSides;
-
 	private readonly Func<string> tint;
 
 	private MediaPlayer? player;
 
-	private CompositorSpringMotion? motion;
+	private double x;
 
-	private static readonly OverlayCursorSpring PlacementSpring = new OverlayCursorSpring(0.28, 0.98);
+	private double y;
 
-	private Vector3 anchorRest;
+	private double vx;
 
-	private Vector3 offsetRest;
+	private double vy;
 
 	private bool placed;
 
 	private bool visible;
 
-	private bool following;
-
-	private double lastTick = -1.0;
-
-	private double lastAnchorMove = -1.0;
-
-	private nint windowMonitor;
-
-	private Native.RECT windowBounds;
-
-	private readonly List<double> statFrameMs = new List<double>();
-
-	private int statFlips;
+	private long lastTick;
 
 	private double hintOpacity;
 
@@ -189,11 +160,9 @@ public sealed class CursorCompanion
 		tint = cursorColorHex;
 		dq = DispatcherQueue.GetForCurrentThread();
 		window = new OverlayWindow("HeyClicky Cursor", excludeFromCapture, clickThroughEverywhere: true);
-		NonRudeWindow.Mark(window.Hwnd);
-		FullscreenGuard.CursorCompanionWindow = window.Hwnd;
 		window.Root.Children.Add(stage);
-		stage.HorizontalAlignment = HorizontalAlignment.Left;
-		stage.VerticalAlignment = VerticalAlignment.Top;
+		window.Root.HorizontalAlignment = HorizontalAlignment.Left;
+		window.Root.VerticalAlignment = VerticalAlignment.Top;
 		ShadowLayer item = new ShadowLayer(10.0, DS.Black(0.4), 12.0, 6.0);
 		videoCard.Children.Add(item);
 		Canvas.SetLeft(videoCard, 10.0);
@@ -213,39 +182,31 @@ public sealed class CursorCompanion
 			Opacity = 0.0,
 			IsHitTestVisible = false
 		};
-		countdownHost.Children.Add(TextShadowHost(countdown));
+		Grid countdownShadow = new Grid();
+		countdownHost.Children.Add(countdownShadow);
 		countdownHost.Children.Add(countdown);
-		Canvas.SetLeft(countdownHost, 10.0);
-		Canvas.SetTop(countdownHost, 210.0);
-		stage.Children.Add(countdownHost);
-		frame = dq.CreateTimer();
-		frame.Interval = TimeSpan.FromMilliseconds(15L, 0L);
-		frame.Tick += delegate
-		{
-			if (!following)
-			{
-				EscapeWatch();
-			}
-		};
-	}
-
-	private static Grid TextShadowHost(TextBlock text)
-	{
-		Grid shadowHost = new Grid();
-		text.Loaded += delegate
+		countdown.Loaded += (object _, RoutedEventArgs _) =>
 		{
 			Compositor compositor = Ui.Compositor;
 			DropShadow dropShadow = compositor.CreateDropShadow();
 			dropShadow.Color = DS.Black(0.6);
 			dropShadow.BlurRadius = 8f;
 			dropShadow.Offset = new Vector3(0f, 1f, 0f);
-			dropShadow.Mask = text.GetAlphaMask();
+			dropShadow.Mask = countdown.GetAlphaMask();
 			SpriteVisual spriteVisual = compositor.CreateSpriteVisual();
 			spriteVisual.Shadow = dropShadow;
 			spriteVisual.RelativeSizeAdjustment = Vector2.One;
-			ElementCompositionPreview.SetElementChildVisual(shadowHost, spriteVisual);
+			ElementCompositionPreview.SetElementChildVisual(countdownShadow, spriteVisual);
 		};
-		return shadowHost;
+		Canvas.SetLeft(countdownHost, 10.0);
+		Canvas.SetTop(countdownHost, 210.0);
+		stage.Children.Add(countdownHost);
+		frame = dq.CreateTimer();
+		frame.Interval = TimeSpan.FromMilliseconds(15L, 0L);
+		frame.Tick += (DispatcherQueueTimer _, object _) =>
+		{
+			Follow();
+		};
 	}
 
 	private void EnsureShown()
@@ -254,17 +215,9 @@ public sealed class CursorCompanion
 		{
 			visible = true;
 			placed = false;
-			windowMonitor = 0;
-			lastTick = -1.0;
-			lastAnchorMove = -1.0;
-			Follow(double.NaN);
+			Follow();
 			window.ShowNoActivate();
 			frame.Start();
-			if (!following)
-			{
-				following = true;
-				CompositionTarget.Rendering += OnRenderingFrame;
-			}
 		}
 	}
 
@@ -272,132 +225,39 @@ public sealed class CursorCompanion
 	{
 		if ((object)player == null)
 		{
-			if (visible)
-			{
-				LogSmoothness();
-			}
 			visible = false;
 			frame.Stop();
-			if (following)
-			{
-				following = false;
-				CompositionTarget.Rendering -= OnRenderingFrame;
-			}
 			window.HideWindow();
 		}
 	}
 
-	private void OnRenderingFrame(object? sender, object e)
-	{
-		if (visible)
-		{
-			if (!(e is RenderingEventArgs { RenderingTime: { TotalSeconds: var totalSeconds } }))
-			{
-				Follow(double.NaN);
-			}
-			else if (totalSeconds != lastTick)
-			{
-				Follow(totalSeconds);
-			}
-		}
-	}
-
-	private void Follow(double frameTime)
+	private void Follow()
 	{
 		Native.GetCursorPos(out var p);
-		Displays.Monitor monitor = Displays.UnderCursor();
-		double scale = monitor.Scale;
+		double scale = Displays.UnderCursor().Scale;
 		double num = (double)p.X + 35.0 * scale;
 		double num2 = (double)p.Y + 25.0 * scale;
-		double num3 = 0.0;
-		if (!double.IsNaN(frameTime))
+		long tickCount = Environment.TickCount64;
+		double num3 = ((lastTick == 0L) ? 0.016 : Math.Clamp((double)(tickCount - lastTick) / 1000.0, 0.001, 0.05));
+		lastTick = tickCount;
+		if (!placed || Math.Abs(num - x) > 1200.0 * scale || Math.Abs(num2 - y) > 1200.0 * scale)
 		{
-			if (lastTick >= 0.0)
-			{
-				num3 = Math.Max(0.0, frameTime - lastTick);
-			}
-			lastTick = frameTime;
-		}
-		double num4 = 330.0 * scale;
-		double num5 = 214.0 * scale;
-		CursorAdjacentPlacement.Placed placed = CursorAdjacentPlacement.Place(cardSides, num + 10.0 * scale, num2 + 18.0 * scale, (double)p.X - 12.0 * scale, (double)p.Y - 12.0 * scale, num4, num5, num4, num5, new RectD(monitor.Work.Left, monitor.Work.Top, monitor.Work.Width, monitor.Work.Height), scale);
-		if (placed.Sides != cardSides && this.placed)
-		{
-			statFlips++;
-		}
-		cardSides = placed.Sides;
-		bool flag = monitor.Handle != windowMonitor || !SameRect(monitor.Bounds, windowBounds);
-		if (flag)
-		{
-			windowMonitor = monitor.Handle;
-			windowBounds = monitor.Bounds;
-			window.PlacePx(monitor.Bounds.Left, monitor.Bounds.Top, monitor.Bounds.Width, monitor.Bounds.Height);
-		}
-		Vector3 vector = new Vector3((float)((Math.Round(num) - (double)monitor.Bounds.Left) / scale), (float)((Math.Round(num2) - (double)monitor.Bounds.Top) / scale), 0f);
-		Vector3 vector2 = new Vector3((float)(Math.Round(placed.Left - 10.0 * scale - Math.Round(num)) / scale), (float)(Math.Round(placed.Top - 18.0 * scale - Math.Round(num2)) / scale), 0f);
-		if (motion == null)
-		{
-			motion = new CompositorSpringMotion(stage);
-		}
-		if (!this.placed || flag || double.IsNaN(frameTime) || (vector - anchorRest).Length() > 1200f)
-		{
-			motion.Snap(vector + vector2);
-			anchorRest = vector;
-			offsetRest = vector2;
-			this.placed = true;
+			x = num;
+			y = num2;
+			vx = (vy = 0.0);
+			placed = true;
 		}
 		else
 		{
-			if (vector != anchorRest && (lastAnchorMove < 0.0 || frameTime - lastAnchorMove >= 0.015) && motion.Move(vector - anchorRest, OverlayCursorSpring.CursorFollow, frameTime))
-			{
-				anchorRest = vector;
-				lastAnchorMove = frameTime;
-			}
-			if (vector2 != offsetRest)
-			{
-				if (Anim.ReduceMotion)
-				{
-					motion.Jump(vector2 - offsetRest);
-					offsetRest = vector2;
-				}
-				else if (motion.Move(vector2 - offsetRest, PlacementSpring, frameTime))
-				{
-					offsetRest = vector2;
-				}
-			}
+			double num4 = Math.Pow(Math.PI * 10.0, 2.0);
+			double num5 = Math.PI * 12.0;
+			vx += (num4 * (num - x) - num5 * vx) * num3;
+			vy += (num4 * (num2 - y) - num5 * vy) * num3;
+			x += vx * num3;
+			y += vy * num3;
 		}
-		if (num3 > 0.0)
-		{
-			statFrameMs.Add(num3 * 1000.0);
-		}
+		window.PlacePx((int)Math.Round(x - 40.0 * scale + 40.0 * scale), (int)Math.Round(y), (int)Math.Round(440.0 * scale), (int)Math.Round(320.0 * scale));
 		EscapeWatch();
-	}
-
-	private void LogSmoothness()
-	{
-		double[] sortedFrameMs;
-		if (statFrameMs.Count > 0)
-		{
-			sortedFrameMs = statFrameMs.OrderBy((double frameMs) => frameMs).ToArray();
-			int value = sortedFrameMs.Count((double frameMs) => frameMs > 25.0);
-			Log.Info("video", $"card motion (compositor): {motion?.Moves ?? 0} moves, {motion?.SlotWaits ?? 0} slot waits, {statFlips} side flip(s); UI frames {sortedFrameMs.Length}, p50 {Percentile(0.5):0.0} ms, p95 {Percentile(0.95):0.0} ms, max {sortedFrameMs[^1]:0.0} ms, {value} late (>25 ms)");
-		}
-		statFrameMs.Clear();
-		statFlips = 0;
-		motion?.ResetCounts();
-		double Percentile(double fraction)
-		{
-			return sortedFrameMs[Math.Min(sortedFrameMs.Length - 1, (int)(fraction * (double)sortedFrameMs.Length))];
-		}
-	}
-
-	private static bool SameRect(Native.RECT a, Native.RECT b)
-	{
-		if (a.Left == b.Left && a.Top == b.Top && a.Right == b.Right)
-		{
-			return a.Bottom == b.Bottom;
-		}
-		return false;
 	}
 
 	public bool PlayVideo(string path, IReadOnlyList<Cue> videoCues, Action ended, double audioRampSeconds = 2.0, double countdownFromSeconds = 60.0, double hintDelaySeconds = 5.0, bool onboardingAnalytics = true)
@@ -444,9 +304,9 @@ public sealed class CursorCompanion
 			RemoveVideoView();
 		}
 		videoCard.Children.Add(roundedVideoView);
-		mp.MediaEnded += delegate
+		mp.MediaEnded += (MediaPlayer _, object _) =>
 		{
-			dq.TryEnqueue(delegate
+			dq.TryEnqueue(() =>
 			{
 				Log.Info("video", "played to the end");
 				if (player == mp && videoEnded != null && this.onboardingAnalytics)
@@ -456,9 +316,9 @@ public sealed class CursorCompanion
 				FinishVideo();
 			});
 		};
-		mp.MediaFailed += delegate(MediaPlayer _, MediaPlayerFailedEventArgs e)
+		mp.MediaFailed += (MediaPlayer _, MediaPlayerFailedEventArgs e) =>
 		{
-			dq.TryEnqueue(delegate
+			dq.TryEnqueue(() =>
 			{
 				Log.Warn("video", $"failed: {e.Error} {e.ErrorMessage}");
 				if (!(player != mp))
@@ -471,7 +331,7 @@ public sealed class CursorCompanion
 				}
 			});
 		};
-		mp.PlaybackSession.PlaybackStateChanged += delegate(MediaPlaybackSession sess, object _)
+		mp.PlaybackSession.PlaybackStateChanged += (MediaPlaybackSession sess, object _) =>
 		{
 			Log.Info("video", $"state {sess.PlaybackState} at {sess.Position.TotalSeconds:0.0}s / {sess.NaturalDuration.TotalSeconds:0.0}s");
 		};
@@ -479,7 +339,7 @@ public sealed class CursorCompanion
 		videoCard.Opacity = 0.0;
 		mp.Play();
 		Log.Info("video", $"playing {assetUrl} ({sourceName})");
-		After(0.2, delegate
+		After(0.2, () =>
 		{
 			if (!(player != mp))
 			{
@@ -493,7 +353,7 @@ public sealed class CursorCompanion
 		}
 		else
 		{
-			After(hintDelaySeconds, delegate
+			After(hintDelaySeconds, () =>
 			{
 				if (player == mp)
 				{
@@ -503,7 +363,7 @@ public sealed class CursorCompanion
 		}
 		videoTimer = dq.CreateTimer();
 		videoTimer.Interval = TimeSpan.FromMilliseconds(100L, 0L);
-		videoTimer.Tick += delegate
+		videoTimer.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			VideoTick(mp);
 		};
@@ -516,7 +376,7 @@ public sealed class CursorCompanion
 		int step = 0;
 		DispatcherQueueTimer t = dq.CreateTimer().Rooted();
 		t.Interval = TimeSpan.FromSeconds(seconds / 20.0);
-		t.Tick += delegate
+		t.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			step++;
 			if (player != mp)
@@ -587,9 +447,9 @@ public sealed class CursorCompanion
 				{
 					cue.Fire();
 				}
-				catch (Exception value)
+				catch (Exception ex)
 				{
-					Log.Warn("video", $"cue @{cue.AtSeconds}: {value}");
+					Log.Warn("video", $"cue @{cue.AtSeconds}: {ex.Message}");
 				}
 			}
 		}
@@ -598,7 +458,7 @@ public sealed class CursorCompanion
 			Log.Info("video", $"at {totalSeconds:0.0}s: volume {mp.Volume:0.00}{(mp.IsMuted ? " (muted)" : "")}, output peak {SystemVolume.Peak():0.000}, system level {SystemVolume.EffectiveLevel():0.00}");
 		}
 		double num = totalSeconds2 - totalSeconds;
-		bool flag = totalSeconds2 > 0.0 && num > 0.0 && num <= countdownFrom;
+		bool flag = totalSeconds2 > 0.0 && num <= countdownFrom && num > 0.0;
 		countdown.Text = (flag ? $"{Math.Ceiling(num):0}s" : "");
 		countdownHost.Opacity = (flag ? (hintOpacity * Math.Min(1.0, Math.Max(0.0, num / 5.0))) : 0.0);
 	}
@@ -647,7 +507,7 @@ public sealed class CursorCompanion
 		Anim.Opacity(videoCard, 0f, 2.0, Easing.EaseInOut(Ui.Compositor));
 		Action? action = videoEnded;
 		videoEnded = null;
-		After(2.0, delegate
+		After(2.0, () =>
 		{
 			if (player == mp)
 			{
@@ -716,7 +576,7 @@ public sealed class CursorCompanion
 			}
 			else if ((object)player == null)
 			{
-				this.DoubleEscape?.Invoke();
+				DoubleEscape?.Invoke();
 			}
 		}
 		else
@@ -747,7 +607,7 @@ public sealed class CursorCompanion
 		t.Interval = TimeSpan.FromSeconds(Math.Max(0.001, seconds));
 		t.IsRepeating = false;
 		pending.Add(t);
-		t.Tick += delegate
+		t.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			pending.Remove(t);
 			a();

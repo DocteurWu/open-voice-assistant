@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using HeyClicky.Agents.Jobs;
-using HeyClicky.Contracts;
 
 namespace HeyClicky.App.Dock;
 
@@ -48,7 +47,7 @@ public static class ResultCardLayouts
 			{
 				item = blocks[0];
 			}
-			TryBlocks(new global::_003C_003Ez__ReadOnlySingleElementList<ClickyAnswer.Block>(item));
+			TryBlocks(new _003C_003Ez__ReadOnlySingleElementList<ClickyAnswer.Block>(item));
 		}
 		if (blocks.Count > 0)
 		{
@@ -155,26 +154,26 @@ public static class ResultCardLayouts
 
 	public static string Moment(DateTimeOffset date, DateTimeOffset now)
 	{
-		CultureInfo culture = Loc.Culture;
-		string text = date.ToLocalTime().ToString("t", culture);
+		CultureInfo currentCulture = CultureInfo.CurrentCulture;
+		string text = date.ToLocalTime().ToString("t", currentCulture);
 		DateTime date2 = date.ToLocalTime().Date;
 		DateTime date3 = now.ToLocalTime().Date;
 		if (date2 == date3)
 		{
-			return Strings.Agents.At(text);
+			return "at " + text;
 		}
 		if (date2 == date3.AddDays(1.0))
 		{
-			return Strings.Common.Tomorrow(text);
+			return "tomorrow " + text;
 		}
 		if (date2 == date3.AddDays(-1.0))
 		{
-			return Strings.Agents.Yesterday(text);
+			return "yesterday " + text;
 		}
 		if (Math.Abs((date - now).TotalSeconds) < 518400.0)
 		{
-			return date.ToLocalTime().ToString("dddd", culture) + " " + text;
+			return date.ToLocalTime().ToString("dddd", currentCulture) + " " + text;
 		}
-		return date.ToLocalTime().ToString("MMM d", culture);
+		return date.ToLocalTime().ToString("MMM d", currentCulture);
 	}
 }

@@ -5,7 +5,6 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using HeyClicky.App.Shell;
-using HeyClicky.Contracts;
 using HeyClicky.Core.Onboarding;
 using HeyClicky.Core.Proactive;
 using HeyClicky.Core.Telemetry;
@@ -37,7 +36,7 @@ public static class DrawnOnboardingTour
 
 	private static long lastTourCardClickNudgeAt;
 
-	public static readonly IReadOnlyList<InterviewLine> SampleInterview = new global::_003C_003Ez__ReadOnlyArray<InterviewLine>(new InterviewLine[8]
+	public static readonly IReadOnlyList<InterviewLine> SampleInterview = new _003C_003Ez__ReadOnlyArray<InterviewLine>(new InterviewLine[8]
 	{
 		new InterviewLine("assistant", "Hi, I'm Clicky. I'm not real, of course, but I'm a buddy that exists to help you work on your ideas. So what are you working on these days?"),
 		new InterviewLine("user", "I'm building my first app ever. It's a running app, kind of a coach for people who just started running. Like couch to 5k, but it actually adapts to how your runs went."),
@@ -64,7 +63,7 @@ public static class DrawnOnboardingTour
 			if (isRunning != value)
 			{
 				isRunning = value;
-				DrawnOnboardingTour.NotchHoverSuppressionChanged?.Invoke();
+				NotchHoverSuppressionChanged?.Invoke();
 			}
 		}
 	}
@@ -143,12 +142,12 @@ public static class DrawnOnboardingTour
 	{
 		ReleaseNotch();
 		HoldsNotch = true;
-		DrawnOnboardingTour.NotchHoverSuppressionChanged?.Invoke();
+		NotchHoverSuppressionChanged?.Invoke();
 		int generation = ++holdGeneration;
 		DispatcherQueueTimer timer = host.DispatcherQueue.CreateTimer().Rooted();
 		timer.Interval = TimeSpan.FromSeconds(600L);
 		timer.IsRepeating = false;
-		timer.Tick += delegate
+		timer.Tick += (DispatcherQueueTimer _, object _) =>
 		{
 			timer.Stop();
 			if (holdGeneration == generation)
@@ -158,9 +157,9 @@ public static class DrawnOnboardingTour
 		};
 		timer.Start();
 		DispatcherQueue dispatcher = host.DispatcherQueue;
-		notchClickWatch = PointerInput.WatchAllPresses(delegate(PointD press)
+		notchClickWatch = PointerInput.WatchAllPresses((PointD press) =>
 		{
-			dispatcher.TryEnqueue(delegate
+			dispatcher.TryEnqueue(() =>
 			{
 				if (IsOnHeldNotch(host, press))
 				{
@@ -178,7 +177,7 @@ public static class DrawnOnboardingTour
 		{
 			HoldsNotch = false;
 			holdGeneration++;
-			DrawnOnboardingTour.NotchHoverSuppressionChanged?.Invoke();
+			NotchHoverSuppressionChanged?.Invoke();
 		}
 	}
 
@@ -213,7 +212,7 @@ public static class DrawnOnboardingTour
 		{
 			lastNotchClickNudgeAt = Environment.TickCount64;
 			ClickyTourJobCards.TrackFlowAction("notch_clicked_during_tour", isMorning: false, new JsonObject { ["while_notch_shown"] = DrawnOnboardingNotchShowcase.Shared.IsShowing });
-			host.SayAtCursorAsync(Strings.Onboarding.TryThisAfterThe, streamed: true, 2.0);
+			host.SayAtCursorAsync("try this after the demo!", streamed: true, 2.0);
 		}
 	}
 
@@ -222,7 +221,7 @@ public static class DrawnOnboardingTour
 		if (Environment.TickCount64 - lastTourCardClickNudgeAt > 4000)
 		{
 			lastTourCardClickNudgeAt = Environment.TickCount64;
-			host.SayAtCursorAsync(Strings.Onboarding.YouCanStartThese, streamed: true, 2.0);
+			host.SayAtCursorAsync("you can start these from your notch once we're done here!", streamed: true, 2.0);
 		}
 	}
 
@@ -236,11 +235,12 @@ public static class DrawnOnboardingTour
 				return null;
 			}
 			int num = Random.Shared.Next(jsonArray.Count);
-			List<InterviewLine> item = (from l in (jsonArray[num]?["lines"] as JsonArray)?.OfType<JsonObject>()
-				select new InterviewLine((l["role"]?.GetValue<string>() == "user") ? "user" : "assistant", l["text"]?.GetValue<string>() ?? "")).ToList() ?? new List<InterviewLine>();
+			JsonArray obj = jsonArray[num]?["lines"] as JsonArray;
+			List<InterviewLine> item = ((obj != null) ? (from l in obj.OfType<JsonObject>()
+				select new InterviewLine((l["role"]?.GetValue<string>() == "user") ? "user" : "assistant", l["text"]?.GetValue<string>() ?? "")).ToList() : null) ?? new List<InterviewLine>();
 			return (PlaceholderNames[num % PlaceholderNames.Length], item, num);
 		}
-		catch (Exception ex) when (((ex is JsonException || ex is IOException || ex is InvalidOperationException) ? 1 : 0) != 0)
+		catch (Exception ex) when ((ex is JsonException || ex is IOException || ex is InvalidOperationException) ? true : false)
 		{
 			Log.Info("drawn tour", "test interviews unreadable: " + ex.Message);
 			return null;
@@ -254,8 +254,7 @@ public static class DrawnOnboardingTour
 
 	public static JsonObject TourBrief(string userName, IReadOnlyList<InterviewLine> interview, string talkKeys, IReadOnlyList<ProactiveSuggestionCard>? plannedCards = null)
 	{
-		Dictionary<string, ProactiveSuggestionCard> plannedById;
-		JsonObject result = DrawnTourBriefs.TourBrief(userName, interview, talkKeys, plannedCards, out plannedById);
+		JsonObject result = DrawnTourBriefs.TourBrief(userName, interview, talkKeys, plannedCards, out Dictionary<string, ProactiveSuggestionCard> plannedById);
 		PlannedCardsById = plannedById;
 		return result;
 	}

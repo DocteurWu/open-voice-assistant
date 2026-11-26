@@ -13,9 +13,9 @@ public sealed class ClickySketchSwatch : Pressable
 {
 	public ClickySketchSwatch(Color color, bool isSelected, Action action, double diameter = 24.0, long seed = 13L, string accessibilityTitle = "")
 	{
-		base.Width = (base.Height = diameter + 10.0);
-		base.HorizontalAlignment = HorizontalAlignment.Left;
-		base.VerticalAlignment = VerticalAlignment.Top;
+		Width = (Height = diameter + 10.0);
+		HorizontalAlignment = HorizontalAlignment.Left;
+		VerticalAlignment = VerticalAlignment.Top;
 		double num2 = diameter + 12.0;
 		double num3 = (diameter + 10.0) / num2;
 		Grid grid = new Grid
@@ -39,8 +39,8 @@ public sealed class ClickySketchSwatch : Pressable
 		paperDrawing.Fill(p2, color);
 		paperDrawing.Stroke(p2, new PaperStroke(PaperColor.Black.Opacity(0.25)));
 		grid.Children.Add(paperDrawing);
-		base.Children.Add(grid);
-		base.Click += action;
+		Children.Add(grid);
+		Click += action;
 		ClickySketchPressStyle.Apply(this);
 		AutomationProperties.SetName(this, accessibilityTitle);
 	}

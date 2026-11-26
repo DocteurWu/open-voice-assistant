@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using HeyClicky.App.Home;
 using HeyClicky.Core.Documents.Markdown;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -41,12 +40,12 @@ public sealed class MarkdownViewerInlineDocument : Grid
 
 	public MarkdownViewerInlineDocument(string markdown, string? baseDirectory = null)
 	{
-		base.RequestedTheme = ((!MessagesPalette.Current.IsDark) ? ElementTheme.Light : ElementTheme.Dark);
-		base.Children.Add(textView);
+		RequestedTheme = ElementTheme.Dark;
+		Children.Add(textView);
 		textView.WholeDocumentText = () => this.markdown;
 		this.baseDirectory = baseDirectory;
 		Markdown = markdown;
-		base.Unloaded += delegate
+		Unloaded += (object _, RoutedEventArgs _) =>
 		{
 			imageLoad?.Cancel();
 		};
@@ -63,7 +62,7 @@ public sealed class MarkdownViewerInlineDocument : Grid
 		imageLoad?.Cancel();
 		CancellationTokenSource cts = (imageLoad = new CancellationTokenSource());
 		string key = baseDirectory + "\u001f" + markdown;
-		CacheEntry item = RenderCache.FirstOrDefault<(string, CacheEntry)>(((string Key, CacheEntry Entry) e) => e.Key == key).Item2;
+		CacheEntry item = RenderCache.FirstOrDefault(((string Key, CacheEntry Entry) e) => e.Key == key).Entry;
 		if ((object)item != null)
 		{
 			textView.Install(item.Prepared);
@@ -118,7 +117,7 @@ public sealed class MarkdownViewerInlineDocument : Grid
 		}
 		DispatcherQueue dq = DispatcherQueue.GetForCurrentThread();
 		string directory = baseDirectory;
-		Task.Run(async delegate
+		Task.Run(async () =>
 		{
 			_ = 1;
 			try
@@ -127,7 +126,7 @@ public sealed class MarkdownViewerInlineDocument : Grid
 				if (dictionary.Count != 0 && !ct.IsCancellationRequested)
 				{
 					MarkdownViewerPreparedDocument updated = await MarkdownViewerPreparedDocument.PrepareAsync(entry.Blocks, directory, dictionary, ct);
-					dq.TryEnqueue(delegate
+					dq.TryEnqueue(() =>
 					{
 						if (!ct.IsCancellationRequested)
 						{

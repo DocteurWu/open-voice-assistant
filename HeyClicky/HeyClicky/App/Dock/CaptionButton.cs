@@ -43,9 +43,9 @@ public sealed class CaptionButton : Pressable
 		: base(handCursor: false)
 	{
 		this.kind = kind;
-		base.ProtectedCursor = Pressable.ArrowCursor;
-		base.Width = 46.0;
-		base.Height = height;
+		ProtectedCursor = Pressable.ArrowCursor;
+		Width = 46.0;
+		Height = height;
 		restInk = Ui.Brush(ink);
 		hoverInk = Ui.Brush((kind == Kind.Close) ? Colors.White : ink);
 		plate = new Border
@@ -54,7 +54,7 @@ public sealed class CaptionButton : Pressable
 			Opacity = 0.0,
 			IsHitTestVisible = false
 		};
-		base.Children.Add(plate);
+		Children.Add(plate);
 		glyph = new Path
 		{
 			Data = Glyph(kind),
@@ -66,12 +66,12 @@ public sealed class CaptionButton : Pressable
 			VerticalAlignment = VerticalAlignment.Center,
 			IsHitTestVisible = false
 		};
-		base.Children.Add(glyph);
-		base.HoverChanged += delegate
+		Children.Add(glyph);
+		HoverChanged += (bool _) =>
 		{
 			ApplyLook();
 		};
-		base.PressedChanged += delegate
+		PressedChanged += (bool _) =>
 		{
 			ApplyLook();
 		};
@@ -85,19 +85,19 @@ public sealed class CaptionButton : Pressable
 		switch (kind)
 		{
 		case Kind.Close:
-			Lines(closed: false, new(double, double)[2]
+			Lines(closed: false, new (double, double)[2]
 			{
 				(0.0, 0.0),
 				(10.0, 10.0)
 			});
-			Lines(closed: false, new(double, double)[2]
+			Lines(closed: false, new (double, double)[2]
 			{
 				(0.0, 10.0),
 				(10.0, 0.0)
 			});
 			break;
 		case Kind.Maximize:
-			Lines(closed: true, new(double, double)[4]
+			Lines(closed: true, new (double, double)[4]
 			{
 				(0.5, 0.5),
 				(9.5, 0.5),
@@ -106,14 +106,14 @@ public sealed class CaptionButton : Pressable
 			});
 			break;
 		default:
-			Lines(closed: true, new(double, double)[4]
+			Lines(closed: true, new (double, double)[4]
 			{
 				(0.5, 2.5),
 				(7.5, 2.5),
 				(7.5, 9.5),
 				(0.5, 9.5)
 			});
-			Lines(closed: false, new(double, double)[5]
+			Lines(closed: false, new (double, double)[5]
 			{
 				(2.5, 2.5),
 				(2.5, 0.5),
@@ -144,9 +144,26 @@ public sealed class CaptionButton : Pressable
 
 	private void ApplyLook()
 	{
-		bool flag = base.IsHovered || base.IsPressed;
-		plate.Opacity = ((!flag) ? 0.0 : ((kind != Kind.Close) ? (base.IsPressed ? 0.04 : 0.06) : (base.IsPressed ? 0.9 : 1.0)));
+		bool flag = IsHovered || IsPressed;
+		Border border = plate;
+		double opacity;
+		if (flag)
+		{
+			if (kind != Kind.Close)
+			{
+				opacity = (IsPressed ? 0.04 : 0.06);
+			}
+			else
+			{
+				opacity = (IsPressed ? 0.9 : 1.0);
+			}
+		}
+		else
+		{
+			opacity = 0.0;
+		}
+		border.Opacity = opacity;
 		glyph.Stroke = (flag ? hoverInk : restInk);
-		glyph.Opacity = (base.IsPressed ? 0.7 : 1.0);
+		glyph.Opacity = (IsPressed ? 0.7 : 1.0);
 	}
 }

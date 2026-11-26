@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using HeyClicky.Agents;
 using HeyClicky.Agents.Clickys;
 using HeyClicky.Agents.Routines;
-using HeyClicky.Core.Drive;
 
 namespace HeyClicky.App.Home;
 
@@ -125,7 +124,6 @@ public sealed class AgentHomeSource : IHomeSource
 
 	public Task SteerAsync(string taskId, string text)
 	{
-		MacStepWaiters.Shared.ForgetDeclined(taskId);
 		return a.SteerAsync(taskId, text);
 	}
 

@@ -11,16 +11,6 @@ public interface IChatLiveWork
 
 	FrameworkElement? WorkCard(ChatHandOff entry);
 
-	FrameworkElement? WorkCard(ChatHandOff entry, bool hidesFinalizing)
-	{
-		return WorkCard(entry);
-	}
-
-	FrameworkElement? NextStepButton(ChatHandOff entry)
-	{
-		return null;
-	}
-
 	bool IsWorking(ChatHandOff entry);
 
 	string? DisplayName(ChatHandOff entry);

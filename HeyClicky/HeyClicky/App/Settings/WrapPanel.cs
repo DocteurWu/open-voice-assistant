@@ -15,7 +15,7 @@ public sealed class WrapPanel : Panel
 		double num2 = 0.0;
 		double num3 = 0.0;
 		double num4 = 0.0;
-		foreach (UIElement child in base.Children)
+		foreach (UIElement child in Children)
 		{
 			child.Measure(new Size(available.Width, double.PositiveInfinity));
 			Size desiredSize = child.DesiredSize;
@@ -37,7 +37,7 @@ public sealed class WrapPanel : Panel
 		double num = 0.0;
 		double num2 = 0.0;
 		double num3 = 0.0;
-		foreach (UIElement child in base.Children)
+		foreach (UIElement child in Children)
 		{
 			Size desiredSize = child.DesiredSize;
 			if (num > 0.0 && num + desiredSize.Width > final.Width)

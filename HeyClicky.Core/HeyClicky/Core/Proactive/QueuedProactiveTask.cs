@@ -8,9 +8,9 @@ public sealed record QueuedProactiveTask(ProactiveSuggestionCard Card, string Cl
 {
 	public Guid Id => Card.Id;
 
-	public bool IsPaused { get; set; }
+	public bool IsPaused { get; init; }
 
-	public bool IsLaunching { get; set; }
+	public bool IsLaunching { get; init; }
 
 	public static IReadOnlyList<QueuedProactiveTask> NextCandidates(IReadOnlyList<QueuedProactiveTask> entries)
 	{

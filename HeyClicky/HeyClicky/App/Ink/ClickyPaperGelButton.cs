@@ -49,9 +49,9 @@ public sealed class ClickyPaperGelButton : Pressable
 	{
 		this.gel = gel;
 		this.fontSize = fontSize;
-		base.Height = height;
-		base.HorizontalAlignment = HorizontalAlignment.Left;
-		base.VerticalAlignment = VerticalAlignment.Top;
+		Height = height;
+		HorizontalAlignment = HorizontalAlignment.Left;
+		VerticalAlignment = VerticalAlignment.Top;
 		scaled.Children.Add(new ClickyPaperGelPlate(gel));
 		label = ClickyPaperFonts.Typed(fontSize, FontWeights.SemiBold).Apply(new TextBlock
 		{
@@ -70,16 +70,16 @@ public sealed class ClickyPaperGelButton : Pressable
 		SetSymbol(systemImage);
 		row.Children.Add(Ui.Embossed(label, 0.6, 1.0));
 		scaled.Children.Add(row);
-		base.Children.Add(scaled);
+		Children.Add(scaled);
 		if (action != null)
 		{
-			base.Click += action;
+			Click += action;
 		}
-		base.HoverChanged += delegate
+		HoverChanged += (bool _) =>
 		{
 			Squash(0.12);
 		};
-		base.PressedChanged += delegate
+		PressedChanged += (bool _) =>
 		{
 			Squash(0.08);
 		};
@@ -88,13 +88,23 @@ public sealed class ClickyPaperGelButton : Pressable
 
 	private void Squash(double seconds)
 	{
-		scaled.CenterPoint = new Vector3((float)base.ActualWidth / 2f, (float)base.ActualHeight / 2f, 0f);
-		Anim.Scale(scaled, base.IsPressed ? 0.96f : (base.IsHovered ? 1.03f : 1f), seconds, Easing.EaseOut(Ui.Compositor));
+		scaled.CenterPoint = new Vector3((float)ActualWidth / 2f, (float)ActualHeight / 2f, 0f);
+		Grid e = scaled;
+		float to;
+		if (IsPressed)
+		{
+			to = 0.96f;
+		}
+		else
+		{
+			to = (IsHovered ? 1.03f : 1f);
+		}
+		Anim.Scale(e, to, seconds, Easing.EaseOut(Ui.Compositor));
 	}
 
 	public void AnimateTitle(string title, string? systemImage, bool spring)
 	{
-		double actualWidth = base.ActualWidth;
+		double actualWidth = ActualWidth;
 		Title = title;
 		SetSymbol(systemImage);
 		AutomationProperties.SetName(this, title);
@@ -102,8 +112,8 @@ public sealed class ClickyPaperGelButton : Pressable
 		{
 			return;
 		}
-		Measure(new Size(double.PositiveInfinity, base.ActualHeight));
-		double width = base.DesiredSize.Width;
+		Measure(new Size(double.PositiveInfinity, ActualHeight));
+		double width = DesiredSize.Width;
 		if (spring)
 		{
 			row.Opacity = 0.0;
@@ -133,7 +143,7 @@ public sealed class ClickyPaperGelButton : Pressable
 			{
 				Children = { (Timeline)doubleAnimation }
 			};
-			storyboard.Completed += delegate
+			storyboard.Completed += (object? _, object _) =>
 			{
 				storyboard.Stop();
 			};

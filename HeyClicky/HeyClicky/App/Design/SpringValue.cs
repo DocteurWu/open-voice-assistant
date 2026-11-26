@@ -4,30 +4,21 @@ using Microsoft.UI.Composition;
 
 namespace HeyClicky.App.Design;
 
-public sealed class SpringValue
+public sealed class SpringValue(double initial, double epsilon)
 {
-	private double from;
+	private double from = initial;
 
 	private double velocity;
 
-	private double to;
+	private double to = initial;
 
 	private double startsAt;
 
 	private double endsAt;
 
-	private SwiftSpring spring;
+	private SwiftSpring spring = new SwiftSpring(0.42, 0.86);
 
 	public double Target => to;
-
-	public SpringValue(double initial, double epsilon)
-	{
-		_003Cepsilon_003EP = epsilon;
-		from = initial;
-		to = initial;
-		spring = new SwiftSpring(0.42, 0.86);
-		base._002Ector();
-	}
 
 	public double ValueAt(double time)
 	{
@@ -65,7 +56,7 @@ public sealed class SpringValue
 	public SpringMove? Move(double target, SwiftSpring? next)
 	{
 		double now = SpringCurve.Now;
-		if (Math.Abs(target - to) < _003Cepsilon_003EP && (!next.HasValue || now >= endsAt || next == spring))
+		if (Math.Abs(target - to) < epsilon && (!next.HasValue || now >= endsAt || next == spring))
 		{
 			return null;
 		}
@@ -79,7 +70,7 @@ public sealed class SpringValue
 			to = target;
 			spring = valueOrDefault;
 			startsAt = now;
-			double num2 = Math.Max(0.016, SpringCurve.SettleSeconds(valueOrDefault, num - target, speed, _003Cepsilon_003EP));
+			double num2 = Math.Max(0.016, SpringCurve.SettleSeconds(valueOrDefault, num - target, speed, epsilon));
 			endsAt = now + num2;
 			List<float> list = new List<float>();
 			List<float> list2 = new List<float>();

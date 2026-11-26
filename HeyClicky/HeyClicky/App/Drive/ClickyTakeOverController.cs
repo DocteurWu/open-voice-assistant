@@ -64,19 +64,11 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 
 	private static readonly TimeSpan BeginMoveGrace = TimeSpan.FromSeconds(1L);
 
-	private (string Goal, DateTimeOffset At)? offerAnsweredBySpeaking;
+	private (PointD Point, DateTimeOffset At)? userPointerMoveStart;
 
-	private static readonly TimeSpan SpokenAnswerWindow = TimeSpan.FromSeconds(30L);
+	private const double UserTakeOverDistance = 40.0;
 
-	private readonly ClickyDriveUserMouse userMouse = new ClickyDriveUserMouse();
-
-	private bool hasClickyActedThisDrive;
-
-	private bool isShowingUserMouseHint;
-
-	private int userMousePauseCount;
-
-	private CancellationTokenSource? userMouseHintLinger;
+	private static readonly TimeSpan UserTakeOverWindow = TimeSpan.FromSeconds(0.6);
 
 	private ClickyTakeBackWatch? userInputWatch;
 
@@ -143,8 +135,6 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 	public Func<string, Task>? RefundEarlyStop { get; set; }
 
 	public Func<Task>? RefreshBilling { get; set; }
-
-	public Func<bool> UsageIsCredits { get; set; } = () => false;
 
 	public Phase CurrentPhase
 	{
@@ -263,18 +253,16 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 
 	public void StopForOutOfAgentMessages()
 	{
-		OnUi(delegate
+		OnUi(() =>
 		{
 			if (IsDriving)
 			{
 				Log.Info("drive", "out of agent messages: handing back");
-				int count;
 				lock (gate)
 				{
 					driveEnding = AgentDriveEnding.OutOfAgentMessages;
-					count = actionLog.Count;
 				}
-				Finish(ClickyDriveLines.OutOfAgentMessages(count, UsageIsCredits()), "agent-close");
+				Finish("You're out of agent messages for now, so I stopped here.", "agent-close");
 			}
 		});
 	}
@@ -292,12 +280,12 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 
 	public void PreviewForDebug()
 	{
-		OnUi(delegate
+		OnUi(() =>
 		{
 			if (CurrentPhase.Kind == PhaseKind.Idle)
 			{
 				Color accent = Accent();
-				consentCard.Present("add a bass line to the second track", "Want me to add the bass line while you watch?", accent, async delegate
+				consentCard.Present("add a bass line to the second track", "Want me to add the bass line while you watch?", accent, async () =>
 				{
 					PlayChime("agent-launch", 0.5);
 					overlay.Show(Displays.UnderCursor(), accent, "Getting started");
@@ -314,7 +302,7 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 					await Task.Delay(900);
 					PlayChime("agent-done", 0.55);
 					overlay.Hide();
-				}, delegate
+				}, () =>
 				{
 				}, PlayChime);
 			}
@@ -366,7 +354,6 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 			lock (gate)
 			{
 				this.phase = new Phase(PhaseKind.Offered, offeredGoal);
-				offerAnsweredBySpeaking = null;
 				string text2 = currentTurnToken;
 				List<string> list;
 				if (text2 == null)
@@ -396,8 +383,16 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 					spokeForSilentTurn = true;
 				}
 			}
-			string line = (string.IsNullOrEmpty(text4) ? null : ((text4.Length > 140) ? text4.Substring(0, 140) : text4));
-			consentCard.Present(offeredGoal, line, Accent(), delegate
+			string line;
+			if (string.IsNullOrEmpty(text4))
+			{
+				line = null;
+			}
+			else
+			{
+				line = ((text4.Length > 140) ? text4.Substring(0, 140) : text4);
+			}
+			consentCard.Present(offeredGoal, line, Accent(), () =>
 			{
 				TrackOfferAnswered("yes_card");
 				lock (gate)
@@ -405,10 +400,10 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 					pendingAnalyticsOrigin = "offer_card";
 				}
 				Begin(offeredGoal);
-			}, delegate
+			}, () =>
 			{
 				Declined("no_card");
-			}, PlayChime, delegate
+			}, PlayChime, () =>
 			{
 				Declined("timed_out");
 			});
@@ -424,7 +419,6 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 		{
 			Phase phase;
 			DateTimeOffset dateTimeOffset;
-			(string, DateTimeOffset)? tuple;
 			lock (gate)
 			{
 				string text5 = currentTurnToken;
@@ -434,7 +428,6 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 				}
 				phase = this.phase;
 				dateTimeOffset = lastTakeOverEndedAt;
-				tuple = offerAnsweredBySpeaking;
 			}
 			if (phase.Kind == PhaseKind.Offered)
 			{
@@ -445,30 +438,6 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 				}
 				Begin(string.IsNullOrEmpty(text) ? phase.Goal : text);
 				return Result("started");
-			}
-			if (phase.Kind != PhaseKind.Driving && tuple.HasValue)
-			{
-				(string, DateTimeOffset) valueOrDefault = tuple.GetValueOrDefault();
-				if (DateTimeOffset.Now - valueOrDefault.Item2 < SpokenAnswerWindow)
-				{
-					lock (gate)
-					{
-						offerAnsweredBySpeaking = null;
-						pendingAnalyticsOrigin = "offer_spoken";
-					}
-					TrackOfferAnswered("yes_spoken");
-					string goal;
-					if (string.IsNullOrEmpty(text))
-					{
-						(goal, _) = valueOrDefault;
-					}
-					else
-					{
-						goal = text;
-					}
-					Begin(goal);
-					return Result("started");
-				}
 			}
 			if (phase.Kind != PhaseKind.Driving && DateTimeOffset.Now - dateTimeOffset < TimeSpan.FromSeconds(600L) && !string.IsNullOrEmpty(text))
 			{
@@ -497,37 +466,6 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 					Begin(text);
 					return Result("started");
 				}
-			}
-			if (phase.Kind == PhaseKind.Idle && !ChromeSetupIsRunning())
-			{
-				string offeredGoal2 = (string.IsNullOrEmpty(text) ? "do these steps for you" : text);
-				lock (gate)
-				{
-					this.phase = new Phase(PhaseKind.Offered, offeredGoal2);
-					offerAnsweredBySpeaking = null;
-					offeredThen = null;
-				}
-				consentCard.Present(offeredGoal2, null, Accent(), delegate
-				{
-					TrackOfferAnswered("yes_card");
-					lock (gate)
-					{
-						pendingAnalyticsOrigin = "offer_card";
-					}
-					Begin(offeredGoal2);
-				}, delegate
-				{
-					Declined("no_card");
-				}, PlayChime, delegate
-				{
-					Declined("timed_out");
-				});
-				TrackDrive("offered", null, new JsonObject
-				{
-					["has_then"] = false,
-					["origin"] = "start_without_offer"
-				});
-				return Result("offered", "There was no yes to take over yet, so a card is asking for it now. Stop here; don't do any steps until they agree.");
 			}
 			lock (gate)
 			{
@@ -675,7 +613,7 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 				status = overlayStatus;
 			}
 			Displays.Monitor monitor = MonitorFor(display);
-			OnUi(delegate
+			OnUi(() =>
 			{
 				overlay.Show(monitor, Accent(), status);
 			});
@@ -719,7 +657,7 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 				return;
 			}
 		}
-		session.SpeakVerbatimLineAsync(ClickyDriveLines.FixedOfferLine);
+		session.SpeakVerbatimLineAsync("Want me to just do it? I'll drive, you watch.");
 	}
 
 	private void Declined(string answer)
@@ -743,7 +681,7 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 	{
 		if (!ui.HasThreadAccess)
 		{
-			ui.TryEnqueue(delegate
+			ui.TryEnqueue(() =>
 			{
 				Begin(goal);
 			});
@@ -799,8 +737,6 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 				pendingAnalyticsOrigin = null;
 				pendingAnalyticsThreadId = null;
 				driveTakenBackBy = null;
-				hasClickyActedThisDrive = false;
-				userMousePauseCount = 0;
 				threadId = driveAnalyticsThreadId;
 				properties = ClickyDriveAnalytics.StartedProperties(driveIdentifier, driveAnalyticsOrigin, driveBilling, agentDriveEnded != null && !(driveBilling is ClickyDriveBilling.Setup), driveThen != null);
 			}
@@ -817,7 +753,7 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 				movesIgnoredUntil = DateTimeOffset.Now + BeginMoveGrace;
 			}
 			StartWatchingUserInput();
-			Task.Run(async delegate
+			Task.Run(async () =>
 			{
 				_ = 1;
 				try
@@ -855,13 +791,13 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 		ScreenCaptureFrame screenCaptureFrame = CaptureForWork(captures, null);
 		if ((object)screenCaptureFrame == null)
 		{
-			await InvokeOnUi(delegate
+			await InvokeOnUi(() =>
 			{
 				lock (gate)
 				{
 					driveEnding = AgentDriveEnding.CouldNotSee;
 				}
-				Finish(ClickyDriveLines.CouldNotSee);
+				Finish("I can't see the screen right now.");
 				return true;
 			}).ConfigureAwait(continueOnCapturedContext: false);
 			return;
@@ -874,7 +810,7 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 			clickyName = agentDriveClickyName;
 		}
 		await session.RunDriveTurnAsync(ClickyDriveLines.DriveFact(goal, clickyName), screenCaptureFrame, stepDisplays).ConfigureAwait(continueOnCapturedContext: false);
-		await InvokeOnUi(delegate
+		await InvokeOnUi(() =>
 		{
 			if (!IsDriving)
 			{
@@ -887,7 +823,7 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 			}
 			if (agentDriveEnding == AgentDriveEnding.Failed)
 			{
-				Finish(ClickyDriveLines.LostConnection, "agent-close");
+				Finish("I lost the connection partway, so I stopped there.", "agent-close");
 			}
 			else
 			{
@@ -905,7 +841,7 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 			{
 				overlayStatus = sentence;
 			}
-			OnUi(delegate
+			OnUi(() =>
 			{
 				overlay.SetStatus(sentence);
 			});
@@ -957,17 +893,11 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 		{
 			await Task.Delay(50).ConfigureAwait(continueOnCapturedContext: false);
 		}
-		await WaitForUserMouseToRestAsync().ConfigureAwait(continueOnCapturedContext: false);
-		if (!IsDriving)
-		{
-			return null;
-		}
 		lock (gate)
 		{
 			actuatingUntil = DateTimeOffset.Now.AddSeconds(30.0);
-			hasClickyActedThisDrive = true;
 		}
-		OnUi(delegate
+		OnUi(() =>
 		{
 			overlay.SetActing(acting: true);
 		});
@@ -988,9 +918,9 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 			lock (gate)
 			{
 				actuatingUntil = DateTimeOffset.Now.AddSeconds(0.3);
-				userMouse.ForgetRun();
+				userPointerMoveStart = null;
 			}
-			OnUi(delegate
+			OnUi(() =>
 			{
 				overlay.SetActing(acting: false);
 			});
@@ -1002,7 +932,7 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 		RectD settleDisplay = frame.Display.BoundsPx;
 		try
 		{
-			await ScreenSettle.WaitForScreenToSettleAsync(async delegate
+			await ScreenSettle.WaitForScreenToSettleAsync(async () =>
 			{
 				IReadOnlyList<ScreenCaptureFrame> source = await capture.CaptureAllAsync(256, 60).ConfigureAwait(continueOnCapturedContext: false);
 				return (source.FirstOrDefault((ScreenCaptureFrame s) => s.Display.BoundsPx == settleDisplay) ?? source.FirstOrDefault())?.Jpeg;
@@ -1078,7 +1008,7 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 	{
 		string type = ClickyDriveActions.TypeOf(action);
 		ClickyModifierKeys modifiers = ClickyModifierKeys.None;
-		ClickyModifierKeys valueOrDefault = default(ClickyModifierKeys);
+		ClickyModifierKeys valueOrDefault = default;
 		foreach (string item in ClickyDriveActions.Keys(action))
 		{
 			ClickyModifierKeys? clickyModifierKeys = ClickyKeyNames.Modifier(item);
@@ -1148,10 +1078,11 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 		}
 		case "drag":
 		{
-			List<PointD> path = (from step in (action["path"] as JsonArray)?.OfType<JsonObject>()
+			JsonArray obj = action["path"] as JsonArray;
+			List<PointD> path = ((obj != null) ? (from step in obj.OfType<JsonObject>()
 				select Point(ClickyDriveActions.Number(step, "x"), ClickyDriveActions.Number(step, "y")) into p
 				where p.HasValue
-				select p.Value).ToList() ?? new List<PointD>();
+				select p.Value).ToList() : null) ?? new List<PointD>();
 			if (path.Count < 2)
 			{
 				return;
@@ -1317,7 +1248,7 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 
 	public void StopForSafetyCheck(IReadOnlyList<JsonObject> checks)
 	{
-		OnUi(delegate
+		OnUi(() =>
 		{
 			if (IsDriving)
 			{
@@ -1338,7 +1269,7 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 		{
 			return false;
 		}
-		OnUi(delegate
+		OnUi(() =>
 		{
 			switch (CurrentPhase.Kind)
 			{
@@ -1357,54 +1288,21 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 	private void StartWatchingUserInput()
 	{
 		userInputWatch?.Dispose();
-		userInputWatch = new ClickyTakeBackWatch(delegate(ClickyTakeBackWatch.Kind kind, PointD pointer)
+		userInputWatch = new ClickyTakeBackWatch((ClickyTakeBackWatch.Kind kind, PointD pointer) =>
 		{
 			if (IsDriving)
 			{
-				bool nudge = false;
-				bool flag = false;
 				lock (gate)
 				{
-					DateTimeOffset now = DateTimeOffset.Now;
-					if (now < actuatingUntil)
+					if (DateTimeOffset.Now < actuatingUntil || (kind == ClickyTakeBackWatch.Kind.Move && DateTimeOffset.Now < movesIgnoredUntil) || (kind == ClickyTakeBackWatch.Kind.Move && !UserPointerTravelledFarEnough(pointer)))
 					{
 						return;
 					}
-					ClickyTakeBackWatch.Kind kind2 = kind;
-					bool flag2 = (uint)kind2 <= 1u;
-					if (flag2 && now < movesIgnoredUntil)
-					{
-						return;
-					}
-					if (kind == ClickyTakeBackWatch.Kind.Move)
-					{
-						double num = Math.Max(0.5, Displays.At((int)pointer.X, (int)pointer.Y).Scale);
-						ClickyDriveUserMouse.Verdict verdict = userMouse.NoteMove(pointer.X / num, pointer.Y / num, now, hasClickyActedThisDrive);
-						if (!verdict.TakeOver)
-						{
-							nudge = verdict.Nudge;
-							flag = isShowingUserMouseHint;
-							if (!nudge && !flag)
-							{
-								return;
-							}
-						}
-					}
 				}
-				if (nudge || flag)
+				OnUi(() =>
 				{
-					OnUi(delegate
-					{
-						ShowUserMouseHint(nudge);
-					});
-				}
-				else
-				{
-					OnUi(delegate
-					{
-						StopForUser(TakeBackReason(kind));
-					});
-				}
+					StopForUser(TakeBackReason(kind));
+				});
 			}
 		});
 	}
@@ -1421,92 +1319,30 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 		};
 	}
 
-	private void ShowUserMouseHint(bool nudge)
+	private bool UserPointerTravelledFarEnough(PointD point)
 	{
-		if (!IsDriving)
+		DateTimeOffset now = DateTimeOffset.Now;
+		(PointD, DateTimeOffset)? tuple = userPointerMoveStart;
+		if (tuple.HasValue)
 		{
-			return;
+			(PointD, DateTimeOffset) valueOrDefault = tuple.GetValueOrDefault();
+			if (!(now - valueOrDefault.Item2 > UserTakeOverWindow))
+			{
+				double scale = Displays.At((int)point.X, (int)point.Y).Scale;
+				return Math.Sqrt(Math.Pow(point.X - valueOrDefault.Item1.X, 2.0) + Math.Pow(point.Y - valueOrDefault.Item1.Y, 2.0)) / Math.Max(0.5, scale) >= 40.0;
+			}
 		}
-		if (nudge)
-		{
-			bool flag;
-			lock (gate)
-			{
-				flag = !isShowingUserMouseHint;
-				isShowingUserMouseHint = true;
-				if (flag)
-				{
-					userMousePauseCount++;
-				}
-			}
-			if (flag)
-			{
-				Log.Info("drive", "the user moved the mouse: waiting for it to rest");
-			}
-			overlay.SetWaitingForUserMouse(waiting: true, nudge: true);
-		}
-		userMouseHintLinger?.Cancel();
-		CancellationTokenSource linger = (userMouseHintLinger = new CancellationTokenSource());
-		Task.Delay(ClickyDriveUserMouse.HintLinger, linger.Token).ContinueWith(delegate(Task task)
-		{
-			if (!task.IsCanceled)
-			{
-				OnUi(delegate
-				{
-					if (!linger.IsCancellationRequested)
-					{
-						lock (gate)
-						{
-							if (!isShowingUserMouseHint)
-							{
-								return;
-							}
-							isShowingUserMouseHint = false;
-						}
-						overlay.SetWaitingForUserMouse(waiting: false, nudge: false);
-					}
-				});
-			}
-		}, TaskScheduler.Default);
-	}
-
-	private async Task WaitForUserMouseToRestAsync()
-	{
-		DateTimeOffset waitStart = DateTimeOffset.Now;
-		while (IsDriving)
-		{
-			bool flag;
-			lock (gate)
-			{
-				flag = userMouse.IsResting(DateTimeOffset.Now);
-			}
-			if (flag)
-			{
-				break;
-			}
-			if (DateTimeOffset.Now - waitStart >= ClickyDriveUserMouse.WaitCap)
-			{
-				await InvokeOnUi(delegate
-				{
-					StopForUser("mouse_move");
-					return true;
-				}).ConfigureAwait(continueOnCapturedContext: false);
-				break;
-			}
-			await Task.Delay(100).ConfigureAwait(continueOnCapturedContext: false);
-		}
+		userPointerMoveStart = (point, now);
+		return false;
 	}
 
 	private void StopWatchingUserInput()
 	{
 		userInputWatch?.Dispose();
 		userInputWatch = null;
-		userMouseHintLinger?.Cancel();
-		userMouseHintLinger = null;
 		lock (gate)
 		{
-			userMouse.Reset();
-			isShowingUserMouseHint = false;
+			userPointerMoveStart = null;
 		}
 	}
 
@@ -1516,7 +1352,7 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 		{
 			return;
 		}
-		OnUi(delegate
+		OnUi(() =>
 		{
 			switch (CurrentPhase.Kind)
 			{
@@ -1525,7 +1361,6 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 				consentCard.Dismiss();
 				lock (gate)
 				{
-					offerAnsweredBySpeaking = (phase.Goal, DateTimeOffset.Now);
 					phase = new Phase(PhaseKind.Idle);
 					break;
 				}
@@ -1556,7 +1391,7 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 			session.InterruptForDrive();
 			PlayChime("agent-close", 0.5);
 			Teardown();
-			session.SpeakVerbatimLineAsync(ClickyDriveLines.HandedBack);
+			session.SpeakVerbatimLineAsync("Okay, it's all yours.");
 		}
 	}
 
@@ -1583,7 +1418,6 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 		string origin;
 		string threadId;
 		string takenBackBy;
-		int mousePauses;
 		AgentDriveEnding agentDriveEnding;
 		ClickyDriveBilling clickyDriveBilling;
 		string text;
@@ -1599,7 +1433,6 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 			origin = driveAnalyticsOrigin;
 			threadId = driveAnalyticsThreadId;
 			takenBackBy = driveTakenBackBy;
-			mousePauses = userMousePauseCount;
 			driveAnalyticsThreadId = null;
 			driveTakenBackBy = null;
 			lastTakeOverEndedAt = DateTimeOffset.Now;
@@ -1638,7 +1471,7 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 		{
 			RefreshBilling?.Invoke();
 		}
-		TrackDrive("ended", threadId, ClickyDriveAnalytics.EndedProperties(driveId, origin, clickyDriveBilling, agentDriveEnding, timeSpan.TotalSeconds, list.Count, stepCount, text3 != null, action != null && !(clickyDriveBilling is ClickyDriveBilling.Setup), flag, takenBackBy, mousePauses));
+		TrackDrive("ended", threadId, ClickyDriveAnalytics.EndedProperties(driveId, origin, clickyDriveBilling, agentDriveEnding, timeSpan.TotalSeconds, list.Count, stepCount, text3 != null, action != null && !(clickyDriveBilling is ClickyDriveBilling.Setup), flag, takenBackBy));
 		if (action != null)
 		{
 			try
@@ -1685,7 +1518,7 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 			action();
 			return;
 		}
-		ui.TryEnqueue(delegate
+		ui.TryEnqueue(() =>
 		{
 			action();
 		});
@@ -1698,7 +1531,7 @@ public sealed class ClickyTakeOverController : IClickyDriveTurns
 			return Task.FromResult(action());
 		}
 		TaskCompletionSource<T> done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-		if (!ui.TryEnqueue(delegate
+		if (!ui.TryEnqueue(() =>
 		{
 			try
 			{
