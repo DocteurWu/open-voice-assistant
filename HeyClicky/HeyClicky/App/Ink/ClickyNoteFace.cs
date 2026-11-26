@@ -1,6 +1,6 @@
 namespace HeyClicky.App.Ink;
 
-public sealed record ClickyNoteFace(string Title, ClickyPaperGlyph Glyph, NoteBody Body)
+public sealed record ClickyNoteFace(string Title, ClickyPaperGlyph Glyph, ClickyNoteFace.NoteBody Body)
 {
 	public abstract record NoteBody
 	{

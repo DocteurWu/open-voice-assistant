@@ -1,6 +1,6 @@
 namespace HeyClicky.App.Ink;
 
-public sealed record ClickyInkCardSubject(string Id, SubjectKind Kind, bool IsRunning, SubjectPhase Phase, ClickyThingStatus Status, ClickyPaperStock Stock)
+public sealed record ClickyInkCardSubject(string Id, ClickyInkCardSubject.SubjectKind Kind, bool IsRunning, ClickyInkCardSubject.SubjectPhase Phase, ClickyThingStatus Status, ClickyPaperStock Stock)
 {
 	public enum SubjectKind
 	{

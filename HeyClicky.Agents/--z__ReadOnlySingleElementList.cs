@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 [CompilerGenerated]
 internal sealed class _003C_003Ez__ReadOnlySingleElementList<T> : IEnumerable, ICollection, IList, IEnumerable<T>, IReadOnlyCollection<T>, IReadOnlyList<T>, ICollection<T>, IList<T>
 {
+ 	private readonly T _item;
 	private sealed class Enumerator : IDisposable, IEnumerator, IEnumerator<T>
 	{
 		object IEnumerator.Current => _item;

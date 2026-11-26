@@ -6,7 +6,7 @@ using HeyClicky.Core.Browser;
 
 namespace HeyClicky.App.Dock;
 
-public sealed record CardFooterRequest(Kinds Kind, string Text = "", CardReadyOutput? Ready = null, string? Page = null)
+public sealed record CardFooterRequest(CardFooterRequest.Kinds Kind, string Text = "", CardReadyOutput? Ready = null, string? Page = null)
 {
 	public enum Kinds
 	{

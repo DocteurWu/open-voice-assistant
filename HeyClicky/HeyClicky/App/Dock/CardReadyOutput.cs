@@ -7,7 +7,7 @@ using HeyClicky.Contracts;
 
 namespace HeyClicky.App.Dock;
 
-public sealed record CardReadyOutput(Kinds Kind, string? Entry, int Count, string Title, string Detail, string ButtonTitle, string? ButtonSymbol, string Symbol, uint IconBackgroundRgb, string? ThreadId)
+public sealed record CardReadyOutput(CardReadyOutput.Kinds Kind, string? Entry, int Count, string Title, string Detail, string ButtonTitle, string? ButtonSymbol, string Symbol, uint IconBackgroundRgb, string? ThreadId)
 {
 	public enum Kinds
 	{

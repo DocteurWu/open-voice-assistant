@@ -4,7 +4,7 @@ using HeyClicky.Contracts;
 
 namespace HeyClicky.Agents.Jobs;
 
-public sealed record ClickyInkWorkStep(StepKind Kind, string? Object, DateTimeOffset At)
+public sealed record ClickyInkWorkStep(ClickyInkWorkStep.StepKind Kind, string? Object, DateTimeOffset At)
 {
 	public enum StepKind
 	{

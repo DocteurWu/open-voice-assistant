@@ -15,31 +15,31 @@
   <ItemGroup />
   <ItemGroup>
     <Reference Include="ClearScript.V8">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\ClearScript.V8.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\HeyClickyApp\current\ClearScript.V8.dll</HintPath>
     </Reference>
     <Reference Include="ClearScript.Core">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\ClearScript.Core.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\HeyClickyApp\current\ClearScript.Core.dll</HintPath>
     </Reference>
     <Reference Include="Vortice.Direct3D11">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Vortice.Direct3D11.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\HeyClickyApp\current\Vortice.Direct3D11.dll</HintPath>
     </Reference>
     <Reference Include="Vortice.DirectX">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Vortice.DirectX.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\HeyClickyApp\current\Vortice.DirectX.dll</HintPath>
     </Reference>
     <Reference Include="Vortice.Mathematics">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Vortice.Mathematics.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\HeyClickyApp\current\Vortice.Mathematics.dll</HintPath>
     </Reference>
     <Reference Include="Vortice.DXGI">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Vortice.DXGI.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\HeyClickyApp\current\Vortice.DXGI.dll</HintPath>
     </Reference>
     <Reference Include="Vortice.Direct2D1">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Vortice.Direct2D1.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\HeyClickyApp\current\Vortice.Direct2D1.dll</HintPath>
     </Reference>
     <Reference Include="SharpGen.Runtime">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\SharpGen.Runtime.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\HeyClickyApp\current\SharpGen.Runtime.dll</HintPath>
     </Reference>
     <Reference Include="Vortice.D3DCompiler">
-      <HintPath>$(LOCALAPPDATA)\Programs\HeyClicky\Vortice.D3DCompiler.dll</HintPath>
+      <HintPath>$(LOCALAPPDATA)\HeyClickyApp\current\Vortice.D3DCompiler.dll</HintPath>
     </Reference>
   </ItemGroup>
   <ItemGroup>

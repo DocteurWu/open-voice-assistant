@@ -5,7 +5,7 @@ using HeyClicky.Contracts;
 
 namespace HeyClicky.Agents.Jobs;
 
-public sealed record ClickyLiveLine(LineKind Kind, ClickyInkWorkStep.StepKind? StepKind, string Text, DateTimeOffset At)
+public sealed record ClickyLiveLine(ClickyLiveLine.LineKind Kind, ClickyInkWorkStep.StepKind? StepKind, string Text, DateTimeOffset At)
 {
 	public enum LineKind
 	{

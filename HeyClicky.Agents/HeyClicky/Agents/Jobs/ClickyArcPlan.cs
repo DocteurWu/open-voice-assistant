@@ -5,7 +5,7 @@ using HeyClicky.Contracts;
 
 namespace HeyClicky.Agents.Jobs;
 
-public sealed record ClickyArcPlan(IReadOnlyList<Step> Steps)
+public sealed record ClickyArcPlan(IReadOnlyList<ClickyArcPlan.Step> Steps)
 {
 	public sealed record Step(string Text, bool IsDone, bool IsNow = false);
 
