@@ -9,6 +9,7 @@ using HeyClicky.App.Dock;
 using HeyClicky.App.Home;
 using HeyClicky.App.Ink;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -50,11 +51,11 @@ public sealed class ClickyDrawingLaptopScreen : Grid
 	{
 		ClickyDrawingLaptopScreen clickyDrawingLaptopScreen = this;
 		(double, double) tuple = StickyPreviewLayout.CornerRadii(outerCornerRadius);
-		Width = 494.0;
-		Height = 314.0;
-		Background = Ui.Transparent;
-		ProtectedCursor = Pressable.HandCursor;
-		Children.Add(new ShadowLayer(tuple.Item2, DS.Black(0.35), 20.0, 10.0));
+		base.Width = 494.0;
+		base.Height = 314.0;
+		base.Background = Ui.Transparent;
+		base.ProtectedCursor = Pressable.ClickableCursor;
+		base.Children.Add(new ShadowLayer(tuple.Item2, DS.Black(0.35), 20.0, 10.0));
 		bezel = new Border
 		{
 			CornerRadius = new CornerRadius(tuple.Item2),
@@ -62,7 +63,7 @@ public sealed class ClickyDrawingLaptopScreen : Grid
 			BorderBrush = Ui.Brush(DS.White(0.16)),
 			BorderThickness = new Thickness(1.0)
 		};
-		Children.Add(bezel);
+		base.Children.Add(bezel);
 		Grid grid = new Grid
 		{
 			Margin = new Thickness(7.0),
@@ -104,8 +105,8 @@ public sealed class ClickyDrawingLaptopScreen : Grid
 		};
 		if (showsCaptionButtons)
 		{
-			CaptionButton captionButton = new CaptionButton(CaptionButton.Kind.Maximize, 34.0, Paper.Ink.WithAlpha(0.8), "Play it in a window");
-			captionButton.Click += () =>
+			CaptionButton captionButton = new CaptionButton(CaptionButton.Kind.Maximize, 34.0, Paper.Ink.WithAlpha(0.8), Strings.Drawing.PlayItInA);
+			captionButton.Click += delegate
 			{
 				play(obj: false);
 			};
@@ -154,6 +155,7 @@ public sealed class ClickyDrawingLaptopScreen : Grid
 		{
 			pressable.Children.Add(new Image
 			{
+				FlowDirection = FlowDirection.LeftToRight,
 				Source = new BitmapImage(new Uri(stored.PosterPath))
 				{
 					DecodePixelWidth = 960
@@ -193,28 +195,28 @@ public sealed class ClickyDrawingLaptopScreen : Grid
 		playButton.CenterPoint = new Vector3(31f, 31f, 0f);
 		pressable.Children.Add(playButton);
 		Ui.ClipRounded(pressable, 0.0);
-		pressable.Click += () =>
+		pressable.Click += delegate
 		{
 			play(obj: false);
 		};
 		Grid.SetRow(pressable, 1);
 		grid.Children.Add(pressable);
 		Ui.ClipRounded(grid, tuple.Item1);
-		Children.Add(grid);
-		PointerEntered += (object _, PointerRoutedEventArgs _) =>
+		base.Children.Add(grid);
+		base.PointerEntered += delegate
 		{
 			clickyDrawingLaptopScreen.SetHovered(hovered: true);
 		};
-		PointerExited += (object _, PointerRoutedEventArgs e) =>
+		base.PointerExited += delegate(object _, PointerRoutedEventArgs e)
 		{
 			if (!PointerFrames.IsStale(e))
 			{
 				clickyDrawingLaptopScreen.SetHovered(hovered: false);
 			}
 		};
-		ToolTipService.SetToolTip(this, "Play “" + stored.Data.Title + "” again in a window");
-		AutomationProperties.SetName(this, "Drawing: " + stored.Data.Title);
-		ContextFlyout = Menu(stored, play, remove);
+		ToolTipService.SetToolTip(this, Strings.Drawing.PlayAgainInA(stored.Data.Title));
+		AutomationProperties.SetName(this, Strings.Drawing.DrawingText(stored.Data.Title));
+		base.ContextFlyout = Menu(stored, play, remove);
 		LoadTintAsync(stored.PosterPath);
 	}
 
@@ -235,15 +237,15 @@ public sealed class ClickyDrawingLaptopScreen : Grid
 	private static MenuFlyout Menu(StoredLesson stored, Action<bool> play, (string Help, string Label, Action Perform)? remove)
 	{
 		MenuFlyout menu = new MenuFlyout();
-		Item("Play again", () =>
+		Item(Strings.Drawing.PlayAgain, delegate
 		{
 			play(obj: false);
 		});
-		Item("Play on a white board", () =>
+		Item(Strings.Drawing.PlayOnAWhite, delegate
 		{
 			play(obj: true);
 		});
-		Item("Show in Explorer", () =>
+		Item(Strings.Common.ShowInExplorer, delegate
 		{
 			ChatBlockViews.RevealPath(stored.Folder);
 		});
@@ -260,7 +262,7 @@ public sealed class ClickyDrawingLaptopScreen : Grid
 			{
 				Text = text
 			};
-			menuFlyoutItem.Click += (object _, RoutedEventArgs _) =>
+			menuFlyoutItem.Click += delegate
 			{
 				action();
 			};
@@ -296,17 +298,17 @@ public sealed class ClickyDrawingLaptopScreen : Grid
 			if (File.Exists(posterPath))
 			{
 				byte[] bytes = await File.ReadAllBytesAsync(posterPath);
-				tint = await Task.Run(async () =>
+				tint = await Task.Run(async delegate
 				{
 					using IRandomAccessStream stream = new MemoryStream(bytes).AsRandomAccessStream();
-					BitmapDecoder bitmapDecoder = await BitmapDecoder.CreateAsync(stream);
+					BitmapDecoder obj = await BitmapDecoder.CreateAsync(stream);
 					BitmapTransform transform = new BitmapTransform
 					{
 						ScaledWidth = 32u,
 						ScaledHeight = 32u,
 						InterpolationMode = BitmapInterpolationMode.Linear
 					};
-					(double, double, double)? tuple = ClickyDrawingTint.DominantColor((await bitmapDecoder.GetPixelDataAsync(BitmapPixelFormat.Rgba8, BitmapAlphaMode.Premultiplied, transform, ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage)).DetachPixelData());
+					(double, double, double)? tuple = ClickyDrawingTint.DominantColor((await obj.GetPixelDataAsync(BitmapPixelFormat.Rgba8, BitmapAlphaMode.Premultiplied, transform, ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage)).DetachPixelData());
 					if (!tuple.HasValue)
 					{
 						return (Color?)null;

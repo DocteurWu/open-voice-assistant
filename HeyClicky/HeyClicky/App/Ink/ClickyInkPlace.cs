@@ -31,14 +31,14 @@ public static class ClickyInkPlace
 			Spacing = 3.0,
 			VerticalAlignment = VerticalAlignment.Center
 		};
-		stackPanel.Children.Add(ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(20.0)).With((InkTextView t) =>
+		stackPanel.Children.Add(ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(20.0)).With(delegate(InkTextView t)
 		{
 			t.LineLimit = 2;
 		}));
 		string text = block.Source["note"];
 		if (text != null)
 		{
-			stackPanel.Children.Add(InkTextView.Plain(text, ClickyPaperFonts.Typed(12.0), style.Quiet).With((InkTextView t) =>
+			stackPanel.Children.Add(InkTextView.Plain(text, ClickyPaperFonts.Typed(12.0), style.Quiet).With(delegate(InkTextView t)
 			{
 				t.LineLimit = 2;
 			}));

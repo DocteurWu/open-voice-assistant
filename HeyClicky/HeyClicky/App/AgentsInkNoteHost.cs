@@ -66,7 +66,7 @@ public sealed class AgentsInkNoteHost(AgentService agents) : IClickyInkNoteHost
 
 	public IReadOnlyList<ClickyInkRoutineControl> RoutineControls(string slug, DateTimeOffset now)
 	{
-		return agents.Routines.ForClicky(slug).Select((ClickyRoutine routine) =>
+		return agents.Routines.ForClicky(slug).Select(delegate(ClickyRoutine routine)
 		{
 			string id = routine.Id;
 			string title = routine.Title;

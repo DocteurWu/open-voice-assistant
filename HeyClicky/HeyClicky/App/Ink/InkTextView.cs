@@ -120,9 +120,9 @@ public sealed class InkTextView : Panel, IInkBaseline
 		this.content = content;
 		this.font = font;
 		Foreground = foreground;
-		Children.Add(behind);
-		Children.Add(block);
-		Children.Add(overlay);
+		base.Children.Add(behind);
+		base.Children.Add(block);
+		base.Children.Add(overlay);
 		AutomationProperties.SetName(this, content.PlainText);
 	}
 

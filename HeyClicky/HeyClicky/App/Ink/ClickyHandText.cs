@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -58,7 +59,7 @@ public sealed class ClickyHandText : Panel
 			{
 				single.Foreground = solidColorBrush;
 			}
-			foreach (UIElement child in Children)
+			foreach (UIElement child in base.Children)
 			{
 				if (child is TextBlock textBlock)
 				{
@@ -76,6 +77,10 @@ public sealed class ClickyHandText : Panel
 	private ClickyHandText(string text, PaperFont font, ClickyHandTextMetrics metrics, int? lineLimit, double minimumScale, TextAlignment alignment, bool paragraphOnly)
 	{
 		cssLineLimitOne = paragraphOnly && lineLimit == 1;
+		if (alignment == TextAlignment.Left && BidiLayout.IsRightToLeftParagraph(text))
+		{
+			alignment = TextAlignment.Right;
+		}
 		this.text = text;
 		this.font = font;
 		this.metrics = metrics;
@@ -94,7 +99,7 @@ public sealed class ClickyHandText : Panel
 				Margin = new Thickness(0.0, metrics.HalfLeading, 0.0, metrics.HalfLeading),
 				Foreground = Ui.Brush(foreground)
 			});
-			UIElementCollection children = Children;
+			UIElementCollection children = base.Children;
 			FrameworkElement item;
 			if (minimumScale < 1.0)
 			{
@@ -129,16 +134,16 @@ public sealed class ClickyHandText : Panel
 	{
 		if ((object)single != null)
 		{
-			FrameworkElement frameworkElement = (FrameworkElement)Children[0];
-			frameworkElement.Measure(availableSize);
-			return frameworkElement.DesiredSize;
+			FrameworkElement obj = (FrameworkElement)base.Children[0];
+			obj.Measure(availableSize);
+			return obj.DesiredSize;
 		}
 		double width = availableSize.Width;
 		IReadOnlyList<string> readOnlyList = ClickyHandLineBreaker.Lines(text, font, width, cssLineLimitOne ? new int?(1) : lineLimit);
 		SetLines(readOnlyList);
 		double num = Math.Ceiling(readOnlyList.Select((string l) => ClickyHandLineBreaker.Width(l, font)).DefaultIfEmpty(0.0).Max());
 		double width2 = (double.IsFinite(width) ? Math.Min(num, width) : num);
-		foreach (UIElement child in Children)
+		foreach (UIElement child in base.Children)
 		{
 			child.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
 		}
@@ -149,12 +154,12 @@ public sealed class ClickyHandText : Panel
 	{
 		if ((object)single != null)
 		{
-			Children[0].Arrange(new Rect(0.0, 0.0, finalSize.Width, finalSize.Height));
+			base.Children[0].Arrange(new Rect(0.0, 0.0, finalSize.Width, finalSize.Height));
 			return finalSize;
 		}
-		for (int i = 0; i < Children.Count; i++)
+		for (int i = 0; i < base.Children.Count; i++)
 		{
-			TextBlock textBlock = (TextBlock)Children[i];
+			TextBlock textBlock = (TextBlock)base.Children[i];
 			textBlock.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
 			double width = textBlock.DesiredSize.Width;
 			double x = alignment switch
@@ -177,15 +182,15 @@ public sealed class ClickyHandText : Panel
 		}
 		lines = broken;
 		SolidColorBrush solidColorBrush = Ui.Brush(foreground);
-		while (Children.Count > broken.Count)
+		while (base.Children.Count > broken.Count)
 		{
-			Children.RemoveAt(Children.Count - 1);
+			base.Children.RemoveAt(base.Children.Count - 1);
 		}
 		for (int i = 0; i < broken.Count; i++)
 		{
-			if (i < Children.Count)
+			if (i < base.Children.Count)
 			{
-				((TextBlock)Children[i]).Text = broken[i];
+				((TextBlock)base.Children[i]).Text = broken[i];
 				continue;
 			}
 			TextBlock textBlock = font.Apply(new TextBlock
@@ -195,7 +200,7 @@ public sealed class ClickyHandText : Panel
 				Foreground = solidColorBrush
 			});
 			AutomationProperties.SetAccessibilityView(textBlock, AccessibilityView.Raw);
-			Children.Add(textBlock);
+			base.Children.Add(textBlock);
 		}
 	}
 }

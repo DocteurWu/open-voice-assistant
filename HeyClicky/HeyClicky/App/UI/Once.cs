@@ -13,7 +13,7 @@ public static class Once
 		DispatcherQueueTimer t = (queue ?? DispatcherQueue.GetForCurrentThread()).CreateTimer();
 		t.Interval = TimeSpan.FromSeconds(Math.Max(0.0, seconds));
 		t.IsRepeating = false;
-		t.Tick += (DispatcherQueueTimer _, object _) =>
+		t.Tick += delegate
 		{
 			live.Remove(t);
 			action();

@@ -43,34 +43,34 @@ public sealed class ComputerMark : Grid
 
 	private const float LookDegrees = -4.5f;
 
-	private static readonly (float X, float Y)[] Zig = new (float, float)[3]
+	private static readonly (float X, float Y)[] Zig = new(float, float)[3]
 	{
 		(9.5f, 12.4f),
 		(14.5f, 6.5f),
 		(24.3f, 23.3f)
 	};
 
-	private static readonly (float X, float Y)[] Eye = new (float, float)[3]
+	private static readonly (float X, float Y)[] Eye = new(float, float)[3]
 	{
 		(27.1f, 12.4f),
 		(32.86f, 6.5f),
 		(38.4f, 12.4f)
 	};
 
-	private static readonly (float X, float Y)[] Mouth = new (float, float)[2]
+	private static readonly (float X, float Y)[] Mouth = new(float, float)[2]
 	{
 		(24.3f, 23.3f),
 		(33.4f, 23.3f)
 	};
 
-	private static readonly (float X, float Y)[] ShutZig = new (float, float)[3]
+	private static readonly (float X, float Y)[] ShutZig = new(float, float)[3]
 	{
 		(9.5f, 9.5f),
 		(14.5f, 9.5f),
 		(24.3f, 23.3f)
 	};
 
-	private static readonly (float X, float Y)[] ShutEye = new (float, float)[2]
+	private static readonly (float X, float Y)[] ShutEye = new(float, float)[2]
 	{
 		(27.1f, 9.5f),
 		(38.4f, 9.5f)
@@ -109,11 +109,11 @@ public sealed class ComputerMark : Grid
 
 	public ComputerMark()
 	{
-		Width = 27.0;
-		Height = 24.0;
-		IsHitTestVisible = false;
-		Children.Add(markHost);
-		Children.Add(attentionHost);
+		base.Width = 27.0;
+		base.Height = 24.0;
+		base.IsHitTestVisible = false;
+		base.Children.Add(markHost);
+		base.Children.Add(attentionHost);
 		BuildStrokes();
 	}
 
@@ -131,7 +131,7 @@ public sealed class ComputerMark : Grid
 				FrameworkElement coral = Symbol(Coral);
 				attentionHost.Children.Add(item);
 				attentionHost.Children.Add(coral);
-				coral.Loaded += (object _, RoutedEventArgs _) =>
+				coral.Loaded += delegate
 				{
 					if (Anim.ReduceMotion)
 					{
@@ -223,7 +223,7 @@ public sealed class ComputerMark : Grid
 			item7.StartAnimation("Opacity", Blink(shutTwin: false));
 			item10.StartAnimation("Opacity", Blink(shutTwin: true));
 			item11.StartAnimation("Opacity", Blink(shutTwin: true));
-			timeline = new (float, float, float, float, bool)[13]
+			timeline = new(float, float, float, float, bool)[13]
 			{
 				(0f, 16f, 16f, 16f, false),
 				(3f, 16f, 16f, 16f, false),
@@ -244,6 +244,7 @@ public sealed class ComputerMark : Grid
 			Morph(item3, item2, Mouth, ((float L, float M, float R) d) => (X: 24f, Y: d.M));
 		}
 		ElementCompositionPreview.SetElementChildVisual(markHost, containerVisual);
+		markHost.StaysLeftToRight();
 		ScalarKeyFrameAnimation Blink(bool shutTwin)
 		{
 			ScalarKeyFrameAnimation scalarKeyFrameAnimation = c.CreateScalarKeyFrameAnimation();

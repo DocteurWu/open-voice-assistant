@@ -14,7 +14,7 @@ public sealed class ClickyInkCenteredOverflow : Panel
 	{
 		this.content = content;
 		this.width = width;
-		Children.Add(content);
+		base.Children.Add(content);
 	}
 
 	protected override Size MeasureOverride(Size availableSize)

@@ -86,6 +86,14 @@ public interface ICursorOverlay : IDisposable
 	{
 	}
 
+	void MoveClickTarget(ClickTargetRing ring)
+	{
+	}
+
+	void SetClickTargetOutOfSight(bool isOutOfSight)
+	{
+	}
+
 	void ShowMessage(string text)
 	{
 		ShowMessageAsync(text);
@@ -116,7 +124,7 @@ public interface ICursorOverlay : IDisposable
 
 	Task SayGoodbyeAndDockAsync(string text)
 	{
-		return DockAsync(default);
+		return DockAsync(default(PointD));
 	}
 
 	Task UndockAsync(PointD anchorPx)

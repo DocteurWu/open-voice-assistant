@@ -1,4 +1,5 @@
 using System;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -12,7 +13,7 @@ public static class ClickyInkYouSaidSlip
 	{
 		ClickyInkHStack clickyInkHStack = new ClickyInkHStack(6.0, InkVerticalAlignment.FirstBaseline);
 		clickyInkHStack.Children.Add(InkTextView.Plain("↳", ClickyPaperFonts.Hand(18.0), style.Fresh));
-		clickyInkHStack.Children.Add(InkTextView.Plain(words, ClickyPaperFonts.Hand(17.0), style.Fresh).With((InkTextView t) =>
+		clickyInkHStack.Children.Add(InkTextView.Plain(words, ClickyPaperFonts.Hand(17.0), style.Fresh).With(delegate(InkTextView t)
 		{
 			t.LineLimit = 2;
 		}));
@@ -25,7 +26,7 @@ public static class ClickyInkYouSaidSlip
 				CenterX = 0.0,
 				CenterY = 13.0
 			};
-			ClickyInkHStack item = new ClickyInkHStack(3.0, InkVerticalAlignment.Center, frameworkElement, InkTextView.Plain("on it", ClickyPaperFonts.Hand(15.0), style.Quiet));
+			ClickyInkHStack item = new ClickyInkHStack(3.0, InkVerticalAlignment.Center, frameworkElement, InkTextView.Plain(Strings.Notes.OnIt, ClickyPaperFonts.Hand(15.0), style.Quiet));
 			clickyInkHStack.Children.Add(item);
 		}
 		clickyInkHStack.Transformed(0.0, 0.0, -1.0);

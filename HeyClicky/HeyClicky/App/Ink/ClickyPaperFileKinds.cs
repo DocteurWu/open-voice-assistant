@@ -1,4 +1,5 @@
 using System.IO;
+using HeyClicky.Contracts;
 using Windows.UI;
 
 namespace HeyClicky.App.Ink;
@@ -67,7 +68,7 @@ public static class ClickyPaperFileKinds
 			return "Keynote";
 		case "ppt":
 		case "pptx":
-			return "Slides";
+			return Strings.Common.Slides;
 		case "pdf":
 			return "PDF";
 		case "numbers":
@@ -77,7 +78,7 @@ public static class ClickyPaperFileKinds
 			return "Excel";
 		case "csv":
 		case "tsv":
-			return "Sheet";
+			return Strings.Notes.Sheet;
 		case "png":
 		case "jpg":
 		case "gif":
@@ -85,20 +86,20 @@ public static class ClickyPaperFileKinds
 		case "jpeg":
 		case "heic":
 		case "webp":
-			return "Image";
+			return Strings.Common.Image;
 		case "htm":
 		case "html":
-			return "Page";
+			return Strings.Notes.Page;
 		case "txt":
 		case "rtf":
 		case "md":
-			return "Note";
+			return Strings.Notes.Note;
 		case "doc":
 		case "docx":
 		case "pages":
-			return "Doc";
+			return Strings.Notes.Doc;
 		case "":
-			return "Folder";
+			return Strings.Common.Folder;
 		default:
 			return text.ToUpperInvariant();
 		}

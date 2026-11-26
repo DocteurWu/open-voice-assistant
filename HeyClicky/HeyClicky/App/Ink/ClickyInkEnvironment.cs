@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 
 namespace HeyClicky.App.Ink;
 
@@ -30,5 +31,17 @@ public sealed record ClickyInkEnvironment
 		ClickyInkEnvironment? previous = current;
 		current = environment;
 		return new Restore(previous);
+	}
+
+	[CompilerGenerated]
+	private ClickyInkEnvironment(ClickyInkEnvironment original)
+	{
+		ContentWidth = original.ContentWidth;
+		IsWindowPreview = original.IsWindowPreview;
+		IsGlancePreview = original.IsGlancePreview;
+	}
+
+	public ClickyInkEnvironment()
+	{
 	}
 }

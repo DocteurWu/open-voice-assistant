@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json.Serialization;
 using Windows.UI;
@@ -65,7 +66,7 @@ public sealed record PortraitAppearance(Hairstyle Hairstyle, Colorway HairColor,
 		}
 	}
 
-	public static readonly IReadOnlyList<string> HomeCloudColorNames = new _003C_003Ez__ReadOnlyArray<string>(new string[4] { "red", "blue", "yellow", "green" });
+	public static readonly IReadOnlyList<string> HomeCloudColorNames = new global::_003C_003Ez__ReadOnlyArray<string>(new string[4] { "red", "blue", "yellow", "green" });
 
 	public static PortraitAppearance Make(Hairstyle hairstyle = Hairstyle.Bob, Colorway colorway = Colorway.Blue)
 	{
@@ -130,7 +131,7 @@ public sealed record PortraitAppearance(Hairstyle Hairstyle, Colorway HairColor,
 		return result;
 		List<T> LeastUsed<T>(Func<PortraitAppearance, T> key, IReadOnlyList<T> options) where T : struct
 		{
-			List<int> counts = options.Select((T o) => Enumerable.Count(existing, (PortraitAppearance a) => EqualityComparer<T>.Default.Equals(key(a), o))).ToList();
+			List<int> counts = options.Select((T o) => existing.Count((PortraitAppearance a) => EqualityComparer<T>.Default.Equals(key(a), o))).ToList();
 			int lowest = ((counts.Count != 0) ? counts.Min() : 0);
 			return options.Where((T o, int i) => counts[i] == lowest).ToList();
 		}
@@ -163,7 +164,7 @@ public sealed record PortraitAppearance(Hairstyle Hairstyle, Colorway HairColor,
 		return list4[rng.Next(list4.Count)];
 		int Uses(PortraitAppearance c)
 		{
-			return Enumerable.Count(existing, (PortraitAppearance e) => e.Hairstyle == c.Hairstyle && e.HairColor == c.HairColor);
+			return existing.Count((PortraitAppearance e) => e.Hairstyle == c.Hairstyle && e.HairColor == c.HairColor);
 		}
 	}
 
@@ -236,7 +237,7 @@ public sealed record PortraitAppearance(Hairstyle Hairstyle, Colorway HairColor,
 		return list[(rng ?? Random.Shared).Next(list.Count)];
 		int Uses(PortraitAppearance cloud)
 		{
-			return Enumerable.Count(looks, cloud.SameCloud);
+			return looks.Count(cloud.SameCloud);
 		}
 	}
 
@@ -253,5 +254,18 @@ public sealed record PortraitAppearance(Hairstyle Hairstyle, Colorway HairColor,
 			num = num * 33 + (ulong)item.Value;
 		}
 		return num;
+	}
+
+	[CompilerGenerated]
+	private PortraitAppearance(PortraitAppearance original)
+	{
+		Hairstyle = original.Hairstyle;
+		HairColor = original.HairColor;
+		OutfitStyle = original.OutfitStyle;
+		OutfitColor = original.OutfitColor;
+		AccentColor = original.AccentColor;
+		SkinTone = original.SkinTone;
+		EyeColor = original.EyeColor;
+		BackgroundColor = original.BackgroundColor;
 	}
 }

@@ -33,30 +33,17 @@ public sealed record CustomConnector(string Id, string Name, string Kind, string
 	public string TrimmedOAuthClientId => OAuthClientId?.Trim() ?? "";
 
 	[JsonIgnore]
-	public bool UsesAppSideOAuth
+	public bool UsesBrowserSignIn
 	{
 		get
 		{
 			if (IsRemote)
 			{
-				if (TrimmedOAuthClientId.Length <= 0)
+				if (TrimmedOAuthClientId.Length <= 0 && !TokenFromSignIn)
 				{
-					return TokenFromSignIn;
+					return !HasApiKey;
 				}
 				return true;
-			}
-			return false;
-		}
-	}
-
-	[JsonIgnore]
-	public bool UsesCodexBrowserSignIn
-	{
-		get
-		{
-			if (IsRemote && !HasApiKey)
-			{
-				return !UsesAppSideOAuth;
 			}
 			return false;
 		}
@@ -69,7 +56,7 @@ public sealed record CustomConnector(string Id, string Name, string Kind, string
 		{
 			if (IsRemote && HasApiKey)
 			{
-				return !UsesAppSideOAuth;
+				return !UsesBrowserSignIn;
 			}
 			return false;
 		}
@@ -162,7 +149,7 @@ public sealed record CustomConnector(string Id, string Name, string Kind, string
 	{
 		if (name.Length > 0)
 		{
-			return name.All((char c) =>
+			return name.All(delegate(char c)
 			{
 				bool flag = char.IsAsciiLetterOrDigit(c);
 				if (!flag)

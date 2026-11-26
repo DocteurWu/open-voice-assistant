@@ -33,8 +33,8 @@ public static class PlanCascade
 		{
 			ClickyArcPlan.Step step = plan.Steps[i];
 			bool flag2 = step.IsDone && shown.Contains(i);
-			list.Add(new ClickyArcPlan.Step(step.Text, flag2, step.IsNow & flag));
-			flag &= flag2;
+			list.Add(new ClickyArcPlan.Step(step.Text, flag2, step.IsNow && flag));
+			flag = flag && flag2;
 		}
 		return new ClickyArcPlan(list);
 	}

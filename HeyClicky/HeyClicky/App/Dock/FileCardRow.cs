@@ -22,8 +22,8 @@ internal sealed class FileCardRow : Grid
 	public FileCardRow(IReadOnlyList<string> entries, Action<string> open)
 	{
 		FileCardRow fileCardRow = this;
-		HorizontalAlignment = HorizontalAlignment.Left;
-		Padding = new Thickness(4.0, 6.0, 0.0, 6.0);
+		base.HorizontalAlignment = HorizontalAlignment.Left;
+		base.Padding = new Thickness(4.0, 6.0, 0.0, 6.0);
 		HashSet<string> seen = new HashSet<string>();
 		IReadOnlyList<string> readOnlyList = ArcCardContentSource.MainEntries(entries.Where((string e) => e.Length > 0 && seen.Add(e)).ToList(), null);
 		DockFlow dockFlow = new DockFlow
@@ -35,7 +35,7 @@ internal sealed class FileCardRow : Grid
 		{
 			string entry = readOnlyList[num];
 			double num2 = TiltDegrees[num % TiltDegrees.Length];
-			FileCard fileCard = new FileCard(entry, null, FileCardStack.CardReadyTitle(entry, null), () =>
+			FileCard fileCard = new FileCard(entry, null, FileCardStack.CardReadyTitle(entry, null), delegate
 			{
 				open(entry);
 			})
@@ -48,15 +48,15 @@ internal sealed class FileCardRow : Grid
 				Width = 138.0,
 				Height = 166.0
 			};
-			pressable.Click += () =>
+			pressable.Click += delegate
 			{
 				open(entry);
 			};
-			pressable.HoverChanged += (bool h) =>
+			pressable.HoverChanged += delegate(bool h)
 			{
 				fileCardRow.Hover(entry, h);
 			};
-			pressable.ContextFlyout = FileCardStack.Menu(entry, null, () =>
+			pressable.ContextFlyout = FileCardStack.Menu(entry, null, delegate
 			{
 				open(entry);
 			});
@@ -71,7 +71,7 @@ internal sealed class FileCardRow : Grid
 			});
 			cards.Add((fileCard, num2));
 		}
-		Children.Add(dockFlow);
+		base.Children.Add(dockFlow);
 	}
 
 	private void Hover(string entry, bool hovering)

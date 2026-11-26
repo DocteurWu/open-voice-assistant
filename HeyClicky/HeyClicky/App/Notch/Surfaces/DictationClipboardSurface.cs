@@ -1,4 +1,5 @@
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -12,13 +13,13 @@ public sealed class DictationClipboardSurface : NotchSurface
 
 	public DictationClipboardSurface()
 	{
-		StackPanel stackPanel = CardParts.CenteredTitle("Copied to your clipboard", "Press Ctrl+V to paste");
+		StackPanel stackPanel = CardParts.CenteredTitle(Strings.Dictation.CopiedToYourClipboard, Strings.Notch.PressCtrlVTo);
 		stackPanel.Margin = new Thickness(34.0, 34.0, 34.0, 0.0);
 		stackPanel.VerticalAlignment = VerticalAlignment.Top;
 		RingCloseButton ringCloseButton = new RingCloseButton(showRing: true);
-		ringCloseButton.Click += () =>
+		ringCloseButton.Click += delegate
 		{
-			Host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.DictationCopiedToClipboard));
+			base.Host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.DictationCopiedToClipboard));
 		};
 		ringCloseButton.HorizontalAlignment = HorizontalAlignment.Right;
 		ringCloseButton.VerticalAlignment = VerticalAlignment.Top;

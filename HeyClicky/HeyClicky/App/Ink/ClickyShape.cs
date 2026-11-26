@@ -9,7 +9,7 @@ public sealed class ClickyShape(Func<Rect, PaperPath> path) : IClickyShape
 
 	public static readonly IClickyShape Capsule = new ClickyShape((Rect r) => new PaperPath().AddCapsule(r));
 
-	public static readonly IClickyShape Circle = new ClickyShape((Rect r) =>
+	public static readonly IClickyShape Circle = new ClickyShape(delegate(Rect r)
 	{
 		double num = Math.Min(r.Width, r.Height);
 		return new PaperPath().AddEllipse(new Rect(r.X + (r.Width - num) / 2.0, r.Y + (r.Height - num) / 2.0, num, num));

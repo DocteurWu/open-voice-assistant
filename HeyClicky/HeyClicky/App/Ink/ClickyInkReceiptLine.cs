@@ -29,11 +29,11 @@ public sealed class ClickyInkReceiptLine : Panel, IInkBaseline
 		this.amount = amount;
 		this.amountMaximumWidth = amountMaximumWidth;
 		leader = ClickyShapeView.Stroke(new ClickyInkLeader(), new PaperStroke(PaperColor.Hex("#2A2A2A").Opacity(0.4), 1.4, PenLineCap.Round, PenLineJoin.Round, new double[2] { 0.1, 4.5 }));
-		Children.Add(label);
-		Children.Add(leader);
+		base.Children.Add(label);
+		base.Children.Add(leader);
 		if ((object)amount != null)
 		{
-			Children.Add(amount);
+			base.Children.Add(amount);
 		}
 	}
 

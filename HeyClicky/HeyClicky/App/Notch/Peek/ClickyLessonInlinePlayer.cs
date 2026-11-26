@@ -70,39 +70,39 @@ public sealed class ClickyLessonInlinePlayer : IDisposable
 		penTint = ParseHex(service.CursorColorHex) ?? Color.FromArgb(byte.MaxValue, 51, 128, byte.MaxValue);
 		stage = service.NewPlaybackStage(stored);
 		stage.ComposesOverScreen = true;
-		stage.FrameReady += (LessonPlaybackFrame frame) =>
+		stage.FrameReady += delegate(LessonPlaybackFrame frame)
 		{
 			FrameSize = (Width: frame.Width, Height: frame.Height);
-			FrameReady?.Invoke(frame);
-			dq.TryEnqueue(() =>
+			this.FrameReady?.Invoke(frame);
+			dq.TryEnqueue(delegate
 			{
 				if (!disposed)
 				{
 					Position = Math.Min(frame.Position, Duration);
-					ProgressChanged?.Invoke(Position);
+					this.ProgressChanged?.Invoke(Position);
 				}
 			});
 		};
-		stage.BeatChanged += (int beat) =>
+		stage.BeatChanged += delegate(int beat)
 		{
-			dq.TryEnqueue(() =>
+			dq.TryEnqueue(delegate
 			{
 				if (!disposed)
 				{
 					CurrentBeat = ((beat < 0) ? ((int?)null) : new int?(beat));
-					Changed?.Invoke();
+					this.Changed?.Invoke();
 				}
 			});
 		};
-		stage.Ended += () =>
+		stage.Ended += delegate
 		{
 			dq.TryEnqueue(ReachEnd);
 		};
-		stage.PenReset += () =>
+		stage.PenReset += delegate
 		{
 			penRide = null;
 		};
-		stage.PenStrokes += (IReadOnlyList<PenStrokePath> strokes, double now) =>
+		stage.PenStrokes += delegate(IReadOnlyList<PenStrokePath> strokes, double now)
 		{
 			double pointWidth = stage.PointWidth;
 			double pointHeight = stage.PointHeight;
@@ -122,7 +122,7 @@ public sealed class ClickyLessonInlinePlayer : IDisposable
 				penRide.Add(strokes.Select((PenStrokePath s) => (s.PointsPx.ToArray(), BeginTime: s.BeginTime, Duration: s.Duration, X1: s.X1, Y1: s.Y1, X2: s.X2, Y2: s.Y2)), now);
 			}
 		};
-		stage.PenPose = (double time) =>
+		stage.PenPose = delegate(double time)
 		{
 			PenRideTrajectory penRideTrajectory = penRide;
 			if (penRideTrajectory == null || penRideTrajectory.IsEmpty)
@@ -165,7 +165,7 @@ public sealed class ClickyLessonInlinePlayer : IDisposable
 				voice.Play(valueOrDefault, Position + Stored.ReplayShift);
 			}
 			IsPlaying = true;
-			Changed?.Invoke();
+			this.Changed?.Invoke();
 			DefaultInterpolatedStringHandler defaultInterpolatedStringHandler = new DefaultInterpolatedStringHandler(31, 2);
 			defaultInterpolatedStringHandler.AppendLiteral("drawing window: playing from ");
 			defaultInterpolatedStringHandler.AppendFormatted(Position, "0.00");
@@ -183,7 +183,7 @@ public sealed class ClickyLessonInlinePlayer : IDisposable
 			stage.Pause();
 			voice?.Stop();
 			IsPlaying = false;
-			Changed?.Invoke();
+			this.Changed?.Invoke();
 		}
 	}
 
@@ -226,8 +226,8 @@ public sealed class ClickyLessonInlinePlayer : IDisposable
 				voice.Play(valueOrDefault, Position + Stored.ReplayShift);
 			}
 		}
-		ProgressChanged?.Invoke(Position);
-		Changed?.Invoke();
+		this.ProgressChanged?.Invoke(Position);
+		this.Changed?.Invoke();
 	}
 
 	public void BeginCapturingSounds()
@@ -248,8 +248,8 @@ public sealed class ClickyLessonInlinePlayer : IDisposable
 			IsPlaying = false;
 			voice?.Stop();
 			Position = Duration;
-			ProgressChanged?.Invoke(Position);
-			Changed?.Invoke();
+			this.ProgressChanged?.Invoke(Position);
+			this.Changed?.Invoke();
 		}
 	}
 

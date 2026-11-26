@@ -30,17 +30,17 @@ public static class ClickyInkChart
 		{
 			stackPanel.Children.Add(ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(18.0)));
 		}
-		bool flag2;
-		bool flag;
-		InkTextView inkTextView;
 		ClickyInkLiveNote.Item item;
+		double num3;
+		bool flag;
+		bool flag2;
+		InkTextView inkTextView;
 		Grid grid;
 		double width;
-		double num3;
 		Grid grid2;
 		InkTextView inkTextView2;
 		ClickyInkHStack clickyInkHStack;
-		for (int i = 0; i < block.Items.Count; flag2 = flag, inkTextView = InkTextView.Plain((item.Source.Cells.Count > 0) ? item.Source.Cells[0] : item.Source.Text, ClickyPaperFonts.Hand(15.0), style.Ink).With((InkTextView t) =>
+		for (int i = 0; i < block.Items.Count; flag2 = flag, inkTextView = InkTextView.Plain((item.Source.Cells.Count > 0) ? item.Source.Cells[0] : item.Source.Text, ClickyPaperFonts.Hand(15.0), style.Ink).With(delegate(InkTextView t)
 		{
 			t.LineLimit = 2;
 			t.MinimumScale = 0.85;

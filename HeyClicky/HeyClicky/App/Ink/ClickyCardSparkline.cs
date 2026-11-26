@@ -13,10 +13,10 @@ public sealed class ClickyCardSparkline : Grid
 {
 	public ClickyCardSparkline(IReadOnlyList<double> values, Color ink, Color ringColor, bool circledEnd = false)
 	{
-		IsHitTestVisible = false;
+		base.IsHitTestVisible = false;
 		PaperDrawing drawing = new PaperDrawing();
-		Children.Add(drawing);
-		SizeChanged += (object _, SizeChangedEventArgs e) =>
+		base.Children.Add(drawing);
+		base.SizeChanged += delegate(object _, SizeChangedEventArgs e)
 		{
 			drawing.Children.Clear();
 			Size size = e.NewSize;

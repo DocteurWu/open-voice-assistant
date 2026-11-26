@@ -69,20 +69,12 @@ public static class PortraitWash
 		{
 			float num2 = (float)(320.0 * colorBlob.Diameter) * 2f;
 			Vector2 centerPoint = new Vector2((float)(320.0 * colorBlob.CenterX), (float)(237.0 * colorBlob.CenterY)) * 2f;
-			uint hex;
-			switch (num)
+			Color color = PortraitData.Rgb(num switch
 			{
-			default:
-				(hex, _, _) = tuple;
-				break;
-			case 1:
-				hex = tuple.Item3;
-				break;
-			case 0:
-				hex = tuple.Item2;
-				break;
-			}
-			Color color = PortraitData.Rgb(hex);
+				1 => tuple.Item3, 
+				0 => tuple.Item2, 
+				_ => tuple.Item1, 
+			});
 			using CanvasCommandList canvasCommandList = new CanvasCommandList(device);
 			using (CanvasDrawingSession canvasDrawingSession2 = canvasCommandList.CreateDrawingSession())
 			{
@@ -109,7 +101,7 @@ public static class PortraitWash
 		using CanvasRenderTarget canvasRenderTarget = new CanvasRenderTarget(device, num, num2, 96f);
 		using (CanvasDrawingSession canvasDrawingSession = canvasRenderTarget.CreateDrawingSession())
 		{
-			canvasDrawingSession.Clear(_003CPortraitWash_003EF0F98332C190687F3958F7F4F295E7B6EE8A87F9D286AAC56A57DEEF02C622A06__Colors.Transparent);
+			canvasDrawingSession.Clear(_003CPortraitWash_003EF05EC39DB41C081A7FC80DDADED216ED3AFF084671BCBAD1D8A13B33225CA1F67__Colors.Transparent);
 			Rect destinationRectangle = new Rect((classicBodyRect.Item1 - crop.X) * 2.0, (classicBodyRect.Item2 - crop.Y) * 2.0, classicBodyRect.Item3 * 2.0, classicBodyRect.Item4 * 2.0);
 			canvasDrawingSession.DrawImage(wash, destinationRectangle, wash.Bounds, 1f, CanvasImageInterpolation.HighQualityCubic);
 		}

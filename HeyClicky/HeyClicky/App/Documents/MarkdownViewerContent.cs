@@ -1,6 +1,7 @@
 using System;
 using HeyClicky.App.Home;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -13,10 +14,11 @@ public sealed class MarkdownViewerContent : Grid
 {
 	private readonly MarkdownViewerDocumentModel model;
 
-	private readonly Grid page = new Grid
-	{
-		Background = Ui.Brush(MarkdownViewerPalette.PageBackground)
-	};
+	private readonly MessagesPalette look = MessagesPalette.Current;
+
+	private readonly MarkdownViewerPalette colors = MarkdownViewerPalette.Current;
+
+	private readonly Grid page = new Grid();
 
 	private readonly MarkdownViewerTextView textView = new MarkdownViewerTextView(usesPageLayout: true);
 
@@ -37,7 +39,8 @@ public sealed class MarkdownViewerContent : Grid
 	public MarkdownViewerContent(string path)
 	{
 		model = MarkdownViewerDocumentModel.RetainedDocument(path);
-		RequestedTheme = ElementTheme.Dark;
+		base.RequestedTheme = ((!look.IsDark) ? ElementTheme.Light : ElementTheme.Dark);
+		page.Background = Ui.Brush(colors.PageBackground);
 		textView.WholeDocumentText = () => model.MarkdownSource;
 		page.Children.Add(new ScrollViewer
 		{
@@ -49,9 +52,9 @@ public sealed class MarkdownViewerContent : Grid
 		page.Children.Add(CopyWholeDocumentButton());
 		page.Visibility = Visibility.Collapsed;
 		(loading, loadingText, loadingRing) = LoadingView();
-		Children.Add(page);
-		Children.Add(loading);
-		Loaded += (object _, RoutedEventArgs _) =>
+		base.Children.Add(page);
+		base.Children.Add(loading);
+		base.Loaded += delegate
 		{
 			model.Changed += Refresh;
 			Refresh();
@@ -61,7 +64,7 @@ public sealed class MarkdownViewerContent : Grid
 				watcher = new MarkdownViewerFileWatcher(model.FilePath, model.ReloadFromDisk);
 			}
 		};
-		Unloaded += (object _, RoutedEventArgs _) =>
+		base.Unloaded += delegate
 		{
 			model.Changed -= Refresh;
 			watcher?.Dispose();
@@ -87,12 +90,12 @@ public sealed class MarkdownViewerContent : Grid
 		{
 			page.Visibility = Visibility.Collapsed;
 			loading.Visibility = Visibility.Visible;
-			loadingText.Text = model.LoadingError ?? "Loading document…";
+			loadingText.Text = model.LoadingError ?? Strings.Common.LoadingDocument;
 			loadingRing.Visibility = ((model.LoadingError != null) ? Visibility.Collapsed : Visibility.Visible);
 		}
 	}
 
-	private static (FrameworkElement, TextBlock, ProgressRing) LoadingView()
+	private (FrameworkElement, TextBlock, ProgressRing) LoadingView()
 	{
 		ProgressRing progressRing = new ProgressRing
 		{
@@ -101,7 +104,7 @@ public sealed class MarkdownViewerContent : Grid
 			Height = 16.0,
 			HorizontalAlignment = HorizontalAlignment.Center
 		};
-		TextBlock textBlock = Ui.Text("Loading document…", 13.0, FontWeights.Normal, HomeTheme.SecondaryText, TextAlignment.Center);
+		TextBlock textBlock = Ui.Text(Strings.Common.LoadingDocument, 13.0, FontWeights.Normal, look.SecondaryText, TextAlignment.Center);
 		return (new StackPanel
 		{
 			Spacing = 12.0,
@@ -117,9 +120,9 @@ public sealed class MarkdownViewerContent : Grid
 
 	private FrameworkElement CopyWholeDocumentButton()
 	{
-		TextBlock glyph = Icons.Glyph("\ue8c8", 11.0, MarkdownViewerPalette.SecondaryTextColor);
+		TextBlock glyph = Icons.Glyph("\ue8c8", 11.0, colors.SecondaryTextColor);
 		glyph.FontWeight = FontWeights.Medium;
-		TextBlock copied = Ui.Text("Copied", 11.0, FontWeights.Medium, MarkdownViewerPalette.SecondaryTextColor);
+		TextBlock copied = Ui.Text(Strings.Common.Copied, 11.0, FontWeights.Medium, colors.SecondaryTextColor);
 		copied.Visibility = Visibility.Collapsed;
 		StackPanel stackPanel = new StackPanel
 		{
@@ -132,19 +135,19 @@ public sealed class MarkdownViewerContent : Grid
 		Pressable button = new Pressable
 		{
 			Padding = new Thickness(8.0, 6.0, 8.0, 6.0),
-			Background = Ui.Brush(MarkdownViewerPalette.RaisedChipBackgroundColor),
+			Background = Ui.Brush(colors.RaisedChipBackgroundColor),
 			HorizontalAlignment = HorizontalAlignment.Right,
 			VerticalAlignment = VerticalAlignment.Top,
 			Margin = new Thickness(0.0, 18.0, 20.0, 0.0)
 		};
 		button.Children.Add(stackPanel);
-		button.SizeChanged += (object _, SizeChangedEventArgs e) =>
+		button.SizeChanged += delegate(object _, SizeChangedEventArgs e)
 		{
 			button.CornerRadius = new CornerRadius(e.NewSize.Height / 2.0);
 		};
-		AutomationProperties.SetName(button, "Copy markdown");
+		AutomationProperties.SetName(button, Strings.Common.CopyMarkdown);
 		DispatcherTimer reset = null;
-		button.Click += () =>
+		button.Click += delegate
 		{
 			DataPackage dataPackage = new DataPackage();
 			dataPackage.SetText(model.MarkdownSource);
@@ -156,7 +159,7 @@ public sealed class MarkdownViewerContent : Grid
 			{
 				Interval = TimeSpan.FromSeconds(1.4)
 			};
-			reset.Tick += (object? _, object _) =>
+			reset.Tick += delegate
 			{
 				reset?.Stop();
 				glyph.Text = "\ue8c8";
@@ -164,6 +167,6 @@ public sealed class MarkdownViewerContent : Grid
 			};
 			reset.Start();
 		};
-		return button.Tip("Copy markdown");
+		return button.Tip(Strings.Common.CopyMarkdown);
 	}
 }

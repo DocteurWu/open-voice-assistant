@@ -5,6 +5,4 @@ using System.Runtime.InteropServices;
 [InlineArray(8)]
 internal struct _003C_003Ey__InlineArray8<T>
 {
-	[CompilerGenerated]
-	private T _element0;
 }

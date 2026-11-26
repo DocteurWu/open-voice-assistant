@@ -1,4 +1,5 @@
 using HeyClicky.Agents.Jobs;
+using HeyClicky.Contracts;
 
 namespace HeyClicky.App.Dock;
 
@@ -41,16 +42,16 @@ public static class ArcCardStates
 	{
 		return state switch
 		{
-			ArcCardState.Queued => "Queued", 
-			ArcCardState.Working => "Working", 
-			ArcCardState.NeedsYou => "Needs you", 
-			ArcCardState.Failed => "Failed", 
-			ArcCardState.Stopped => "Interrupted", 
-			ArcCardState.New => "New", 
-			ArcCardState.Done => "Done", 
-			ArcCardState.Idle => "Idle", 
-			ArcCardState.Pinning => "Pinning", 
-			_ => "Ready to start", 
+			ArcCardState.Queued => Strings.Common.Queued, 
+			ArcCardState.Working => Strings.Common.Working, 
+			ArcCardState.NeedsYou => Strings.Common.NeedsYou, 
+			ArcCardState.Failed => Strings.Common.Failed, 
+			ArcCardState.Stopped => Strings.Common.Interrupted, 
+			ArcCardState.New => Strings.Common.New, 
+			ArcCardState.Done => Strings.Common.Done, 
+			ArcCardState.Idle => Strings.Common.Idle, 
+			ArcCardState.Pinning => Strings.Common.Pinning, 
+			_ => Strings.Common.ReadyToStart, 
 		};
 	}
 

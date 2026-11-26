@@ -388,7 +388,7 @@ public static class ClickyInkIcon
 		["person.crop"] = "person.crop.circle"
 	};
 
-	private static readonly (string[] Words, string Symbol)[] labelSymbols = new (string[], string)[20]
+	private static readonly (string[] Words, string Symbol)[] labelSymbols = new(string[], string)[20]
 	{
 		(new string[5] { "bug", "error", "fail", "broken", "blocked" }, "exclamationmark.triangle"),
 		(new string[6] { "answered", "replied", "done", "passed", "verified", "check" }, "checkmark.seal"),
@@ -436,9 +436,9 @@ public static class ClickyInkIcon
 			{
 				return value;
 			}
-			bool hasValue = Resolve(name).HasValue;
-			knownSymbols[name] = hasValue;
-			return hasValue;
+			bool flag = Resolve(name).HasValue;
+			knownSymbols[name] = flag;
+			return flag;
 		}
 	}
 

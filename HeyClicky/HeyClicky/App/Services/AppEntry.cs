@@ -1,6 +1,6 @@
 namespace HeyClicky.App.Services;
 
-public sealed record AppEntry(string Id, string DisplayName, string? ToolkitSlug, string? LogoUrl, string Status, string Description)
+public sealed record AppEntry(string Id, string DisplayName, string? ToolkitSlug, string? LogoUrl, string Status, string Description, bool IsLocal = false)
 {
 	public bool IsConnected
 	{

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -9,6 +10,8 @@ namespace HeyClicky.App.Services;
 
 public static class MainThreadStallMonitor
 {
+	private sealed record StallWork(object? Work, int RunningMs, long CallbacksSincePing);
+
 	private const int PingIntervalMs = 50;
 
 	private const int StallThresholdMs = 100;
@@ -31,6 +34,10 @@ public static class MainThreadStallMonitor
 
 	private static bool reportedHang;
 
+	private static StallWork? stallWork;
+
+	private static long callbacksAtPing;
+
 	public static int StallCount;
 
 	public static int LongestStallMs;
@@ -52,27 +59,19 @@ public static class MainThreadStallMonitor
 		return (int)Math.Min(2147483647L, (UnbiasedNow() - unbiasedTicks) / 10000);
 	}
 
-	private static void ReportHang(int milliseconds, bool ended)
+	private static void ReportHang(int milliseconds, bool ended, StallWork? work)
 	{
 		if (!Debugger.IsAttached)
 		{
-			string distinguishingKey;
-			if (ended)
+			string value = ((!ended) ? "unended" : ((milliseconds < 5000) ? "2-5s" : ((milliseconds < 15000) ? "5-15s" : "15s+")));
+			string text = (((object)work == null) ? "unknown" : UiWork.Describe(work.Work));
+			string value2 = ((work?.Work == null) ? "" : $", running {work.RunningMs} ms at the 1 s mark");
+			string value3 = (((object)work == null) ? "" : $", {work.CallbacksSincePing} UI callbacks started during the stall");
+			ClickyAnalytics.ReportInternalError("main_thread", "app_hanging", null, $"UI thread blocked {(ended ? "" : "for at least ")}{milliseconds} ms ({value}), {Program.MillisecondsSinceProcessStart() / 1000.0:0} s after launch; UI work: {text}{value2}{value3}", CrashReportLevel.Warning, text, new Dictionary<string, string>
 			{
-				if (milliseconds < 5000)
-				{
-					distinguishingKey = "2-5s";
-				}
-				else
-				{
-					distinguishingKey = ((milliseconds < 15000) ? "5-15s" : "15s+");
-				}
-			}
-			else
-			{
-				distinguishingKey = "unended";
-			}
-			ClickyAnalytics.ReportInternalError("main_thread", "app_hanging", null, $"UI thread blocked {(ended ? "" : "for at least ")}{milliseconds} ms, {Program.MillisecondsSinceProcessStart() / 1000.0:0} s after launch", CrashReportLevel.Warning, distinguishingKey);
+				["hang_duration"] = value,
+				["ui_work"] = text
+			});
 		}
 	}
 
@@ -117,12 +116,17 @@ public static class MainThreadStallMonitor
 			if (num2 >= 1000 && !reportedOutstanding)
 			{
 				reportedOutstanding = true;
-				Log.Info("stall", $"[stall] UI thread unresponsive for {num2} ms and counting (ping sent {Stamp(DateTime.Now.AddMilliseconds(-num2))})");
+				(object? Work, int RunningMs) tuple = UiWork.Snapshot();
+				object item = tuple.Work;
+				int item2 = tuple.RunningMs;
+				StallWork stallWork = new StallWork(item, item2, UiWork.Started - Interlocked.Read(in callbacksAtPing));
+				Volatile.Write(ref MainThreadStallMonitor.stallWork, stallWork);
+				Log.Info("stall", $"[stall] UI thread unresponsive for {num2} ms and counting (ping sent {Stamp(DateTime.Now.AddMilliseconds(-num2))}; running {UiWork.Describe(item)}{((item == null) ? "" : $" for {item2} ms")}, {stallWork.CallbacksSincePing} UI callbacks since the ping)");
 			}
 			if (num2 >= 15000 && !Volatile.Read(in reportedHang))
 			{
 				Volatile.Write(ref reportedHang, value: true);
-				ReportHang(num2, ended: false);
+				ReportHang(num2, ended: false, Volatile.Read(in MainThreadStallMonitor.stallWork));
 			}
 		}
 		else
@@ -132,17 +136,20 @@ public static class MainThreadStallMonitor
 			Interlocked.Exchange(ref outstandingSentTicks, sentAt);
 			reportedOutstanding = false;
 			Volatile.Write(ref reportedHang, value: false);
+			Volatile.Write(ref MainThreadStallMonitor.stallWork, null);
+			Interlocked.Exchange(ref callbacksAtPing, UiWork.Started);
 			DispatcherQueue? dispatcherQueue = queue;
-			if ((object)dispatcherQueue == null || !dispatcherQueue.TryEnqueue(DispatcherQueuePriority.Normal, () =>
+			if ((object)dispatcherQueue == null || !dispatcherQueue.TryEnqueue(DispatcherQueuePriority.Normal, delegate
 			{
 				int num3 = MillisecondsSince(sentAt);
+				StallWork work = Volatile.Read(in MainThreadStallMonitor.stallWork);
 				Interlocked.Exchange(ref outstandingSentTicks, 0L);
 				if (num3 >= 100)
 				{
 					if (num3 >= 2000 && !Volatile.Read(in reportedHang))
 					{
 						Volatile.Write(ref reportedHang, value: true);
-						ReportHang(num3, ended: true);
+						ReportHang(num3, ended: true, work);
 					}
 					Interlocked.Increment(ref StallCount);
 					if (num3 > LongestStallMs)

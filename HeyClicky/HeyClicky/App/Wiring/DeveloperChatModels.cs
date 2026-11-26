@@ -48,7 +48,7 @@ public static class DeveloperChatModels
 			text5 = "high";
 			text6 = text;
 		}
-		if (!Enumerable.Contains(ModelIds, text6))
+		if (!ModelIds.Contains(text6))
 		{
 			return null;
 		}

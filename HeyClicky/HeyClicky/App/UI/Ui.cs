@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using HeyClicky.App.Design;
 using Microsoft.UI;
 using Microsoft.UI.Composition;
@@ -20,6 +21,8 @@ public static class Ui
 	private static readonly Dictionary<uint, SolidColorBrush> brushCache = new Dictionary<uint, SolidColorBrush>();
 
 	public static readonly SolidColorBrush Transparent = new SolidColorBrush(Colors.Transparent);
+
+	private static readonly ConditionalWeakTable<Grid, DropShadow> embosses = new ConditionalWeakTable<Grid, DropShadow>();
 
 	public static Compositor Compositor => CompositionTarget.GetCompositorForCurrentThread();
 
@@ -82,34 +85,54 @@ public static class Ui
 		return Text(text, size, FontWeights.Normal, color);
 	}
 
-	public static Grid Embossed(TextBlock ink, double highlightAlpha = 0.8, double dy = 1.5)
+	public static Grid Embossed(TextBlock ink, double highlightAlpha = 0.8, double dy = 1.5, double radius = 1.0)
 	{
-		TextBlock item = new TextBlock
+		Canvas host = new Canvas
 		{
-			Text = ink.Text,
-			FontSize = ink.FontSize,
-			FontWeight = ink.FontWeight,
-			FontFamily = ink.FontFamily,
-			Foreground = Brush(DS.White(highlightAlpha)),
-			TextAlignment = ink.TextAlignment,
-			IsTextScaleFactorEnabled = false,
-			TextWrapping = ink.TextWrapping,
-			MaxLines = ink.MaxLines,
-			TextTrimming = ink.TextTrimming,
-			OpticalMarginAlignment = ink.OpticalMarginAlignment,
-			RenderTransform = new TranslateTransform
-			{
-				Y = dy
-			}
-		};
-		return new Grid
+			IsHitTestVisible = false
+		}.StaysLeftToRight();
+		Grid grid = new Grid();
+		grid.Children.Add(host);
+		grid.Children.Add(ink);
+		DropShadow drop = Compositor.CreateDropShadow();
+		drop.Color = DS.White(highlightAlpha);
+		drop.BlurRadius = (float)(radius * 2.0);
+		drop.Offset = new Vector3(0f, (float)dy, 0f);
+		SpriteVisual sprite = Compositor.CreateSpriteVisual();
+		sprite.Shadow = drop;
+		ElementCompositionPreview.SetElementChildVisual(host, sprite);
+		embosses.AddOrUpdate(grid, drop);
+		ink.SizeChanged += delegate
 		{
-			Children = 
-			{
-				(UIElement)item,
-				(UIElement)ink
-			}
+			Place();
 		};
+		grid.SizeChanged += delegate
+		{
+			Place();
+		};
+		return grid;
+		void Place()
+		{
+			if (!(ink.ActualWidth <= 0.0) && !(ink.ActualHeight <= 0.0))
+			{
+				DropShadow dropShadow = drop;
+				if ((object)dropShadow.Mask == null)
+				{
+					CompositionBrush compositionBrush = (dropShadow.Mask = ink.GetAlphaMask());
+				}
+				sprite.Size = new Vector2((float)ink.ActualWidth, (float)ink.ActualHeight);
+				Point point = ink.TransformToVisual(host).TransformPoint(default(Point));
+				sprite.Offset = new Vector3((float)point.X, (float)point.Y, 0f);
+			}
+		}
+	}
+
+	public static void SetEmboss(Grid embossed, double highlightAlpha)
+	{
+		if (embosses.TryGetValue(embossed, out DropShadow value))
+		{
+			value.Color = DS.White(highlightAlpha);
+		}
 	}
 
 	public static StackPanel H(double spacing, params UIElement?[] children)
@@ -195,7 +218,7 @@ public static class Ui
 
 	public static Border Capsule(this Border b)
 	{
-		b.SizeChanged += (object _, SizeChangedEventArgs _) =>
+		b.SizeChanged += delegate
 		{
 			Fit();
 		};
@@ -208,6 +231,67 @@ public static class Ui
 				b.CornerRadius = new CornerRadius(num);
 			}
 		}
+	}
+
+	public static T Capsule<T>(this T panel) where T : Grid
+	{
+		panel.SizeChanged += delegate
+		{
+			Fit();
+		};
+		return panel;
+		void Fit()
+		{
+			double num = Math.Min(panel.ActualWidth, panel.ActualHeight) / 2.0;
+			if (num > 0.0 && panel.CornerRadius.TopLeft != num)
+			{
+				panel.CornerRadius = new CornerRadius(num);
+			}
+		}
+	}
+
+	public static T FitCorners<T>(this T element) where T : FrameworkElement
+	{
+		DependencyProperty dependencyProperty = ((element is Border) ? Border.CornerRadiusProperty : ((element is Grid) ? Grid.CornerRadiusProperty : ((element is StackPanel) ? StackPanel.CornerRadiusProperty : ((element is RelativePanel) ? RelativePanel.CornerRadiusProperty : ((element is ContentPresenter) ? ContentPresenter.CornerRadiusProperty : ((!(element is Control)) ? null : Control.CornerRadiusProperty))))));
+		DependencyProperty cornerRadiusProperty = dependencyProperty;
+		if ((object)cornerRadiusProperty == null)
+		{
+			return element;
+		}
+		CornerRadius requestedCorners = (CornerRadius)element.GetValue(cornerRadiusProperty);
+		bool isFittingCorners = false;
+		element.RegisterPropertyChangedCallback(cornerRadiusProperty, delegate
+		{
+			if (!isFittingCorners)
+			{
+				requestedCorners = (CornerRadius)element.GetValue(cornerRadiusProperty);
+				FitToCurrentSize();
+			}
+		});
+		element.SizeChanged += delegate
+		{
+			FitToCurrentSize();
+		};
+		return element;
+		void FitToCurrentSize()
+		{
+			double num = Math.Min(element.ActualWidth, element.ActualHeight) / 2.0;
+			if (!(num <= 0.0))
+			{
+				CornerRadius cornerRadius = FittedCorners(requestedCorners, num);
+				if (!((CornerRadius)element.GetValue(cornerRadiusProperty) == cornerRadius))
+				{
+					isFittingCorners = true;
+					element.SetValue(cornerRadiusProperty, cornerRadius);
+					isFittingCorners = false;
+				}
+			}
+		}
+	}
+
+	public static CornerRadius FittedCorners(CornerRadius requestedCorners, double halfShortSide)
+	{
+		return new CornerRadius(Math.Min(requestedCorners.TopLeft, halfShortSide), Math.Min(requestedCorners.TopRight, halfShortSide), Math.Min(requestedCorners.BottomRight, halfShortSide), Math.Min(requestedCorners.BottomLeft, halfShortSide));
 	}
 
 	public static T Pad<T>(this T e, double l, double t, double r, double b) where T : FrameworkElement
@@ -298,8 +382,9 @@ public static class Ui
 
 	public static Grid GlowSpot(Color color, double alpha, double size, double solidUntil = 0.15)
 	{
-		Grid grid = new Grid
+		Grid obj = new Grid
 		{
+			FlowDirection = FlowDirection.LeftToRight,
 			Width = size,
 			Height = size,
 			Margin = new Thickness((0.0 - size) / 2.0),
@@ -316,8 +401,8 @@ public static class Ui
 		SpriteVisual spriteVisual = compositor.CreateSpriteVisual();
 		spriteVisual.Brush = compositionRadialGradientBrush;
 		spriteVisual.Size = new Vector2((float)size, (float)size);
-		ElementCompositionPreview.SetElementChildVisual(grid, spriteVisual);
-		return grid;
+		ElementCompositionPreview.SetElementChildVisual(obj, spriteVisual);
+		return obj;
 	}
 
 	private static Color WithAlphaFactor(this Color c, double a)
@@ -333,7 +418,7 @@ public static class Ui
 		geo.CornerRadius = new Vector2((float)radius);
 		CompositionGeometricClip clip = compositor.CreateGeometricClip(geo);
 		elementVisual.Clip = clip;
-		e.SizeChanged += (object _, SizeChangedEventArgs _) =>
+		e.SizeChanged += delegate
 		{
 			Update();
 		};

@@ -79,6 +79,7 @@ public static class ActivityIndicators
 			containerVisual.Children.InsertAtTop(shapeVisual);
 		}
 		ElementCompositionPreview.SetElementChildVisual(grid, containerVisual);
+		grid.StaysLeftToRight();
 		return grid;
 	}
 
@@ -233,6 +234,7 @@ public static class ActivityIndicators
 		spriteVisual.Size = new Vector2(14f, 14f);
 		spriteVisual.Shadow = dropShadow;
 		ElementCompositionPreview.SetElementChildVisual(grid2, spriteVisual);
+		grid.StaysLeftToRight();
 		grid.Children.Add(grid2);
 		grid.Children.Add(path);
 		return grid;

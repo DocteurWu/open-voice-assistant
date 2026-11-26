@@ -8,16 +8,8 @@ public static class ClickyInkRoutineStatusLine
 {
 	public static FrameworkElement Create(ClickyInkRoutineControl routine, ClickyInkStyle style)
 	{
-		Color color;
-		if (routine.IsPaused)
-		{
-			color = PaperColor.Hex("#B4541A");
-		}
-		else
-		{
-			color = (routine.IsRunning ? style.Fresh : style.Quiet);
-		}
-		return InkTextView.Plain(ClickyInkDashboardViewMath.RoutineStatusWords(routine), ClickyPaperFonts.Hand(15.0), color).With((InkTextView t) =>
+		Color color = (routine.IsPaused ? PaperColor.Hex("#B4541A") : (routine.IsRunning ? style.Fresh : style.Quiet));
+		return InkTextView.Plain(ClickyInkDashboardViewMath.RoutineStatusWords(routine), ClickyPaperFonts.Hand(15.0), color).With(delegate(InkTextView t)
 		{
 			t.LineLimit = 1;
 		});

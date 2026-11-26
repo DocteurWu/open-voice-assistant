@@ -42,7 +42,7 @@ public static class PortraitArt
 			switch (style)
 			{
 			case Hairstyle.Bob:
-				return new HairPiece[1] { P((PPath p) =>
+				return new HairPiece[1] { P(delegate(PPath p)
 				{
 					p.M(39.0, 144.0).C(38.0, 79.0, 80.0, 35.0, 127.0, 35.0).C(155.0, 33.0, 169.0, 43.0, 182.0, 58.0)
 						.C(225.0, 54.0, 263.0, 76.0, 269.0, 121.0)
@@ -58,7 +58,7 @@ public static class PortraitArt
 				return new HairPiece[3]
 				{
 					E(134.0, 5.0, 88.0, 86.0),
-					P((PPath p) =>
+					P(delegate(PPath p)
 					{
 						p.M(43.0, 144.0).C(40.0, 96.0, 85.0, 66.0, 151.0, 66.0).C(227.0, 63.0, 282.0, 98.0, 282.0, 145.0)
 							.C(282.0, 165.0, 275.0, 186.0, 264.0, 199.0)
@@ -70,7 +70,7 @@ public static class PortraitArt
 					new HairPiece(PPath.Oval(154.0, 71.0, 53.0, 13.0), PieceFill.Accent)
 				};
 			case Hairstyle.Pixie:
-				return new HairPiece[1] { P((PPath p) =>
+				return new HairPiece[1] { P(delegate(PPath p)
 				{
 					p.M(45.0, 209.0).C(32.0, 182.0, 31.0, 154.0, 45.0, 126.0).C(67.0, 70.0, 116.0, 43.0, 182.0, 52.0)
 						.C(234.0, 49.0, 280.0, 90.0, 278.0, 151.0)
@@ -92,7 +92,7 @@ public static class PortraitArt
 			case Hairstyle.Waves:
 				if (!faceOnly)
 				{
-					return new HairPiece[1] { P((PPath p) =>
+					return new HairPiece[1] { P(delegate(PPath p)
 					{
 						p.M(41.0, 144.0).C(32.0, 56.0, 95.0, 25.0, 163.0, 35.0).C(235.0, 25.0, 283.0, 75.0, 277.0, 143.0)
 							.C(270.0, 195.0, 309.0, 217.0, 287.0, 250.0)
@@ -106,7 +106,7 @@ public static class PortraitArt
 							.Z();
 					}) };
 				}
-				return new HairPiece[1] { P((PPath p) =>
+				return new HairPiece[1] { P(delegate(PPath p)
 				{
 					p.M(41.0, 144.0).C(32.0, 56.0, 95.0, 25.0, 163.0, 35.0).C(235.0, 25.0, 283.0, 75.0, 277.0, 143.0)
 						.C(271.0, 177.0, 293.0, 189.0, 289.0, 212.0)
@@ -128,7 +128,7 @@ public static class PortraitArt
 			case Hairstyle.Ponytail:
 				return new HairPiece[3]
 				{
-					P((PPath p) =>
+					P(delegate(PPath p)
 					{
 						p.M(241.0, 89.0).C(286.0, 56.0, 316.0, 98.0, 293.0, 143.0).C(276.0, 178.0, 299.0, 219.0, 307.0, 237.0)
 							.C(279.0, 249.0, 270.0, 273.0, 244.0, 248.0)
@@ -140,7 +140,7 @@ public static class PortraitArt
 					new HairPiece(PPath.Oval(243.0, 86.0, 25.0, 21.0), PieceFill.Accent)
 				};
 			case Hairstyle.Undercut:
-				return new HairPiece[1] { P((PPath p) =>
+				return new HairPiece[1] { P(delegate(PPath p)
 				{
 					p.M(43.0, 200.0).L(41.0, 120.0).C(42.0, 66.0, 81.0, 39.0, 137.0, 47.0)
 						.L(211.0, 29.0)
@@ -163,7 +163,7 @@ public static class PortraitArt
 						list.Add(E(x + num, 180 + j * 24, 36.0, 39.0));
 					}
 					list.Add(new HairPiece(PPath.Oval(x + 1.0, 292.0, 27.0, 14.0), PieceFill.Accent));
-					list.Add(P((PPath p) =>
+					list.Add(P(delegate(PPath p)
 					{
 						p.M(x + 3.0, 306.0).L(x + 27.0, 306.0).L(x + 28.0, 332.0)
 							.Q(x + 13.0, 339.0, x + 2.0, 329.0)
@@ -211,7 +211,7 @@ public static class PortraitArt
 				case Hairstyle.TwinBuns:
 					return Parted(160.0, 72.0, 130.0, 132.0, 54.0);
 				case Hairstyle.Waves:
-					return new HairPiece[1] { P((PPath p) =>
+					return new HairPiece[1] { P(delegate(PPath p)
 					{
 						p.M(42.0, 153.0).C(31.0, 70.0, 95.0, 25.0, 163.0, 35.0).C(230.0, 30.0, 276.0, 67.0, 278.0, 147.0)
 							.C(248.0, 144.0, 215.0, 112.0, 194.0, 77.0)
@@ -221,7 +221,7 @@ public static class PortraitArt
 							.Z();
 					}) };
 				case Hairstyle.Pixie:
-					return new HairPiece[1] { P((PPath p) =>
+					return new HairPiece[1] { P(delegate(PPath p)
 					{
 						p.M(28.0, 133.0).C(56.0, 76.0, 109.0, 42.0, 181.0, 50.0).C(186.0, 37.0, 179.0, 23.0, 177.0, 19.0)
 							.C(194.0, 24.0, 203.0, 36.0, 206.0, 47.0)
@@ -260,7 +260,7 @@ public static class PortraitArt
 							.Q(225.0, 132.0, 244.0, 110.0), null)
 					};
 				case Hairstyle.Ponytail:
-					return new HairPiece[1] { P((PPath p) =>
+					return new HairPiece[1] { P(delegate(PPath p)
 					{
 						p.M(46.0, 149.0).C(40.0, 88.0, 80.0, 48.0, 150.0, 51.0).C(224.0, 45.0, 274.0, 73.0, 279.0, 145.0)
 							.C(252.0, 139.0, 226.0, 99.0, 220.0, 82.0)
@@ -272,7 +272,7 @@ public static class PortraitArt
 				case Hairstyle.Undercut:
 					return new HairPiece[2]
 					{
-						P((PPath p) =>
+						P(delegate(PPath p)
 						{
 							p.M(53.0, 122.0).C(50.0, 70.0, 85.0, 45.0, 137.0, 47.0).L(211.0, 29.0)
 								.L(201.0, 43.0)
@@ -318,14 +318,14 @@ public static class PortraitArt
 	{
 		return new HairPiece[2]
 		{
-			P((PPath p) =>
+			P(delegate(PPath p)
 			{
 				p.M(43.0, 144.0).C(39.0, 83.0, 82.0, top, x - 48.0, top).C(x - 27.0, top, x - 12.0, top + (y - top) * 0.3, x, y)
 					.C(x - 20.0, y + 35.0, 94.0, left - 3.0, 53.0, left)
 					.L(43.0, 144.0)
 					.Z();
 			}),
-			P((PPath p) =>
+			P(delegate(PPath p)
 			{
 				p.M(x, y).C(228.0, top + 12.0, 266.0, 82.0, 273.0, right).C(241.0, right - 10.0, x + 20.0, y + 34.0, x, y)
 					.Z();
@@ -359,10 +359,10 @@ public static class PortraitArt
 	{
 		return style switch
 		{
-			Hairstyle.HeroCap => (IReadOnlyList<HairPiece>)new HairPiece[2]
+			Hairstyle.HeroCap => new HairPiece[2]
 			{
 				O(39.0, 72.0, 242.0, 166.0),
-				P((PPath p) =>
+				P(delegate(PPath p)
 				{
 					p.M(35.0, 118.0).C(36.0, 6.0, 271.0, 4.0, 275.0, 116.0).Z();
 				})
@@ -380,7 +380,7 @@ public static class PortraitArt
 				R(21.0, 121.0, 34.0, 80.0, 12.0),
 				R(269.0, 121.0, 34.0, 80.0, 12.0)
 			}, 
-			Hairstyle.Crown => new HairPiece[1] { P((PPath p) =>
+			Hairstyle.Crown => new HairPiece[1] { P(delegate(PPath p)
 			{
 				p.M(44.0, 143.0).C(21.0, 18.0, 292.0, 18.0, 279.0, 140.0).Q(265.0, 203.0, 277.0, 253.0)
 					.L(243.0, 235.0)
@@ -399,7 +399,7 @@ public static class PortraitArt
 			Hairstyle.LeafCap => new HairPiece[2]
 			{
 				O(43.0, 73.0, 233.0, 169.0),
-				P((PPath p) =>
+				P(delegate(PPath p)
 				{
 					p.M(36.0, 113.0).C(51.0, 32.0, 132.0, 29.0, 231.0, 41.0).Q(272.0, 37.0, 301.0, 18.0)
 						.Q(305.0, 74.0, 264.0, 113.0)
@@ -424,7 +424,7 @@ public static class PortraitArt
 			Hairstyle.Jester => new HairPiece[5]
 			{
 				O(41.0, 70.0, 237.0, 171.0),
-				P((PPath p) =>
+				P(delegate(PPath p)
 				{
 					p.M(36.0, 112.0).C(45.0, 61.0, 42.0, 28.0, 17.0, 46.0).C(71.0, 3.0, 124.0, 22.0, 133.0, 58.0)
 						.Q(146.0, 5.0, 186.0, 14.0)
@@ -453,7 +453,7 @@ public static class PortraitArt
 		case Hairstyle.HeroCap:
 			return new HairPiece[3]
 			{
-				P((PPath p) =>
+				P(delegate(PPath p)
 				{
 					p.M(34.0, 113.0).Q(151.0, 90.0, 276.0, 113.0).Q(321.0, 131.0, 292.0, 136.0)
 						.Q(160.0, 116.0, 38.0, 132.0)
@@ -466,7 +466,7 @@ public static class PortraitArt
 		case Hairstyle.BearHood:
 			return new HairPiece[2]
 			{
-				P((PPath p) =>
+				P(delegate(PPath p)
 				{
 					p.M(37.0, 159.0).C(17.0, 40.0, 300.0, 39.0, 283.0, 159.0).L(255.0, 140.0)
 						.Q(251.0, 96.0, 216.0, 117.0)
@@ -480,7 +480,7 @@ public static class PortraitArt
 		case Hairstyle.KnightHelm:
 			return new HairPiece[4]
 			{
-				P((PPath p) =>
+				P(delegate(PPath p)
 				{
 					p.M(38.0, 142.0).Q(43.0, 40.0, 163.0, 51.0).Q(282.0, 42.0, 284.0, 142.0)
 						.L(260.0, 156.0)
@@ -514,7 +514,7 @@ public static class PortraitArt
 		case Hairstyle.LeafCap:
 			return new HairPiece[3]
 			{
-				P((PPath p) =>
+				P(delegate(PPath p)
 				{
 					p.M(34.0, 119.0).Q(157.0, 74.0, 273.0, 118.0).L(266.0, 139.0)
 						.Q(161.0, 111.0, 43.0, 141.0)
@@ -526,7 +526,7 @@ public static class PortraitArt
 		case Hairstyle.Pilot:
 			return new HairPiece[4]
 			{
-				P((PPath p) =>
+				P(delegate(PPath p)
 				{
 					p.M(37.0, 147.0).C(29.0, 20.0, 293.0, 21.0, 284.0, 147.0).L(261.0, 151.0)
 						.Q(164.0, 62.0, 65.0, 151.0)
@@ -541,7 +541,7 @@ public static class PortraitArt
 		case Hairstyle.Pirate:
 			return new HairPiece[3]
 			{
-				P((PPath p) =>
+				P(delegate(PPath p)
 				{
 					p.M(19.0, 96.0).Q(158.0, 68.0, 301.0, 96.0).L(278.0, 130.0)
 						.Q(159.0, 106.0, 43.0, 129.0)
@@ -557,7 +557,7 @@ public static class PortraitArt
 
 	private static HairPiece Sweep(double part, double top, double tip)
 	{
-		return P((PPath p) =>
+		return P(delegate(PPath p)
 		{
 			p.M(41.0, 147.0).C(29.0, 59.0, 89.0, top - 7.0, part, top).C(261.0, top - 9.0, 282.0, 94.0, 280.0, 145.0)
 				.Q(235.0, 137.0, part, top + 41.0)
@@ -580,10 +580,10 @@ public static class PortraitArt
 		double hem = (faceOnly ? 242 : 274);
 		return style switch
 		{
-			Hairstyle.SeedHood => (IReadOnlyList<HairPiece>)new HairPiece[2]
+			Hairstyle.SeedHood => new HairPiece[2]
 			{
 				O(32.0, 54.0, 256.0, 206.0),
-				P((PPath p) =>
+				P(delegate(PPath p)
 				{
 					p.M(148.0, 65.0).C(99.0, 67.0, 92.0, 36.0, 111.0, 16.0).Q(154.0, 11.0, 162.0, 51.0)
 						.Q(183.0, 8.0, 221.0, 18.0)
@@ -613,7 +613,7 @@ public static class PortraitArt
 			}, 
 			Hairstyle.CatKerchief => new HairPiece[3]
 			{
-				P((PPath p) =>
+				P(delegate(PPath p)
 				{
 					p.M(34.0, 153.0).Q(27.0, 58.0, 39.0, 24.0).Q(81.0, 32.0, 107.0, 67.0)
 						.Q(165.0, 45.0, 222.0, 68.0)
@@ -628,13 +628,13 @@ public static class PortraitArt
 			Hairstyle.WindPart => new HairPiece[2]
 			{
 				O(35.0, 44.0, 247.0, 209.0),
-				P((PPath p) =>
+				P(delegate(PPath p)
 				{
 					p.M(248.0, 142.0).Q(269.0, 207.0, 294.0, 215.0).Q(265.0, 250.0, 231.0, 240.0)
 						.Z();
 				})
 			}, 
-			Hairstyle.CandleTuft => new HairPiece[1] { P((PPath p) =>
+			Hairstyle.CandleTuft => new HairPiece[1] { P(delegate(PPath p)
 			{
 				p.M(32.0, 177.0).C(23.0, 105.0, 97.0, 113.0, 108.0, 58.0).Q(121.0, 62.0, 117.0, 90.0)
 					.C(161.0, 68.0, 142.0, 32.0, 183.0, 12.0)
@@ -658,7 +658,7 @@ public static class PortraitArt
 				R(151.0, 10.0, 20.0, 42.0, 9.0),
 				O(32.0, 36.0, 255.0, 101.0)
 			}, 
-			Hairstyle.MoonMantle => new HairPiece[1] { P((PPath p) =>
+			Hairstyle.MoonMantle => new HairPiece[1] { P(delegate(PPath p)
 			{
 				p.M(25.0, hem).C(40.0, 85.0, 86.0, 17.0, 170.0, 19.0).C(250.0, 39.0, 275.0, 152.0, 297.0, hem)
 					.Q(156.0, hem - 22.0, 25.0, hem)
@@ -672,7 +672,7 @@ public static class PortraitArt
 	{
 		return style switch
 		{
-			Hairstyle.SeedHood => (IReadOnlyList<HairPiece>)new HairPiece[2]
+			Hairstyle.SeedHood => new HairPiece[2]
 			{
 				Fringe(),
 				Leaf(137.0, 63.0, PieceFill.Accent)
@@ -748,7 +748,7 @@ public static class PortraitArt
 
 	private static HairPiece Fringe()
 	{
-		return P((PPath p) =>
+		return P(delegate(PPath p)
 		{
 			p.M(38.0, 145.0).C(15.0, 31.0, 289.0, 32.0, 280.0, 140.0).L(257.0, 143.0)
 				.Q(245.0, 112.0, 204.0, 104.0)

@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using HeyClicky.App.Design;
+using HeyClicky.App.Home;
 using Microsoft.UI;
 using Windows.UI.Composition;
 
@@ -12,7 +13,7 @@ public sealed class NotchSystemShape
 
 	private readonly CompositionSpriteShape sliverBorder;
 
-	private const float TopRadius = 10f;
+	private readonly CompositionLinearGradientBrush paneBrush;
 
 	public CompositionPropertySet Props { get; }
 
@@ -30,53 +31,64 @@ public sealed class NotchSystemShape
 		Props = c.CreatePropertySet();
 		Props.InsertScalar("Width", 60f);
 		Props.InsertScalar("Height", 8f);
-		Props.InsertScalar("Radius", 14f);
+		Props.InsertScalar("Radius", 4f);
 		Props.InsertScalar("Gap", 4f);
-		Props.InsertScalar("Concavity", 0f);
-		Props.InsertScalar("Fill", 1f);
 		Props.InsertScalar("Sliver", 1f);
 		Props.InsertScalar("EnvW", (float)envelopeWidth);
 		Props.InsertScalar("Px", 0.5f);
 		Root = c.CreateContainerVisual();
 		Root.RelativeSizeAdjustment = Vector2.One;
-		ContainerVisual containerVisual = c.CreateContainerVisual();
-		containerVisual.RelativeSizeAdjustment = Vector2.One;
 		ShapeVisual shapeVisual = c.CreateShapeVisual();
 		shapeVisual.RelativeSizeAdjustment = Vector2.One;
-		containerVisual.Children.InsertAtTop(shapeVisual);
-		CompositionColorBrush compositionColorBrush = c.CreateColorBrush(Colors.Black);
-		containerVisual.Children.InsertAtTop(Shoulder(left: true, compositionColorBrush));
-		containerVisual.Children.InsertAtTop(Shoulder(left: false, compositionColorBrush));
-		CompositionRoundedRectangleGeometry compositionRoundedRectangleGeometry = c.CreateRoundedRectangleGeometry();
-		Bind(compositionRoundedRectangleGeometry, "Offset", "Vector2((p.EnvW - p.Width) / 2 + 10 * p.Concavity, p.Gap - p.Radius * p.Concavity)");
-		Bind(compositionRoundedRectangleGeometry, "Size", "Vector2(p.Width - 20 * p.Concavity, p.Height + p.Radius * p.Concavity)");
-		Bind(compositionRoundedRectangleGeometry, "CornerRadius", "Vector2((0.854 + 0.146 * p.Sliver) * Min(p.Radius, Min(p.Width - 20 * p.Concavity, p.Height) / 2), (0.854 + 0.146 * p.Sliver) * Min(p.Radius, Min(p.Width - 20 * p.Concavity, p.Height) / 2))");
-		CompositionSpriteShape compositionSpriteShape = c.CreateSpriteShape(compositionRoundedRectangleGeometry);
-		compositionSpriteShape.FillBrush = compositionColorBrush;
+		CompositionRoundedRectangleGeometry geometry = c.CreateRoundedRectangleGeometry();
+		BindIsland(geometry);
+		CompositionSpriteShape compositionSpriteShape = c.CreateSpriteShape(geometry);
+		compositionSpriteShape.FillBrush = c.CreateColorBrush(Colors.Black);
 		shapeVisual.Shapes.Add(compositionSpriteShape);
-		Bind(containerVisual, "Opacity", "p.Fill");
-		Root.Children.InsertAtTop(containerVisual);
+		Root.Children.InsertAtTop(shapeVisual);
+		Props.InsertScalar("Pane", 0f);
 		ShapeVisual shapeVisual2 = c.CreateShapeVisual();
 		shapeVisual2.RelativeSizeAdjustment = Vector2.One;
-		CompositionRoundedRectangleGeometry geometry = c.CreateRoundedRectangleGeometry();
-		BindHairline(geometry);
-		sliverBorder = c.CreateSpriteShape(geometry);
+		CompositionRoundedRectangleGeometry geometry2 = c.CreateRoundedRectangleGeometry();
+		BindIsland(geometry2);
+		CompositionSpriteShape compositionSpriteShape2 = c.CreateSpriteShape(geometry2);
+		paneBrush = c.CreateLinearGradientBrush();
+		paneBrush.MappingMode = CompositionMappingMode.Absolute;
+		paneBrush.ExtendMode = CompositionGradientExtendMode.Clamp;
+		paneBrush.ColorStops.Add(c.CreateColorGradientStop(0f, Colors.Black));
+		paneBrush.ColorStops.Add(c.CreateColorGradientStop(1f, HomeTheme.PaneFill));
+		paneBrush.StartPoint = NotchSilhouette.PaneRampStart;
+		paneBrush.EndPoint = NotchSilhouette.PaneRampEnd;
+		compositionSpriteShape2.FillBrush = paneBrush;
+		shapeVisual2.Shapes.Add(compositionSpriteShape2);
+		Bind(shapeVisual2, "Opacity", "p.Pane");
+		Root.Children.InsertAtTop(shapeVisual2);
+		ShapeVisual shapeVisual3 = c.CreateShapeVisual();
+		shapeVisual3.RelativeSizeAdjustment = Vector2.One;
+		CompositionRoundedRectangleGeometry geometry3 = c.CreateRoundedRectangleGeometry();
+		BindHairline(geometry3);
+		sliverBorder = c.CreateSpriteShape(geometry3);
 		sliverBorder.StrokeBrush = c.CreateColorBrush(DS.White(0.24));
 		sliverBorder.StrokeThickness = 0.5f;
-		shapeVisual2.Shapes.Add(sliverBorder);
-		Bind(shapeVisual2, "Opacity", "p.Sliver * Clamp((16 - p.Height) / 8, 0, 1)");
-		Root.Children.InsertAtTop(shapeVisual2);
+		shapeVisual3.Shapes.Add(sliverBorder);
+		Bind(shapeVisual3, "Opacity", "p.Sliver * Clamp((16 - p.Height) / 8, 0, 1)");
+		Root.Children.InsertAtTop(shapeVisual3);
 		ClipGeometry = c.CreateRoundedRectangleGeometry();
-		Bind(ClipGeometry, "Offset", "Vector2((p.EnvW - p.Width) / 2 + 10 * p.Concavity, p.Gap - p.Radius * p.Concavity)");
-		Bind(ClipGeometry, "Size", "Vector2(p.Width - 20 * p.Concavity, p.Height + p.Radius * p.Concavity)");
-		Bind(ClipGeometry, "CornerRadius", "Vector2((0.854 + 0.146 * p.Sliver) * Min(p.Radius, Min(p.Width - 20 * p.Concavity, p.Height) / 2), (0.854 + 0.146 * p.Sliver) * Min(p.Radius, Min(p.Width - 20 * p.Concavity, p.Height) / 2))");
+		BindIsland(ClipGeometry);
+	}
+
+	private void BindIsland(CompositionRoundedRectangleGeometry geometry)
+	{
+		Bind(geometry, "Offset", "Vector2((p.EnvW - p.Width) / 2, p.Gap)");
+		Bind(geometry, "Size", "Vector2(p.Width, p.Height)");
+		Bind(geometry, "CornerRadius", "Vector2(Min(p.Radius, Min(p.Width, p.Height) / 2), Min(p.Radius, Min(p.Width, p.Height) / 2))");
 	}
 
 	public void BindHairline(CompositionRoundedRectangleGeometry geometry)
 	{
-		Bind(geometry, "Offset", "Vector2((p.EnvW - p.Width) / 2 + 10 * p.Concavity + p.Px / 2, p.Gap + p.Px / 2)");
-		Bind(geometry, "Size", "Vector2(p.Width - 20 * p.Concavity - p.Px, p.Height - p.Px)");
-		Bind(geometry, "CornerRadius", "Vector2((Min(p.Width - 20 * p.Concavity, p.Height) - p.Px) / 2, (Min(p.Width - 20 * p.Concavity, p.Height) - p.Px) / 2)");
+		Bind(geometry, "Offset", "Vector2((p.EnvW - p.Width) / 2 + p.Px / 2, p.Gap + p.Px / 2)");
+		Bind(geometry, "Size", "Vector2(p.Width - p.Px, p.Height - p.Px)");
+		Bind(geometry, "CornerRadius", "Vector2((Min(p.Width, p.Height) - p.Px) / 2, (Min(p.Width, p.Height) - p.Px) / 2)");
 	}
 
 	public void SetHairline(float hairline)
@@ -84,7 +96,7 @@ public sealed class NotchSystemShape
 		Hairline = hairline;
 		Props.InsertScalar("Px", hairline);
 		sliverBorder.StrokeThickness = hairline;
-		HairlineChanged?.Invoke(hairline);
+		this.HairlineChanged?.Invoke(hairline);
 	}
 
 	public void Play(string knob, SpringMove move)
@@ -92,22 +104,17 @@ public sealed class NotchSystemShape
 		Props.StartAnimation(knob, move.Animation(c));
 	}
 
-	private ShapeVisual Shoulder(bool left, CompositionBrush fill)
+	public void SetPane(float target, double seconds)
 	{
-		ShapeVisual shapeVisual = c.CreateShapeVisual();
-		shapeVisual.Size = new Vector2(10f, 10f);
-		shapeVisual.Clip = c.CreateInsetClip();
-		CompositionEllipseGeometry compositionEllipseGeometry = c.CreateEllipseGeometry();
-		compositionEllipseGeometry.Center = new Vector2(left ? 0f : 10f, 10f);
-		compositionEllipseGeometry.Radius = new Vector2(13f);
-		CompositionSpriteShape compositionSpriteShape = c.CreateSpriteShape(compositionEllipseGeometry);
-		compositionSpriteShape.StrokeBrush = fill;
-		compositionSpriteShape.StrokeThickness = 6f;
-		shapeVisual.Shapes.Add(compositionSpriteShape);
-		shapeVisual.CenterPoint = new Vector3(left ? 10f : 0f, 0f, 0f);
-		Bind(shapeVisual, "Offset", left ? "Vector3((p.EnvW - p.Width) / 2, p.Gap, 0)" : "Vector3((p.EnvW + p.Width) / 2 - 10, p.Gap, 0)");
-		Bind(shapeVisual, "Scale", "Vector3(p.Concavity, p.Concavity, 1)");
-		return shapeVisual;
+		ScalarKeyFrameAnimation scalarKeyFrameAnimation = c.CreateScalarKeyFrameAnimation();
+		scalarKeyFrameAnimation.InsertKeyFrame(1f, target, c.CreateCubicBezierEasingFunction(new Vector2(0f, 0f), new Vector2(0.58f, 1f)));
+		scalarKeyFrameAnimation.Duration = TimeSpan.FromSeconds(Math.Max(0.001, seconds));
+		Props.StartAnimation("Pane", scalarKeyFrameAnimation);
+	}
+
+	public void SetPaneBlackHeight(double blackHeight)
+	{
+		(paneBrush.StartPoint, paneBrush.EndPoint) = NotchSilhouette.PaneRamp(blackHeight);
 	}
 
 	private void Bind(CompositionObject target, string property, string expression)

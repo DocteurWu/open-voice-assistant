@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -81,14 +82,14 @@ public sealed class ClickyNoteView : Canvas
 	public ClickyNoteView(ClickyNoteFace face, Action<string>? onAction = null)
 	{
 		this.face = face;
-		this.onAction = onAction ?? ((Action<string>)((string _) =>
+		this.onAction = onAction ?? ((Action<string>)delegate
 		{
-		}));
-		Width = BoxSize.Width;
-		Height = BoxSize.Height;
+		});
+		base.Width = BoxSize.Width;
+		base.Height = BoxSize.Height;
 		Canvas.SetLeft(sheet, ShadowInsets.Left);
 		Canvas.SetTop(sheet, ShadowInsets.Top);
-		Children.Add(sheet);
+		base.Children.Add(sheet);
 		Paper();
 		Content();
 	}
@@ -238,7 +239,7 @@ public sealed class ClickyNoteView : Canvas
 
 	private FrameworkElement TitleRow()
 	{
-		StackPanel stackPanel = new StackPanel
+		StackPanel obj = new StackPanel
 		{
 			Orientation = Orientation.Horizontal,
 			Spacing = 7.0,
@@ -253,60 +254,60 @@ public sealed class ClickyNoteView : Canvas
 		textBlock.Margin = new Thickness(0.0, 1.0, 0.0, 0.0);
 		textBlock.VerticalAlignment = VerticalAlignment.Center;
 		textBlock.MaxWidth = SheetSize.Width - 32.0 - 24.0;
-		stackPanel.Children.Add(textBlock);
-		return stackPanel;
+		obj.Children.Add(textBlock);
+		return obj;
 	}
 
 	private void LinesView(ClickyNoteFace.NoteLine[] lines)
 	{
-		bool flag = lines.Any((ClickyNoteFace.NoteLine l) => !(l.Mark is ClickyNoteFace.LineMark.None));
-		double num = (flag ? 18 : 19);
-		double num2 = (flag ? 36 : 16);
-		PaperFont font = ClickyPaperFonts.Hand(num);
-		double num3 = ClickyHandLineBreaker.Ascent(font);
-		for (int num4 = 0; num4 < Math.Min(3, lines.Length); num4++)
+		bool num = lines.Any((ClickyNoteFace.NoteLine l) => !(l.Mark is ClickyNoteFace.LineMark.None));
+		double num2 = (num ? 18 : 19);
+		double num3 = (num ? 36 : 16);
+		PaperFont font = ClickyPaperFonts.Hand(num2);
+		double num4 = ClickyHandLineBreaker.Ascent(font);
+		for (int num5 = 0; num5 < Math.Min(3, lines.Length); num5++)
 		{
-			ClickyNoteFace.NoteLine noteLine = lines[num4];
-			double num5 = Rules[num4 + 1];
+			ClickyNoteFace.NoteLine noteLine = lines[num5];
+			double num6 = Rules[num5 + 1];
 			if (noteLine.IsCircled)
 			{
-				ClickyShapeView clickyShapeView = ClickyShapeView.Stroke(new ClickyHandRing(num4 + 3), new PaperStroke(ClickyPaperInk.DoneGreen, 1.8, PenLineCap.Round));
+				ClickyShapeView clickyShapeView = ClickyShapeView.Stroke(new ClickyHandRing(num5 + 3), new PaperStroke(ClickyPaperInk.DoneGreen, 1.8, PenLineCap.Round));
 				clickyShapeView.Width = 100.0;
 				clickyShapeView.Height = 28.0;
-				At(clickyShapeView, num2 - 9.0, num5 - 24.0);
+				At(clickyShapeView, num3 - 9.0, num6 - 24.0);
 			}
-			MarkView(noteLine.Mark, num5);
+			MarkView(noteLine.Mark, num6);
 			(List<ClickyNoteFace.LineRun> Before, List<ClickyNoteFace.LineRun> After) tuple = CaretSplit(noteLine);
 			List<ClickyNoteFace.LineRun> item = tuple.Before;
 			List<ClickyNoteFace.LineRun> item2 = tuple.After;
-			double num6 = num - 1.0;
-			double num7 = (noteLine.HasCaret ? Math.Max(num3, num6 * 0.82) : num3);
-			double maxWidth = SheetSize.Width - num2 - (double)((noteLine.Value == null) ? 14 : 60);
+			double num7 = num2 - 1.0;
+			double num8 = (noteLine.HasCaret ? Math.Max(num4, num7 * 0.82) : num4);
+			double maxWidth = SheetSize.Width - num3 - (double)((noteLine.Value == null) ? 14 : 60);
 			StackPanel stackPanel = new StackPanel
 			{
 				Orientation = Orientation.Horizontal,
 				MaxWidth = maxWidth
 			};
 			TextBlock textBlock = LineText(item, noteLine, font);
-			textBlock.Margin = new Thickness(0.0, num7 - num3, 0.0, 0.0);
+			textBlock.Margin = new Thickness(0.0, num8 - num4, 0.0, 0.0);
 			FrameworkElement frameworkElement = Ui.Shrink(textBlock, HorizontalAlignment.Left, 0.86);
 			frameworkElement.MaxWidth = maxWidth;
 			stackPanel.Children.Add(frameworkElement);
 			if (noteLine.HasCaret)
 			{
-				stackPanel.Children.Add(new ClickyWritingCaret(num6)
+				stackPanel.Children.Add(new ClickyWritingCaret(num7)
 				{
-					Margin = new Thickness(2.0, num7 - num6 * 0.82, 2.0, 0.0),
+					Margin = new Thickness(2.0, num8 - num7 * 0.82, 2.0, 0.0),
 					VerticalAlignment = VerticalAlignment.Top
 				});
 			}
 			if (item2.Count > 0)
 			{
 				TextBlock textBlock2 = LineText(item2, noteLine, font);
-				textBlock2.Margin = new Thickness(0.0, num7 - num3, 0.0, 0.0);
+				textBlock2.Margin = new Thickness(0.0, num8 - num4, 0.0, 0.0);
 				stackPanel.Children.Add(textBlock2);
 			}
-			sheet.Children.Add(new ClickyBaselinePlaced(stackPanel, num2, num5 - 2.0, num7));
+			sheet.Children.Add(new ClickyBaselinePlaced(stackPanel, num3, num6 - 2.0, num8));
 			string value = noteLine.Value;
 			if (value != null)
 			{
@@ -314,7 +315,7 @@ public sealed class ClickyNoteView : Canvas
 				TextBlock textBlock3 = PaperText.Line(value, font2, NoteInk, TextAlignment.Right);
 				Typography.SetNumeralAlignment(textBlock3, FontNumeralAlignment.Tabular);
 				textBlock3.Width = SheetSize.Width - 18.0;
-				sheet.Children.Add(new ClickyBaselinePlaced(textBlock3, 0.0, num5 - 3.0, ClickyHandLineBreaker.Ascent(font2)));
+				sheet.Children.Add(new ClickyBaselinePlaced(textBlock3, 0.0, num6 - 3.0, ClickyHandLineBreaker.Ascent(font2)));
 			}
 		}
 	}
@@ -447,7 +448,7 @@ public sealed class ClickyNoteView : Canvas
 					}
 					return null;
 				}
-				StackPanel stackPanel = new StackPanel
+				StackPanel obj = new StackPanel
 				{
 					Orientation = Orientation.Horizontal,
 					Spacing = 7.0,
@@ -457,15 +458,15 @@ public sealed class ClickyNoteView : Canvas
 						VerticalAlignment = VerticalAlignment.Center
 					} }
 				};
-				TextBlock textBlock2 = PaperText.Line($"{progress.Step} of {progress.Total}", ClickyPaperFonts.Typed(10.5, FontWeights.Medium), NoteInk.Opacity(0.6));
+				TextBlock textBlock2 = PaperText.Line(Strings.Common.StepOfTotal(progress.Step, progress.Total), ClickyPaperFonts.Typed(10.5, FontWeights.Medium), NoteInk.Opacity(0.6));
 				Typography.SetNumeralAlignment(textBlock2, FontNumeralAlignment.Tabular);
 				textBlock2.VerticalAlignment = VerticalAlignment.Center;
-				stackPanel.Children.Add(textBlock2);
-				return stackPanel;
+				obj.Children.Add(textBlock2);
+				return obj;
 			}
 			List<(string, ClickyPaperFileKind)> list = DistinctFileKinds(files.Names);
-			int num = FileChipsThatFit(list.Select(((string Label, ClickyPaperFileKind Kind) k) => k.Label).ToList(), FooterWidth);
-			StackPanel stackPanel2 = new StackPanel
+			int num = FileChipsThatFit(list.Select<(string, ClickyPaperFileKind), string>(((string Label, ClickyPaperFileKind Kind) k) => k.Label).ToList(), FooterWidth);
+			StackPanel stackPanel = new StackPanel
 			{
 				Orientation = Orientation.Horizontal,
 				Spacing = 6.0,
@@ -473,7 +474,7 @@ public sealed class ClickyNoteView : Canvas
 			};
 			foreach (var item in list.Take(num))
 			{
-				stackPanel2.Children.Add(new ClickyPaperFileChip(item.Item1, item.Item2)
+				stackPanel.Children.Add(new ClickyPaperFileChip(item.Item1, item.Item2)
 				{
 					VerticalAlignment = VerticalAlignment.Center
 				});
@@ -482,11 +483,11 @@ public sealed class ClickyNoteView : Canvas
 			{
 				TextBlock textBlock3 = PaperText.Line($"+{list.Count - num}", ClickyPaperFonts.Typed(10.5, FontWeights.SemiBold), NoteInk.Opacity(0.55));
 				textBlock3.VerticalAlignment = VerticalAlignment.Center;
-				stackPanel2.Children.Add(textBlock3);
+				stackPanel.Children.Add(textBlock3);
 			}
-			return stackPanel2;
+			return stackPanel;
 		}
-		StackPanel stackPanel3 = new StackPanel
+		StackPanel stackPanel2 = new StackPanel
 		{
 			Orientation = Orientation.Horizontal,
 			Spacing = 6.0,
@@ -495,11 +496,11 @@ public sealed class ClickyNoteView : Canvas
 		ClickyNoteFace.NoteAction[] items = actions.Items;
 		foreach (ClickyNoteFace.NoteAction action in items)
 		{
-			stackPanel3.Children.Add(new ClickyPaperGelButton(action.Title, () =>
+			stackPanel2.Children.Add(new ClickyPaperGelButton(action.Title, delegate
 			{
 				onAction(action.Id);
 			}, action.Gel, 26.0, 12.0));
 		}
-		return stackPanel3;
+		return stackPanel2;
 	}
 }

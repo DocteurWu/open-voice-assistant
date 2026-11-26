@@ -1,6 +1,7 @@
 using HeyClicky.Agents.Jobs;
 using HeyClicky.App.Design;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -40,27 +41,12 @@ public sealed class ArcProgressBar : Grid
 
 	private void Build(ClickyArcPlan? plan)
 	{
-		Children.Clear();
-		RowDefinitions.Clear();
-		ColumnDefinitions.Clear();
+		base.Children.Clear();
+		base.RowDefinitions.Clear();
+		base.ColumnDefinitions.Clear();
 		bool flag = (hadPlan = (object)plan != null && !plan.IsEmpty);
 		track = (flag ? new GelTrackView(plan.Steps.Count, plan.DoneCount, plan.CurrentIndex, TroughHeight, ink) : new GelTrackView(1, 0, null, TroughHeight, ink, isIndeterminate: true));
-		string text;
-		if (showsLabel)
-		{
-			if (flag)
-			{
-				text = (isLarge ? $"{plan.DoneCount} of {plan.Steps.Count} steps" : $"{plan.DoneCount}/{plan.Steps.Count}");
-			}
-			else
-			{
-				text = "Working";
-			}
-		}
-		else
-		{
-			text = null;
-		}
+		string text = ((!showsLabel) ? null : ((!flag) ? Strings.Common.Working : (isLarge ? Strings.Agents.OfSteps(plan.DoneCount, plan.Steps.Count) : $"{plan.DoneCount}/{plan.Steps.Count}")));
 		label = ((text == null) ? null : Ui.Text(text, LabelSize, FontWeights.SemiBold, ink.WithAlpha(isLarge ? 0.6 : 0.55)));
 		if ((object)label != null)
 		{
@@ -69,40 +55,40 @@ public sealed class ArcProgressBar : Grid
 		}
 		if (isLarge)
 		{
-			RowSpacing = 10.0;
-			RowDefinitions.Add(new RowDefinition
+			base.RowSpacing = 10.0;
+			base.RowDefinitions.Add(new RowDefinition
 			{
 				Height = GridLength.Auto
 			});
-			RowDefinitions.Add(new RowDefinition
+			base.RowDefinitions.Add(new RowDefinition
 			{
 				Height = GridLength.Auto
 			});
-			Children.Add(track);
+			base.Children.Add(track);
 			if ((object)label != null)
 			{
 				label.HorizontalAlignment = HorizontalAlignment.Center;
 				Grid.SetRow(label, 1);
-				Children.Add(label);
+				base.Children.Add(label);
 			}
 			return;
 		}
-		ColumnSpacing = (isCompact ? 9 : 12);
-		ColumnDefinitions.Add(new ColumnDefinition
+		base.ColumnSpacing = (isCompact ? 9 : 12);
+		base.ColumnDefinitions.Add(new ColumnDefinition
 		{
 			Width = new GridLength(1.0, GridUnitType.Star)
 		});
-		ColumnDefinitions.Add(new ColumnDefinition
+		base.ColumnDefinitions.Add(new ColumnDefinition
 		{
 			Width = GridLength.Auto
 		});
 		track.VerticalAlignment = VerticalAlignment.Center;
-		Children.Add(track);
+		base.Children.Add(track);
 		if ((object)label != null)
 		{
 			label.VerticalAlignment = VerticalAlignment.Center;
 			Grid.SetColumn(label, 1);
-			Children.Add(label);
+			base.Children.Add(label);
 		}
 	}
 
@@ -118,7 +104,7 @@ public sealed class ArcProgressBar : Grid
 			track.Update(plan.Steps.Count, plan.DoneCount, plan.CurrentIndex);
 			if ((object)label != null)
 			{
-				label.Text = (isLarge ? $"{plan.DoneCount} of {plan.Steps.Count} steps" : $"{plan.DoneCount}/{plan.Steps.Count}");
+				label.Text = (isLarge ? Strings.Agents.OfSteps(plan.DoneCount, plan.Steps.Count) : $"{plan.DoneCount}/{plan.Steps.Count}");
 			}
 		}
 	}

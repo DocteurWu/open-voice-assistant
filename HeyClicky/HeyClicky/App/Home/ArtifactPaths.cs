@@ -29,7 +29,7 @@ public static class ArtifactPaths
 		{
 			string folderPath = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 			string text2 = text;
-			text = Path.Combine(folderPath, text2.Substring(1, text2.Length - 1).TrimStart(new char[2] { '/', '\\' }));
+			text = Path.Combine(folderPath, text2.Substring(1, text2.Length - 1).TrimStart('/', '\\'));
 		}
 		if (Path.IsPathRooted(text))
 		{

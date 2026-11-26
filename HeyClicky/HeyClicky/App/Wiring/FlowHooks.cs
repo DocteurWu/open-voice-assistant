@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json.Nodes;
+using System.Threading.Tasks;
+using HeyClicky.Core.Voice;
 
 namespace HeyClicky.App.Wiring;
 
@@ -17,7 +20,13 @@ public static class FlowHooks
 
 	public static volatile Func<bool>? StepNotchChatAsideForDrawing;
 
-	public static volatile Func<string?>? EdgeDockFocusNote;
+	public static volatile Func<bool, string?>? EdgeDockFocusNote;
+
+	public static volatile Func<string, Task<bool>>? TakeSpokenWordsDirectly;
+
+	public static volatile Func<string, bool>? TakeHeldKeyWordsAsSuggestionsFeedback;
+
+	public static volatile Func<string, IReadOnlyList<ScreenCaptureFrame>, Task<CompanionSession.PrefetchedTurn?>>? TakePrefetchedTurnForPress;
 
 	public static volatile Func<bool>? SkipInterview;
 

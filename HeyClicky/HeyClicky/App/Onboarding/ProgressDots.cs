@@ -1,5 +1,6 @@
 using System;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -10,9 +11,9 @@ public sealed class ProgressDots : StackPanel
 {
 	public ProgressDots(int count, int current, Action<int>? jump, int furthest)
 	{
-		Orientation = Orientation.Horizontal;
-		Spacing = 7.0;
-		HorizontalAlignment = HorizontalAlignment.Center;
+		base.Orientation = Orientation.Horizontal;
+		base.Spacing = 7.0;
+		base.HorizontalAlignment = HorizontalAlignment.Center;
 		for (int i = 0; i < count; i++)
 		{
 			bool flag = i <= current;
@@ -35,13 +36,13 @@ public sealed class ProgressDots : StackPanel
 			int idx = i;
 			if (jump != null && i <= furthest)
 			{
-				pressable.Click += () =>
+				pressable.Click += delegate
 				{
 					jump(idx);
 				};
 			}
-			AutomationProperties.SetName(pressable, (i <= furthest) ? $"Go to step {i + 1}" : $"Step {i + 1}, not reached yet");
-			Children.Add(pressable);
+			AutomationProperties.SetName(pressable, (i <= furthest) ? Strings.Onboarding.GoToStep(i + 1) : Strings.Onboarding.StepNotReachedYet(i + 1));
+			base.Children.Add(pressable);
 		}
 	}
 }

@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using HeyClicky.App.Design;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Drive;
 using HeyClicky.Platform.Input;
 using Microsoft.UI;
@@ -53,10 +54,6 @@ public sealed class OnboardingDriveDemo
 
 	private DateTimeOffset? analyticsStartedAt;
 
-	private static readonly string[] DemoLines = new string[3] { "Show Clicky what you're working on", "Ask Clicky when you're stuck", "Let Clicky do the clicking" };
-
-	private static readonly string[] StepLines = new string[3] { "First, I'll write you a little list.", "Next row: when to ask me.", "And the last one, the clicking." };
-
 	public const double TitleBarHeight = 30.0;
 
 	public const double CaptionButtonWidth = 34.0;
@@ -68,6 +65,20 @@ public sealed class OnboardingDriveDemo
 	public IReadOnlyList<string> Rows => rows;
 
 	public IReadOnlyList<bool> Checks => checks;
+
+	private static string[] DemoLines => new string[3]
+	{
+		Strings.Onboarding.ShowClickyWhatYoure,
+		Strings.Onboarding.AskClickyWhenYoure,
+		Strings.Onboarding.LetClickyDoThe
+	};
+
+	private static string[] StepLines => Loc.Spoken(() => new string[3]
+	{
+		Strings.Onboarding.FirstIllWriteYou,
+		Strings.Onboarding.NextRowWhenTo,
+		Strings.Onboarding.AndTheLastOne
+	});
 
 	public event Action? Changed;
 
@@ -92,7 +103,7 @@ public sealed class OnboardingDriveDemo
 			checks[i] = false;
 		}
 		State = DemoState.Idle;
-		Changed?.Invoke();
+		this.Changed?.Invoke();
 	}
 
 	public string? StatusLine(bool stepCompleted, bool listening)
@@ -103,13 +114,13 @@ public sealed class OnboardingDriveDemo
 			{
 				if (!listening)
 				{
-					return "waiting for you…";
+					return Strings.Onboarding.WaitingForYou;
 				}
-				return "listening…";
+				return Strings.Onboarding.Listening;
 			}
 			return null;
 		}
-		return "driving… press esc to take it back";
+		return Strings.Onboarding.DrivingPressEscTo;
 	}
 
 	public void Run(OnboardingDriveContext context)
@@ -117,13 +128,12 @@ public sealed class OnboardingDriveDemo
 		if (State != DemoState.Driving)
 		{
 			DemoState state = State;
-			bool flag = (uint)(state - 2) <= 1u;
-			bool isRepeat = flag;
+			bool isRepeat = (uint)(state - 2) <= 1u;
 			Reset();
 			State = DemoState.Driving;
 			analyticsStartedAt = DateTimeOffset.Now;
 			ClickyDriveAnalytics.TrackOnboardingDriveStarted(isRepeat);
-			Changed?.Invoke();
+			this.Changed?.Invoke();
 			running = context;
 			RunAsync(context, (driveCancellation = new CancellationTokenSource()).Token);
 		}
@@ -136,22 +146,30 @@ public sealed class OnboardingDriveDemo
 		try
 		{
 			TakeOverOverlay pill = (overlay = new TakeOverOverlay());
-			pill.Show(context.Display, context.Accent, "Getting started");
+			pill.Show(context.Display, context.Accent, Strings.Common.GettingStarted);
 			context.PlayChime("agent-launch", 0.5);
 			string firstName = context.FirstName;
-			string line = ((firstName != null && firstName.Length > 0) ? ("Alright " + firstName + ", I'm taking over your mouse now. Just watch me.") : "Alright, I'm taking over your mouse now. Just watch me.");
-			await SayStepAsync(context, line, "Taking over your mouse", pill, 1.6, ct);
+			string line = Loc.Spoken(delegate
+			{
+				if (firstName == null || firstName.Length <= 0)
+				{
+					return Strings.Onboarding.AlrightImTakingOver;
+				}
+				string value = firstName;
+				return Strings.Onboarding.AlrightValueImTaking(value);
+			});
+			await SayStepAsync(context, line, Loc.Spoken(() => Strings.Onboarding.TakingOverYourMouse), pill, 1.6, ct);
 			await WaitForLineToFinishAsync(context, 5.0, ct);
 			if (ct.IsCancellationRequested || State != DemoState.Driving)
 			{
 				return;
 			}
-			ClickyUserInputBlocker.Shared.Start(45.0, () =>
+			ClickyUserInputBlocker.Shared.Start(45.0, delegate
 			{
 				dispatcher.TryEnqueue(StopForEscape);
-			}, (Action action) =>
+			}, delegate(Action action)
 			{
-				dispatcher.TryEnqueue(() =>
+				dispatcher.TryEnqueue(delegate
 				{
 					action();
 				});
@@ -190,7 +208,7 @@ public sealed class OnboardingDriveDemo
 			}
 			if (!ct.IsCancellationRequested)
 			{
-				await SayStepAsync(context, "Now I'll tick off the first two.", null, pill, 1.6, ct);
+				await SayStepAsync(context, Loc.Spoken(() => Strings.Onboarding.NowIllTickOff), null, pill, 1.6, ct);
 			}
 			for (int index = 0; index < 2; index++)
 			{
@@ -219,15 +237,15 @@ public sealed class OnboardingDriveDemo
 			}
 			ClickyUserInputBlocker.Shared.Stop();
 			context.PlayChime("agent-done", 0.55);
-			pill.SetStatus("Done");
+			pill.SetStatus(Strings.Common.Done);
 			await Task.Delay(600, ct);
 			pill.Hide();
 			overlay = null;
 			State = DemoState.Done;
 			driveCancellation = null;
 			TrackEnded("completed");
-			Changed?.Invoke();
-			await context.SpeakLine("That was me on your mouse. Ask me to do it for you, in any app, and I will.");
+			this.Changed?.Invoke();
+			await context.SpeakLine(Loc.Spoken(() => Strings.Onboarding.ThatWasMeOn));
 			context.StepCompleted();
 		}
 		catch (OperationCanceledException)
@@ -296,7 +314,7 @@ public sealed class OnboardingDriveDemo
 			running?.PlayChime("agent-close", 0.5);
 			State = DemoState.HandedBack;
 			TrackEnded("escaped");
-			Changed?.Invoke();
+			this.Changed?.Invoke();
 			running?.StepCompleted();
 		}
 	}
@@ -324,7 +342,7 @@ public sealed class OnboardingDriveDemo
 			Point point = target.TransformToVisual(null).TransformPoint(new Point(target.ActualWidth / 2.0, target.ActualHeight / 2.0));
 			double rasterizationScale = target.XamlRoot.RasterizationScale;
 			nint windowFromWindowId = Win32Interop.GetWindowFromWindowId(target.XamlRoot.ContentIslandEnvironment.AppWindowId);
-			NativePoint point2 = default;
+			NativePoint point2 = default(NativePoint);
 			ClientToScreen(windowFromWindowId, ref point2);
 			return new PointD((double)point2.X + point.X * rasterizationScale, (double)point2.Y + point.Y * rasterizationScale);
 		}
@@ -349,7 +367,7 @@ public sealed class OnboardingDriveDemo
 			Background = Ui.Brush(DS.Rgb(0.92, 0.92, 0.92)),
 			IsHitTestVisible = false
 		};
-		TextBlock textBlock = Ui.Text("Your list", 12.0, FontWeights.SemiBold, DS.Black(0.55));
+		TextBlock textBlock = Ui.Text(Strings.Onboarding.YourList, 12.0, FontWeights.SemiBold, DS.Black(0.55));
 		textBlock.HorizontalAlignment = HorizontalAlignment.Left;
 		textBlock.VerticalAlignment = VerticalAlignment.Center;
 		grid.Children.Add(textBlock);
@@ -441,16 +459,17 @@ public sealed class OnboardingDriveDemo
 		filled.VerticalAlignment = VerticalAlignment.Center;
 		pressable.Children.Add(ring);
 		pressable.Children.Add(filled);
-		pressable.Click += () =>
+		pressable.Click += delegate
 		{
 			checks[index] = !checks[index];
-			Changed?.Invoke();
+			this.Changed?.Invoke();
 		};
 		row.Children.Add(pressable);
 		Register(pressable, $"row{index}.check");
 		TextBox field = new TextBox
 		{
-			PlaceholderText = "New item",
+			TextReadingOrder = TextReadingOrder.DetectFromContent,
+			PlaceholderText = Strings.Onboarding.NewItem,
 			FontSize = 14.0,
 			FontWeight = FontWeights.Medium,
 			FontFamily = DS.Fonts.For(14.0),
@@ -469,11 +488,11 @@ public sealed class OnboardingDriveDemo
 		}
 		field.Resources["TextControlForegroundFocused"] = Ui.Brush(DS.Black(0.85));
 		field.Resources["TextControlForegroundPointerOver"] = Ui.Brush(DS.Black(0.85));
-		field.TextChanged += (object _, TextChangedEventArgs _) =>
+		field.TextChanged += delegate
 		{
 			rows[index] = field.Text;
 		};
-		field.Loaded += (object _, RoutedEventArgs _) =>
+		field.Loaded += delegate
 		{
 			if (FindDescendant(field, "DeleteButton") is FrameworkElement frameworkElement)
 			{
@@ -492,7 +511,7 @@ public sealed class OnboardingDriveDemo
 		row.Children.Add(grid);
 		Register(field, $"row{index}.field");
 		Sync();
-		Changed += () =>
+		Changed += delegate
 		{
 			row.DispatcherQueue.TryEnqueue(Sync);
 		};

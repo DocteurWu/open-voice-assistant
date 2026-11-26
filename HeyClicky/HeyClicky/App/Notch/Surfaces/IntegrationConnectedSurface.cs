@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
 using HeyClicky.App.Design;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -77,56 +77,33 @@ public sealed class IntegrationConnectedSurface : NotchSurface
 			}
 			else
 			{
-				text = "Integration";
+				text = Strings.Notch.Integration;
 			}
 		}
 		else
 		{
 			text = e.DisplayName;
 		}
-		string text2 = text;
+		string displayName = text;
 		StackPanel stackPanel = new StackPanel
 		{
 			Spacing = 1.0,
 			VerticalAlignment = VerticalAlignment.Center,
 			Children = 
 			{
-				(UIElement)Ui.Text(text2 + " connected", 12.5, FontWeights.SemiBold, DS.Colors.TextPrimary, TextAlignment.Left, 1),
-				(UIElement)Ui.Text("Try one of these next", 9.5, FontWeights.Medium, DS.Colors.TextSecondary, TextAlignment.Left, 1)
+				(UIElement)Ui.Text(Strings.Notch.Connected(displayName), 12.5, FontWeights.SemiBold, DS.Colors.TextPrimary, TextAlignment.Left, 1),
+				(UIElement)Ui.Text(Strings.Notch.TryOneOfThese, 9.5, FontWeights.Medium, DS.Colors.TextSecondary, TextAlignment.Left, 1)
 			}
 		};
-		Pressable dismiss = new Pressable
+		GelButton gelButton = new GelButton(Strings.Common.Dismiss, GelAppearance.SecondaryOutline, GelButton.Sizing.Compact, 100.0, null, 11.0, 28.0)
 		{
-			Height = 28.0,
-			Padding = new Thickness(10.0, 0.0, 10.0, 0.0),
-			CornerRadius = new CornerRadius(14.0),
-			Background = Ui.Brush(DS.Hex(2450411u)),
-			BorderBrush = Ui.Brush(DS.White(0.1)),
-			BorderThickness = new Thickness(0.8),
 			VerticalAlignment = VerticalAlignment.Center
 		};
-		Border wash = new Border
+		gelButton.Click += delegate
 		{
-			Margin = new Thickness(-10.0, 0.0, -10.0, 0.0),
-			Background = Ui.Brush(DS.White(0.1)),
-			Opacity = 0.0,
-			IsHitTestVisible = false
-		}.Capsule();
-		dismiss.Children.Add(wash);
-		TextBlock textBlock2 = Icons.Glyph("\ue711", 8.5, Colors.White);
-		textBlock2.FontWeight = FontWeights.Bold;
-		dismiss.Children.Add(Ui.H(4.0, textBlock2, Ui.Text("Dismiss", 9.5, FontWeights.SemiBold, Colors.White)).Center());
-		dismiss.HoverChanged += (bool h) =>
-		{
-			dismiss.BorderBrush = Ui.Brush(DS.White(h ? 0.18 : 0.1));
-			Anim.Opacity(wash, h ? 1 : 0, 0.12);
-			Anim.Scale(dismiss, h ? 1.02f : 1f, 0.12, null, new Vector3((float)dismiss.ActualWidth / 2f, 14f, 0f));
+			base.Host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.IntegrationConnected));
 		};
-		dismiss.Click += () =>
-		{
-			Host.Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.IntegrationConnected));
-		};
-		dismiss.Tip("Dismiss confirmation");
+		gelButton.Tip(Strings.Notch.DismissConfirmation);
 		Grid grid3 = new Grid
 		{
 			ColumnSpacing = 10.0
@@ -144,10 +121,10 @@ public sealed class IntegrationConnectedSurface : NotchSurface
 			Width = GridLength.Auto
 		});
 		Grid.SetColumn(stackPanel, 1);
-		Grid.SetColumn(dismiss, 2);
+		Grid.SetColumn(gelButton, 2);
 		grid3.Children.Add(grid);
 		grid3.Children.Add(stackPanel);
-		grid3.Children.Add(dismiss);
+		grid3.Children.Add(gelButton);
 		view = new StackPanel
 		{
 			Spacing = 10.0,

@@ -10,7 +10,7 @@ internal readonly struct HBRUSH : IEquatable<HBRUSH>
 {
 	internal unsafe readonly void* Value;
 
-	internal static HBRUSH Null => default;
+	internal static HBRUSH Null => default(HBRUSH);
 
 	internal unsafe bool IsNull => Value == null;
 
@@ -65,7 +65,7 @@ internal readonly struct HBRUSH : IEquatable<HBRUSH>
 
 	public unsafe override string ToString()
 	{
-		return $"0x{(nuint)Value:x}";
+		return $"0x{Value:x}";
 	}
 
 	public unsafe static implicit operator nint(HBRUSH value)

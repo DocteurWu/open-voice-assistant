@@ -66,7 +66,7 @@ public sealed class ClickyRoster
 			IReadOnlyList<ClickyInfo> clickys = source.Clickys;
 			lock (gate)
 			{
-				return clickys.OrderBy((ClickyInfo c) => c.CreatedAt).Select((ClickyInfo c) =>
+				return clickys.OrderBy((ClickyInfo c) => c.CreatedAt).Select(delegate(ClickyInfo c)
 				{
 					RosterClicky rosterClicky = stored.Clickys.FirstOrDefault((RosterClicky x) => x.Slug == c.Slug);
 					return ((object)rosterClicky == null) ? new RosterClicky(c.Slug, c.Name, c.RoleText, c.OneLiner, Array.Empty<string>(), Array.Empty<string>(), null, c.CreatedAt) : rosterClicky with
@@ -151,7 +151,7 @@ public sealed class ClickyRoster
 		{
 			HashSet<string> hashSet = new HashSet<string>(stored.UserCustomizedSlugs ?? new List<string>());
 			bool result = false;
-			foreach (string item in stored.Appearances.Keys.Order(StringComparer.Ordinal).ToList())
+			foreach (string item in stored.Appearances.Keys.Order<string>(StringComparer.Ordinal).ToList())
 			{
 				if (!hashSet.Contains(item) && !stored.Appearances[item].IsHomeCloud)
 				{
@@ -200,7 +200,7 @@ public sealed class ClickyRoster
 		{
 			Log.Warn("roster", "save: " + ex.Message);
 		}
-		Changed?.Invoke(this, EventArgs.Empty);
+		this.Changed?.Invoke(this, EventArgs.Empty);
 	}
 
 	public void Attach(IHomeSource source)
@@ -210,9 +210,9 @@ public sealed class ClickyRoster
 			return;
 		}
 		Source = source;
-		source.TasksChanged += (object? _, EventArgs _) =>
+		source.TasksChanged += delegate
 		{
-			Changed?.Invoke(this, EventArgs.Empty);
+			this.Changed?.Invoke(this, EventArgs.Empty);
 		};
 		List<RosterClicky> list;
 		lock (gate)
@@ -249,7 +249,7 @@ public sealed class ClickyRoster
 			int num = stored.Clickys.FindIndex((RosterClicky c) => c.Slug == from);
 			if (num >= 0)
 			{
-				stored.Clickys[num] = stored.Clickys[num] with
+				stored.Clickys[num] = stored.Clickys[num]with
 				{
 					Slug = to
 				};
@@ -327,7 +327,7 @@ public sealed class ClickyRoster
 			int num = stored.Clickys.FindIndex((RosterClicky c) => c.Slug == slug);
 			if (num >= 0)
 			{
-				stored.Clickys[num] = stored.Clickys[num] with
+				stored.Clickys[num] = stored.Clickys[num]with
 				{
 					SuggestedAsks = suggestedAsks
 				};
@@ -379,7 +379,7 @@ public sealed class ClickyRoster
 			{
 				return;
 			}
-			stored.Clickys[num] = stored.Clickys[num] with
+			stored.Clickys[num] = stored.Clickys[num]with
 			{
 				Name = name
 			};

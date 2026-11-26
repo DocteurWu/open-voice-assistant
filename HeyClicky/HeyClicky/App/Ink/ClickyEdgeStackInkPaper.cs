@@ -7,7 +7,7 @@ public sealed class ClickyEdgeStackInkPaper : Grid
 {
 	public ClickyEdgeStackInkPaper(ClickyHomeSpreadPaper paper, bool isJob, bool isLifted = false, double cornerRadius = 9.0)
 	{
-		IsHitTestVisible = false;
+		base.IsHitTestVisible = false;
 		IClickyShape shape;
 		if (!isJob)
 		{
@@ -23,6 +23,6 @@ public sealed class ClickyEdgeStackInkPaper : Grid
 		{
 			paperSurface.WithWash(PaperFill.Evenly(new Point(0.5, 0.0), new Point(0.5, 1.0), PaperColor.Hex("#78643C").Opacity(0.08), PaperColor.Clear), (Size s) => new Rect(0.0, 0.0, s.Width, 7.0));
 		}
-		Children.Add(paperSurface);
+		base.Children.Add(paperSurface);
 	}
 }

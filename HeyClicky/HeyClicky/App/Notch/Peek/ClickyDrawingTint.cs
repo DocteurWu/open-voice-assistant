@@ -23,19 +23,11 @@ public static class ClickyDrawingTint
 			double num6 = num4 - num5;
 			if (num4 > 0.12 && num6 > 0.08)
 			{
-				double num7;
-				if (num4 == num)
-				{
-					num7 = (num2 - num3) / num6 % 6.0;
-				}
-				else
-				{
-					num7 = ((num4 != num2) ? ((num - num2) / num6 + 4.0) : ((num3 - num) / num6 + 2.0));
-				}
+				double num7 = ((num4 == num) ? ((num2 - num3) / num6 % 6.0) : ((num4 != num2) ? ((num - num2) / num6 + 4.0) : ((num3 - num) / num6 + 2.0)));
 				num7 /= 6.0;
 				if (num7 < 0.0)
 				{
-					num7++;
+					num7 += 1.0;
 				}
 				double num8 = num6 / num4;
 				double num9 = num8 * num8 * num4;
@@ -65,7 +57,7 @@ public static class ClickyDrawingTint
 		double num14 = Math.Atan2(array4[num11], array5[num11]) / (Math.PI * 2.0);
 		if (num14 < 0.0)
 		{
-			num14++;
+			num14 += 1.0;
 		}
 		return (num14, array2[num11] / array[num11], array3[num11] / array[num11]);
 	}

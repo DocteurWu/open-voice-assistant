@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using HeyClicky.Contracts;
 using Windows.UI;
 
 namespace HeyClicky.App.Portraits;
@@ -61,12 +62,12 @@ public static class PortraitData
 	{
 		return p switch
 		{
-			PortraitPack.PuffPals => "Puff Pals", 
-			PortraitPack.KiCrew => "Ki Crew", 
-			PortraitPack.ArcadeAllStars => "Arcade All-Stars", 
-			PortraitPack.CloudClub => "Cloud Club", 
-			PortraitPack.ClassicClouds => "Dreamy Cloud", 
-			_ => "Storybook Spirits", 
+			PortraitPack.PuffPals => Strings.Common.PuffPals, 
+			PortraitPack.KiCrew => Strings.Common.KiCrew, 
+			PortraitPack.ArcadeAllStars => Strings.Common.ArcadeAllStars, 
+			PortraitPack.CloudClub => Strings.Common.CloudClub, 
+			PortraitPack.ClassicClouds => Strings.Common.DreamyCloud, 
+			_ => Strings.Common.StorybookSpirits, 
 		};
 	}
 
@@ -81,7 +82,7 @@ public static class PortraitData
 	{
 		return p switch
 		{
-			PortraitPack.StorybookSpirits => (IReadOnlyList<Outfit>)new Outfit[5]
+			PortraitPack.StorybookSpirits => new Outfit[5]
 			{
 				Outfit.ForestPoncho,
 				Outfit.CourierDress,

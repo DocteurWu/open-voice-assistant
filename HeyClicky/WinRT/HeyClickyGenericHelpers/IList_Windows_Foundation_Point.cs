@@ -15,14 +15,14 @@ internal static class IList_Windows_Foundation_Point
 
 	private unsafe static bool Init()
 	{
-		return IListMethods<Point, Point>.InitCcw((delegate* unmanaged[Stdcall]<nint, uint, Point*, int>)(&Do_Abi_GetAt_0), (delegate* unmanaged[Stdcall]<nint, uint*, int>)(&Do_Abi_get_Size_1), (delegate* unmanaged[Stdcall]<nint, nint*, int>)(&Do_Abi_GetView_2), (delegate* unmanaged[Stdcall]<nint, Point, uint*, byte*, int>)(&Do_Abi_IndexOf_3), (delegate* unmanaged[Stdcall]<nint, uint, Point, int>)(&Do_Abi_SetAt_4), (delegate* unmanaged[Stdcall]<nint, uint, Point, int>)(&Do_Abi_InsertAt_5), (delegate* unmanaged[Stdcall]<nint, uint, int>)(&Do_Abi_RemoveAt_6), (delegate* unmanaged[Stdcall]<nint, Point, int>)(&Do_Abi_Append_7), (delegate* unmanaged[Stdcall]<nint, int>)(&Do_Abi_RemoveAtEnd_8), (delegate* unmanaged[Stdcall]<nint, int>)(&Do_Abi_Clear_9), (delegate* unmanaged[Stdcall]<nint, uint, int, nint, uint*, int>)(&Do_Abi_GetMany_10), (delegate* unmanaged[Stdcall]<nint, int, nint, int>)(&Do_Abi_ReplaceAll_11));
+		return IListMethods<Point, Point>.InitCcw((delegate* unmanaged[Stdcall]<nint, uint, Point*, int>)(delegate*<nint, uint, Point*, int>)(&Do_Abi_GetAt_0), (delegate* unmanaged[Stdcall]<nint, uint*, int>)(delegate*<nint, uint*, int>)(&Do_Abi_get_Size_1), (delegate* unmanaged[Stdcall]<nint, nint*, int>)(delegate*<nint, nint*, int>)(&Do_Abi_GetView_2), (delegate* unmanaged[Stdcall]<nint, Point, uint*, byte*, int>)(delegate*<nint, Point, uint*, byte*, int>)(&Do_Abi_IndexOf_3), (delegate* unmanaged[Stdcall]<nint, uint, Point, int>)(delegate*<nint, uint, Point, int>)(&Do_Abi_SetAt_4), (delegate* unmanaged[Stdcall]<nint, uint, Point, int>)(delegate*<nint, uint, Point, int>)(&Do_Abi_InsertAt_5), (delegate* unmanaged[Stdcall]<nint, uint, int>)(delegate*<nint, uint, int>)(&Do_Abi_RemoveAt_6), (delegate* unmanaged[Stdcall]<nint, Point, int>)(delegate*<nint, Point, int>)(&Do_Abi_Append_7), (delegate* unmanaged[Stdcall]<nint, int>)(delegate*<nint, int>)(&Do_Abi_RemoveAtEnd_8), (delegate* unmanaged[Stdcall]<nint, int>)(delegate*<nint, int>)(&Do_Abi_Clear_9), (delegate* unmanaged[Stdcall]<nint, uint, int, nint, uint*, int>)(delegate*<nint, uint, int, nint, uint*, int>)(&Do_Abi_GetMany_10), (delegate* unmanaged[Stdcall]<nint, int, nint, int>)(delegate*<nint, int, nint, int>)(&Do_Abi_ReplaceAll_11));
 	}
 
 	[UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvStdcall) })]
 	private unsafe static int Do_Abi_GetAt_0(nint thisPtr, uint index, Point* __return_value__)
 	{
-		Point point = default;
-		*__return_value__ = default;
+		Point point = default(Point);
+		*__return_value__ = default(Point);
 		try
 		{
 			point = IListMethods<Point>.Abi_GetAt_0(thisPtr, index);

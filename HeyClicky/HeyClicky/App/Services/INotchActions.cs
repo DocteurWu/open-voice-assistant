@@ -11,6 +11,12 @@ public interface INotchActions
 
 	void SendChatFollowUp(ChatHandOff entry, string followUp);
 
+	void SendTypedChatFollowUp(ChatHandOff entry, string text, IReadOnlyList<string> files, bool fromWindow = false);
+
+	bool SendWindowAgentMessageDirectly(string text, IReadOnlyList<string> files, string agentKey, bool spoken);
+
+	void ExpandNotchIntoWindow(string from);
+
 	void OpenInItsApp(string path, string? threadId);
 
 	void RevealInExplorer(string path);

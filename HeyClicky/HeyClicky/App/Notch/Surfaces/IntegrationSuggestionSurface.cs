@@ -3,6 +3,7 @@ using System.Linq;
 using HeyClicky.App.Design;
 using HeyClicky.App.Services;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -53,22 +54,22 @@ public sealed class IntegrationSuggestionSurface : NotchSurface
 			VerticalAlignment = VerticalAlignment.Center,
 			Children = 
 			{
-				(UIElement)Ui.Text("Connect " + e.Title + " to HeyClicky?", 12.5, FontWeights.SemiBold, DS.Colors.TextPrimary, TextAlignment.Left, 1),
-				(UIElement)Ui.Text("Use HeyClicky to:", 10.5, FontWeights.Medium, DS.Colors.TextSecondary, TextAlignment.Left, 1)
+				(UIElement)Ui.Text(Strings.Integrations.ConnectDisplayNameTo(e.Title), 12.5, FontWeights.SemiBold, DS.Colors.TextPrimary, TextAlignment.Left, 1),
+				(UIElement)Ui.Text(Strings.Integrations.UseHeyclickyTo, 10.5, FontWeights.Medium, DS.Colors.TextSecondary, TextAlignment.Left, 1)
 			}
 		};
-		GelActionButton gelActionButton = Btn("No", "\ue711", 72.0, GelAppearance.SecondaryWhite, "Never ask again for this integration");
-		GelActionButton gelActionButton2 = Btn("Not now", "\ue823", 98.0, GelAppearance.SecondaryWhite, "Not now");
-		GelActionButton gelActionButton3 = Btn("Yes", "\ue71b", 72.0, GelAppearance.PrimaryBlue, "Yes");
-		gelActionButton.Click += () =>
+		GelActionButton gelActionButton = Btn(Strings.Common.No, "\ue711", 72.0, GelAppearance.SecondaryWhite, Strings.Integrations.NeverAskAgainFor);
+		GelActionButton gelActionButton2 = Btn(Strings.Common.NotNow, "\ue823", 98.0, GelAppearance.SecondaryWhite, Strings.Common.NotNow);
+		GelActionButton gelActionButton3 = Btn(Strings.Common.Yes, "\ue71b", 72.0, GelAppearance.PrimaryBlue, Strings.Common.Yes);
+		gelActionButton.Click += delegate
 		{
 			Answer(IntegrationAnswer.No);
 		};
-		gelActionButton2.Click += () =>
+		gelActionButton2.Click += delegate
 		{
 			Answer(IntegrationAnswer.NotNow);
 		};
-		gelActionButton3.Click += () =>
+		gelActionButton3.Click += delegate
 		{
 			Answer(IntegrationAnswer.Yes);
 		};

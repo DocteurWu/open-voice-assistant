@@ -32,7 +32,7 @@ public static class MotionPreference
 			reduced = !Settings.AnimationsEnabled;
 			try
 			{
-				Settings.AnimationsEnabledChanged += (UISettings _, UISettingsAnimationsEnabledChangedEventArgs _) =>
+				Settings.AnimationsEnabledChanged += delegate
 				{
 					Refresh();
 				};

@@ -1,4 +1,5 @@
 using System;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -11,36 +12,40 @@ public sealed class ClickyInkInlineAnswerField : Grid
 
 	private readonly ClickyPaperGelButton send;
 
-	public Action<string> OnSend { get; set; } = (string _) =>
+	public Action<string> OnSend { get; set; } = delegate
 	{
 	};
 
 	private string Trimmed => line.Text.TrimWsNl();
 
-	public ClickyInkInlineAnswerField(string placeholder, string sendTitle = "Send")
+	public ClickyInkInlineAnswerField(string placeholder, string? sendTitle = null)
 	{
+		if (sendTitle == null)
+		{
+			sendTitle = Strings.Common.Send;
+		}
 		line = new ClickyInkBlankLine(placeholder, PaperColor.Hex("#3B2A10"));
 		send = new ClickyPaperGelButton(sendTitle, Send);
-		ColumnDefinitions.Add(new ColumnDefinition
+		base.ColumnDefinitions.Add(new ColumnDefinition
 		{
 			Width = new GridLength(1.0, GridUnitType.Star)
 		});
-		ColumnDefinitions.Add(new ColumnDefinition
+		base.ColumnDefinitions.Add(new ColumnDefinition
 		{
 			Width = GridLength.Auto
 		});
-		ColumnSpacing = 10.0;
+		base.ColumnSpacing = 10.0;
 		line.VerticalAlignment = VerticalAlignment.Bottom;
 		send.VerticalAlignment = VerticalAlignment.Bottom;
 		Grid.SetColumn(send, 1);
-		Children.Add(line);
-		Children.Add(send);
+		base.Children.Add(line);
+		base.Children.Add(send);
 		line.Submitted += Send;
-		line.TextChanged += (string _) =>
+		line.TextChanged += delegate
 		{
 			Refresh();
 		};
-		HorizontalAlignment = HorizontalAlignment.Stretch;
+		base.HorizontalAlignment = HorizontalAlignment.Stretch;
 		Refresh();
 	}
 

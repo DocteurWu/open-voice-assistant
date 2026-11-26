@@ -4,5 +4,8 @@ public enum ClickyDriveEnding
 {
 	Finished,
 	UserTookOver,
+	SafetyStop,
+	CouldNotSee,
+	OutOfAgentMessages,
 	Failed
 }

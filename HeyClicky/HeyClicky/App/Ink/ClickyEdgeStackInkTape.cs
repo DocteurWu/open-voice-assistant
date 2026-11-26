@@ -14,14 +14,14 @@ public sealed class ClickyEdgeStackInkTape : Grid
 {
 	public ClickyEdgeStackInkTape(ClickyEdgeStackInkReading.State state)
 	{
-		IsHitTestVisible = false;
+		base.IsHitTestVisible = false;
 		AutomationProperties.SetAccessibilityView(this, AccessibilityView.Raw);
 		Color c = ClickyEdgeStackInkLook.TapeColor(state);
-		Margin = new Thickness(-4.0, 10.0, 4.0, 10.0);
-		Width = 22.0;
-		HorizontalAlignment = HorizontalAlignment.Left;
+		base.Margin = new Thickness(-4.0, 10.0, 4.0, 10.0);
+		base.Width = 22.0;
+		base.HorizontalAlignment = HorizontalAlignment.Left;
 		PaperSurface item = new PaperSurface(ClickyShape.Rectangle, PaperFill.Of(c.Opacity(0.92)), 0.35).WithWash(PaperFill.Evenly(new Point(0.0, 0.5), new Point(1.0, 0.5), PaperColor.White.Opacity(0.22), PaperColor.Clear, PaperColor.Black.Opacity(0.06)));
-		Children.Add(item);
+		base.Children.Add(item);
 		FrameworkElement frameworkElement = Glyph(state);
 		if ((object)frameworkElement != null)
 		{
@@ -42,7 +42,7 @@ public sealed class ClickyEdgeStackInkTape : Grid
 				grid.Children.Add(frameworkElement2);
 			}
 			grid.Children.Add(frameworkElement);
-			Children.Add(grid);
+			base.Children.Add(grid);
 		}
 	}
 

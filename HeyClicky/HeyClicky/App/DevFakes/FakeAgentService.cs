@@ -72,7 +72,7 @@ public sealed class FakeAgentService : IAgentService, IAsyncDisposable
 				tasks.Add(s);
 			}
 		}
-		TasksChanged?.Invoke(this, EventArgs.Empty);
+		this.TasksChanged?.Invoke(this, EventArgs.Empty);
 	}
 
 	public async Task<string> LaunchAsync(string prompt, IReadOnlyList<byte[]>? imagesJpeg = null, CancellationToken ct = default(CancellationToken))
@@ -82,7 +82,7 @@ public sealed class FakeAgentService : IAgentService, IAsyncDisposable
 		AgentTaskSnapshot snap = new AgentTaskSnapshot(id, null, title, AgentTaskStatus.Starting, "", null, DateTimeOffset.Now);
 		DetailFor(id).UserPrompts.Add(prompt);
 		Upsert(snap);
-		Task.Run(async () =>
+		Task.Run(async delegate
 		{
 			string[] steps = new string[4] { "Reading the request", "Searching the web for sources", "Comparing three options", "Writing the summary" };
 			await Task.Delay(600);
@@ -122,7 +122,7 @@ public sealed class FakeAgentService : IAgentService, IAsyncDisposable
 			int num = tasks.FindIndex((AgentTaskSnapshot t) => t.TaskId == taskId);
 			if (num >= 0)
 			{
-				tasks[num] = tasks[num] with
+				tasks[num] = tasks[num]with
 				{
 					LatestCommentary = "Got it: " + text,
 					Status = AgentTaskStatus.Running
@@ -130,9 +130,9 @@ public sealed class FakeAgentService : IAgentService, IAsyncDisposable
 			}
 		}
 		DetailFor(taskId).UserPrompts.Add(text);
-		TasksChanged?.Invoke(this, EventArgs.Empty);
-		TaskEvent?.Invoke(this, new AgentTaskEvent(taskId, AgentTaskEventKind.ProgressChanged, "Steering the agent…"));
-		TaskEvent?.Invoke(this, new AgentTaskEvent(taskId, AgentTaskEventKind.SteerAccepted, text));
+		this.TasksChanged?.Invoke(this, EventArgs.Empty);
+		this.TaskEvent?.Invoke(this, new AgentTaskEvent(taskId, AgentTaskEventKind.ProgressChanged, "Steering the agent…"));
+		this.TaskEvent?.Invoke(this, new AgentTaskEvent(taskId, AgentTaskEventKind.SteerAccepted, text));
 		return Task.CompletedTask;
 	}
 
@@ -143,14 +143,14 @@ public sealed class FakeAgentService : IAgentService, IAsyncDisposable
 			int num = tasks.FindIndex((AgentTaskSnapshot t) => t.TaskId == taskId);
 			if (num >= 0)
 			{
-				tasks[num] = tasks[num] with
+				tasks[num] = tasks[num]with
 				{
 					Status = AgentTaskStatus.Stopped,
 					LatestCommentary = "Stopped."
 				};
 			}
 		}
-		TasksChanged?.Invoke(this, EventArgs.Empty);
+		this.TasksChanged?.Invoke(this, EventArgs.Empty);
 		return Task.CompletedTask;
 	}
 
@@ -162,7 +162,7 @@ public sealed class FakeAgentService : IAgentService, IAsyncDisposable
 			tasks.AddRange(snapshots);
 			details.Clear();
 		}
-		TasksChanged?.Invoke(this, EventArgs.Empty);
+		this.TasksChanged?.Invoke(this, EventArgs.Empty);
 	}
 
 	public FakeDetail DetailFor(string taskId)
@@ -201,14 +201,14 @@ public sealed class FakeAgentService : IAgentService, IAsyncDisposable
 			int num = tasks.FindIndex((AgentTaskSnapshot t) => t.TaskId == taskId);
 			if (num >= 0)
 			{
-				tasks[num] = tasks[num] with
+				tasks[num] = tasks[num]with
 				{
 					Status = AgentTaskStatus.Running,
 					LatestCommentary = "Picking up where I left off"
 				};
 			}
 		}
-		TasksChanged?.Invoke(this, EventArgs.Empty);
+		this.TasksChanged?.Invoke(this, EventArgs.Empty);
 		return Task.CompletedTask;
 	}
 
@@ -218,12 +218,12 @@ public sealed class FakeAgentService : IAgentService, IAsyncDisposable
 		{
 			tasks.RemoveAll((AgentTaskSnapshot t) => t.TaskId == taskId);
 		}
-		TasksChanged?.Invoke(this, EventArgs.Empty);
+		this.TasksChanged?.Invoke(this, EventArgs.Empty);
 	}
 
 	public void RaiseTaskEvent(AgentTaskEvent e)
 	{
-		TaskEvent?.Invoke(this, e);
+		this.TaskEvent?.Invoke(this, e);
 	}
 
 	public ValueTask DisposeAsync()

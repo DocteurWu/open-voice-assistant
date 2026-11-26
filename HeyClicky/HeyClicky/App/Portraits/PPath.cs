@@ -38,7 +38,7 @@ public sealed class PPath
 	public PPath M(double x, double y)
 	{
 		Vector2 a = V(x, y);
-		cmds.Add(new Cmd(K.M, a, default, default));
+		cmds.Add(new Cmd(K.M, a, default(Vector2), default(Vector2)));
 		current = (figureStart = a);
 		open = true;
 		return this;
@@ -48,7 +48,7 @@ public sealed class PPath
 	{
 		EnsureOpen();
 		Vector2 a = V(x, y);
-		cmds.Add(new Cmd(K.L, a, default, default));
+		cmds.Add(new Cmd(K.L, a, default(Vector2), default(Vector2)));
 		current = a;
 		return this;
 	}
@@ -64,7 +64,7 @@ public sealed class PPath
 	public PPath Q(double cx, double cy, double x, double y)
 	{
 		EnsureOpen();
-		cmds.Add(new Cmd(K.Q, V(cx, cy), V(x, y), default));
+		cmds.Add(new Cmd(K.Q, V(cx, cy), V(x, y), default(Vector2)));
 		current = V(x, y);
 		return this;
 	}
@@ -73,7 +73,7 @@ public sealed class PPath
 	{
 		if (open)
 		{
-			cmds.Add(new Cmd(K.Z, default, default, default));
+			cmds.Add(new Cmd(K.Z, default(Vector2), default(Vector2), default(Vector2)));
 			current = figureStart;
 			open = false;
 		}
@@ -264,8 +264,8 @@ public sealed class PPath
 		double minY = double.MaxValue;
 		double maxX = double.MinValue;
 		double maxY = double.MinValue;
-		Vector2 vector = default;
-		Vector2 vector2 = default;
+		Vector2 vector = default(Vector2);
+		Vector2 vector2 = default(Vector2);
 		foreach (Cmd cmd in cmds)
 		{
 			switch (cmd.Kind)

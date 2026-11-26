@@ -3,9 +3,11 @@ using System.Collections.Concurrent;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Threading.Tasks;
 using HeyClicky.Agents;
 using HeyClicky.Agents.Jobs;
+using HeyClicky.App.Notch.Window;
 using HeyClicky.Core;
 using HeyClicky.Core.Settings;
 using HeyClicky.Core.Tools;
@@ -35,6 +37,8 @@ public sealed class AgentVoiceRelay
 
 	public Func<AgentTaskDetail, bool>? FinishShowsOnNotchCard { get; set; }
 
+	public Func<bool>? KeepsOtherAgentsQuiet { get; set; }
+
 	private static bool JobsWorld => ClickyJobsPreferences.IsEnabled;
 
 	public static Func<AgentTaskDetail, string?>? ResultFacts { get; set; }
@@ -45,7 +49,7 @@ public sealed class AgentVoiceRelay
 		this.core = core;
 		this.companion = companion;
 		this.context = context;
-		agents.TaskEvent += (object? _, AgentTaskEvent e) =>
+		agents.TaskEvent += delegate(object? _, AgentTaskEvent e)
 		{
 			try
 			{
@@ -115,51 +119,67 @@ public sealed class AgentVoiceRelay
 			Report(taskDetail, text2, "finished", text3);
 			string turnKey = OneBrainJobReports.TurnKey(e.TaskId, taskDetail.TurnId);
 			bool flag = agents.IsTaskWaitingOnUserAnswer(e.TaskId);
+			if (!taskDetail.IsDemo)
+			{
+				Func<bool>? keepsOtherAgentsQuiet2 = KeepsOtherAgentsQuiet;
+				if (keepsOtherAgentsQuiet2 != null && keepsOtherAgentsQuiet2())
+				{
+					Log.Info("AgentVoice", "finish not announced: onboarding is going");
+					break;
+				}
+			}
 			if (!taskDetail.IsDemo && !flag && agents.FullReplyText(e.TaskId) != null)
 			{
 				JobReports?.Present(turnKey, e.TaskId, taskDetail.Snapshot.ThreadId, text);
 			}
-			if (flag)
+			if (taskDetail.IsDemo)
 			{
-				break;
-			}
-			Func<AgentTaskDetail, bool>? finishShowsOnNotchCard = FinishShowsOnNotchCard;
-			if (finishShowsOnNotchCard != null && finishShowsOnNotchCard(taskDetail))
-			{
-				Log.Info("AgentVoice", "finish not spoken: its result shows on the notch's card");
+				Log.Info("AgentVoice", "finish not announced: an onboarding demo agent");
 			}
 			else
 			{
-				if (!announcedFinish.TryAdd(e.TaskId + ":" + (taskDetail.TurnId ?? taskDetail.Snapshot.StartedAt.ToString("O")), value: true))
+				if (flag)
 				{
 					break;
 				}
-				if (QuietContext.IsQuiet() || (!QuietContext.IgnoredForTests && QuietContext.QueryNotificationState() == QuietContext.NotificationState.PresentationMode))
+				Func<AgentTaskDetail, bool>? finishShowsOnNotchCard = FinishShowsOnNotchCard;
+				if (finishShowsOnNotchCard != null && finishShowsOnNotchCard(taskDetail))
 				{
-					Log.Info("AgentVoice", "finish not announced: quiet (a call, presenting or Do Not Disturb)");
-					break;
-				}
-				bool flag2 = core.Settings.Read((AppSettings s) => s.AgentCursorTextAnnouncementsEnabled);
-				if (string.IsNullOrWhiteSpace(text3) || (!VoiceAnnouncementsEnabled && !flag2))
-				{
-					break;
-				}
-				if (VoiceAnnouncementsEnabled)
-				{
-					OneBrainJobReports? jobReports = JobReports;
-					if (jobReports != null && jobReports.SpeakWhenReady(turnKey))
-					{
-						break;
-					}
-				}
-				string text4 = ClickyNotes.FinishedLine(text, text3);
-				if (VoiceAnnouncementsEnabled)
-				{
-					companion.AnnounceAsync(text4, flag2);
+					Log.Info("AgentVoice", "finish not spoken: its result shows on the notch's card");
 				}
 				else
 				{
-					ShowAtCursor?.Invoke(text4);
+					if (!announcedFinish.TryAdd(e.TaskId + ":" + (taskDetail.TurnId ?? taskDetail.Snapshot.StartedAt.ToString("O")), value: true))
+					{
+						break;
+					}
+					if (QuietContext.IsQuiet() || (!QuietContext.IgnoredForTests && QuietContext.QueryNotificationState() == QuietContext.NotificationState.PresentationMode))
+					{
+						Log.Info("AgentVoice", "finish not announced: quiet (a call, presenting or Do Not Disturb)");
+						break;
+					}
+					bool flag2 = core.Settings.Read((AppSettings s) => s.AgentCursorTextAnnouncementsEnabled) && !HeyClickyWindow.KeepsAgentLinesOffCursor;
+					if (string.IsNullOrWhiteSpace(text3) || (!VoiceAnnouncementsEnabled && !flag2))
+					{
+						break;
+					}
+					if (VoiceAnnouncementsEnabled)
+					{
+						OneBrainJobReports? jobReports = JobReports;
+						if (jobReports != null && jobReports.SpeakWhenReady(turnKey))
+						{
+							break;
+						}
+					}
+					string text4 = ClickyNotes.FinishedLine(text, text3);
+					if (VoiceAnnouncementsEnabled)
+					{
+						companion.AnnounceAsync(text4, flag2);
+					}
+					else
+					{
+						ShowAtCursor?.Invoke(text4);
+					}
 				}
 			}
 			break;
@@ -171,10 +191,18 @@ public sealed class AgentVoiceRelay
 			Report(taskDetail, text2, "was stopped before finishing", e.Text);
 			break;
 		case AgentTaskEventKind.NeedsExtraUsageApproval:
+			if (taskDetail.IsDemo)
+			{
+				break;
+			}
 			core.BrainSession.NoteForNextTurn(JobsWorld ? ClickyNotes.JobEventNote(text, taskDetail.Snapshot.ThreadId, "is paused: it needs more agent messages from their plan to finish, and a yes from the user (sessions_answer_request, request extra_usage) keeps it going", null) : ClickyNotes.EventNote(taskDetail.ClickyName, clickySlug, taskDetail.Snapshot.Title, "is paused: it needs more agent messages from their plan to finish, and a yes from the user (sessions_answer_request, request extra_usage) keeps it going", null));
 			if (VoiceAnnouncementsEnabled)
 			{
-				companion.AnnounceAsync(ClickyNotes.PausedForExtraUsageLine(text));
+				Func<bool>? keepsOtherAgentsQuiet = KeepsOtherAgentsQuiet;
+				if (keepsOtherAgentsQuiet == null || !keepsOtherAgentsQuiet())
+				{
+					companion.AnnounceAsync(ClickyNotes.PausedForExtraUsageLine(text));
+				}
 			}
 			break;
 		case AgentTaskEventKind.ResponseDelta:
@@ -217,7 +245,7 @@ public sealed class AgentVoiceRelay
 			HttpMethod post = HttpMethod.Post;
 			StringContent body = new StringContent(content, Encoding.UTF8, "application/json");
 			TimeSpan? timeout = TimeSpan.FromSeconds(8L);
-			byte[] array = await worker.SendRawAsync(post, "/codex-thread-launch", body, authenticated: true, default, timeout, "companion").ConfigureAwait(continueOnCapturedContext: false);
+			byte[] array = await worker.SendRawAsync(post, "/codex-thread-launch", body, authenticated: true, default(CancellationToken), timeout, "companion").ConfigureAwait(continueOnCapturedContext: false);
 			if (array != null)
 			{
 				string text = (string?)(JsonNode.Parse(array) as JsonObject)?["spoken_start_cue"];

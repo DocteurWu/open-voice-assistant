@@ -1,3 +1,4 @@
+using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -35,12 +36,12 @@ public static class ClickyInkMadeLinkCard
 			Spacing = 4.0,
 			VerticalAlignment = VerticalAlignment.Center
 		};
-		stackPanel.Children.Add(InkTextView.Plain(kind.Name.ToUpperInvariant(), ClickyPaperFonts.Typed(9.5, FontWeights.SemiBold), style.Quiet).With((InkTextView t) =>
+		stackPanel.Children.Add(InkTextView.Plain(kind.Name.ToUpperInvariant(), ClickyPaperFonts.Typed(9.5, FontWeights.SemiBold), style.Quiet).With(delegate(InkTextView t)
 		{
 			t.Tracking = 0.6;
 			t.LineLimit = 1;
 		}));
-		InkTextView inkTextView = ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(18.0), pencil: true, flag ? new Color?(style.Quiet) : ((Color?)null)).With((InkTextView t) =>
+		InkTextView inkTextView = ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(18.0), pencil: true, flag ? new Color?(style.Quiet) : ((Color?)null)).With(delegate(InkTextView t)
 		{
 			t.LineLimit = 2;
 		});
@@ -49,7 +50,7 @@ public static class ClickyInkMadeLinkCard
 			inkTextView.Strikethrough = style.Fresh;
 		}
 		stackPanel.Children.Add(inkTextView);
-		ClickyPaperGelButton clickyPaperGelButton = new ClickyPaperGelButton("Open", () =>
+		ClickyPaperGelButton clickyPaperGelButton = new ClickyPaperGelButton(Strings.Common.Open, delegate
 		{
 			if (url.Length > 0)
 			{
@@ -62,7 +63,7 @@ public static class ClickyInkMadeLinkCard
 		ClickyInkHStack clickyInkHStack = new ClickyInkHStack(8.0, InkVerticalAlignment.Center, clickyPaperGelButton);
 		if (url.Length > 0)
 		{
-			clickyInkHStack.Children.Add(InkTextView.Plain(ClickyInkClipping.Domain(url), ClickyPaperFonts.Typed(11.0), style.Quiet).With((InkTextView t) =>
+			clickyInkHStack.Children.Add(InkTextView.Plain(ClickyInkClipping.Domain(url), ClickyPaperFonts.Typed(11.0), style.Quiet).With(delegate(InkTextView t)
 			{
 				t.LineLimit = 1;
 			}));

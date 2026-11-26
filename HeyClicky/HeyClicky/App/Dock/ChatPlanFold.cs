@@ -38,11 +38,11 @@ internal sealed class ChatPlanFold : Grid
 		this.plan = plan;
 		this.doneBefore = doneBefore;
 		this.onFinished = onFinished;
-		MaxWidth = 420.0;
-		HorizontalAlignment = HorizontalAlignment.Left;
-		RequestedTheme = ElementTheme.Light;
-		Children.Add(ChatBlockViews.BubblePlate(Ui.Vertical((0.0, DS.Hex(15526893u)), (1.0, DS.Hex(16250871u))), null, tail: true, mirrored: false));
-		Children.Add(ChatBlockViews.BubblePlate(Ui.Brush(wash.WithAlpha(0.45)), null, tail: true, mirrored: false));
+		base.MaxWidth = 420.0;
+		base.HorizontalAlignment = HorizontalAlignment.Left;
+		base.RequestedTheme = ElementTheme.Light;
+		base.Children.Add(ChatBlockViews.BubblePlate(Ui.Vertical((0.0, DS.Hex(15526893u)), (1.0, DS.Hex(16250871u))), null, tail: true, mirrored: false));
+		base.Children.Add(ChatBlockViews.BubblePlate(Ui.Brush(wash.WithAlpha(0.45)), null, tail: true, mirrored: false));
 		for (int i = 0; i < plan.Steps.Count; i++)
 		{
 			PlanStepRow item = new PlanStepRow(plan.Steps[i].Text, doneBefore.Contains(i), isCurrent: false, ink, chat: true);
@@ -61,12 +61,12 @@ internal sealed class ChatPlanFold : Grid
 				(UIElement)answer
 			}
 		};
-		Children.Add(item2);
-		Loaded += (object _, RoutedEventArgs _) =>
+		base.Children.Add(item2);
+		base.Loaded += delegate
 		{
 			Play();
 		};
-		Unloaded += (object _, RoutedEventArgs _) =>
+		base.Unloaded += delegate
 		{
 			foreach (DispatcherQueueTimer timer in timers)
 			{
@@ -93,13 +93,13 @@ internal sealed class ChatPlanFold : Grid
 		for (int num = 0; num < list.Count; num++)
 		{
 			int index = list[num];
-			After((double)num * 0.09 + 0.001, () =>
+			After((double)num * 0.09 + 0.001, delegate
 			{
 				rows[index].Set(done: true, current: false);
 			});
 		}
 		double num2 = 0.35 + (double)list.Count * 0.09 + 0.35;
-		After(num2, () =>
+		After(num2, delegate
 		{
 			SwiftSpring spring = new SwiftSpring(0.42, 0.82);
 			Anim.OpacitySpring(ticking, 0f, spring);
@@ -108,15 +108,15 @@ internal sealed class ChatPlanFold : Grid
 			answer.Translation = new Vector3(0f, 8f, 0f);
 			Anim.OpacitySpring(answer, 1f, spring);
 			Anim.TranslationSpring(answer, Vector3.Zero, spring);
-			After(0.45, () =>
+			After(0.45, delegate
 			{
 				ticking.Visibility = Visibility.Collapsed;
 			});
 		});
-		After(num2 + 1.35, () =>
+		After(num2 + 1.35, delegate
 		{
 			SwiftSpring spring = new SwiftSpring(0.42, 0.86);
-			CenterPoint = new Vector3((float)ActualWidth / 2f, 0f, 0f);
+			base.CenterPoint = new Vector3((float)base.ActualWidth / 2f, 0f, 0f);
 			Anim.ScaleSpring(this, 0.97f, spring);
 			Anim.OpacitySpring(this, 0f, spring);
 		});

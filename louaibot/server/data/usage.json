@@ -1,0 +1,153 @@
+{
+  "days": {
+    "2026-11-01": {
+      "groq-vision": {
+        "calls": 2,
+        "input_tokens": 1821,
+        "output_tokens": 181
+      },
+      "deepseek": {
+        "calls": 2,
+        "input_tokens": 330,
+        "cached_input_tokens": 4608,
+        "output_tokens": 222
+      }
+    },
+    "2026-11-02": {
+      "groq-agent": {
+        "calls": 6,
+        "input_tokens": 11386,
+        "output_tokens": 690
+      },
+      "deepseek": {
+        "calls": 20,
+        "input_tokens": 9965,
+        "cached_input_tokens": 51072,
+        "output_tokens": 5526
+      },
+      "groq-whisper": {
+        "calls": 2,
+        "audio_seconds": 4.96
+      },
+      "groq-vision": {
+        "calls": 2,
+        "input_tokens": 1844,
+        "output_tokens": 1687
+      },
+      "elevenlabs": {
+        "calls": 3,
+        "characters": 152
+      }
+    },
+    "2026-11-03": {
+      "groq-whisper": {
+        "calls": 16,
+        "audio_seconds": 60.02
+      },
+      "groq-vision": {
+        "calls": 11,
+        "input_tokens": 10202,
+        "output_tokens": 5377
+      },
+      "elevenlabs": {
+        "calls": 30,
+        "characters": 1676
+      },
+      "deepseek": {
+        "calls": 9,
+        "input_tokens": 12434,
+        "cached_input_tokens": 30336,
+        "output_tokens": 2327
+      },
+      "groq-writer": {
+        "calls": 22,
+        "input_tokens": 78770,
+        "output_tokens": 3656
+      }
+    },
+    "2026-11-04": {
+      "groq-whisper": {
+        "calls": 18,
+        "audio_seconds": 198.20000000000005
+      },
+      "groq-vision": {
+        "calls": 18,
+        "input_tokens": 17113,
+        "output_tokens": 8389
+      },
+      "elevenlabs": {
+        "calls": 90,
+        "characters": 5725
+      },
+      "deepseek": {
+        "calls": 18,
+        "input_tokens": 36149,
+        "cached_input_tokens": 116224,
+        "output_tokens": 6101
+      }
+    },
+    "2026-11-08": {
+      "groq-whisper": {
+        "calls": 5,
+        "audio_seconds": 74.53999999999999
+      },
+      "groq-vision": {
+        "calls": 5,
+        "input_tokens": 4783,
+        "output_tokens": 2400
+      },
+      "elevenlabs": {
+        "calls": 27,
+        "characters": 1679
+      },
+      "deepseek": {
+        "calls": 5,
+        "input_tokens": 12404,
+        "cached_input_tokens": 34816,
+        "output_tokens": 4523
+      }
+    },
+    "2026-11-09": {
+      "groq-whisper": {
+        "calls": 1,
+        "audio_seconds": 9.26
+      },
+      "groq-vision": {
+        "calls": 1,
+        "input_tokens": 930,
+        "output_tokens": 395
+      },
+      "elevenlabs": {
+        "calls": 10,
+        "characters": 503
+      },
+      "deepseek": {
+        "calls": 1,
+        "input_tokens": 1192,
+        "cached_input_tokens": 5888,
+        "output_tokens": 886
+      }
+    },
+    "2026-11-10": {
+      "groq-whisper": {
+        "calls": 3,
+        "audio_seconds": 40.1
+      },
+      "groq-vision": {
+        "calls": 3,
+        "input_tokens": 2863,
+        "output_tokens": 1440
+      },
+      "elevenlabs": {
+        "calls": 8,
+        "characters": 449
+      },
+      "deepseek": {
+        "calls": 3,
+        "input_tokens": 4444,
+        "cached_input_tokens": 17792,
+        "output_tokens": 418
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+<Project>
+  <!--
+    Build settings for the decompiled sources.
+    - LangVersion 13: the projects were exported as C# 14, which needs the .NET 10 SDK;
+      the code builds as C# 13 with the .NET 9 SDK.
+    - The decompiled code already contains what the source generators produced
+      (CsWinRT vtables, GeneratedRegex, LibraryImport stubs), so the generators
+      would only add duplicates or complain about the expanded stubs.
+  -->
+  <PropertyGroup>
+    <LangVersion>13.0</LangVersion>
+    <CsWinRTAotOptimizerEnabled>false</CsWinRTAotOptimizerEnabled>
+    <NoWarn>$(NoWarn);SYSLIB1043;SYSLIB1050;SYSLIB1051;SYSLIB1052;SYSLIB1053;SYSLIB1054;SYSLIB1055;SYSLIB1056;SYSLIB1057</NoWarn>
+  </PropertyGroup>
+</Project>

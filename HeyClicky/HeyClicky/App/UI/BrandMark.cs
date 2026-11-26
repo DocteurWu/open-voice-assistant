@@ -54,38 +54,39 @@ public sealed class BrandMark : Grid
 	public BrandMark(double markWidth, Color stroke, double strokeWeight = 1.0)
 	{
 		BrandMark brandMark = this;
+		this.StaysLeftToRight();
 		this.markWidth = markWidth;
 		double sx = markWidth / 48.0;
 		double num = markWidth * 31.0 / 48.0;
 		double sy = num / 31.0;
-		Width = markWidth;
-		Height = num;
-		IsHitTestVisible = false;
+		base.Width = markWidth;
+		base.Height = num;
+		base.IsHitTestVisible = false;
 		double lineWidth = markWidth * 3.0 / 48.0 * strokeWeight;
-		Polyline item = Line(new (double, double)[2]
+		Polyline item = Line(new(double, double)[2]
 		{
 			(24.3, 23.3),
 			(33.4, 23.3)
 		});
-		openZig = Line(new (double, double)[3]
+		openZig = Line(new(double, double)[3]
 		{
 			(9.5, 12.4),
 			(14.5, 6.5),
 			(24.3, 23.3)
 		});
-		openRightEye = Line(new (double, double)[3]
+		openRightEye = Line(new(double, double)[3]
 		{
 			(27.1, 12.4),
 			(32.86, 6.5),
 			(38.4, 12.4)
 		});
-		shutZig = Line(new (double, double)[3]
+		shutZig = Line(new(double, double)[3]
 		{
 			(9.5, 9.5),
 			(14.5, 9.5),
 			(24.3, 23.3)
 		});
-		shutRightEye = Line(new (double, double)[2]
+		shutRightEye = Line(new(double, double)[2]
 		{
 			(27.1, 9.5),
 			(38.4, 9.5)
@@ -113,9 +114,9 @@ public sealed class BrandMark : Grid
 		rightEye.Children.Add(openRightEye);
 		rightEye.Children.Add(shutRightEye);
 		upper.Children.Add(rightEye);
-		Children.Add(canvas);
-		Children.Add(upper);
-		Loaded += (object _, RoutedEventArgs _) =>
+		base.Children.Add(canvas);
+		base.Children.Add(upper);
+		base.Loaded += delegate
 		{
 			brandMark.Start(rightEye, (float)((double)Pivot.X * sx), (float)((double)Pivot.Y * sy));
 		};
@@ -146,7 +147,7 @@ public sealed class BrandMark : Grid
 		{
 			array[i].Stroke = stroke2;
 		}
-		foreach (Canvas item in Children.OfType<Canvas>())
+		foreach (Canvas item in base.Children.OfType<Canvas>())
 		{
 			foreach (Polyline item2 in item.Children.OfType<Polyline>())
 			{
@@ -158,14 +159,14 @@ public sealed class BrandMark : Grid
 	public void BlinkOnce()
 	{
 		double duration;
-		if (!Anim.Instant && !Anim.ReduceMotion && (object)XamlRoot != null)
+		if (!Anim.Instant && !Anim.ReduceMotion && (object)base.XamlRoot != null)
 		{
 			Compositor compositor = Ui.Compositor;
 			StepEasingFunction stepEasingFunction = compositor.CreateStepEasingFunction();
 			stepEasingFunction.IsFinalStepSingleFrame = false;
 			duration = 0.36;
 			CompositionScopedBatch compositionScopedBatch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
-			(UIElement, bool)[] array = new (UIElement, bool)[4]
+			(UIElement, bool)[] array = new(UIElement, bool)[4]
 			{
 				(openZig, false),
 				(openRightEye, false),
@@ -186,9 +187,9 @@ public sealed class BrandMark : Grid
 				ElementCompositionPreview.GetElementVisual(item).StartAnimation("Opacity", scalarKeyFrameAnimation);
 			}
 			compositionScopedBatch.End();
-			compositionScopedBatch.Completed += (object _, CompositionBatchCompletedEventArgs _) =>
+			compositionScopedBatch.Completed += delegate
 			{
-				DispatcherQueue.TryEnqueue(RestartEyeCycle);
+				base.DispatcherQueue.TryEnqueue(RestartEyeCycle);
 			};
 		}
 		float K(double seconds)
@@ -236,7 +237,7 @@ public sealed class BrandMark : Grid
 			ElementCompositionPreview.SetIsTranslationEnabled(rightEye, value: true);
 			ElementCompositionPreview.GetElementVisual(rightEye).StartAnimation("Translation.X", animation);
 			second = 4.47;
-			(UIElement, bool)[] array = new (UIElement, bool)[4]
+			(UIElement, bool)[] array = new(UIElement, bool)[4]
 			{
 				(openZig, false),
 				(openRightEye, false),

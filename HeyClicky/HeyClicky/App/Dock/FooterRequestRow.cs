@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using HeyClicky.App.Browser;
 using HeyClicky.App.Design;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -22,21 +23,43 @@ internal sealed class FooterRequestRow : StackPanel
 
 	private readonly string analyticsSurface;
 
-	public FooterRequestRow(ArcDock dock, ArcCardContent content, CardFooterRequest request, double? buttonHeight, string analyticsSurface = "dock_window")
+	public FooterRequestRow(ArcDock dock, ArcCardContent content, CardFooterRequest request, double? buttonHeight, string analyticsSurface = "dock_window", bool buttonsOnly = false)
 	{
 		this.dock = dock;
 		this.content = content;
 		this.analyticsSurface = analyticsSurface;
-		Padding = new Thickness(22.0, 12.0, 22.0, 12.0);
-		Spacing = 9.0;
+		base.Padding = new Thickness(22.0, 12.0, 22.0, 12.0);
+		base.Spacing = 9.0;
 		if (request.Kind == CardFooterRequest.Kinds.Ready)
 		{
 			CardReadyOutput ready = request.Ready;
 			if ((object)ready != null)
 			{
-				Children.Add(ReadyButtons(ready, buttonHeight));
+				base.Children.Add(ReadyButtons(ready, buttonHeight));
 				return;
 			}
+		}
+		if (buttonsOnly)
+		{
+			base.Padding = new Thickness(0.0);
+			base.HorizontalAlignment = HorizontalAlignment.Left;
+			FirstThatFitsHorizontally firstThatFitsHorizontally = new FirstThatFitsHorizontally
+			{
+				Children = { (UIElement)Row(request, isLarge: false, buttonHeight) }
+			};
+			DockFlow dockFlow = new DockFlow
+			{
+				HorizontalSpacing = 8.0,
+				VerticalSpacing = 8.0
+			};
+			foreach (FrameworkElement item in Buttons(request, isLarge: false, buttonHeight))
+			{
+				dockFlow.Children.Add(item);
+			}
+			firstThatFitsHorizontally.Children.Add(dockFlow);
+			base.Children.Add(firstThatFitsHorizontally);
+			AutomationProperties.SetName(this, request.Title + ". " + request.Detail);
+			return;
 		}
 		Grid grid = new Grid
 		{
@@ -57,7 +80,7 @@ internal sealed class FooterRequestRow : StackPanel
 			if ((object)frameworkElement != null)
 			{
 				frameworkElement2 = frameworkElement;
-				goto IL_019b;
+				goto IL_0283;
 			}
 		}
 		HandoffGlyph? glyph = request.Glyph;
@@ -82,8 +105,8 @@ internal sealed class FooterRequestRow : StackPanel
 				}
 			};
 		}
-		goto IL_019b;
-		IL_019b:
+		goto IL_0283;
+		IL_0283:
 		frameworkElement2.VerticalAlignment = VerticalAlignment.Top;
 		grid.Children.Add(frameworkElement2);
 		StackPanel stackPanel = new StackPanel
@@ -104,27 +127,27 @@ internal sealed class FooterRequestRow : StackPanel
 		stackPanel.Children.Add(Ui.Text(request.Detail, 14.0, FontWeights.Normal, ArcColors.Ink.WithAlpha(0.6), TextAlignment.Left, 3));
 		Grid.SetColumn(stackPanel, 1);
 		grid.Children.Add(stackPanel);
-		Children.Add(grid);
-		FirstThatFitsHorizontally firstThatFitsHorizontally = new FirstThatFitsHorizontally
+		base.Children.Add(grid);
+		FirstThatFitsHorizontally firstThatFitsHorizontally2 = new FirstThatFitsHorizontally
 		{
 			Margin = new Thickness(42.0, 0.0, 0.0, 0.0)
 		};
 		if (!buttonHeight.HasValue)
 		{
-			firstThatFitsHorizontally.Children.Add(Row(request, isLarge: true, buttonHeight));
+			firstThatFitsHorizontally2.Children.Add(Row(request, isLarge: true, buttonHeight));
 		}
-		firstThatFitsHorizontally.Children.Add(Row(request, isLarge: false, buttonHeight));
-		DockFlow dockFlow = new DockFlow
+		firstThatFitsHorizontally2.Children.Add(Row(request, isLarge: false, buttonHeight));
+		DockFlow dockFlow2 = new DockFlow
 		{
 			HorizontalSpacing = 8.0,
 			VerticalSpacing = 8.0
 		};
-		foreach (FrameworkElement item in Buttons(request, isLarge: false, buttonHeight))
+		foreach (FrameworkElement item2 in Buttons(request, isLarge: false, buttonHeight))
 		{
-			dockFlow.Children.Add(item);
+			dockFlow2.Children.Add(item2);
 		}
-		firstThatFitsHorizontally.Children.Add(dockFlow);
-		Children.Add(firstThatFitsHorizontally);
+		firstThatFitsHorizontally2.Children.Add(dockFlow2);
+		base.Children.Add(firstThatFitsHorizontally2);
 		AutomationProperties.SetName(this, request.Title + ". " + request.Detail);
 	}
 
@@ -144,15 +167,7 @@ internal sealed class FooterRequestRow : StackPanel
 
 	private IEnumerable<FrameworkElement> Buttons(CardFooterRequest request, bool isLarge, double? buttonHeight)
 	{
-		double? labelSize;
-		if (isLarge)
-		{
-			labelSize = 15.5;
-		}
-		else
-		{
-			labelSize = ((!buttonHeight.HasValue) ? ((double?)null) : new double?(13.0));
-		}
+		double? labelSize = (isLarge ? new double?(15.5) : ((!buttonHeight.HasValue) ? ((double?)null) : new double?(13.0)));
 		GelButton.Sizing sizing = (isLarge ? GelButton.Sizing.Large : GelButton.Sizing.Normal);
 		switch (request.Kind)
 		{
@@ -161,11 +176,11 @@ internal sealed class FooterRequestRow : StackPanel
 			string taskId2 = content.TaskId;
 			if (taskId2 != null)
 			{
-				yield return Button("Let HeyClicky drive", null, GelAppearance.PrimaryBlue, "drive_approved", () =>
+				yield return Button(Strings.Agents.LetHeyclickyDrive, null, GelAppearance.PrimaryBlue, "drive_approved", delegate
 				{
 					dock.LetClickyDrive(taskId2);
 				});
-				yield return Button("Not now", null, GelAppearance.SecondaryWhite, "drive_declined", () =>
+				yield return Button(Strings.Common.NotNow, null, GelAppearance.SecondaryWhite, "drive_declined", delegate
 				{
 					dock.DeclineComputerUse(taskId2);
 				});
@@ -174,26 +189,27 @@ internal sealed class FooterRequestRow : StackPanel
 		}
 		case CardFooterRequest.Kinds.Failed:
 		case CardFooterRequest.Kinds.Stopped:
-			yield return Button("Retry", "arrow.clockwise", GelAppearance.PrimaryBlue, "retry", () =>
+			yield return Button(Strings.Common.Retry, "arrow.clockwise", GelAppearance.PrimaryBlue, "retry", delegate
 			{
 				dock.Retry(content);
 			});
 			break;
 		case CardFooterRequest.Kinds.ConnectChrome:
 		{
-			bool canDrive = ChromeSetupFlow.Shared.CanDoItForThem;
+			ChromeSetupFlow flow = ChromeSetupFlow.Shared;
+			bool canDrive = flow.CanDoItForThem;
 			if (canDrive)
 			{
-				yield return Button("Install for me", null, GelAppearance.PrimaryBlue, "chrome_install_for_me", () =>
+				yield return Button(Strings.Common.GetNewExtension, null, GelAppearance.PrimaryBlue, "chrome_do_it_for_me", delegate
 				{
 					dock.ChooseChrome(ChromeSetupFlow.Choice.DoItForMe, content);
 				});
 			}
-			yield return Button("I'll install it", null, canDrive ? GelAppearance.SecondaryWhite : GelAppearance.PrimaryBlue, "chrome_show_me_how", () =>
+			yield return Button(canDrive ? Strings.Common.IllDoIt : (flow.AddsAgain ? Strings.Common.ShowMeHow : Strings.Common.AddTo(flow.BrowserName)), null, canDrive ? GelAppearance.SecondaryWhite : GelAppearance.PrimaryBlue, "chrome_show_me_how", delegate
 			{
 				dock.ChooseChrome(ChromeSetupFlow.Choice.ShowMeHow, content);
 			});
-			yield return Button("Not now", null, GelAppearance.SecondaryWhite, "chrome_not_now", () =>
+			yield return Button(Strings.Common.NotNow, null, GelAppearance.SecondaryWhite, "chrome_not_now", delegate
 			{
 				dock.ChooseChrome(ChromeSetupFlow.Choice.NotNow, content);
 			});
@@ -202,13 +218,22 @@ internal sealed class FooterRequestRow : StackPanel
 		case CardFooterRequest.Kinds.UserStep:
 		{
 			string jobId = content.JobId;
-			if (jobId != null)
+			if (jobId == null)
 			{
-				yield return Button("I'm done", "checkmark", GelAppearance.PrimaryBlue, "user_step_done", () =>
+				break;
+			}
+			bool offersOpenPage = dock.UserStepOffersOpenPage(jobId, request.Page);
+			if (offersOpenPage)
+			{
+				yield return Button(CardFooterRequest.OpenPageTitle, "arrow.up.right.square", GelAppearance.PrimaryBlue, "user_step_open_page", delegate
 				{
-					dock.ContinueAfterUserStep(jobId);
+					dock.OpenUserStepPage(jobId, request.Page, content.ThreadId);
 				});
 			}
+			yield return Button(Strings.Common.ImDone, "checkmark", offersOpenPage ? GelAppearance.SecondaryWhite : GelAppearance.PrimaryBlue, "user_step_done", delegate
+			{
+				dock.ContinueAfterUserStep(jobId);
+			});
 			break;
 		}
 		case CardFooterRequest.Kinds.ExtraUsage:
@@ -216,11 +241,11 @@ internal sealed class FooterRequestRow : StackPanel
 			string taskId = content.TaskId;
 			if (taskId != null)
 			{
-				yield return Button("Always approve", "infinity", GelAppearance.PrimaryBlue, "extra_usage_always_approve", () =>
+				yield return Button(Strings.Common.AlwaysApprove, "infinity", GelAppearance.PrimaryBlue, "extra_usage_always_approve", delegate
 				{
 					dock.ApproveExtraUsage(taskId, always: true);
 				});
-				yield return Button("Approve once", null, GelAppearance.SecondaryWhite, "extra_usage_approve_once", () =>
+				yield return Button(Strings.Common.ApproveOnce, null, GelAppearance.SecondaryWhite, "extra_usage_approve_once", delegate
 				{
 					dock.ApproveExtraUsage(taskId, always: false);
 				});
@@ -230,7 +255,7 @@ internal sealed class FooterRequestRow : StackPanel
 		}
 		GelButton Button(string title, string? symbol, GelAppearance appearance, string answer, Action click)
 		{
-			return ArcButtons.Gel(title, symbol, appearance, buttonHeight, labelSize, sizing, () =>
+			return ArcButtons.Gel(title, symbol, appearance, buttonHeight, labelSize, sizing, delegate
 			{
 				TrackAnswer(answer);
 				click();
@@ -254,7 +279,7 @@ internal sealed class FooterRequestRow : StackPanel
 			Orientation = Orientation.Horizontal,
 			Spacing = 8.0
 		};
-		stackPanel.Children.Add(ArcButtons.Gel(output.ButtonTitle, symbol, GelAppearance.PrimaryBlue, buttonHeight, flag2 ? 15.5 : 13.0, flag2 ? GelButton.Sizing.Large : GelButton.Sizing.Normal, () =>
+		stackPanel.Children.Add(ArcButtons.Gel(output.ButtonTitle, symbol, GelAppearance.PrimaryBlue, buttonHeight, flag2 ? 15.5 : 13.0, flag2 ? GelButton.Sizing.Large : GelButton.Sizing.Normal, delegate
 		{
 			TrackAnswer("open_output");
 			dock.OpenReadyOutput(content.RailKey, output);
@@ -262,7 +287,7 @@ internal sealed class FooterRequestRow : StackPanel
 		string jobId = content.JobId;
 		if (jobId != null)
 		{
-			stackPanel.Children.Add(ArcButtons.Gel("Show me", null, GelAppearance.SecondaryWhite, buttonHeight, flag2 ? 15.5 : 13.0, flag2 ? GelButton.Sizing.Large : GelButton.Sizing.Normal, () =>
+			stackPanel.Children.Add(ArcButtons.Gel(Strings.Common.ShowMe, null, GelAppearance.SecondaryWhite, buttonHeight, flag2 ? 15.5 : 13.0, flag2 ? GelButton.Sizing.Large : GelButton.Sizing.Normal, delegate
 			{
 				TrackAnswer("show_me");
 				dock.ShowJobThroughBrain("job:" + jobId);

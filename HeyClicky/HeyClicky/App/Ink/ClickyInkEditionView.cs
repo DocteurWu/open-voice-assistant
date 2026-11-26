@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -24,10 +25,10 @@ public sealed class ClickyInkEditionView : Grid
 		List<ClickyInkGroup> source = note.Pages.SelectMany((ClickyInkLiveNote.Page page) => ClickyInkGroup.Groups(page, clock)).ToList();
 		ClickyInkGroup headline = source.FirstOrDefault((ClickyInkGroup g) => g.Kind == ClickyInkDocument.Kind.Answer);
 		List<ClickyInkGroup> source2 = source.Where((ClickyInkGroup g) => g.Id != headline?.Id).ToList();
-		Width = 900.0;
-		HorizontalAlignment = HorizontalAlignment.Left;
-		VerticalAlignment = VerticalAlignment.Top;
-		Children.Add(new PaperSurface(ClickyShape.Rectangle, PaperFill.Of(PaperColor.Hex("#F2EDE1")), 0.55).WithShadow(PaperColor.Black.Opacity(0.3), 12.0, 0.0, 5.0));
+		base.Width = 900.0;
+		base.HorizontalAlignment = HorizontalAlignment.Left;
+		base.VerticalAlignment = VerticalAlignment.Top;
+		base.Children.Add(new PaperSurface(ClickyShape.Rectangle, PaperFill.Of(PaperColor.Hex("#F2EDE1")), 0.55).WithShadow(PaperColor.Black.Opacity(0.3), 12.0, 0.0, 5.0));
 		StackPanel stackPanel = new StackPanel
 		{
 			Padding = new Thickness(26.0)
@@ -38,7 +39,7 @@ public sealed class ClickyInkEditionView : Grid
 			Margin = new Thickness(0.0, 0.0, 0.0, 14.0)
 		};
 		ClickyInkLiveNote.Words title = note.Title;
-		InkTextView inkTextView = InkTextView.Plain(((object)title != null) ? ClickyInkParser.Emphasis.Strip(title.Current) : "The Note", Masthead, clickyInkStyle.Ink).With((InkTextView x) =>
+		InkTextView inkTextView = InkTextView.Plain(((object)title != null) ? ClickyInkParser.Emphasis.Strip(title.Current) : Strings.Notes.TheNote, Masthead, clickyInkStyle.Ink).With(delegate(InkTextView x)
 		{
 			x.LineLimit = 1;
 			x.MinimumScale = 0.6;
@@ -66,11 +67,11 @@ public sealed class ClickyInkEditionView : Grid
 		{
 			$"EDITION {edition}",
 			dateLine.ToUpperInvariant(),
-			"BY CLICKY"
+			Strings.Notes.ByClicky
 		};
 		for (int num2 = 0; num2 < array2.Length; num2++)
 		{
-			InkTextView inkTextView2 = InkTextView.Plain(array2[num2], ClickyPaperFonts.Typed(9.5, FontWeights.Bold), clickyInkStyle.Quiet).With((InkTextView x) =>
+			InkTextView inkTextView2 = InkTextView.Plain(array2[num2], ClickyPaperFonts.Typed(9.5, FontWeights.Bold), clickyInkStyle.Quiet).With(delegate(InkTextView x)
 			{
 				x.Tracking = 1.4;
 			});
@@ -86,7 +87,7 @@ public sealed class ClickyInkEditionView : Grid
 		if ((object)headline != null)
 		{
 			ClickyInkLiveNote.Block block = headline.Blocks[0];
-			ClickyInkHStack clickyInkHStack = new ClickyInkHStack(16.0, InkVerticalAlignment.Top, ClickyInkHStack.Flexible(ClickyInkWordsView.Make(block.Words, clock, clickyInkStyle, Headline).With((InkTextView x) =>
+			ClickyInkHStack clickyInkHStack = new ClickyInkHStack(16.0, InkVerticalAlignment.Top, ClickyInkHStack.Flexible(ClickyInkWordsView.Make(block.Words, clock, clickyInkStyle, Headline).With(delegate(InkTextView x)
 			{
 				x.LineSpacing = 2.0;
 			})));
@@ -146,7 +147,7 @@ public sealed class ClickyInkEditionView : Grid
 		grid2.Children.Add(rectangle3);
 		grid2.Children.Add(frameworkElement);
 		stackPanel.Children.Add(grid2);
-		Children.Add(stackPanel);
+		base.Children.Add(stackPanel);
 	}
 
 	private static Rectangle Rule(Color color, double height)

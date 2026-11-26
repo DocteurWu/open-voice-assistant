@@ -10,6 +10,7 @@ using HeyClicky.App.Design;
 using HeyClicky.App.Home;
 using HeyClicky.App.Ink;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -64,8 +65,8 @@ public sealed class ResultCardFace : Grid
 		this.sentChoice = sentChoice;
 		this.onChoose = onChoose;
 		this.onOpen = onOpen;
-		Padding = new Thickness(18.0, 12.0, 18.0, 8.0);
-		Children.Add(pages);
+		base.Padding = new Thickness(18.0, 12.0, 18.0, 8.0);
+		base.Children.Add(pages);
 		Build();
 	}
 
@@ -390,7 +391,7 @@ public sealed class ResultCardFace : Grid
 					stackPanel3.Children.Add(Rounded(number3.Value, 24.0, FontWeights.ExtraBold, ink));
 					string[] array = new string[2];
 					string of = number3.Of;
-					array[0] = ((of != null) ? ("of " + of) : null);
+					array[0] = ((of != null) ? Strings.Common.Of(of) : null);
 					array[1] = number3.Label;
 					TextBlock textBlock = Ui.Text(string.Join(" ", array.OfType<string>()), 13.0, FontWeights.Normal, ink.WithAlpha(0.6));
 					textBlock.VerticalAlignment = VerticalAlignment.Bottom;
@@ -414,7 +415,7 @@ public sealed class ResultCardFace : Grid
 							Background = Ui.Brush(Green),
 							HorizontalAlignment = HorizontalAlignment.Left
 						}.Capsule();
-						grid.SizeChanged += (object _, SizeChangedEventArgs e2) =>
+						grid.SizeChanged += delegate(object _, SizeChangedEventArgs e2)
 						{
 							fill.Width = Math.Max(8.0, e2.NewSize.Width * fraction);
 						};
@@ -637,7 +638,7 @@ public sealed class ResultCardFace : Grid
 				{
 					Children = { (UIElement)grid }
 				};
-				pressable.Click += () =>
+				pressable.Click += delegate
 				{
 					onOpen(link);
 				};
@@ -661,7 +662,7 @@ public sealed class ResultCardFace : Grid
 		string to = draft.To;
 		if (to != null)
 		{
-			stackPanel.Children.Add(Ui.Text("To " + to, 10.5, FontWeights.SemiBold, DS.Black(0.45)));
+			stackPanel.Children.Add(Ui.Text(Strings.Agents.To(to), 10.5, FontWeights.SemiBold, DS.Black(0.45)));
 		}
 		TextBlock textBlock = Ui.Text(draft.Text, 12.0, FontWeights.Medium, DS.Rgb(0.17, 0.15, 0.13), TextAlignment.Left, 3, wrap: false, mono: true);
 		textBlock.LineHeight = 18.6;
@@ -674,7 +675,7 @@ public sealed class ResultCardFace : Grid
 				Angle = -0.6
 			}
 		};
-		slip.SizeChanged += (object _, SizeChangedEventArgs e) =>
+		slip.SizeChanged += delegate(object _, SizeChangedEventArgs e)
 		{
 			((RotateTransform)slip.RenderTransform).CenterX = e.NewSize.Width / 2.0;
 		};
@@ -700,7 +701,7 @@ public sealed class ResultCardFace : Grid
 				HorizontalAlignment = HorizontalAlignment.Right,
 				VerticalAlignment = VerticalAlignment.Top,
 				Margin = new Thickness(0.0, -10.0, 10.0, 0.0),
-				Child = Ui.Text("Copied", 10.5, FontWeights.Bold, Blue)
+				Child = Ui.Text(Strings.Common.Copied, 10.5, FontWeights.Bold, Blue)
 			};
 			slip.Children.Add(border);
 			if (!Anim.ReduceMotion)
@@ -844,7 +845,7 @@ public sealed class ResultCardFace : Grid
 			};
 			pressable.Enabled = sentChoice == null;
 			pressable.WithPressScale(0.97f, 0.12, easeOut: true);
-			pressable.Click += () =>
+			pressable.Click += delegate
 			{
 				if (sentChoice == null)
 				{
@@ -984,7 +985,7 @@ public sealed class ResultCardFace : Grid
 	{
 		TextBlock textBlock = Ui.Text(text, 12.5, FontWeights.Normal, DS.Rgb(0.23, 0.2, 0.0), TextAlignment.Left, 0, wrap: true);
 		textBlock.LineHeight = 17.75;
-		Grid grid = new Grid
+		Grid obj = new Grid
 		{
 			MaxWidth = 300.0,
 			HorizontalAlignment = HorizontalAlignment.Left,
@@ -1004,12 +1005,12 @@ public sealed class ResultCardFace : Grid
 		{
 			Angle = -1.0
 		};
-		grid.RenderTransform = rotate;
-		grid.SizeChanged += (object _, SizeChangedEventArgs e) =>
+		obj.RenderTransform = rotate;
+		obj.SizeChanged += delegate(object _, SizeChangedEventArgs e)
 		{
 			rotate.CenterX = e.NewSize.Width / 2.0;
 			rotate.CenterY = e.NewSize.Height / 2.0;
 		};
-		return grid;
+		return obj;
 	}
 }

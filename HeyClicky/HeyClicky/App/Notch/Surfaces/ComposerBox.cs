@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using HeyClicky.App.Design;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Notch;
 using Microsoft.UI;
 using Microsoft.UI.Dispatching;
@@ -124,9 +125,20 @@ public sealed class ComposerBox : Grid
 
 	public event Action? AttachmentsChanged;
 
+	public void RemoveAttachButton()
+	{
+		if ((object)attach != null && row.Children.Contains(attach))
+		{
+			int num = Grid.GetColumn(attach);
+			row.Children.Remove(attach);
+			row.ColumnDefinitions.RemoveAt(num);
+			Grid.SetColumn(send, num);
+		}
+	}
+
 	public ComposerBox(string placeholderText, bool showAttach)
 	{
-		Margin = new Thickness(8.0, 0.0, 8.0, 0.0);
+		base.Margin = new Thickness(8.0, 0.0, 8.0, 0.0);
 		Border item = new Border
 		{
 			CornerRadius = new CornerRadius(14.0),
@@ -134,9 +146,10 @@ public sealed class ComposerBox : Grid
 			BorderBrush = Ui.Brush(DS.White(0.14)),
 			BorderThickness = new Thickness(1.0)
 		};
-		Children.Add(item);
+		base.Children.Add(item);
 		Input = new TextBox
 		{
+			TextReadingOrder = TextReadingOrder.DetectFromContent,
 			FontSize = 13.0,
 			FontFamily = DS.Fonts.Text,
 			Foreground = Ui.Brush(Colors.White),
@@ -152,7 +165,7 @@ public sealed class ComposerBox : Grid
 			VerticalAlignment = VerticalAlignment.Center
 		};
 		StripChrome(Input);
-		AutomationProperties.SetName(Input, "Message HeyClicky");
+		AutomationProperties.SetName(Input, Strings.Notch.MessageHeyclicky);
 		ScrollViewer.SetVerticalScrollBarVisibility(Input, ScrollBarVisibility.Auto);
 		this.placeholderText = placeholderText;
 		placeholder = Ui.Text(placeholderText, 13.0, FontWeights.Normal, DS.White(0.45), TextAlignment.Left, 1);
@@ -183,7 +196,7 @@ public sealed class ComposerBox : Grid
 		send.Children.Add(sendGel);
 		send.Children.Add(sendGlyph);
 		send.Click += Submit;
-		send.Tip("Send");
+		send.Tip(Strings.Common.Send);
 		row = new Grid
 		{
 			ColumnSpacing = 10.0,
@@ -207,12 +220,12 @@ public sealed class ComposerBox : Grid
 			clip.FontWeight = FontWeights.Medium;
 			attach.Children.Add(clip);
 			attach.WithPressScale(0.94f, 0.12, easeOut: true);
-			attach.PressedChanged += (bool p) =>
+			attach.PressedChanged += delegate(bool p)
 			{
 				Anim.Opacity(clip, p ? 0.85f : 1f, 0.12);
 			};
 			attach.Click += PickFiles;
-			attach.Tip("Attach files");
+			attach.Tip(Strings.Notch.AttachFiles);
 			row.ColumnDefinitions.Add(new ColumnDefinition
 			{
 				Width = GridLength.Auto
@@ -245,31 +258,31 @@ public sealed class ComposerBox : Grid
 		};
 		column.Children.Add(chipRow);
 		column.Children.Add(row);
-		Children.Add(column);
+		base.Children.Add(column);
 		dropZone = BuildDropZone();
-		Children.Add(dropZone);
-		Input.TextChanged += (object _, TextChangedEventArgs _) =>
+		base.Children.Add(dropZone);
+		Input.TextChanged += delegate
 		{
 			placeholder.Visibility = ((Input.Text.Length != 0) ? Visibility.Collapsed : Visibility.Visible);
 			Remeasure();
 			UpdateSend();
 		};
 		Input.PreviewKeyDown += OnKey;
-		Input.GotFocus += (object _, RoutedEventArgs _) =>
+		Input.GotFocus += delegate
 		{
-			FocusChanged?.Invoke(obj: true);
+			this.FocusChanged?.Invoke(obj: true);
 		};
-		Input.LostFocus += (object _, RoutedEventArgs _) =>
+		Input.LostFocus += delegate
 		{
-			FocusChanged?.Invoke(obj: false);
+			this.FocusChanged?.Invoke(obj: false);
 		};
 		Input.Paste += OnPaste;
-		SizeChanged += (object _, SizeChangedEventArgs _) =>
+		base.SizeChanged += delegate
 		{
 			Remeasure();
 		};
 		UpdateSend();
-		Input.Loaded += (object _, RoutedEventArgs _) =>
+		Input.Loaded += delegate
 		{
 			placeholder.Visibility = ((Input.Text.Length != 0) ? Visibility.Collapsed : Visibility.Visible);
 			UpdateSend();
@@ -331,7 +344,7 @@ public sealed class ComposerBox : Grid
 			{
 				lines = num;
 				ApplyFieldHeight();
-				MetricsChanged?.Invoke(Math.Max(0, lines - 1), attachments.Count);
+				this.MetricsChanged?.Invoke(Math.Max(0, lines - 1), attachments.Count);
 			}
 		}
 	}
@@ -363,7 +376,7 @@ public sealed class ComposerBox : Grid
 		else if (e.Key == VirtualKey.Escape)
 		{
 			e.Handled = true;
-			Cancelled?.Invoke();
+			this.Cancelled?.Invoke();
 		}
 	}
 
@@ -387,7 +400,7 @@ public sealed class ComposerBox : Grid
 			chipRow.Visibility = Visibility.Collapsed;
 			UpdateSend();
 			UpdateAttachButton();
-			Submitted?.Invoke(arg, arg2);
+			this.Submitted?.Invoke(arg, arg2);
 		}
 	}
 
@@ -453,9 +466,9 @@ public sealed class ComposerBox : Grid
 		e.Handled = true;
 		try
 		{
-			RandomAccessStreamReference randomAccessStreamReference = await content.GetBitmapAsync();
+			RandomAccessStreamReference obj = await content.GetBitmapAsync();
 			string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"clicky-paste-{DateTimeOffset.Now.ToUnixTimeMilliseconds()}.png");
-			using (IRandomAccessStreamWithContentType src = await randomAccessStreamReference.OpenReadAsync())
+			using (IRandomAccessStreamWithContentType src = await obj.OpenReadAsync())
 			{
 				using FileStream dst = File.Create(path);
 				await src.AsStreamForRead().CopyToAsync(dst);
@@ -470,7 +483,7 @@ public sealed class ComposerBox : Grid
 
 	public void AddAttachment(string path)
 	{
-		AddAttachments(new _003C_003Ez__ReadOnlySingleElementList<string>(path));
+		AddAttachments(new global::_003C_003Ez__ReadOnlySingleElementList<string>(path));
 	}
 
 	public int AddAttachments(IEnumerable<string> paths)
@@ -579,7 +592,7 @@ public sealed class ComposerBox : Grid
 		IL_01b9:
 		if (flag)
 		{
-			border.Background = new ImageBrush
+			border.StaysLeftToRight().Background = new ImageBrush
 			{
 				ImageSource = new BitmapImage(new Uri(path))
 				{
@@ -603,7 +616,7 @@ public sealed class ComposerBox : Grid
 			Margin = new Thickness(0.0, 3.0, 3.0, 0.0),
 			Opacity = 0.0,
 			IsHitTestVisible = false
-		}.Named("Remove attachment");
+		}.Named(Strings.Notch.RemoveAttachment);
 		remove.Children.Add(new Ellipse
 		{
 			Fill = Ui.Brush(DS.Black(0.6))
@@ -613,17 +626,17 @@ public sealed class ComposerBox : Grid
 		textBlock.HorizontalAlignment = HorizontalAlignment.Center;
 		textBlock.VerticalAlignment = VerticalAlignment.Center;
 		remove.Children.Add(textBlock);
-		remove.Click += () =>
+		remove.Click += delegate
 		{
 			RemoveAttachment(path, tile);
 		};
 		tile.Children.Add(remove);
-		tile.PointerEntered += (object _, PointerRoutedEventArgs _) =>
+		tile.PointerEntered += delegate
 		{
 			remove.IsHitTestVisible = true;
 			Anim.Opacity(remove, 1f, 0.12);
 		};
-		tile.PointerExited += (object _, PointerRoutedEventArgs e) =>
+		tile.PointerExited += delegate(object _, PointerRoutedEventArgs e)
 		{
 			if (!PointerFrames.IsStale(e))
 			{
@@ -649,6 +662,7 @@ public sealed class ComposerBox : Grid
 			await bmp.SetSourceAsync(thumb);
 			inner.Child = new Image
 			{
+				FlowDirection = FlowDirection.LeftToRight,
 				Source = bmp,
 				Width = 40.0,
 				Height = 40.0,
@@ -687,8 +701,8 @@ public sealed class ComposerBox : Grid
 	{
 		UpdateSend();
 		UpdateAttachButton();
-		MetricsChanged?.Invoke(Math.Max(0, lines - 1), attachments.Count);
-		AttachmentsChanged?.Invoke();
+		this.MetricsChanged?.Invoke(Math.Max(0, lines - 1), attachments.Count);
+		this.AttachmentsChanged?.Invoke();
 	}
 
 	private void UpdateAttachButton()
@@ -698,7 +712,7 @@ public sealed class ComposerBox : Grid
 			bool flag = attachments.Count >= 10;
 			attach.Enabled = !flag;
 			attach.Opacity = (flag ? 0.4615384615384615 : 1.0);
-			attach.Tip(flag ? $"Up to {10} files" : "Attach files");
+			attach.Tip(flag ? Strings.Notch.UpToFiles(10L) : Strings.Notch.AttachFiles);
 		}
 	}
 
@@ -747,11 +761,11 @@ public sealed class ComposerBox : Grid
 					(UIElement)item
 				}
 			};
-			Children.Add(capNotice);
-			capNoticeTimer = DispatcherQueue.CreateTimer();
+			base.Children.Add(capNotice);
+			capNoticeTimer = base.DispatcherQueue.CreateTimer();
 			capNoticeTimer.IsRepeating = false;
 			capNoticeTimer.Interval = ComposerAttachmentPolicy.CapNoticeDuration;
-			capNoticeTimer.Tick += (Microsoft.UI.Dispatching.DispatcherQueueTimer _, object _) =>
+			capNoticeTimer.Tick += delegate
 			{
 				capNoticeShowing = false;
 				if ((object)capNotice != null)
@@ -769,7 +783,7 @@ public sealed class ComposerBox : Grid
 
 	public void SetDropTargeting(bool on, Color tint)
 	{
-		if (Children[0] is Border border)
+		if (base.Children[0] is Border border)
 		{
 			border.BorderBrush = Ui.Brush(on ? tint : DS.White(0.14));
 			border.BorderThickness = new Thickness(on ? 1.5 : 1.0);
@@ -814,7 +828,7 @@ public sealed class ComposerBox : Grid
 				(UIElement)item
 			}
 		};
-		TextBlock textBlock = Ui.Text("Drop files here to attach", 13.0, FontWeights.SemiBold, DS.White(0.92));
+		TextBlock textBlock = Ui.Text(Strings.Notch.DropFilesHereTo, 13.0, FontWeights.SemiBold, DS.White(0.92));
 		textBlock.VerticalAlignment = VerticalAlignment.Center;
 		StackPanel stackPanel = Ui.H(8.0, grid, textBlock);
 		stackPanel.HorizontalAlignment = HorizontalAlignment.Center;

@@ -9,26 +9,29 @@ public sealed class PortraitAppearanceJsonConverter : JsonConverter<PortraitAppe
 {
 	public override PortraitAppearance Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
 	{
-		using JsonDocument jsonDocument = JsonDocument.ParseValue(ref reader);
-		JsonElement o = jsonDocument.RootElement;
-		PortraitAppearance portraitAppearance = PortraitAppearance.Make();
-		Hairstyle hairstyle = Opt<Hairstyle>("hairstyle", portraitAppearance.Hairstyle, (Hairstyle h) => h.RawValue());
-		Colorway colorway = Opt<Colorway>("hairColor", portraitAppearance.HairColor, (Colorway c) => c.RawValue());
-		Outfit outfitStyle = Opt<Outfit>("outfitStyle", hairstyle.Pack().Outfits()[0], (Outfit x) => x.RawValue());
-		Colorway colorway2 = Opt<Colorway>("outfitColor", colorway, (Colorway c) => c.RawValue());
-		Colorway accentColor = Opt<Colorway>("accentColor", colorway2, (Colorway c) => c.RawValue());
-		SkinTone skinTone = Opt<SkinTone>("skinTone", colorway.DefaultSkinTone(), (SkinTone s) => s.RawValue());
-		Colorway eyeColor = Opt<Colorway>("eyeColor", colorway2, (Colorway c) => c.RawValue());
-		Colorway backgroundColor = Opt<Colorway>("backgroundColor", (hairstyle.Pack() == PortraitPack.ClassicClouds) ? colorway.ClassicCloudBackground() : colorway, (Colorway c) => c.RawValue());
-		return new PortraitAppearance(hairstyle, colorway, outfitStyle, colorway2, accentColor, skinTone, eyeColor, backgroundColor);
-		T Opt<T>(string key, T fallback, Func<T, string> raw) where T : struct, Enum
+		JsonElement o;
+		using (JsonDocument jsonDocument = JsonDocument.ParseValue(ref reader))
 		{
-			string s = S(key);
-			if (s == null)
+			o = jsonDocument.RootElement;
+			PortraitAppearance portraitAppearance = PortraitAppearance.Make();
+			Hairstyle hairstyle = Opt<Hairstyle>("hairstyle", portraitAppearance.Hairstyle, (Hairstyle h) => h.RawValue());
+			Colorway colorway = Opt<Colorway>("hairColor", portraitAppearance.HairColor, (Colorway c) => c.RawValue());
+			Outfit outfitStyle = Opt<Outfit>("outfitStyle", hairstyle.Pack().Outfits()[0], (Outfit x) => x.RawValue());
+			Colorway colorway2 = Opt<Colorway>("outfitColor", colorway, (Colorway c) => c.RawValue());
+			Colorway accentColor = Opt<Colorway>("accentColor", colorway2, (Colorway c) => c.RawValue());
+			SkinTone skinTone = Opt<SkinTone>("skinTone", colorway.DefaultSkinTone(), (SkinTone s) => s.RawValue());
+			Colorway eyeColor = Opt<Colorway>("eyeColor", colorway2, (Colorway c) => c.RawValue());
+			Colorway backgroundColor = Opt<Colorway>("backgroundColor", (hairstyle.Pack() == PortraitPack.ClassicClouds) ? colorway.ClassicCloudBackground() : colorway, (Colorway c) => c.RawValue());
+			return new PortraitAppearance(hairstyle, colorway, outfitStyle, colorway2, accentColor, skinTone, eyeColor, backgroundColor);
+			T Opt<T>(string key, T fallback, Func<T, string> raw) where T : struct, Enum
 			{
-				return fallback;
+				string s = S(key);
+				if (s == null)
+				{
+					return fallback;
+				}
+				return Enum.GetValues<T>().Cast<T?>().FirstOrDefault((T? v) => raw(v.Value) == s) ?? fallback;
 			}
-			return Enum.GetValues<T>().Cast<T?>().FirstOrDefault((T? v) => raw(v.Value) == s) ?? fallback;
 		}
 		string? S(string k)
 		{

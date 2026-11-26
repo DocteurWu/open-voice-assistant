@@ -19,10 +19,10 @@ public sealed class TypingDots : StackPanel
 
 	public TypingDots(Color color, double scale = 1.0)
 	{
-		Orientation = Orientation.Horizontal;
-		Spacing = 5.0 * scale;
-		VerticalAlignment = VerticalAlignment.Center;
-		IsHitTestVisible = false;
+		base.Orientation = Orientation.Horizontal;
+		base.Spacing = 5.0 * scale;
+		base.VerticalAlignment = VerticalAlignment.Center;
+		base.IsHitTestVisible = false;
 		double num = 8.0 * scale;
 		for (int i = 0; i < 3; i++)
 		{
@@ -33,7 +33,7 @@ public sealed class TypingDots : StackPanel
 				Fill = Ui.Brush(color),
 				CenterPoint = new Vector3((float)num / 2f, (float)num / 2f, 0f)
 			};
-			Children.Add(ellipse);
+			base.Children.Add(ellipse);
 			int num2 = i;
 			double lag = 1.1 * (double)num2 / 6.0;
 			if (Anim.ReduceMotion)
@@ -43,7 +43,7 @@ public sealed class TypingDots : StackPanel
 			}
 			ellipse.Opacity = 0.3799999952316284;
 			Anim.LoopScalar(ellipse, "Opacity", 1.1, (double t) => (float)Lerp3(0.3799999952316284, 1.0, 0.3799999952316284, Phase(t - lag)));
-			Anim.LoopVector3(ellipse, "Scale", 1.1, (double t) =>
+			Anim.LoopVector3(ellipse, "Scale", 1.1, delegate(double t)
 			{
 				float num3 = (float)Lerp3(0.86, 1.08, 0.86, Phase(t - lag));
 				return new Vector3(num3, num3, 1f);

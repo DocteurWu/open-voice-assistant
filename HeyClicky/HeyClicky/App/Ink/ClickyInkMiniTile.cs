@@ -1,3 +1,4 @@
+using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -15,7 +16,7 @@ public static class ClickyInkMiniTile
 			Spacing = 1.0,
 			Padding = new Thickness(7.0, 0.0, 7.0, 0.0)
 		};
-		stackPanel.Children.Add(new InkTextView(ClickyInkWords.Text(block.Words, clock, style, pencil: false, style.Quiet), ClickyPaperFonts.Typed(7.5, FontWeights.Bold), style.Ink).With((InkTextView t) =>
+		stackPanel.Children.Add(new InkTextView(ClickyInkWords.Text(block.Words, clock, style, pencil: false, style.Quiet), ClickyPaperFonts.Typed(7.5, FontWeights.Bold), style.Ink).With(delegate(InkTextView t)
 		{
 			t.Tracking = 0.5;
 			t.Uppercase = true;
@@ -60,7 +61,7 @@ public static class ClickyInkMiniTile
 		case ClickyInkDocument.Kind.Streak:
 		{
 			ClickyInkStreakReading clickyInkStreakReading = new ClickyInkStreakReading(source);
-			stackPanel.Children.Add(new ClickyInkHStack(3.0, InkVerticalAlignment.FirstBaseline, ClickyInkFormKit.Text(clickyInkStreakReading.Shown, ClickyPaperFonts.BigNumber(18.0), style.Ink, 0.0, 1.0, 1), ClickyInkFormKit.Text("in a row", ClickyPaperFonts.Hand(12.0), style.Quiet, 0.0, 1.0, 1))
+			stackPanel.Children.Add(new ClickyInkHStack(3.0, InkVerticalAlignment.FirstBaseline, ClickyInkFormKit.Text(clickyInkStreakReading.Shown, ClickyPaperFonts.BigNumber(18.0), style.Ink, 0.0, 1.0, 1), ClickyInkFormKit.Text(Strings.Notes.InARow, ClickyPaperFonts.Hand(12.0), style.Quiet, 0.0, 1.0, 1))
 			{
 				HorizontalAlignment = HorizontalAlignment.Left
 			});
@@ -68,15 +69,7 @@ public static class ClickyInkMiniTile
 		}
 		default:
 		{
-			string key;
-			if (source["value"] != null)
-			{
-				key = "value";
-			}
-			else
-			{
-				key = ((source["count"] != null) ? "count" : "big");
-			}
+			string key = ((source["value"] != null) ? "value" : ((source["count"] != null) ? "count" : "big"));
 			stackPanel.Children.Add(ClickyInkDashboardFormNeeds.TickingNumber(source, key, clock, style, 18.0, (double)index * 0.2, null, null, showsWas: false));
 			break;
 		}

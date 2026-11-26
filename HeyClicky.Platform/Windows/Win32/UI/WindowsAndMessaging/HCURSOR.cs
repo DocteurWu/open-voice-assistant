@@ -10,7 +10,7 @@ internal readonly struct HCURSOR : IEquatable<HCURSOR>
 {
 	internal unsafe readonly void* Value;
 
-	internal static HCURSOR Null => default;
+	internal static HCURSOR Null => default(HCURSOR);
 
 	internal unsafe bool IsNull => Value == null;
 
@@ -65,7 +65,7 @@ internal readonly struct HCURSOR : IEquatable<HCURSOR>
 
 	public unsafe override string ToString()
 	{
-		return $"0x{(nuint)Value:x}";
+		return $"0x{Value:x}";
 	}
 
 	public unsafe static implicit operator nint(HCURSOR value)

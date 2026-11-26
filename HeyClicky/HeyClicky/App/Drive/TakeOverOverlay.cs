@@ -4,6 +4,7 @@ using HeyClicky.App.Design;
 using HeyClicky.App.Interop;
 using HeyClicky.App.Shell;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.UI.Composition;
 using Microsoft.Graphics.DirectX;
@@ -32,7 +33,15 @@ public sealed class TakeOverOverlay
 
 	private TextBlock? statusOutgoing;
 
+	private TextBlock? hint;
+
 	private FrameworkElement? cursor;
+
+	private FrameworkElement? keyCapElement;
+
+	private string statusTextBehindHint = "";
+
+	private bool isShowingMouseHint;
 
 	private SpriteVisual? shimmer;
 
@@ -46,22 +55,34 @@ public sealed class TakeOverOverlay
 
 	public const double Band = 54.0;
 
+	private const double PillCornerRadius = 18.0;
+
+	private const double RowSideInset = 32.0;
+
+	private static readonly Color MouseHintColor = Color.FromArgb(byte.MaxValue, byte.MaxValue, 199, 107);
+
 	private static readonly SwiftSpring GrowSpring = new SwiftSpring(Math.PI * 2.0 / Math.Sqrt(210.0), 16.0 / (2.0 * Math.Sqrt(210.0)));
 
 	public static double PillWidth => Math.Max(360.0, 460.0);
 
-	public static double PillHeight => 62.0;
+	public static double PillHeight => 54.0;
 
 	public bool IsShown => window?.IsShown ?? false;
+
+	internal OverlayWindow? WindowForSnapshot => window;
+
+	private static string MouseHintLine => Strings.Drive.YouMovedTheMouse;
 
 	public void Show(Displays.Monitor display, Color accent, string goal)
 	{
 		Hide(animated: false);
+		DriveNotchOwnership.SetDrivingShown(shown: true);
 		generation++;
 		reduceMotion = Anim.ReduceMotion;
 		if ((object)window == null)
 		{
-			window = new OverlayWindow("HeyClicky drive", excludeFromCapture: true, clickThroughEverywhere: true, activatable: false, topmost: true, showInTaskbar: false, alwaysExcludedFromCapture: true);
+			window = new OverlayWindow("HeyClicky drive", excludeFromCapture: true, clickThroughEverywhere: true, activatable: false, topmost: true, showInTaskbar: false, hiddenFromOwnCapture: true);
+			NonRudeWindow.Mark(window.Hwnd);
 		}
 		Native.RECT bounds = display.Bounds;
 		window.PlacePx(bounds.Left, bounds.Top, bounds.Width, bounds.Height);
@@ -83,7 +104,8 @@ public sealed class TakeOverOverlay
 
 	public void SetStatus(string text)
 	{
-		if ((object)status != null && (object)statusOutgoing != null && !(status.Text == text))
+		statusTextBehindHint = text;
+		if (!isShowingMouseHint && (object)status != null && (object)statusOutgoing != null && !(status.Text == text))
 		{
 			statusOutgoing.Text = status.Text;
 			statusOutgoing.Opacity = 1.0;
@@ -91,6 +113,38 @@ public sealed class TakeOverOverlay
 			status.Opacity = 0.0;
 			Anim.Opacity(statusOutgoing, 0f, 0.25, Easing.EaseInOut(Ui.Compositor));
 			Anim.Opacity(status, 1f, 0.25, Easing.EaseInOut(Ui.Compositor));
+		}
+	}
+
+	public void SetWaitingForUserMouse(bool waiting, bool nudge)
+	{
+		if ((object)status == null || (object)hint == null || (object)keyCapElement == null || (object)pill == null)
+		{
+			return;
+		}
+		if (waiting != isShowingMouseHint)
+		{
+			isShowingMouseHint = waiting;
+			status.Text = (waiting ? MouseHintLine : statusTextBehindHint);
+			status.Foreground = Ui.Brush(waiting ? MouseHintColor : DS.White(0.62));
+			status.FontWeight = (waiting ? FontWeights.SemiBold : FontWeights.Normal);
+			hint.Text = (waiting ? Strings.Drive.ToTakeOver : Strings.Drive.ToStop);
+			hint.Foreground = Ui.Brush(DS.White(waiting ? 0.9 : 0.5));
+			hint.FontWeight = (waiting ? FontWeights.SemiBold : FontWeights.Normal);
+			Anim.ScaleSpring(keyCapElement, waiting ? 1.12f : 1f, new SwiftSpring(0.3, 0.6), new Vector3((float)(keyCapElement.ActualWidth / 2.0), (float)(keyCapElement.ActualHeight / 2.0), 0f));
+		}
+		if (waiting && nudge && !reduceMotion)
+		{
+			Compositor compositor = Ui.Compositor;
+			Vector3KeyFrameAnimation vector3KeyFrameAnimation = compositor.CreateVector3KeyFrameAnimation();
+			float[] array = new float[7] { 0f, 5f, -5f, 4f, -4f, 2f, 0f };
+			for (int i = 0; i < array.Length; i++)
+			{
+				vector3KeyFrameAnimation.InsertKeyFrame((float)i / (float)(array.Length - 1), new Vector3(array[i], 0f, 0f), compositor.CreateLinearEasingFunction());
+			}
+			vector3KeyFrameAnimation.Duration = TimeSpan.FromSeconds(0.42);
+			vector3KeyFrameAnimation.Target = "Translation";
+			pill.StartAnimation(vector3KeyFrameAnimation);
 		}
 	}
 
@@ -114,7 +168,7 @@ public sealed class TakeOverOverlay
 				vector3KeyFrameAnimation.Target = "Scale";
 				cursor.StartAnimation(vector3KeyFrameAnimation);
 				CompositionColorGradientStopCollection colorStops = shimmerBrush.ColorStops;
-				(float, float)[] array = new (float, float)[3]
+				(float, float)[] array = new(float, float)[3]
 				{
 					(-0.4f, 1f),
 					(-0.2f, 1.2f),
@@ -149,6 +203,7 @@ public sealed class TakeOverOverlay
 
 	public void Hide(bool animated = true)
 	{
+		DriveNotchOwnership.SetDrivingShown(shown: false);
 		if ((object)window == null || !window.IsShown)
 		{
 			return;
@@ -157,9 +212,12 @@ public sealed class TakeOverOverlay
 		OverlayWindow closing = window;
 		Grid grid = pill;
 		ContainerVisual containerVisual = glowHolder;
+		isShowingMouseHint = false;
 		pill = null;
 		status = null;
 		statusOutgoing = null;
+		hint = null;
+		keyCapElement = null;
 		cursor = null;
 		shimmer = null;
 		shimmerBrush = null;
@@ -184,7 +242,7 @@ public sealed class TakeOverOverlay
 		DispatcherQueueTimer dispatcherQueueTimer = closing.DispatcherQueue.CreateTimer();
 		dispatcherQueueTimer.Interval = TimeSpan.FromSeconds(0.3);
 		dispatcherQueueTimer.IsRepeating = false;
-		dispatcherQueueTimer.Tick += (DispatcherQueueTimer _, object _) =>
+		dispatcherQueueTimer.Tick += delegate
 		{
 			if (generation == shownGeneration)
 			{
@@ -295,71 +353,69 @@ public sealed class TakeOverOverlay
 
 	private void AddPill(Grid root, double screenWidth, Color accent, string statusText, double scale)
 	{
-		Compositor compositor = Ui.Compositor;
-		double pillWidth = PillWidth;
-		double pillHeight = PillHeight;
+		Compositor c = Ui.Compositor;
+		double w = PillWidth;
+		double h = PillHeight;
 		Grid grid = new Grid
 		{
-			Width = pillWidth,
-			Height = pillHeight,
+			Width = w,
+			Height = h,
 			HorizontalAlignment = HorizontalAlignment.Left,
 			VerticalAlignment = VerticalAlignment.Top,
-			Margin = new Thickness((screenWidth - pillWidth) / 2.0, 0.0, 0.0, 0.0),
+			Margin = new Thickness((screenWidth - w) / 2.0, 4.0, 0.0, 0.0),
 			IsHitTestVisible = false
 		};
 		Canvas canvas = new Canvas
 		{
-			Width = pillWidth,
-			Height = pillHeight
+			Width = w,
+			Height = h
 		};
 		grid.Children.Add(canvas);
 		root.Children.Add(grid);
-		CompositionPath path = new CompositionPath(DriveArt.NotchAttachedPath(CanvasDevice.GetSharedDevice(), pillWidth, pillHeight, 24.0));
-		CompositionPathGeometry geometry = compositor.CreatePathGeometry(path);
-		CompositionSpriteShape compositionSpriteShape = compositor.CreateSpriteShape(geometry);
-		compositionSpriteShape.FillBrush = compositor.CreateColorBrush(Colors.Black);
-		ShapeVisual shapeVisual = compositor.CreateShapeVisual();
-		shapeVisual.Size = new Vector2((float)pillWidth, (float)pillHeight);
+		CompositionSpriteShape compositionSpriteShape = c.CreateSpriteShape(Island());
+		compositionSpriteShape.FillBrush = c.CreateColorBrush(Colors.Black);
+		ShapeVisual shapeVisual = c.CreateShapeVisual();
+		shapeVisual.Size = new Vector2((float)w, (float)h);
 		shapeVisual.Shapes.Add(compositionSpriteShape);
-		CompositionSpriteShape compositionSpriteShape2 = compositor.CreateSpriteShape(compositor.CreatePathGeometry(path));
-		compositionSpriteShape2.FillBrush = compositor.CreateColorBrush(Colors.Black);
-		ShapeVisual shapeVisual2 = compositor.CreateShapeVisual();
+		CompositionSpriteShape compositionSpriteShape2 = c.CreateSpriteShape(Island());
+		compositionSpriteShape2.FillBrush = c.CreateColorBrush(Colors.Black);
+		ShapeVisual shapeVisual2 = c.CreateShapeVisual();
 		shapeVisual2.Size = shapeVisual.Size;
 		shapeVisual2.Shapes.Add(compositionSpriteShape2);
-		CompositionVisualSurface compositionVisualSurface = compositor.CreateVisualSurface();
+		CompositionVisualSurface compositionVisualSurface = c.CreateVisualSurface();
 		compositionVisualSurface.SourceVisual = shapeVisual2;
 		compositionVisualSurface.SourceSize = shapeVisual.Size;
-		CompositionSurfaceBrush compositionSurfaceBrush = compositor.CreateSurfaceBrush(compositionVisualSurface);
+		CompositionSurfaceBrush compositionSurfaceBrush = c.CreateSurfaceBrush(compositionVisualSurface);
 		compositionSurfaceBrush.Stretch = CompositionStretch.None;
-		DropShadow dropShadow = compositor.CreateDropShadow();
+		DropShadow dropShadow = c.CreateDropShadow();
 		dropShadow.Color = DS.Black(0.4);
 		dropShadow.BlurRadius = 36f;
 		dropShadow.Offset = new Vector3(0f, 6f, 0f);
 		dropShadow.Mask = compositionSurfaceBrush;
-		SpriteVisual spriteVisual = compositor.CreateSpriteVisual();
+		SpriteVisual spriteVisual = c.CreateSpriteVisual();
 		spriteVisual.Size = shapeVisual.Size;
 		spriteVisual.Shadow = dropShadow;
-		CompositionSpriteShape compositionSpriteShape3 = compositor.CreateSpriteShape(compositor.CreatePathGeometry(path));
-		compositionSpriteShape3.StrokeBrush = compositor.CreateColorBrush(accent.WithAlpha(0.35));
+		CompositionSpriteShape compositionSpriteShape3 = c.CreateSpriteShape(Island());
+		compositionSpriteShape3.StrokeBrush = c.CreateColorBrush(accent.WithAlpha(0.35));
 		compositionSpriteShape3.StrokeThickness = 1f;
-		ShapeVisual shapeVisual3 = compositor.CreateShapeVisual();
+		ShapeVisual shapeVisual3 = c.CreateShapeVisual();
 		shapeVisual3.Size = shapeVisual.Size;
 		shapeVisual3.Shapes.Add(compositionSpriteShape3);
-		shapeVisual3.Clip = compositor.CreateInsetClip(0f, (float)(pillHeight - 37.8), 0f, 0f);
-		ContainerVisual containerVisual = compositor.CreateContainerVisual();
+		shapeVisual3.Clip = c.CreateInsetClip(0f, (float)(h - 37.8), 0f, 0f);
+		ContainerVisual containerVisual = c.CreateContainerVisual();
 		containerVisual.Size = shapeVisual.Size;
 		containerVisual.Children.InsertAtTop(spriteVisual);
 		containerVisual.Children.InsertAtTop(shapeVisual);
 		containerVisual.Children.InsertAtTop(shapeVisual3);
 		Grid grid2 = new Grid
 		{
-			Width = pillWidth,
-			Height = pillHeight
+			Width = w,
+			Height = h
 		};
 		ElementCompositionPreview.SetElementChildVisual(grid2, containerVisual);
 		canvas.Children.Add(grid2);
-		double num = pillHeight - 27.0;
-		double num2 = 10.0 + 22.0;
+		double num = h - 27.0;
+		double num2 = 32.0;
 		Image image = new Image
 		{
 			Width = 44.0,
@@ -383,9 +439,9 @@ public sealed class TakeOverOverlay
 			Anim.LoopVector3(grid3, "Translation", 2.8, (double t) => new Vector3(0f, (float)(1.5 * Math.Cos(Math.PI * t / 1.4)), 0f), 64);
 		}
 		double num3 = num2 + 28.0 + 12.0;
-		double width = pillWidth - num3 - num2 - 30.0 - 92.0 - 14.0;
-		TextBlock textBlock = Text("HeyClicky is driving", 13.0, FontWeights.SemiBold, Colors.White, width);
-		Place(canvas, textBlock, num3, pillHeight - 28.0 - 18.0);
+		double width = w - num3 - num2 - 30.0 - 92.0 - 14.0;
+		TextBlock textBlock = Text(Strings.Drive.HeyclickyIsDriving, 13.0, FontWeights.SemiBold, Colors.White, width);
+		Place(canvas, textBlock, num3, h - 28.0 - 18.0);
 		Grid grid4 = new Grid
 		{
 			Width = width,
@@ -396,7 +452,7 @@ public sealed class TakeOverOverlay
 		TextBlock item = Text(statusText, 11.0, FontWeights.Normal, DS.White(0.62), width);
 		grid4.Children.Add(textBlock2);
 		grid4.Children.Add(item);
-		Place(canvas, grid4, num3, pillHeight - 10.0 - 16.0);
+		Place(canvas, grid4, num3, h - 10.0 - 16.0);
 		Border border = new Border
 		{
 			Width = 30.0,
@@ -418,24 +474,24 @@ public sealed class TakeOverOverlay
 				Height = 14.0
 			}
 		};
-		Place(canvas, border, pillWidth - num2 - 92.0 - 30.0, pillHeight - 17.0 - 20.0);
-		TextBlock textBlock3 = Text("to take it back", 11.0, FontWeights.Normal, DS.White(0.5), 92.0);
-		Place(canvas, textBlock3, pillWidth - num2 - 92.0 + 6.0, pillHeight - 19.0 - 16.0);
-		SpriteVisual spriteVisual2 = compositor.CreateSpriteVisual();
-		spriteVisual2.Size = new Vector2((float)(pillWidth - num2 * 2.0), 1.5f);
-		spriteVisual2.Offset = new Vector3((float)num2, (float)(pillHeight - 5.0 - 1.5), 0f);
-		CompositionLinearGradientBrush compositionLinearGradientBrush = compositor.CreateLinearGradientBrush();
+		Place(canvas, border, w - num2 - 92.0 - 30.0, h - 17.0 - 20.0);
+		TextBlock textBlock3 = Text(Strings.Drive.ToStop, 11.0, FontWeights.Normal, DS.White(0.5), 92.0);
+		Place(canvas, textBlock3, w - num2 - 92.0 + 6.0, h - 19.0 - 16.0);
+		SpriteVisual spriteVisual2 = c.CreateSpriteVisual();
+		spriteVisual2.Size = new Vector2((float)(w - num2 * 2.0), 1.5f);
+		spriteVisual2.Offset = new Vector3((float)num2, (float)(h - 5.0 - 1.5), 0f);
+		CompositionLinearGradientBrush compositionLinearGradientBrush = c.CreateLinearGradientBrush();
 		compositionLinearGradientBrush.StartPoint = new Vector2(0f, 0.5f);
 		compositionLinearGradientBrush.EndPoint = new Vector2(1f, 0.5f);
-		compositionLinearGradientBrush.ColorStops.Add(compositor.CreateColorGradientStop(-0.4f, accent.WithAlpha(0.0)));
-		compositionLinearGradientBrush.ColorStops.Add(compositor.CreateColorGradientStop(-0.2f, DS.White(0.95)));
-		compositionLinearGradientBrush.ColorStops.Add(compositor.CreateColorGradientStop(0f, accent.WithAlpha(0.0)));
+		compositionLinearGradientBrush.ColorStops.Add(c.CreateColorGradientStop(-0.4f, accent.WithAlpha(0.0)));
+		compositionLinearGradientBrush.ColorStops.Add(c.CreateColorGradientStop(-0.2f, DS.White(0.95)));
+		compositionLinearGradientBrush.ColorStops.Add(c.CreateColorGradientStop(0f, accent.WithAlpha(0.0)));
 		spriteVisual2.Brush = compositionLinearGradientBrush;
 		spriteVisual2.Opacity = 0f;
 		Grid grid5 = new Grid
 		{
-			Width = pillWidth,
-			Height = pillHeight,
+			Width = w,
+			Height = h,
 			IsHitTestVisible = false
 		};
 		ElementCompositionPreview.SetElementChildVisual(grid5, spriteVisual2);
@@ -443,25 +499,36 @@ public sealed class TakeOverOverlay
 		pill = grid;
 		status = item;
 		statusOutgoing = textBlock2;
+		hint = textBlock3;
+		keyCapElement = border;
+		statusTextBehindHint = statusText;
+		isShowingMouseHint = false;
 		cursor = image;
 		shimmer = spriteVisual2;
 		shimmerBrush = compositionLinearGradientBrush;
-		grid.CenterPoint = new Vector3((float)pillWidth / 2f, 0f, 0f);
+		grid.CenterPoint = new Vector3((float)w / 2f, 0f, 0f);
 		if (reduceMotion)
 		{
 			grid.Opacity = 0.0;
 			Anim.Opacity(grid, 1f, 0.25);
 			return;
 		}
-		grid.Scale = new Vector3((float)(60.0 / pillWidth), (float)(8.0 / pillHeight), 1f);
-		SpringVector3NaturalMotionAnimation springVector3NaturalMotionAnimation = GrowSpring.Vector3(compositor, Vector3.One);
-		springVector3NaturalMotionAnimation.Target = "Scale";
-		grid.StartAnimation(springVector3NaturalMotionAnimation);
+		grid.Scale = Vector3.One;
+		Vector3KeyFrameAnimation vector3KeyFrameAnimation = SpringCurve.Scale(c, GrowSpring, new Vector3((float)(60.0 / w), (float)(8.0 / h), 1f), Vector3.One);
+		vector3KeyFrameAnimation.Target = "Scale";
+		grid.StartAnimation(vector3KeyFrameAnimation);
 		UIElement[] array = new UIElement[5] { grid3, textBlock, grid4, border, textBlock3 };
 		for (int num4 = 0; num4 < array.Length; num4++)
 		{
 			array[num4].Opacity = 0.0;
-			Anim.Opacity(array[num4], 1f, 0.22, compositor.CreateLinearEasingFunction(), 0.16 + (double)num4 * 0.035);
+			Anim.Opacity(array[num4], 1f, 0.22, c.CreateLinearEasingFunction(), 0.16 + (double)num4 * 0.035);
+		}
+		CompositionRoundedRectangleGeometry Island()
+		{
+			CompositionRoundedRectangleGeometry compositionRoundedRectangleGeometry = c.CreateRoundedRectangleGeometry();
+			compositionRoundedRectangleGeometry.Size = new Vector2((float)w, (float)h);
+			compositionRoundedRectangleGeometry.CornerRadius = new Vector2((float)Math.Min(18.0, h / 2.0));
+			return compositionRoundedRectangleGeometry;
 		}
 	}
 

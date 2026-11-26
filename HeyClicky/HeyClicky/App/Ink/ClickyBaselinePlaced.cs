@@ -7,10 +7,10 @@ public sealed class ClickyBaselinePlaced : Canvas
 {
 	public ClickyBaselinePlaced(UIElement content, double x, double y, double baseline)
 	{
-		IsHitTestVisible = false;
+		base.IsHitTestVisible = false;
 		Canvas.SetLeft(content, x);
 		Canvas.SetTop(content, y - baseline);
-		Children.Add(content);
+		base.Children.Add(content);
 	}
 
 	public static double TextBaseline(PaperFont font)

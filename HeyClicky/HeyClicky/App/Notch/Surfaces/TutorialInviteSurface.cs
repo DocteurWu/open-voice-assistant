@@ -1,6 +1,7 @@
 using HeyClicky.App.Design;
 using HeyClicky.App.Services;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -22,12 +23,12 @@ public sealed class TutorialInviteSurface : NotchSurface
 	public TutorialInviteSurface(Mode mode, bool showsContinue = true)
 	{
 		TutorialInviteSurface tutorialInviteSurface = this;
-		(string, string, string, string, bool) tuple = ((mode != Mode.Invite) ? ("Quick tour in progress", "Finish it and I'm all yours", "Continue", "\uf5b0", true) : ("Okay, let me show you around", "I'm sorry my CEO yaps so much.", "Show me", "\uf5b0", true));
-		string item = tuple.Item1;
-		string item2 = tuple.Item2;
-		string item3 = tuple.Item3;
-		string item4 = tuple.Item4;
-		bool item5 = tuple.Item5;
+		(string, string, string, string, bool) obj = ((mode != Mode.Invite) ? (Strings.Referral.QuickTourInProgress, Strings.Referral.FinishItAndIm, Strings.Common.Continue, "\uf5b0", true) : (Strings.Referral.OkayLetMeShow, Strings.Referral.ImSorryMyCeo, Strings.Common.ShowMe, "\uf5b0", true));
+		string item = obj.Item1;
+		string item2 = obj.Item2;
+		string item3 = obj.Item3;
+		string item4 = obj.Item4;
+		bool item5 = obj.Item5;
 		TextBlock item6 = Ui.Text(item, 14.0, FontWeights.SemiBold, DS.Colors.TextPrimary, TextAlignment.Center, 0, wrap: true);
 		TextBlock item7 = Ui.Text(item2, 12.0, FontWeights.Normal, DS.Colors.TextSecondary, TextAlignment.Center, 0, wrap: true);
 		view = new StackPanel
@@ -54,11 +55,7 @@ public sealed class TutorialInviteSurface : NotchSurface
 			HorizontalAlignment = HorizontalAlignment.Center,
 			Margin = new Thickness(0.0, 6.0, 0.0, 0.0)
 		};
-		if (mode == Mode.Invite)
-		{
-			gelButton.Tip("Start the quick tour");
-		}
-		gelButton.Click += () =>
+		gelButton.Click += delegate
 		{
 			INotchCardActions notchCardActions = tutorialInviteSurface.Host.Actions as INotchCardActions;
 			if (mode == Mode.Invite)

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using HeyClicky.Agents;
 using HeyClicky.Agents.Backend;
 using HeyClicky.App.Settings;
+using HeyClicky.Contracts;
 
 namespace HeyClicky.App.Services;
 
@@ -37,13 +38,13 @@ public static class ConnectedApps
 	{
 		agents = service;
 		workerBaseUrl = worker;
-		ConnectorAuth.Changed += () =>
+		ConnectorAuth.Changed += delegate
 		{
-			Changed?.Invoke();
+			ConnectedApps.Changed?.Invoke();
 		};
-		ObsidianVault.Changed += () =>
+		ObsidianVault.Changed += delegate
 		{
-			Changed?.Invoke();
+			ConnectedApps.Changed?.Invoke();
 		};
 	}
 
@@ -51,7 +52,7 @@ public static class ConnectedApps
 	{
 		catalog = fresh;
 		fetchedAt = DateTimeOffset.Now;
-		Changed?.Invoke();
+		ConnectedApps.Changed?.Invoke();
 	}
 
 	public static void RefreshIfStale()
@@ -72,7 +73,7 @@ public static class ConnectedApps
 		{
 			AgentIntegrationCatalog agentIntegrationCatalog = await agents.ListIntegrationsAsync().ConfigureAwait(continueOnCapturedContext: false);
 			SetCatalog(agentIntegrationCatalog);
-			Log.Info("apps", $"catalog: {agentIntegrationCatalog.Integrations.Count} apps, {Enumerable.Count(agentIntegrationCatalog.Integrations, (AgentIntegration i) => i.IsActiveConnection)} connected");
+			Log.Info("apps", $"catalog: {agentIntegrationCatalog.Integrations.Count} apps, {agentIntegrationCatalog.Integrations.Count((AgentIntegration i) => i.IsActiveConnection)} connected");
 		}
 		catch (Exception ex)
 		{
@@ -95,15 +96,15 @@ public static class ConnectedApps
 			}
 		}
 		AgentIntegration agentIntegration = ObsidianVault.Row();
-		list.Add(new AppEntry(agentIntegration.Id, agentIntegration.DisplayName, "obsidian", null, agentIntegration.Status, agentIntegration.Description));
+		list.Add(new AppEntry(agentIntegration.Id, agentIntegration.DisplayName, "obsidian", null, agentIntegration.Status, agentIntegration.Description, IsLocal: true));
 		string text = workerBaseUrl?.Invoke() ?? "";
 		foreach (CustomConnector item2 in from c in CustomConnectorStore.Load()
 			orderby c.CreatedAt
 			select c)
 		{
-			list.Add(new AppEntry(item2.IntegrationId, item2.Name, item2.ServerKey, item2.LogoUrl(text), ConnectorAuth.NeedsReconnect(item2.Id) ? "needs_reconnect" : "connected", (item2.EffectiveCapabilityDescription.Length > 0) ? item2.EffectiveCapabilityDescription : ("Custom MCP connector · " + item2.LocationSummary)));
+			list.Add(new AppEntry(item2.IntegrationId, item2.Name, item2.ServerKey, item2.LogoUrl(text), ConnectorAuth.NeedsReconnect(item2.Id) ? "needs_reconnect" : "connected", (item2.EffectiveCapabilityDescription.Length > 0) ? item2.EffectiveCapabilityDescription : Strings.Notch.CustomMcpConnector(item2.LocationSummary), IsLocal: true));
 		}
-		return list.OrderBy((AppEntry r) => RecommendedRank(r) ?? int.MaxValue).ThenBy((AppEntry r) => r.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToList();
+		return list.OrderBy((AppEntry r) => RecommendedRank(r) ?? int.MaxValue).ThenBy<AppEntry, string>((AppEntry r) => r.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToList();
 	}
 
 	public static IReadOnlyList<AppEntry> Connected()

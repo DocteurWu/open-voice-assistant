@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using HeyClicky.App.Home;
 using HeyClicky.App.Notch.Peek;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -88,19 +89,19 @@ public static class ClickyInkGalleryTile
 					},
 					(UIElement)item2
 				}
-			}, () =>
+			}, delegate
 			{
 				if (ClickyInkAudioPlayer.Shared.PlayingPath != resolvedPath)
 				{
 					actions.Track("gallery_audio_played", ClickyInkDocument.Kind.Gallery, new JsonObject());
 				}
 				ClickyInkAudioPlayer.Shared.Toggle(resolvedPath);
-			}, flag3 ? "Pause" : "Play");
+			}, flag3 ? Strings.Common.Pause : Strings.Notes.Play);
 			pressable.HorizontalAlignment = HorizontalAlignment.Center;
 			pressable.VerticalAlignment = VerticalAlignment.Center;
 			grid.Children.Add(pressable);
 		}
-		InkTextView inkTextView = InkViews.Plain((item.Source.Text.Length == 0) ? " " : ClickyInkNoteActions.Plain(item.Source.Text), ClickyPaperFonts.Hand((width < 150.0) ? 13.5 : 15.5), Ink.Opacity(isOut ? 0.4 : 1.0), (InkTextView t) =>
+		InkTextView inkTextView = InkViews.Plain((item.Source.Text.Length == 0) ? " " : ClickyInkNoteActions.Plain(item.Source.Text), ClickyPaperFonts.Hand((width < 150.0) ? 13.5 : 15.5), Ink.Opacity(isOut ? 0.4 : 1.0), delegate(InkTextView t)
 		{
 			t.TextAlignment = TextAlignment.Center;
 			t.LineLimit = 2;
@@ -164,18 +165,18 @@ public static class ClickyInkGalleryTile
 		};
 		clickyInkOverlay.RenderTransformOrigin = new Point(0.5, 0.5);
 		ApplyHover();
-		Pressable pressable2 = InkViews.PlainButton(clickyInkOverlay, () =>
+		Pressable pressable2 = InkViews.PlainButton(clickyInkOverlay, delegate
 		{
 			actions.Open(rawPath);
 		}, ClickyInkNoteActions.Plain(item.Source.Text));
 		pressable2.HorizontalAlignment = HorizontalAlignment.Center;
-		pressable2.HoverChanged += (bool h) =>
+		pressable2.HoverChanged += delegate(bool h)
 		{
 			state.IsHovered = h;
 			state.HoverChangedAt = InkObjectState.Now;
 			double until = InkObjectState.Now + InkSpring.SettleSeconds(0.3, 0.75);
 			EventHandler<object> tick = null;
-			tick = (object? _, object _) =>
+			tick = delegate
 			{
 				ApplyHover();
 				if (InkObjectState.Now >= until)
@@ -196,7 +197,7 @@ public static class ClickyInkGalleryTile
 		}
 		else if (canPick)
 		{
-			frameworkElement2 = new ClickyPaperGelButton("Pick this", onPick, ClickyPaperGel.Blue, 24.0, 11.0, 11.5);
+			frameworkElement2 = new ClickyPaperGelButton(Strings.Notes.PickThis, onPick, ClickyPaperGel.Blue, 24.0, 11.0, 11.5);
 		}
 		if ((object)frameworkElement2 != null)
 		{
@@ -216,15 +217,7 @@ public static class ClickyInkGalleryTile
 		void ApplyHover()
 		{
 			double num2 = InkSpring.Value(0.3, 0.75, InkObjectState.Now - state.HoverChangedAt);
-			double num3;
-			if (state.HoverChangedAt == -1000.0)
-			{
-				num3 = (state.IsHovered ? 1 : 0);
-			}
-			else
-			{
-				num3 = (state.IsHovered ? num2 : (1.0 - num2));
-			}
+			double num3 = ((state.HoverChangedAt == -1000.0) ? ((double)(state.IsHovered ? 1 : 0)) : (state.IsHovered ? num2 : (1.0 - num2)));
 			rotate.Angle = tilt * (1.0 - num3);
 			ScaleTransform scaleTransform = scale;
 			double scaleX = (scale.ScaleY = 1.0 + 0.03 * num3);
@@ -263,7 +256,7 @@ public static class ClickyInkGalleryTile
 				Stretch = Stretch.UniformToFill,
 				Opacity = 0.0
 			};
-			bitmapImage.ImageOpened += (object _, RoutedEventArgs _) =>
+			bitmapImage.ImageOpened += delegate
 			{
 				image.Opacity = 1.0;
 				placeholder.Visibility = Visibility.Collapsed;

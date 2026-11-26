@@ -33,10 +33,12 @@ public static class IntegrationCatalog
 						return;
 					}
 					all.Add(value);
-					string text = ((jsonObject["status"] is JsonValue jsonValue2 && jsonValue2.TryGetValue<string>(out string value2)) ? value2 : "");
+					string value2;
+					string text = ((jsonObject["status"] is JsonValue jsonValue2 && jsonValue2.TryGetValue<string>(out value2)) ? value2 : "");
 					if ((text == "connected" || text == "partial") ? true : false)
 					{
-						string text2 = ((jsonObject["description"] is JsonValue jsonValue3 && jsonValue3.TryGetValue<string>(out string value3)) ? value3.Trim() : "");
+						string value3;
+						string text2 = ((jsonObject["description"] is JsonValue jsonValue3 && jsonValue3.TryGetValue<string>(out value3)) ? value3.Trim() : "");
 						connected.Add((text2.Length == 0) ? value : (value + ": " + text2));
 					}
 				}

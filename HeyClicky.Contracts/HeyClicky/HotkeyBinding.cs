@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 
 namespace HeyClicky;
@@ -41,4 +42,11 @@ public sealed record HotkeyBinding(HotkeyModifiers Modifiers, HotkeyTrigger Trig
 	public static readonly HotkeyBinding DictationDefault = new HotkeyBinding(HotkeyModifiers.Control | HotkeyModifiers.Win);
 
 	public static readonly HotkeyBinding HandsFreeDictationDefault = new HotkeyBinding(HotkeyModifiers.Control | HotkeyModifiers.Win, HotkeyTrigger.DoubleTap);
+
+	[CompilerGenerated]
+	private HotkeyBinding(HotkeyBinding original)
+	{
+		Modifiers = original.Modifiers;
+		Trigger = original.Trigger;
+	}
 }

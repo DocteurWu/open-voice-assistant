@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json.Nodes;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -42,7 +43,7 @@ public static class ClickyInkEvent
 		DateTimeOffset? start = ClickyInkEventDates.Date(text);
 		DateTimeOffset? end = ((!start.HasValue) ? ((DateTimeOffset?)null) : ClickyInkEventDates.End(start: start.GetValueOrDefault(), text: source["end"]));
 		bool isAllDay = ClickyInkEventDates.IsDateOnly(text);
-		StackPanel stackPanel = InkViews.VStack(5.0, ClickyInkRubberStamp.TypedLabel("save the date", Gold), InkViews.Words(block.Words, clock, style, InkObjectFonts.Serif(16.0, FontWeights.SemiBold), Ink));
+		StackPanel stackPanel = InkViews.VStack(5.0, ClickyInkRubberStamp.TypedLabel(Strings.Notes.SaveTheDate, Gold), InkViews.Words(block.Words, clock, style, InkObjectFonts.Serif(16.0, FontWeights.SemiBold), Ink));
 		if (start.HasValue)
 		{
 			DateTimeOffset valueOrDefault = start.GetValueOrDefault();
@@ -61,7 +62,7 @@ public static class ClickyInkEvent
 		if (text2 != null && text2.Length > 0)
 		{
 			FrameworkElement frameworkElement = InkViews.Symbol("mappin.and.ellipse", 12.0, Ink.Opacity(0.7)) ?? new Grid();
-			ClickyInkHStack item2 = new ClickyInkHStack(5.0, InkVerticalAlignment.Center, frameworkElement, ClickyInkHStack.Flexible(InkViews.Plain(ClickyInkNoteActions.Plain(text2), InkObjectFonts.Serif(12.0), Ink.Opacity(0.7), (InkTextView t) =>
+			ClickyInkHStack item2 = new ClickyInkHStack(5.0, InkVerticalAlignment.Center, frameworkElement, ClickyInkHStack.Flexible(InkViews.Plain(ClickyInkNoteActions.Plain(text2), InkObjectFonts.Serif(12.0), Ink.Opacity(0.7), delegate(InkTextView t)
 			{
 				t.LineLimit = 1;
 			})));
@@ -69,7 +70,7 @@ public static class ClickyInkEvent
 		}
 		if (start.HasValue)
 		{
-			ClickyPaperGelButton clickyPaperGelButton = new ClickyPaperGelButton(state.WasAdded ? "Opened in Calendar" : "Add to Calendar", () =>
+			ClickyPaperGelButton clickyPaperGelButton = new ClickyPaperGelButton(state.WasAdded ? Strings.Notes.OpenedInCalendar : Strings.Notes.AddToCalendar, delegate
 			{
 				AddToCalendar(block, state, actions);
 			}, state.WasAdded ? ClickyPaperGel.Mint : ClickyPaperGel.Blue, 26.0, 13.0, 12.0, state.WasAdded ? "checkmark" : "calendar.badge.plus")
@@ -121,7 +122,7 @@ public static class ClickyInkEvent
 			text3 = "";
 		}
 		Color color = PaperColor.Hex("#2B2620");
-		InkTextView inkTextView = InkViews.Plain(text, ClickyPaperFonts.Typed(10.5, FontWeights.ExtraBold), PaperColor.White, (InkTextView t) =>
+		InkTextView inkTextView = InkViews.Plain(text, ClickyPaperFonts.Typed(10.5, FontWeights.ExtraBold), PaperColor.White, delegate(InkTextView t)
 		{
 			t.Tracking = 1.0;
 		});
@@ -141,7 +142,7 @@ public static class ClickyInkEvent
 			Height = 38.0,
 			Children = { (UIElement)inkTextView2 }
 		};
-		InkTextView inkTextView3 = InkViews.Plain(text3, ClickyPaperFonts.Typed(9.0, FontWeights.SemiBold), color.Opacity(0.55), (InkTextView t) =>
+		InkTextView inkTextView3 = InkViews.Plain(text3, ClickyPaperFonts.Typed(9.0, FontWeights.SemiBold), color.Opacity(0.55), delegate(InkTextView t)
 		{
 			t.Tracking = 0.8;
 		});
@@ -223,7 +224,7 @@ public static class ClickyInkEvent
 			DateTimeOffset valueOrDefault = dateTimeOffset.GetValueOrDefault();
 			DateTimeOffset? end = ClickyInkEventDates.End(source["end"], valueOrDefault);
 			string text2 = ClickyInkNoteActions.Plain(source.Text);
-			string contents = ClickyInkEventDates.Ics((text2.Length == 0) ? "Event" : text2, valueOrDefault, end, ClickyInkEventDates.IsDateOnly(text), source["where"] ?? source["place"], source["note"] ?? source["url"]);
+			string contents = ClickyInkEventDates.Ics((text2.Length == 0) ? Strings.Notes.Event : text2, valueOrDefault, end, ClickyInkEventDates.IsDateOnly(text), source["where"] ?? source["place"], source["note"] ?? source["url"]);
 			try
 			{
 				string text3 = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "clicky-events");

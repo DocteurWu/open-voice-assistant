@@ -50,16 +50,16 @@ public sealed class OneBrainStatsPanel
 	public void Start()
 	{
 		ApplyPreference();
-		settings.Changed += (object? _, EventArgs _) =>
+		settings.Changed += delegate
 		{
 			dq.TryEnqueue(ApplyPreference);
 		};
-		OneBrainStats.Shared.Changed += (object? _, EventArgs _) =>
+		OneBrainStats.Shared.Changed += delegate
 		{
 			if (!refreshQueued)
 			{
 				refreshQueued = true;
-				dq.TryEnqueue(() =>
+				dq.TryEnqueue(delegate
 				{
 					refreshQueued = false;
 					Refresh();
@@ -115,7 +115,7 @@ public sealed class OneBrainStatsPanel
 		window.ShowNoActivate();
 		tick = dq.CreateTimer();
 		tick.Interval = TimeSpan.FromSeconds(1L);
-		tick.Tick += (DispatcherQueueTimer _, object _) =>
+		tick.Tick += delegate
 		{
 			Refresh();
 		};
@@ -172,7 +172,7 @@ public sealed class OneBrainStatsPanel
 
 	private static FrameworkElement ProgressBar(double fraction, bool pastThreshold)
 	{
-		Grid grid = new Grid
+		Grid obj = new Grid
 		{
 			Height = 4.0,
 			CornerRadius = new CornerRadius(2.0),
@@ -194,7 +194,7 @@ public sealed class OneBrainStatsPanel
 			CornerRadius = new CornerRadius(2.0),
 			Background = Ui.Brush(pastThreshold ? Orange : Blue)
 		};
-		grid.Children.Add(item);
-		return grid;
+		obj.Children.Add(item);
+		return obj;
 	}
 }

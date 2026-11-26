@@ -1,15 +1,12 @@
 using System.Globalization;
 using System.Linq;
+using HeyClicky.Contracts;
 
 namespace HeyClicky.App.Dock;
 
 public static class ArcCover
 {
-	public const string FinalizingTitle = "Finalizing";
-
-	public const string WrappingUpLine = "Finalizing…";
-
-	public static readonly (double State, double Title)[] Levels = new (double, double)[8]
+	public static readonly (double State, double Title)[] Levels = new(double, double)[8]
 	{
 		(50.0, 38.0),
 		(48.0, 35.0),
@@ -21,7 +18,7 @@ public static class ArcCover
 		(34.0, 21.0)
 	};
 
-	public static readonly (double State, double Title)[] SuggestedLevels = new (double, double)[6]
+	public static readonly (double State, double Title)[] SuggestedLevels = new(double, double)[6]
 	{
 		(30.0, 30.0),
 		(28.0, 28.0),
@@ -31,7 +28,7 @@ public static class ArcCover
 		(20.0, 20.0)
 	};
 
-	public static readonly (double Title, double Body, double Spacing)[] Suggested = new (double, double, double)[7]
+	public static readonly (double Title, double Body, double Spacing)[] Suggested = new(double, double, double)[7]
 	{
 		(30.0, 20.0, 14.0),
 		(28.0, 19.0, 12.0),
@@ -44,13 +41,17 @@ public static class ArcCover
 
 	public const int CardPitchMaximumLines = 5;
 
+	public static string FinalizingTitle => Strings.Agents.Finalizing;
+
+	public static string WrappingUpLine => Strings.Agents.Finalizing2;
+
 	public static string Title(ArcCardState state)
 	{
 		return state switch
 		{
-			ArcCardState.New => "Ready to view", 
-			ArcCardState.Failed => "Didn't finish", 
-			ArcCardState.Idle => "No work yet", 
+			ArcCardState.New => Strings.Agents.ReadyToView, 
+			ArcCardState.Failed => Strings.Common.DidntFinish, 
+			ArcCardState.Idle => Strings.Agents.NoWorkYet, 
 			_ => ArcCardStates.Title(state), 
 		};
 	}

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using HeyClicky.App.Home;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -40,7 +41,7 @@ public static class ClickyInkSupportingFiles
 			{
 				Spacing = 4.0
 			};
-			InkTextView inkTextView = InkTextView.Plain((list.Count == 1) ? "also made" : $"also made · {list.Count} files", ClickyPaperFonts.Hand(15.0), style.Quiet);
+			InkTextView inkTextView = InkTextView.Plain(Strings.Notes.AlsoMadeFiles(list.Count), ClickyPaperFonts.Hand(15.0), style.Quiet);
 			inkTextView.Margin = new Thickness(0.0, 0.0, 0.0, 2.0);
 			stackPanel.Children.Add(inkTextView);
 			foreach (ClickyInkLiveNote.Block item in list2)
@@ -53,9 +54,9 @@ public static class ClickyInkSupportingFiles
 				{
 					HorizontalAlignment = HorizontalAlignment.Left,
 					Margin = new Thickness(34.0, 2.0, 0.0, 0.0),
-					Children = { (UIElement)InkTextView.Plain($"{list.Count - list2.Count} more", ClickyPaperFonts.Typed(11.5, FontWeights.SemiBold), style.Fresh) }
+					Children = { (UIElement)InkTextView.Plain(Strings.Common.CountMore(list.Count - list2.Count), ClickyPaperFonts.Typed(11.5, FontWeights.SemiBold), style.Fresh) }
 				};
-				pressable.Click += () =>
+				pressable.Click += delegate
 				{
 					ShowingAll.Add(key);
 					Build();
@@ -106,12 +107,12 @@ public static class ClickyInkSupportingFiles
 		};
 		grid.Children.Add(ClickyShapeView.StrokeBorder(ClickyShape.RoundedRectangle(4.0), new PaperStroke(PaperColor.Black.Opacity(0.14), 0.5)));
 		PaperFont font = ClickyPaperFonts.Typed(12.5, FontWeights.Medium);
-		InkTextView inkTextView = InkTextView.Plain(entry.Style.KindLabel, ClickyPaperFonts.Typed(11.0), style.Quiet).With((InkTextView t) =>
+		InkTextView inkTextView = InkTextView.Plain(entry.Style.KindLabel, ClickyPaperFonts.Typed(11.0), style.Quiet).With(delegate(InkTextView t)
 		{
 			t.LineLimit = 1;
 		});
 		double width2 = Math.Max(0.0, width - 8.0 - 26.0 - 8.0 - 8.0);
-		InkTextView inkTextView2 = InkTextView.Plain(ClickyInkMiddleTruncation.Fit(entry.Name, font, width2), font, flag ? style.Quiet : style.Ink).With((InkTextView t) =>
+		InkTextView inkTextView2 = InkTextView.Plain(ClickyInkMiddleTruncation.Fit(entry.Name, font, width2), font, flag ? style.Quiet : style.Ink).With(delegate(InkTextView t)
 		{
 			t.LineLimit = 1;
 		});
@@ -129,20 +130,20 @@ public static class ClickyInkSupportingFiles
 		pressable.Children.Add(hover);
 		pressable.Children.Add(item);
 		pressable.Enabled = entry.RawPath.Length > 0;
-		pressable.HoverChanged += (bool hovering) =>
+		pressable.HoverChanged += delegate(bool hovering)
 		{
 			hover.Opacity = (hovering ? 1 : 0);
 		};
-		pressable.Click += () =>
+		pressable.Click += delegate
 		{
 			if (entry.RawPath.Length > 0)
 			{
 				actions.Open(entry.RawPath);
 			}
 		};
-		ToolTipService.SetToolTip(pressable, "Open " + entry.Name);
-		AutomationProperties.SetName(pressable, "Open " + entry.Name + ", " + entry.Style.KindLabel);
-		ClickyInkObjectKit.FileMenu(pressable, entry.RawPath, entry.ResolvedPath, entry.IsWebLink, () =>
+		ToolTipService.SetToolTip(pressable, Strings.Common.OpenLastPathComponent(entry.Name));
+		AutomationProperties.SetName(pressable, Strings.Common.OpenNameKindLabel(entry.Name, entry.Style.KindLabel));
+		ClickyInkObjectKit.FileMenu(pressable, entry.RawPath, entry.ResolvedPath, entry.IsWebLink, delegate
 		{
 			actions.Open(entry.RawPath);
 		});

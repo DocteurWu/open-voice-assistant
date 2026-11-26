@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -64,11 +65,11 @@ public sealed class ClickyInkPageView : Grid, IClickyInkClocked
 		this.paper = paper ?? ClickyHomeSpreadPaper.Note;
 		this.actions = actions ?? new ClickyInkActions();
 		this.clockAt = clockAt;
-		Width = ClickyInkLayout.PageSize.Width;
-		Height = ClickyInkLayout.PageSize.Height;
+		base.Width = ClickyInkLayout.PageSize.Width;
+		base.Height = ClickyInkLayout.PageSize.Height;
 		columnFrame.Children.Add(column);
 		columnFrame.RenderTransform = columnScale;
-		Children.Add(sheet);
+		base.Children.Add(sheet);
 		Render(clock);
 	}
 
@@ -99,27 +100,27 @@ public sealed class ClickyInkPageView : Grid, IClickyInkClocked
 		}
 		ClickyInkStyle clickyInkStyle = StyleAt(clock);
 		ClickyInkRowMotion.Table table = ClickyInkRowMotion.TableFor(note);
-		double? num = RowClock(new _003C_003Ez__ReadOnlyArray<string>(new string[2]
+		double? num = RowClock(new global::_003C_003Ez__ReadOnlyArray<string>(new string[2]
 		{
 			"title",
 			ClickyInkLiveNote.PageFocusID(Page.Id)
 		}), clock, table);
-		string text;
+		object obj;
 		if (num.HasValue)
 		{
 			double valueOrDefault = num.GetValueOrDefault();
-			text = table.Key + "|" + InkText.DoubleDescription(valueOrDefault);
+			obj = table.Key + "|" + InkText.DoubleDescription(valueOrDefault);
 		}
 		else
 		{
-			text = "";
+			obj = "";
 		}
-		string text2 = text;
-		if ((object)heading == null || text2.Length == 0 || text2 != headingKey)
+		string text = (string)obj;
+		if ((object)heading == null || text.Length == 0 || text != headingKey)
 		{
 			double clock2 = num ?? clock;
 			heading = Heading(clock2, (!num.HasValue) ? clickyInkStyle : StyleAt(clock2));
-			headingKey = text2;
+			headingKey = text;
 		}
 		Canvas.SetLeft(heading, 36.0);
 		Canvas.SetTop(heading, 26.0);
@@ -150,19 +151,19 @@ public sealed class ClickyInkPageView : Grid, IClickyInkClocked
 		foreach (ClickyInkGroup item in list)
 		{
 			double? num4 = RowClock(item.Blocks.Select((ClickyInkLiveNote.Block b) => b.Id), clock, table);
-			string text3;
+			object obj2;
 			if (num4.HasValue)
 			{
 				double valueOrDefault2 = num4.GetValueOrDefault();
-				text3 = $"{table.Key}|{item.Id}|{item.Blocks.Count}|{InkText.DoubleDescription(valueOrDefault2)}";
+				obj2 = $"{table.Key}|{item.Id}|{item.Blocks.Count}|{InkText.DoubleDescription(valueOrDefault2)}";
 			}
 			else
 			{
-				text3 = "";
+				obj2 = "";
 			}
-			string text4 = text3;
+			string text2 = (string)obj2;
 			FrameworkElement frameworkElement;
-			if (text4.Length > 0 && restingRows.TryGetValue(text4, out FrameworkElement value))
+			if (text2.Length > 0 && restingRows.TryGetValue(text2, out FrameworkElement value))
 			{
 				frameworkElement = value;
 			}
@@ -183,12 +184,12 @@ public sealed class ClickyInkPageView : Grid, IClickyInkClocked
 				FrameworkElement frameworkElement2 = ClickyInkGroupView.Make(clickyInkGroup2, clock3, (!num4.HasValue) ? clickyInkStyle : StyleAt(clock3), paper, actions);
 				frameworkElement2.Margin = new Thickness(0.0, 0.0, 0.0, 14.0);
 				frameworkElement = ClickyInkGrow.Around(frameworkElement2, clock3, clickyInkGroup2.LandsAt, clickyInkGroup2.VanishesAt);
-				if (text4.Length > 0)
+				if (text2.Length > 0)
 				{
-					restingRows[text4] = frameworkElement;
+					restingRows[text2] = frameworkElement;
 				}
 			}
-			keys.Add(text4);
+			keys.Add(text2);
 			list2.Add(frameworkElement);
 		}
 		foreach (string item2 in restingRows.Keys.Where((string k) => !keys.Contains(k)).ToList())
@@ -243,7 +244,8 @@ public sealed class ClickyInkPageView : Grid, IClickyInkClocked
 			return null;
 		}
 		double num = double.NegativeInfinity;
-		foreach (ClickyInkRowMotion item in placeIDs.Select((string id) => (!table.Places.TryGetValue(id, out ClickyInkRowMotion value)) ? null : value).Append(table.Switches).Append(table.RestingSwitches))
+		ClickyInkRowMotion value;
+		foreach (ClickyInkRowMotion item in placeIDs.Select((string id) => (!table.Places.TryGetValue(id, out value)) ? null : value).Append(table.Switches).Append(table.RestingSwitches))
 		{
 			if ((object)item == null)
 			{
@@ -284,7 +286,7 @@ public sealed class ClickyInkPageView : Grid, IClickyInkClocked
 			ClickyInkLiveNote.Words title = note.Title;
 			if ((object)title != null)
 			{
-				stackPanel.Children.Add(ClickyInkWordsView.Make(title, clock, style, ClickyPaperFonts.Hand(31.0)).With((InkTextView t) =>
+				stackPanel.Children.Add(ClickyInkWordsView.Make(title, clock, style, ClickyPaperFonts.Hand(31.0)).With(delegate(InkTextView t)
 				{
 					t.LineLimit = 1;
 					t.MinimumScale = 0.6;
@@ -293,19 +295,19 @@ public sealed class ClickyInkPageView : Grid, IClickyInkClocked
 				{
 					stackPanel.Children.Add(ClickyInkWordsView.Make(Page.Name, clock, style, ClickyPaperFonts.Hand(18.0), pencil: true, style.Quiet));
 				}
-				goto IL_0288;
+				goto IL_0283;
 			}
 		}
 		if (part > 0)
 		{
-			stackPanel.Children.Add(InkTextView.Plain(Page.Name.Current + ", continued", ClickyPaperFonts.Hand(18.0), style.Quiet).With((InkTextView t) =>
+			stackPanel.Children.Add(InkTextView.Plain(Strings.Notes.Continued(Page.Name.Current), ClickyPaperFonts.Hand(18.0), style.Quiet).With(delegate(InkTextView t)
 			{
 				t.LineLimit = 1;
 			}));
 		}
 		else
 		{
-			stackPanel.Children.Add(ClickyInkWordsView.Make(Page.Name, clock, style, ClickyPaperFonts.Hand(27.0)).With((InkTextView t) =>
+			stackPanel.Children.Add(ClickyInkWordsView.Make(Page.Name, clock, style, ClickyPaperFonts.Hand(27.0)).With(delegate(InkTextView t)
 			{
 				t.LineLimit = 1;
 			}));
@@ -315,8 +317,8 @@ public sealed class ClickyInkPageView : Grid, IClickyInkClocked
 			clickyShapeView.HorizontalAlignment = HorizontalAlignment.Left;
 			stackPanel.Children.Add(clickyShapeView);
 		}
-		goto IL_0288;
-		IL_0288:
+		goto IL_0283;
+		IL_0283:
 		return stackPanel;
 	}
 
@@ -338,7 +340,7 @@ public sealed class ClickyInkPageView : Grid, IClickyInkClocked
 				block.Items = group.Blocks[0].Items.Where((ClickyInkLiveNote.Item item) => (parts.ItemPartOf.TryGetValue(ClickyInkPagination.ItemKey(block.Id, item.Id), out var value2) ? value2 : 0) == part).ToList();
 				if (block.Items.Count > 0)
 				{
-					ClickyInkGroup clickyInkGroup = group with { };
+					ClickyInkGroup clickyInkGroup = group._003CClone_003E_0024();
 					int num = 1;
 					List<ClickyInkLiveNote.Block> list3 = new List<ClickyInkLiveNote.Block>(num);
 					CollectionsMarshal.SetCount(list3, num);

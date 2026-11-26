@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using HeyClicky.App.Design;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -34,7 +35,7 @@ public sealed class SkillPinnedSurface : NotchSurface
 		for (int i = 0; i < num; i++)
 		{
 			IReadOnlyList<string> names = e.Names;
-			string obj = ((names != null && i < names.Count) ? names[i] : $"Skill {i + 1}");
+			string obj = ((names != null && i < names.Count) ? names[i] : Strings.Notch.Skill(i + 1));
 			FrameworkElement frameworkElement = PowerUpAvatar(obj, obj, 20.0);
 			Canvas.SetZIndex(frameworkElement, num - i);
 			stackPanel.Children.Add(frameworkElement);
@@ -49,7 +50,7 @@ public sealed class SkillPinnedSurface : NotchSurface
 
 	public static FrameworkElement PowerUpAvatar(string identityId, string displayName, double size)
 	{
-		(uint, uint)[] array = new (uint, uint)[6]
+		(uint, uint)[] array = new(uint, uint)[6]
 		{
 			(6514417u, 9133302u),
 			(15485081u, 16347926u),
@@ -67,7 +68,7 @@ public sealed class SkillPinnedSurface : NotchSurface
 		uint item = tuple.Item1;
 		uint item2 = tuple.Item2;
 		double num2 = size * 0.24;
-		Grid grid = new Grid
+		Grid obj = new Grid
 		{
 			Width = size,
 			Height = size,
@@ -98,17 +99,9 @@ public sealed class SkillPinnedSurface : NotchSurface
 			BorderThickness = new Thickness(Math.Max(0.5, size * 0.04))
 		};
 		string[] array2 = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-		string text;
-		if (array2.Length != 0)
-		{
-			text = ((array2.Length > 1) ? $"{array2[0][0]}{array2[1][0]}".ToUpperInvariant() : array2[0].Substring(0, 1).ToUpperInvariant());
-		}
-		else
-		{
-			text = "•";
-		}
+		string text = ((array2.Length == 0) ? "•" : ((array2.Length > 1) ? $"{array2[0][0]}{array2[1][0]}".ToUpperInvariant() : array2[0].Substring(0, 1).ToUpperInvariant()));
 		border.Child = Ui.Text(text, size * 0.42, FontWeights.Bold, Colors.White, TextAlignment.Center).Center();
-		grid.Children.Add(border);
-		return grid;
+		obj.Children.Add(border);
+		return obj;
 	}
 }

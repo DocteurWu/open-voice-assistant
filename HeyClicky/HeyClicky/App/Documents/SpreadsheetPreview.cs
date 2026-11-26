@@ -2,6 +2,7 @@ using System;
 using HeyClicky.App.Design;
 using HeyClicky.App.Home;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Documents.Spreadsheet;
 using Microsoft.UI;
 using Microsoft.UI.Text;
@@ -45,10 +46,11 @@ public sealed class SpreadsheetPreview : Grid
 
 	public SpreadsheetPreview(SpreadsheetWorkbook workbook)
 	{
+		this.StaysLeftToRight();
 		Workbook = workbook;
 		SelectedSheetIndex = workbook.InitialSheetIndex;
-		RequestedTheme = ElementTheme.Light;
-		Padding = new Thickness(10.0);
+		base.RequestedTheme = ElementTheme.Light;
+		base.Padding = new Thickness(10.0);
 		Grid card = new Grid
 		{
 			Background = Ui.Brush(SpreadsheetChromePalette.Card)
@@ -182,11 +184,11 @@ public sealed class SpreadsheetPreview : Grid
 		};
 		Grid.SetRowSpan(border, 5);
 		card.Children.Add(border);
-		card.Loaded += (object _, RoutedEventArgs _) =>
+		card.Loaded += delegate
 		{
 			Ui.ClipRounded(card, 10.0);
 		};
-		Children.Add(card);
+		base.Children.Add(card);
 		GridView.SelectionChanged += ShowSummary;
 		GridView.OpenHyperlink += OpenLink;
 		BuildTabs();
@@ -201,13 +203,13 @@ public sealed class SpreadsheetPreview : Grid
 
 	private static Border Rule(int row)
 	{
-		Border border = new Border
+		Border obj = new Border
 		{
 			Height = 1.0,
 			Background = Ui.Brush(SpreadsheetChromePalette.Line)
 		};
-		Grid.SetRow(border, row);
-		return border;
+		Grid.SetRow(obj, row);
+		return obj;
 	}
 
 	public void SelectSheet(int index)
@@ -226,7 +228,7 @@ public sealed class SpreadsheetPreview : Grid
 		for (int i = 0; i < Workbook.Sheets.Count; i++)
 		{
 			int i2 = i;
-			tabs.Children.Add(SheetTab(Workbook.Sheets[i].Name, i == SelectedSheetIndex, () =>
+			tabs.Children.Add(SheetTab(Workbook.Sheets[i].Name, i == SelectedSheetIndex, delegate
 			{
 				SelectSheet(i2);
 			}));
@@ -246,7 +248,7 @@ public sealed class SpreadsheetPreview : Grid
 		};
 		tab.Background = Ui.Brush(isSelected ? SpreadsheetChromePalette.SelectedTabFill : DS.Black(0.0));
 		tab.Children.Add(textBlock);
-		tab.HoverChanged += (bool hovering) =>
+		tab.HoverChanged += delegate(bool hovering)
 		{
 			tab.Background = Ui.Brush(isSelected ? SpreadsheetChromePalette.SelectedTabFill : DS.Black(hovering ? 0.05 : 0.0));
 		};
@@ -274,7 +276,7 @@ public sealed class SpreadsheetPreview : Grid
 	private Pressable LinkButton(Uri url)
 	{
 		TextBlock item = Icons.Glyph("\ue8a7", 11.0, SpreadsheetChromePalette.Link);
-		TextBlock textBlock = Ui.Text((!url.IsAbsoluteUri || string.IsNullOrEmpty(url.Host)) ? "Open link" : url.Host, 11.5, FontWeights.Medium, SpreadsheetChromePalette.Link, TextAlignment.Left, 1);
+		TextBlock textBlock = Ui.Text((!url.IsAbsoluteUri || string.IsNullOrEmpty(url.Host)) ? Strings.Common.OpenLink : url.Host, 11.5, FontWeights.Medium, SpreadsheetChromePalette.Link, TextAlignment.Left, 1);
 		textBlock.VerticalAlignment = VerticalAlignment.Center;
 		StackPanel item2 = new StackPanel
 		{
@@ -295,16 +297,16 @@ public sealed class SpreadsheetPreview : Grid
 		};
 		Color fill = SpreadsheetChromePalette.SelectedTabFill;
 		button.Background = Ui.Brush(Faded(0.6));
-		button.HoverChanged += (bool hovering) =>
+		button.HoverChanged += delegate(bool hovering)
 		{
 			button.Background = Ui.Brush(Faded(hovering ? 1.0 : 0.6));
 		};
 		button.Children.Add(item2);
-		button.Click += () =>
+		button.Click += delegate
 		{
 			OpenLink(url.ToString());
 		};
-		AutomationProperties.SetName(button, "Open link");
+		AutomationProperties.SetName(button, Strings.Common.OpenLink);
 		return button.Tip(url.ToString());
 		Color Faded(double opacity)
 		{
@@ -316,7 +318,7 @@ public sealed class SpreadsheetPreview : Grid
 	{
 		if (Uri.TryCreate(link, UriKind.Absolute, out Uri uri))
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			base.DispatcherQueue.TryEnqueue(delegate
 			{
 				ChatBlockViews.OpenPath(uri.ToString());
 			});

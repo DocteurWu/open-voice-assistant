@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -50,22 +51,24 @@ public static class ClickyInkRoutineEditor
 
 	private static FrameworkElement Row(ClickyInkRoutineControl routine, ClickyInkStyle style, ClickyInkActions actions, Action? changed)
 	{
-		bool flag = !(pausedOverrides.TryGetValue(routine.Id, out var value) ? value : routine.IsPaused);
-		int num = (intervalOverrides.TryGetValue(routine.Id, out var value2) ? value2 : routine.IntervalMinutes);
+		bool value;
+		bool flag = !(pausedOverrides.TryGetValue(routine.Id, out value) ? value : routine.IsPaused);
+		int value2;
+		int num = (intervalOverrides.TryGetValue(routine.Id, out value2) ? value2 : routine.IntervalMinutes);
 		bool hasStarted = startedRunIDs.Contains(routine.Id) || routine.IsRunning;
-		InkTextView inkTextView = InkTextView.Plain((routine.Title.Length == 0) ? "Routine" : routine.Title, ClickyPaperFonts.Typed(13.5, FontWeights.SemiBold), style.Ink).With((InkTextView t) =>
+		InkTextView inkTextView = InkTextView.Plain((routine.Title.Length == 0) ? Strings.Common.Routine : routine.Title, ClickyPaperFonts.Typed(13.5, FontWeights.SemiBold), style.Ink).With(delegate(InkTextView t)
 		{
 			t.LineLimit = 2;
 		});
-		InkTextView content = InkTextView.Plain(flag ? "On" : "Paused", ClickyPaperFonts.Typed(11.5, FontWeights.Medium), style.Quiet);
-		FrameworkElement frameworkElement = MiniSwitch(flag, flag ? ("Pause " + routine.Title) : ("Turn " + routine.Title + " back on"), (bool flag2) =>
+		InkTextView content = InkTextView.Plain(flag ? Strings.Common.On : Strings.Common.Paused, ClickyPaperFonts.Typed(11.5, FontWeights.Medium), style.Quiet);
+		FrameworkElement frameworkElement = MiniSwitch(flag, flag ? Strings.Common.PauseTitle(routine.Title) : Strings.Notes.TurnBackOn(routine.Title), delegate(bool flag2)
 		{
 			pausedOverrides[routine.Id] = !flag2;
 			actions.SetRoutinePaused(routine.Id, !flag2);
 			changed?.Invoke();
 		});
 		ClickyInkHStack item = new ClickyInkHStack(8.0, InkVerticalAlignment.Center, inkTextView, new ClickyInkSpacer(), InkDashboardLayout.Fixed(content), frameworkElement);
-		InkTextView item2 = InkTextView.Plain("HOW OFTEN", ClickyPaperFonts.Typed(9.5, FontWeights.Bold), style.Quiet).With((InkTextView t) =>
+		InkTextView item2 = InkTextView.Plain(Strings.Notes.HowOften, ClickyPaperFonts.Typed(9.5, FontWeights.Bold), style.Quiet).With(delegate(InkTextView t)
 		{
 			t.Tracking = 1.0;
 		});
@@ -79,7 +82,7 @@ public static class ClickyInkRoutineEditor
 		{
 			bool isChosen = item3 == num;
 			int m = item3;
-			clickyNotebookFlow.Children.Add(new ClickyPaperGelButton(ClickyInkRoutineControl.CadenceWords(item3), () =>
+			clickyNotebookFlow.Children.Add(new ClickyPaperGelButton(ClickyInkRoutineControl.CadenceWords(item3), delegate
 			{
 				if (!isChosen)
 				{
@@ -89,7 +92,7 @@ public static class ClickyInkRoutineEditor
 				}
 			}, (!isChosen) ? ClickyPaperGel.White : ClickyPaperGel.Blue, 24.0, 10.0, 11.5, isChosen ? "checkmark" : null));
 		}
-		ClickyPaperGelButton clickyPaperGelButton = new ClickyPaperGelButton(hasStarted ? "Running" : "Run now", () =>
+		ClickyPaperGelButton clickyPaperGelButton = new ClickyPaperGelButton(hasStarted ? Strings.Common.Running : Strings.Common.RunNow, delegate
 		{
 			if (!hasStarted && actions.RunRoutineNow(routine.Id))
 			{
@@ -121,14 +124,14 @@ public static class ClickyInkRoutineEditor
 
 	private static FrameworkElement MiniSwitch(bool isOn, string accessibilityLabel, Action<bool> set)
 	{
-		Pressable pressable = new Pressable
+		Pressable obj = new Pressable
 		{
 			Width = 26.0,
 			Height = 15.0,
 			AccessibleToggleState = isOn,
 			VerticalAlignment = VerticalAlignment.Center
 		};
-		AutomationProperties.SetName(pressable, accessibilityLabel);
+		AutomationProperties.SetName(obj, accessibilityLabel);
 		ClickyShapeView item = ClickyShapeView.Fill(ClickyShape.Capsule, isOn ? PaperColor.Hex("#007AFF") : PaperColor.Black.Opacity(0.1));
 		Grid item2 = new Grid
 		{
@@ -143,12 +146,12 @@ public static class ClickyInkRoutineEditor
 				(UIElement)ClickyShapeView.StrokeBorder(ClickyShape.Circle, new PaperStroke(PaperColor.Black.Opacity(0.12), 0.5))
 			}
 		};
-		pressable.Children.Add(item);
-		pressable.Children.Add(item2);
-		pressable.Click += () =>
+		obj.Children.Add(item);
+		obj.Children.Add(item2);
+		obj.Click += delegate
 		{
 			set(!isOn);
 		};
-		return pressable;
+		return obj;
 	}
 }

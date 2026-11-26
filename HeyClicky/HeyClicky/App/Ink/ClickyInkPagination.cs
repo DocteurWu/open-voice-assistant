@@ -70,7 +70,7 @@ public static class ClickyInkPagination
 					int index = 0;
 					span[index] = item;
 					block2.Items = list3;
-					ClickyInkGroup clickyInkGroup2 = clickyInkGroup with { };
+					ClickyInkGroup clickyInkGroup2 = clickyInkGroup._003CClone_003E_0024();
 					index = 1;
 					List<ClickyInkLiveNote.Block> list4 = new List<ClickyInkLiveNote.Block>(index);
 					CollectionsMarshal.SetCount(list4, index);

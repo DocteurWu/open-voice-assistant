@@ -4,7 +4,7 @@ using System.Numerics;
 using HeyClicky.App.Design;
 using HeyClicky.App.Home;
 using HeyClicky.App.UI;
-using Microsoft.UI;
+using HeyClicky.Contracts;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -16,25 +16,64 @@ namespace HeyClicky.App.Notch.Peek;
 
 public static class ChatBubbles
 {
-	private static readonly Markdown.Options Incoming = new Markdown.Options(13.0, Colors.White, HomeTheme.SelectionBlue, HomeTheme.SecondaryText)
-	{
-		LineSpacing = 2.0
-	};
+	private static readonly Markdown.Options IncomingDark = Incoming(MessagesPalette.Dark);
+
+	private static readonly Markdown.Options IncomingLight = Incoming(MessagesPalette.Light);
 
 	private static readonly Markdown.Options Outgoing = new Markdown.Options(13.0, DS.Black(0.86), DS.Black(0.86), DS.Black(0.6))
 	{
 		LineSpacing = 2.0
 	};
 
-	public static FrameworkElement Bubble(string text, bool outgoing, bool tail)
+	private static Markdown.Options Incoming(MessagesPalette p)
 	{
-		TextBlock child = Markdown.Inline(text, outgoing ? Outgoing : Incoming, 13.0, FontWeights.Normal);
+		return new Markdown.Options(13.0, p.IncomingBubbleText, p.SelectionBlue, p.SecondaryText)
+		{
+			LineSpacing = 2.0
+		};
+	}
+
+	public static void AddLineBoldingValue(TextBlock text, string line, string value, MessagesPalette look)
+	{
+		int num = line.IndexOf(value, StringComparison.Ordinal);
+		if (num < 0)
+		{
+			text.Inlines.Add(new Run
+			{
+				Text = line,
+				Foreground = Ui.Brush(look.SecondaryText)
+			});
+			return;
+		}
+		text.Inlines.Add(new Run
+		{
+			Text = line.Substring(0, num),
+			Foreground = Ui.Brush(look.SecondaryText)
+		});
+		text.Inlines.Add(new Run
+		{
+			Text = value,
+			Foreground = Ui.Brush(look.PrimaryText),
+			FontWeight = FontWeights.Bold
+		});
+		InlineCollection inlines = text.Inlines;
+		Run run = new Run();
+		int num2 = num + value.Length;
+		run.Text = line.Substring(num2, line.Length - num2);
+		run.Foreground = Ui.Brush(look.SecondaryText);
+		inlines.Add(run);
+	}
+
+	public static FrameworkElement Bubble(string text, bool outgoing, bool tail, MessagesPalette? look = null)
+	{
+		MessagesPalette messagesPalette = look ?? MessagesPalette.Current;
+		TextBlock child = Markdown.Inline(text, outgoing ? Outgoing : (messagesPalette.IsDark ? IncomingDark : IncomingLight), 13.0, FontWeights.Normal);
 		return new Grid
 		{
 			HorizontalAlignment = (outgoing ? HorizontalAlignment.Right : HorizontalAlignment.Left),
 			Children = 
 			{
-				(UIElement)(outgoing ? ChatBlockViews.SentBubblePlate(tail) : ChatBlockViews.IncomingBubblePlate(tail)),
+				(UIElement)(outgoing ? ChatBlockViews.SentBubblePlate(tail) : ChatBlockViews.BubblePlate(Ui.Brush(messagesPalette.IncomingBubble), null, tail, mirrored: false)),
 				(UIElement)new Border
 				{
 					Padding = new Thickness(12.0, 7.0, 12.0, 7.0 + (tail ? 7.0 : 0.0)),
@@ -46,6 +85,7 @@ public static class ChatBubbles
 
 	public static FrameworkElement TypingBubble()
 	{
+		MessagesPalette current = MessagesPalette.Current;
 		StackPanel stackPanel = new StackPanel
 		{
 			Orientation = Orientation.Horizontal,
@@ -58,16 +98,16 @@ public static class ChatBubbles
 			{
 				Width = 8.0,
 				Height = 8.0,
-				Fill = Ui.Brush(DS.White(0.72))
+				Fill = Ui.Brush(current.IsDark ? DS.White(0.72) : DS.Black(0.42))
 			};
 			double phase = (double)i / 6.0 * 1.1;
-			d.Loaded += (object _, RoutedEventArgs _) =>
+			d.Loaded += delegate
 			{
 				if (!Anim.ReduceMotion)
 				{
 					d.CenterPoint = new Vector3(4f, 4f, 0f);
 					Anim.LoopScalar(d, "Opacity", 1.1, (double x) => (float)(0.38 + 0.62 * Wave(x / 1.1)), 24, phase);
-					Anim.LoopVector3(d, "Scale", 1.1, (double x) =>
+					Anim.LoopVector3(d, "Scale", 1.1, delegate(double x)
 					{
 						float num = (float)(0.86 + 0.22 * Wave(x / 1.1));
 						return new Vector3(num, num, 1f);
@@ -76,7 +116,7 @@ public static class ChatBubbles
 			};
 			stackPanel.Children.Add(d);
 		}
-		Grid grid = new Grid
+		Grid obj = new Grid
 		{
 			Height = 30.0,
 			HorizontalAlignment = HorizontalAlignment.Left,
@@ -87,7 +127,7 @@ public static class ChatBubbles
 				{
 					Width = 10.0,
 					Height = 10.0,
-					Fill = Ui.Brush(HomeTheme.IncomingBubble),
+					Fill = Ui.Brush(current.IncomingBubble),
 					HorizontalAlignment = HorizontalAlignment.Left,
 					VerticalAlignment = VerticalAlignment.Bottom,
 					Margin = new Thickness(-2.0, 0.0, 0.0, -2.0)
@@ -96,7 +136,7 @@ public static class ChatBubbles
 				{
 					Width = 5.0,
 					Height = 5.0,
-					Fill = Ui.Brush(HomeTheme.IncomingBubble),
+					Fill = Ui.Brush(current.IncomingBubble),
 					HorizontalAlignment = HorizontalAlignment.Left,
 					VerticalAlignment = VerticalAlignment.Bottom,
 					Margin = new Thickness(-7.0, 0.0, 0.0, -8.0)
@@ -104,14 +144,14 @@ public static class ChatBubbles
 				(UIElement)new Border
 				{
 					CornerRadius = new CornerRadius(15.0),
-					Background = Ui.Brush(HomeTheme.IncomingBubble),
+					Background = Ui.Brush(current.IncomingBubble),
 					Padding = new Thickness(13.0, 0.0, 13.0, 0.0),
 					Child = stackPanel
 				}
 			}
 		};
-		AutomationProperties.SetName(grid, "Working");
-		return grid;
+		AutomationProperties.SetName(obj, Strings.Common.Working);
+		return obj;
 	}
 
 	private static double Wave(double u)
@@ -135,20 +175,12 @@ public static class ChatBubbles
 		CultureInfo cultureInfo = CultureInfo.GetCultureInfo("en-US");
 		string text = dateTime.ToString("h:mm tt", cultureInfo);
 		bool flag = dateTime.Date == DateTime.Today || dateTime.Date == DateTime.Today.AddDays(-1.0);
-		string text2;
-		if (dateTime.Date == DateTime.Today)
-		{
-			text2 = "Today";
-		}
-		else
-		{
-			text2 = ((dateTime.Date == DateTime.Today.AddDays(-1.0)) ? "Yesterday" : dateTime.ToString("ddd, MMM d", cultureInfo));
-		}
+		string text2 = ((dateTime.Date == DateTime.Today) ? Strings.Common.Today : ((dateTime.Date == DateTime.Today.AddDays(-1.0)) ? Strings.Common.Yesterday : dateTime.ToString("ddd, MMM d", cultureInfo)));
 		TextBlock textBlock = new TextBlock
 		{
 			FontSize = 11.0,
 			FontFamily = DS.Fonts.Small,
-			Foreground = Ui.Brush(HomeTheme.TertiaryText),
+			Foreground = Ui.Brush(MessagesPalette.Current.TertiaryText),
 			HorizontalAlignment = HorizontalAlignment.Center,
 			IsTextScaleFactorEnabled = false
 		};

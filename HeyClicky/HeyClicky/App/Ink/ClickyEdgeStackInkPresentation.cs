@@ -1,10 +1,12 @@
+using System.Runtime.CompilerServices;
+
 namespace HeyClicky.App.Ink;
 
 public abstract record ClickyEdgeStackInkPresentation
 {
 	public sealed record Rest : ClickyEdgeStackInkPresentation;
 
-	public sealed record Fanned(bool IsFront) : ClickyEdgeStackInkPresentation;
+	public sealed record Fanned(bool IsFront) : ClickyEdgeStackInkPresentation();
 
 	public sealed record Pulled : ClickyEdgeStackInkPresentation;
 
@@ -31,5 +33,14 @@ public abstract record ClickyEdgeStackInkPresentation
 	public static ClickyEdgeStackInkPresentation InFan(bool isFront)
 	{
 		return new Fanned(isFront);
+	}
+
+	[CompilerGenerated]
+	protected ClickyEdgeStackInkPresentation(ClickyEdgeStackInkPresentation original)
+	{
+	}
+
+	protected ClickyEdgeStackInkPresentation()
+	{
 	}
 }

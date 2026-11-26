@@ -14,7 +14,7 @@ public sealed class ClickyInkFill : Panel
 	{
 		this.content = content;
 		this.height = height;
-		Children.Add(content);
+		base.Children.Add(content);
 	}
 
 	protected override Size MeasureOverride(Size availableSize)

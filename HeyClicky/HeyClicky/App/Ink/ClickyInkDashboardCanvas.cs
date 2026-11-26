@@ -21,45 +21,29 @@ public sealed class ClickyInkDashboardCanvas : Panel
 	{
 		this.draw = draw;
 		this.clips = clips;
-		IsHitTestVisible = false;
+		base.IsHitTestVisible = false;
 		if (width.HasValue)
 		{
 			double valueOrDefault = width.GetValueOrDefault();
-			Width = Math.Max(0.0, valueOrDefault);
+			base.Width = Math.Max(0.0, valueOrDefault);
 		}
 		if (height.HasValue)
 		{
 			double valueOrDefault2 = height.GetValueOrDefault();
-			Height = Math.Max(0.0, valueOrDefault2);
+			base.Height = Math.Max(0.0, valueOrDefault2);
 		}
-		Children.Add(drawing);
-		if (!double.IsNaN(Width) && !double.IsNaN(Height))
+		base.Children.Add(drawing);
+		if (!double.IsNaN(base.Width) && !double.IsNaN(base.Height))
 		{
-			Redraw(new Size(Width, Height));
+			Redraw(new Size(base.Width, base.Height));
 		}
 	}
 
 	protected override Size MeasureOverride(Size availableSize)
 	{
 		drawing.Measure(new Size(0f, 0f));
-		double width;
-		if (double.IsNaN(Width))
-		{
-			width = (double.IsInfinity(availableSize.Width) ? 0.0 : availableSize.Width);
-		}
-		else
-		{
-			width = Width;
-		}
-		double height;
-		if (double.IsNaN(Height))
-		{
-			height = (double.IsInfinity(availableSize.Height) ? 0.0 : availableSize.Height);
-		}
-		else
-		{
-			height = Height;
-		}
+		double width = ((!double.IsNaN(base.Width)) ? base.Width : (double.IsInfinity(availableSize.Width) ? 0.0 : availableSize.Width));
+		double height = ((!double.IsNaN(base.Height)) ? base.Height : (double.IsInfinity(availableSize.Height) ? 0.0 : availableSize.Height));
 		return new Size(width, height);
 	}
 
@@ -78,7 +62,7 @@ public sealed class ClickyInkDashboardCanvas : Panel
 		drawnAt = size;
 		hasDrawn = true;
 		drawing.Children.Clear();
-		Clip = (clips ? new RectangleGeometry
+		base.Clip = (clips ? new RectangleGeometry
 		{
 			Rect = new Rect(0.0, 0.0, size.Width, size.Height)
 		} : null);

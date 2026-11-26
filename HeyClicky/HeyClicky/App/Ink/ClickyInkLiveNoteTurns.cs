@@ -34,7 +34,7 @@ public sealed class ClickyInkLiveNoteTurns(AgentService agents, DispatcherQueue 
 
 	public string PromptSection(string notePath, string? userMessage, string? routineRun, ClickyLiveNoteWriter writer)
 	{
-		return OnUi(() =>
+		return OnUi(delegate
 		{
 			bool num = ((userMessage != null) ? ClickyInkNotePages.Shared.UserMessageSent(userMessage, notePath) : (routineRun != null && ClickyInkNotePages.Shared.RoutineRunStarted(routineRun, notePath)));
 			ClickyInkNoteStore.Shared.NoteTurnStarted(notePath, isKept: true);
@@ -69,7 +69,7 @@ public sealed class ClickyInkLiveNoteTurns(AgentService agents, DispatcherQueue 
 		{
 			return;
 		}
-		ui.TryEnqueue(() =>
+		ui.TryEnqueue(delegate
 		{
 			if (streamedKind != null && streamedDiff != null)
 			{
@@ -84,7 +84,7 @@ public sealed class ClickyInkLiveNoteTurns(AgentService agents, DispatcherQueue 
 
 	public void TurnEnded(string notePath)
 	{
-		ui.TryEnqueue(() =>
+		ui.TryEnqueue(delegate
 		{
 			ClickyLiveNoteStore.Shared.ReadNow(notePath);
 			ClickyInkNoteStore.Shared.NoteTurnEnded(notePath);
@@ -93,7 +93,7 @@ public sealed class ClickyInkLiveNoteTurns(AgentService agents, DispatcherQueue 
 
 	public void Forget(string notePath)
 	{
-		ui.TryEnqueue(() =>
+		ui.TryEnqueue(delegate
 		{
 			ClickyInkNoteStore.Shared.Forget(notePath);
 		});
@@ -120,7 +120,7 @@ public sealed class ClickyInkLiveNoteTurns(AgentService agents, DispatcherQueue 
 			return work();
 		}
 		TaskCompletionSource<T> done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-		if (!ui.TryEnqueue(() =>
+		if (!ui.TryEnqueue(delegate
 		{
 			try
 			{

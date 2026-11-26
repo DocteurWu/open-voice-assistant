@@ -11,7 +11,7 @@ public static class ClickyInkStreak
 		ClickyInkDocument.Block source = block.Source;
 		ClickyInkStreakReading clickyInkStreakReading = new ClickyInkStreakReading(source);
 		double num = ClickyInkClock.Progress(clock, block.LandsAt + 0.1, block.LandsAt + 0.9);
-		ClickyInkHStack clickyInkHStack = InkDashboardLayout.HStack(8.0, InkVerticalAlignment.FirstBaseline, ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(19.0)).With((InkTextView t) =>
+		ClickyInkHStack clickyInkHStack = InkDashboardLayout.HStack(8.0, InkVerticalAlignment.FirstBaseline, ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(19.0)).With(delegate(InkTextView t)
 		{
 			t.LineLimit = 1;
 		}), new ClickyInkSpacer(), InkDashboardLayout.Fixed(ClickyInkTickingNumber.Create(source, "_streak", clock, style, 22.0, 0.4, clickyInkStreakReading.Shown, clickyInkStreakReading.PreviousShown, showsWas: false)), InkDashboardLayout.Fixed(InkTextView.Plain(clickyInkStreakReading.Unit, ClickyPaperFonts.Hand(15.0), style.Quiet)));
@@ -25,7 +25,7 @@ public static class ClickyInkStreak
 		string text = source["note"];
 		if (text != null && text.Length > 0)
 		{
-			InkTextView inkTextView = InkTextView.Plain(text, ClickyPaperFonts.Hand(15.0), style.Quiet).With((InkTextView t) =>
+			InkTextView inkTextView = InkTextView.Plain(text, ClickyPaperFonts.Hand(15.0), style.Quiet).With(delegate(InkTextView t)
 			{
 				t.LineLimit = 1;
 			});

@@ -42,16 +42,39 @@ public static class Anim
 			}
 			Stop(e, "Scale");
 			e.Scale = new Vector3(to, to, 1f);
+			return;
+		}
+		if (center.HasValue)
+		{
+			Vector3 valueOrDefault2 = center.GetValueOrDefault();
+			e.CenterPoint = valueOrDefault2;
+		}
+		Vector3 vector = new Vector3(to, to, 1f);
+		if (GrowsPastDrawnScale(e, vector, out var drawnScale))
+		{
+			GrowFrom(e, SpringCurve.Scale(C, spring, drawnScale, vector), vector);
 		}
 		else
 		{
-			if (center.HasValue)
-			{
-				Vector3 valueOrDefault2 = center.GetValueOrDefault();
-				e.CenterPoint = valueOrDefault2;
-			}
-			e.StartAnimation(Target(spring.Vector3(C, new Vector3(to, to, 1f)), "Scale"));
+			e.StartAnimation(Target(spring.Vector3(C, vector), "Scale"));
 		}
+	}
+
+	private static bool GrowsPastDrawnScale(UIElement element, Vector3 endScale, out Vector3 drawnScale)
+	{
+		drawnScale = element.Scale;
+		if (!(endScale.X > drawnScale.X + 0.0001f))
+		{
+			return endScale.Y > drawnScale.Y + 0.0001f;
+		}
+		return true;
+	}
+
+	internal static void GrowFrom(UIElement element, Vector3KeyFrameAnimation grow, Vector3 end)
+	{
+		grow.Target = "Scale";
+		element.Scale = end;
+		element.StartAnimation(grow);
 	}
 
 	public static void OpacitySpring(UIElement e, float to, SwiftSpring spring)
@@ -102,11 +125,20 @@ public static class Anim
 			Vector3 valueOrDefault2 = center.GetValueOrDefault();
 			e.CenterPoint = valueOrDefault2;
 		}
+		Vector3 vector = new Vector3(to, to, 1f);
 		Vector3KeyFrameAnimation vector3KeyFrameAnimation = C.CreateVector3KeyFrameAnimation();
-		vector3KeyFrameAnimation.InsertKeyFrame(1f, new Vector3(to, to, 1f), easing ?? Easing.EaseOut(C));
+		vector3KeyFrameAnimation.InsertKeyFrame(1f, vector, easing ?? Easing.EaseOut(C));
 		vector3KeyFrameAnimation.Duration = TimeSpan.FromSeconds(seconds);
-		vector3KeyFrameAnimation.Target = "Scale";
-		e.StartAnimation(vector3KeyFrameAnimation);
+		if (GrowsPastDrawnScale(e, vector, out var drawnScale))
+		{
+			vector3KeyFrameAnimation.InsertKeyFrame(0f, drawnScale);
+			GrowFrom(e, vector3KeyFrameAnimation, vector);
+		}
+		else
+		{
+			vector3KeyFrameAnimation.Target = "Scale";
+			e.StartAnimation(vector3KeyFrameAnimation);
+		}
 	}
 
 	public static void Opacity(UIElement e, float to, double seconds, CompositionEasingFunction? easing = null, double delay = 0.0)
@@ -306,13 +338,11 @@ public static class Anim
 		}
 		else
 		{
-			Vector3KeyFrameAnimation vector3KeyFrameAnimation = SpringCurve.Scale(C, spring, from, 1f);
-			vector3KeyFrameAnimation.Target = "Scale";
-			e.StartAnimation(vector3KeyFrameAnimation);
+			GrowFrom(e, SpringCurve.Scale(C, spring, from, 1f), Vector3.One);
 		}
 	}
 
-	public static void ContentIn(FrameworkElement e, SwiftSpring spring)
+	public static void IslandContentIn(FrameworkElement e)
 	{
 		e.Opacity = 0.0;
 		if (e.ActualWidth > 0.0)
@@ -331,16 +361,82 @@ public static class Anim
 		void Run()
 		{
 			e.CenterPoint = new Vector3((float)(e.ActualWidth / 2.0), 0f, 0f);
-			ScaleUpFrom(e, 0.92f, spring);
-			OpacitySpring(e, 1f, spring);
+			SwiftSpring islandContent = NotchSprings.IslandContent;
+			TimeSpan delayTime = TimeSpan.FromSeconds(0.06);
+			if (Jump)
+			{
+				Stop(e, "Scale");
+				e.Scale = Vector3.One;
+			}
+			else
+			{
+				Vector3KeyFrameAnimation vector3KeyFrameAnimation = SpringCurve.Scale(C, islandContent, 0.6f, 1f);
+				vector3KeyFrameAnimation.DelayTime = delayTime;
+				vector3KeyFrameAnimation.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+				GrowFrom(e, vector3KeyFrameAnimation, Vector3.One);
+			}
+			if (Instant)
+			{
+				Stop(e, "Opacity");
+				e.Opacity = 1.0;
+			}
+			else if (ReduceMotion)
+			{
+				Opacity(e, 1f, 0.12);
+			}
+			else
+			{
+				SpringScalarNaturalMotionAnimation springScalarNaturalMotionAnimation = islandContent.Scalar(C, 1f);
+				springScalarNaturalMotionAnimation.DelayTime = delayTime;
+				springScalarNaturalMotionAnimation.Target = "Opacity";
+				e.StartAnimation(springScalarNaturalMotionAnimation);
+			}
 		}
 	}
 
-	public static void ContentOut(FrameworkElement e, SwiftSpring spring)
+	public static void IslandContentOut(FrameworkElement e)
 	{
 		e.CenterPoint = new Vector3((float)(e.ActualWidth / 2.0), 0f, 0f);
-		ScaleSpring(e, 0.92f, spring);
-		OpacitySpring(e, 0f, spring);
+		double seconds = 0.16;
+		if (!ReduceMotion)
+		{
+			Scale(e, 0.6f, seconds, Easing.EaseIn(C));
+		}
+		Opacity(e, 0f, seconds, Easing.EaseIn(C));
+	}
+
+	public static double NotchTabsOut(FrameworkElement e, SwiftSpring spring)
+	{
+		e.CenterPoint = new Vector3((float)(e.ActualWidth / 2.0), 0f, 0f);
+		if (Instant)
+		{
+			Stop(e, "Opacity");
+			e.Opacity = 0.0;
+			return 0.0;
+		}
+		if (ReduceMotion)
+		{
+			Opacity(e, 0f, 0.12);
+			return 0.12;
+		}
+		Vector3KeyFrameAnimation vector3KeyFrameAnimation = SpringCurve.Scale(C, spring, 1f, 0.3f);
+		vector3KeyFrameAnimation.Target = "Scale";
+		ScalarKeyFrameAnimation scalarKeyFrameAnimation = C.CreateScalarKeyFrameAnimation();
+		LinearEasingFunction easingFunction = C.CreateLinearEasingFunction();
+		double totalSeconds = vector3KeyFrameAnimation.Duration.TotalSeconds;
+		foreach (var item3 in SpringCurve.Samples(totalSeconds))
+		{
+			float item = item3.Progress;
+			double item2 = item3.Seconds;
+			double num = ((item >= 1f) ? 1.0 : (1.0 - SpringCurve.Basis(spring, item2).A));
+			float value = (float)(1.0 - Math.Clamp((num - 0.6499999761581421) / 0.3500000238418579, 0.0, 1.0));
+			scalarKeyFrameAnimation.InsertKeyFrame(item, value, easingFunction);
+		}
+		scalarKeyFrameAnimation.Duration = vector3KeyFrameAnimation.Duration;
+		scalarKeyFrameAnimation.Target = "Opacity";
+		e.StartAnimation(vector3KeyFrameAnimation);
+		e.StartAnimation(scalarKeyFrameAnimation);
+		return totalSeconds;
 	}
 
 	public static void ContentBack(FrameworkElement e, SwiftSpring spring)

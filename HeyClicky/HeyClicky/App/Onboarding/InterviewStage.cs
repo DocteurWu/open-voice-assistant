@@ -1,11 +1,7 @@
-using System;
-using System.Collections.Generic;
-using System.Numerics;
-using System.Text.RegularExpressions;
 using HeyClicky.App.Design;
-using HeyClicky.App.Portraits;
 using HeyClicky.App.Services;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -13,9 +9,6 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
-using Microsoft.UI.Xaml.Shapes;
-using Windows.Foundation;
 using Windows.System;
 
 namespace HeyClicky.App.Onboarding;
@@ -35,36 +28,22 @@ public sealed class InterviewStage : Grid
 
 	public const double StageHeight = 330.0;
 
-	public const double CharacterSize = 195.0;
+	public const double ControlsWidth = 476.0;
+
+	private const double SpeechBottomAboveStage = 72.0;
 
 	private readonly AppServices s;
 
 	private readonly InterviewController interview;
 
-	private readonly Grid characterFrame = new Grid
-	{
-		IsHitTestVisible = false
-	};
-
-	private PortraitView? portrait;
-
-	private PortraitAppearance? shownAppearance;
-
-	private readonly StackPanel bubbles = new StackPanel
-	{
-		Spacing = 8.0,
-		VerticalAlignment = VerticalAlignment.Bottom
-	};
-
-	private readonly ScrollViewer bubbleScroll;
+	private readonly InterviewThoughtBubbles thoughts = new InterviewThoughtBubbles(360.0, 216.0, centered: true);
 
 	private readonly Grid controls = new Grid
 	{
-		Width = 546.0,
+		Width = 476.0,
 		Height = 52.0,
-		HorizontalAlignment = HorizontalAlignment.Left,
-		VerticalAlignment = VerticalAlignment.Bottom,
-		Margin = new Thickness(24.0, 0.0, 0.0, 0.0)
+		HorizontalAlignment = HorizontalAlignment.Center,
+		VerticalAlignment = VerticalAlignment.Bottom
 	};
 
 	private readonly Grid cta = new Grid
@@ -102,27 +81,11 @@ public sealed class InterviewStage : Grid
 		VerticalAlignment = VerticalAlignment.Center
 	};
 
-	private readonly Grid hands = new Grid
-	{
-		Width = 195.0,
-		Height = 22.0,
-		HorizontalAlignment = HorizontalAlignment.Left,
-		VerticalAlignment = VerticalAlignment.Bottom,
-		Margin = new Thickness(0.0, 0.0, 0.0, 42.0),
-		IsHitTestVisible = false
-	};
-
 	private bool prefersVoice;
 
 	private bool focused;
 
-	private bool greeted;
-
 	private bool refocusWhenEnabled;
-
-	private string lastStageState = "";
-
-	private string lastBubbleText = "\0";
 
 	private readonly ContentControl focusSink = new ContentControl
 	{
@@ -219,22 +182,14 @@ public sealed class InterviewStage : Grid
 		InterviewStage interviewStage = this;
 		s = services;
 		this.interview = interview;
-		Width = 594.0;
-		Height = 330.0;
-		HorizontalAlignment = HorizontalAlignment.Center;
-		Children.Add(focusSink);
-		Children.Add(characterFrame);
-		bubbleScroll = new ScrollViewer
-		{
-			Content = bubbles,
-			MaxHeight = 216.0,
-			Width = 360.0,
-			VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
-			HorizontalAlignment = HorizontalAlignment.Left,
-			VerticalAlignment = VerticalAlignment.Bottom,
-			Margin = new Thickness(208.0, 0.0, 0.0, 112.0)
-		};
-		Children.Add(bubbleScroll);
+		base.Width = 594.0;
+		base.Height = 330.0;
+		base.HorizontalAlignment = HorizontalAlignment.Center;
+		base.Children.Add(focusSink);
+		thoughts.HorizontalAlignment = HorizontalAlignment.Center;
+		thoughts.VerticalAlignment = VerticalAlignment.Bottom;
+		thoughts.Margin = new Thickness(0.0, 0.0, 0.0, 72.0);
+		base.Children.Add(thoughts);
 		cta.Children.Add(new Border
 		{
 			CornerRadius = new CornerRadius(28.5),
@@ -250,20 +205,21 @@ public sealed class InterviewStage : Grid
 		{
 			Children = { (UIElement)cta }
 		};
-		pressable.Click += () =>
+		pressable.Click += delegate
 		{
 			interviewStage.prefersVoice = true;
 			interviewStage.DropFieldFocus();
 			interviewStage.Update();
 		};
-		AutomationProperties.SetHelpText(pressable, "Switch to voice mode, then hold the keyboard shortcut to answer. Release to send.");
+		AutomationProperties.SetHelpText(pressable, Strings.Onboarding.SwitchToVoiceMode);
 		fieldRim.Background = Ui.Vertical((0.0, DS.Hex(2302755u, 0.95)), (1.0, DS.Hex(2302755u)));
 		field.Children.Add(fieldRim);
 		TextBlock textBlock = Icons.Glyph("\ue765", 12.0, DS.Colors.TextTertiary.WithAlpha(0.6));
 		textBlock.FontWeight = FontWeights.SemiBold;
 		input = new TextBox
 		{
-			PlaceholderText = "Or type here",
+			TextReadingOrder = TextReadingOrder.DetectFromContent,
+			PlaceholderText = Strings.Onboarding.OrTypeHere,
 			FontSize = 13.5,
 			Background = Ui.Transparent,
 			BorderThickness = new Thickness(0.0),
@@ -276,18 +232,18 @@ public sealed class InterviewStage : Grid
 		input.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0.0);
 		input.Resources["TextControlBackgroundDisabled"] = Ui.Transparent;
 		input.Resources["TextControlPlaceholderForeground"] = Ui.Brush(DS.Colors.TextTertiary.WithAlpha(0.7));
-		input.KeyDown += (object _, KeyRoutedEventArgs e) =>
+		input.KeyDown += delegate(object _, KeyRoutedEventArgs e)
 		{
 			if (e.Key == VirtualKey.Enter)
 			{
 				interviewStage.Submit();
 			}
 		};
-		input.TextChanged += (object _, TextChangedEventArgs _) =>
+		input.TextChanged += delegate
 		{
 			interviewStage.Update();
 		};
-		input.GettingFocus += (UIElement _, GettingFocusEventArgs e) =>
+		input.GettingFocus += delegate(UIElement _, GettingFocusEventArgs e)
 		{
 			if (!InterviewFieldFocusPolicy.Allows(e.FocusState == FocusState.Pointer || (e.InputDevice == FocusInputDeviceKind.Keyboard && e.Direction != FocusNavigationDirection.None), interviewStage.fieldFocusRequested))
 			{
@@ -295,7 +251,7 @@ public sealed class InterviewStage : Grid
 				if (!flag)
 				{
 					interviewStage.unwantedFocusArriving = true;
-					interviewStage.DispatcherQueue.TryEnqueue(() =>
+					interviewStage.DispatcherQueue.TryEnqueue(delegate
 					{
 						interviewStage.unwantedFocusArriving = false;
 						interviewStage.DropFieldFocus();
@@ -304,7 +260,7 @@ public sealed class InterviewStage : Grid
 				Log.Info("interview", $"typed field: a {e.FocusState} focus it didn't ask for refused ({e.InputDevice}, {e.Direction}, {(flag ? "cancelled" : "handed back")})");
 			}
 		};
-		input.GotFocus += (object _, RoutedEventArgs _) =>
+		input.GotFocus += delegate
 		{
 			if (!interviewStage.unwantedFocusArriving)
 			{
@@ -313,7 +269,7 @@ public sealed class InterviewStage : Grid
 				interviewStage.Update();
 			}
 		};
-		input.LostFocus += (object _, RoutedEventArgs _) =>
+		input.LostFocus += delegate
 		{
 			interviewStage.focused = false;
 			interviewStage.Update();
@@ -323,7 +279,7 @@ public sealed class InterviewStage : Grid
 		textBlock2.FontWeight = FontWeights.Bold;
 		send.Children.Add(textBlock2);
 		send.Click += Submit;
-		AutomationProperties.SetName(send, "Send");
+		AutomationProperties.SetName(send, Strings.Common.Send);
 		Grid grid = new Grid
 		{
 			Margin = new Thickness(14.0, 6.0, 6.0, 6.0),
@@ -344,7 +300,7 @@ public sealed class InterviewStage : Grid
 		grid.Children.Add(input);
 		grid.Children.Add(send);
 		field.Children.Add(grid);
-		field.Tapped += (object _, TappedRoutedEventArgs e) =>
+		field.Tapped += delegate(object _, TappedRoutedEventArgs e)
 		{
 			if (interviewStage.input.IsEnabled && (!interviewStage.send.IsHitTestVisible || !(e.OriginalSource is DependencyObject element) || !IsInside(element, interviewStage.send)))
 			{
@@ -363,10 +319,9 @@ public sealed class InterviewStage : Grid
 		stackPanel.Children.Add(pressable);
 		stackPanel.Children.Add(field);
 		controls.Children.Add(stackPanel);
-		Children.Add(controls);
-		Children.Add(hands);
+		base.Children.Add(controls);
 		interview.Changed += Update;
-		Unloaded += (object _, RoutedEventArgs _) =>
+		base.Unloaded += delegate
 		{
 			interview.Changed -= interviewStage.Update;
 		};
@@ -417,48 +372,16 @@ public sealed class InterviewStage : Grid
 
 	public void Update()
 	{
-		EnsurePortrait();
 		Stage stageState = StageState;
-		if ((object)portrait != null)
-		{
-			PortraitView portraitView = portrait;
-			portraitView.Expression = stageState switch
-			{
-				Stage.Preparing => PortraitExpression.Curious, 
-				Stage.Listening => PortraitExpression.Listening, 
-				Stage.Thinking => PortraitExpression.Thinking, 
-				Stage.Speaking => PortraitExpression.Excited, 
-				_ => PortraitExpression.Happy, 
-			};
-			if (stageState.ToString() != lastStageState)
-			{
-				lastStageState = stageState.ToString();
-				var (to, y) = stageState switch
-				{
-					Stage.Listening => (1.06f, -6f), 
-					Stage.Thinking => (0.97f, 3f), 
-					Stage.Speaking => (1.03f, -3f), 
-					_ => (1f, 0f), 
-				};
-				Anim.Scale(characterFrame, to, 0.3, Easing.EaseInOut(Ui.Compositor));
-				Anim.Translate(characterFrame, new Vector3(0f, y, 0f), 0.3, Easing.EaseInOut(Ui.Compositor));
-			}
-			if (stageState == Stage.Speaking && !greeted && interview.IsActive)
-			{
-				greeted = true;
-				portrait.Perform(PortraitReaction.Wave);
-			}
-		}
 		UpdateBubbles(stageState);
 		bool completed = Completed;
 		controls.Visibility = (completed ? Visibility.Collapsed : Visibility.Visible);
-		hands.Visibility = (completed ? Visibility.Collapsed : Visibility.Visible);
 		bool editorExpanded = EditorExpanded;
-		cta.Width = (editorExpanded ? 52 : 330);
-		field.Width = (editorExpanded ? 478 : 200);
+		cta.Width = (editorExpanded ? 52 : 280);
+		field.Width = (editorExpanded ? 408 : 180);
 		bool typedActive = TypedActive;
 		bool isEnabled = input.IsEnabled;
-		if ((!typedActive & isEnabled) && focused)
+		if (!typedActive && isEnabled && focused)
 		{
 			refocusWhenEnabled = true;
 		}
@@ -479,9 +402,9 @@ public sealed class InterviewStage : Grid
 		send.Opacity = (flag ? 1 : 0);
 		send.IsHitTestVisible = flag;
 		ctaContent.Children.Clear();
-		(string, bool) tuple2 = Glyph(stageState);
-		string item = tuple2.Item1;
-		FrameworkElement item2 = (tuple2.Item2 ? ((FrameworkElement)Icons.PathIcon(item, 15.0, Colors.Black)) : ((FrameworkElement)Bold(Icons.Glyph(item, 13.0, Colors.Black))));
+		(string, bool) tuple = Glyph(stageState);
+		string item = tuple.Item1;
+		FrameworkElement item2 = (tuple.Item2 ? ((FrameworkElement)Icons.PathIcon(item, 15.0, Colors.Black)) : ((FrameworkElement)Bold(Icons.Glyph(item, 13.0, Colors.Black))));
 		ctaContent.Children.Add(item2);
 		if (!editorExpanded)
 		{
@@ -499,28 +422,28 @@ public sealed class InterviewStage : Grid
 	{
 		if (interview.HasHeardFirstQuestion && !interview.IsActive && !interview.IsPlanInFlight)
 		{
-			return "You're all set";
+			return Strings.Onboarding.YoureAllSet;
 		}
 		switch (stage)
 		{
 		case Stage.Listening:
-			return "Listening… release to send";
+			return Strings.Common.ListeningReleaseToSend;
 		case Stage.Speaking:
-			return "HeyClicky is speaking…";
+			return Strings.Onboarding.HeyclickyIsSpeaking;
 		default:
 			if (interview.IsPlanInFlight)
 			{
-				return "Setting up your space…";
+				return Strings.Onboarding.SettingUpYourSpace;
 			}
 			if (interview.IsWrappingUp)
 			{
-				return "Got it…";
+				return Strings.Onboarding.GotIt;
 			}
 			return stage switch
 			{
-				Stage.Thinking => "Thinking…", 
-				Stage.Preparing => "HeyClicky is getting ready…", 
-				_ => "Hold " + s.Settings.PushToTalkDisplay + " to answer", 
+				Stage.Thinking => Strings.Common.Thinking, 
+				Stage.Preparing => Strings.Onboarding.HeyclickyIsGettingReady, 
+				_ => Strings.Onboarding.HoldToAnswer(s.Settings.PushToTalkDisplay), 
 			};
 		}
 	}
@@ -550,200 +473,10 @@ public sealed class InterviewStage : Grid
 		}
 	}
 
-	private void EnsurePortrait()
-	{
-		PortraitAppearance appearance = interview.Appearance;
-		if (!(shownAppearance == appearance))
-		{
-			shownAppearance = appearance;
-			bool flag = appearance.Pack.IsCloud();
-			double num = 195.0 * (flag ? 0.9 : 1.0);
-			double num2 = 195.0 * (flag ? 0.74 : 1.0);
-			double num3 = (flag ? (-52.0 + num2 * 0.22) : (-12.0));
-			characterFrame.Children.Clear();
-			characterFrame.Width = 195.0;
-			characterFrame.Height = num2;
-			characterFrame.HorizontalAlignment = HorizontalAlignment.Left;
-			characterFrame.VerticalAlignment = VerticalAlignment.Bottom;
-			characterFrame.Margin = new Thickness(0.0, 0.0, 0.0, 0.0 - num3);
-			characterFrame.CenterPoint = new Vector3(97.5f, (float)num2 / 2f, 0f);
-			portrait = new PortraitView(appearance, num, num, PortraitExpression.Curious, showsAvatarBackground: false, appearance.HairColor.Hair(), num * 0.08)
-			{
-				AnimatesWhileIdle = true,
-				HorizontalAlignment = HorizontalAlignment.Center,
-				VerticalAlignment = VerticalAlignment.Center,
-				Margin = new Thickness(0.0, 0.0 - (num - num2), 0.0, 0.0 - (num - num2))
-			};
-			characterFrame.Children.Add(portrait);
-			hands.Children.Clear();
-			StackPanel stackPanel = new StackPanel
-			{
-				Orientation = Orientation.Horizontal,
-				Spacing = 56.0,
-				HorizontalAlignment = HorizontalAlignment.Center
-			};
-			for (int i = 0; i < 2; i++)
-			{
-				FrameworkElement frameworkElement = LedgeHand(appearance);
-				frameworkElement.CenterPoint = new Vector3(14f, 11f, 0f);
-				frameworkElement.Rotation = ((i == 0) ? (-8) : 8);
-				stackPanel.Children.Add(frameworkElement);
-			}
-			hands.Children.Add(stackPanel);
-		}
-	}
-
-	internal static FrameworkElement LedgeHand(PortraitAppearance a)
-	{
-		Grid grid = new Grid
-		{
-			Width = 28.0,
-			Height = 22.0
-		};
-		if (a.Pack == PortraitPack.ClassicClouds)
-		{
-			Path path = new Path
-			{
-				Data = PortraitArt.LedgeHand(28.0, 22.0).ToXaml(),
-				Fill = Ui.Brush(a.Hair)
-			};
-			WriteableBitmap writeableBitmap = PortraitWash.For(a, null);
-			if ((object)writeableBitmap != null)
-			{
-				path.Fill = new ImageBrush
-				{
-					ImageSource = writeableBitmap,
-					Stretch = Stretch.Fill
-				};
-			}
-			grid.Children.Add(path);
-		}
-		else if (a.Pack.IsCloud())
-		{
-			LinearGradientBrush linearGradientBrush = new LinearGradientBrush
-			{
-				StartPoint = new Point(0f, 0f),
-				EndPoint = new Point(1f, 1f)
-			};
-			linearGradientBrush.GradientStops.Add(new GradientStop
-			{
-				Color = a.HairColor.CloudFill(0.87),
-				Offset = 0.0
-			});
-			linearGradientBrush.GradientStops.Add(new GradientStop
-			{
-				Color = a.HairColor.CloudFill(0.55),
-				Offset = 0.5
-			});
-			linearGradientBrush.GradientStops.Add(new GradientStop
-			{
-				Color = a.HairColor.CloudFill(0.12),
-				Offset = 1.0
-			});
-			grid.Children.Add(new Path
-			{
-				Data = PortraitArt.LedgeHand(28.0, 22.0).ToXaml(),
-				Fill = linearGradientBrush,
-				Stroke = Ui.Brush(PortraitData.Ink),
-				StrokeThickness = 1.2
-			});
-		}
-		else
-		{
-			grid.Children.Add(new Border
-			{
-				CornerRadius = new CornerRadius(11.0),
-				Background = Ui.Brush(a.Skin),
-				BorderBrush = Ui.Brush(Colors.Black),
-				BorderThickness = new Thickness(1.5)
-			});
-		}
-		return grid;
-	}
-
 	private void UpdateBubbles(Stage stage)
 	{
 		string spokenText = interview.SpokenText;
-		bool flag = spokenText.Length == 0 && interview.IsActive && (stage == Stage.Thinking || !interview.HasHeardFirstQuestion);
-		string text = (flag ? "\u0001" : spokenText);
-		if (text == lastBubbleText)
-		{
-			return;
-		}
-		lastBubbleText = text;
-		bubbles.Children.Clear();
-		if (flag)
-		{
-			bubbles.Children.Add(Bubble(null));
-		}
-		else
-		{
-			foreach (string item in Sentences(spokenText))
-			{
-				bubbles.Children.Add(Bubble(item));
-			}
-		}
-		bubbleScroll.UpdateLayout();
-		bubbleScroll.ChangeView(null, bubbleScroll.ScrollableHeight, null, disableAnimation: true);
-	}
-
-	internal static IEnumerable<string> Sentences(string text)
-	{
-		string[] array = text.Split("\n\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-		foreach (string text2 in array)
-		{
-			string[] array2 = Regex.Split(text2, "(?<=[.!?])\\s+(?=[A-Z0-9\"'“])");
-			foreach (string text3 in array2)
-			{
-				if (text3.Trim().Length > 0)
-				{
-					yield return text3.Trim();
-				}
-			}
-		}
-	}
-
-	internal static FrameworkElement Bubble(string? text)
-	{
-		FrameworkElement child;
-		if (text == null)
-		{
-			StackPanel stackPanel = new StackPanel
-			{
-				Orientation = Orientation.Horizontal,
-				Spacing = 5.0,
-				Margin = new Thickness(2.0, 5.0, 2.0, 5.0)
-			};
-			for (int i = 0; i < 3; i++)
-			{
-				Ellipse ellipse = new Ellipse
-				{
-					Width = 6.0,
-					Height = 6.0,
-					Fill = Ui.Brush(DS.Black(0.55))
-				};
-				stackPanel.Children.Add(ellipse);
-				if (!Anim.Instant)
-				{
-					double phase = (double)i * 0.18;
-					Anim.LoopScalar(ellipse, "Opacity", 1.2, (double t) => (float)(0.35 + 0.65 * Math.Max(0.0, Math.Sin(Math.PI * 2.0 * (t / 1.2 - phase)))));
-				}
-			}
-			AutomationProperties.SetName(stackPanel, "HeyClicky is thinking");
-			child = stackPanel;
-		}
-		else
-		{
-			child = Ui.Embossed(Ui.Text(text, 13.0, FontWeights.Medium, DS.Black(0.86), TextAlignment.Left, 0, wrap: true), 0.55, 1.0);
-		}
-		Border border = new Border();
-		border.CornerRadius = new CornerRadius(12.0);
-		border.Padding = new Thickness(11.0, 7.0, 11.0, 7.0);
-		border.HorizontalAlignment = HorizontalAlignment.Left;
-		border.Background = Ui.Vertical((0.0, DS.Hex(16771542u)), (0.42, DS.Hex(16763289u)), (1.0, DS.Hex(16771542u)));
-		border.BorderBrush = Ui.Vertical((0.0, DS.Hex(10114328u)), (1.0, DS.Hex(6447714u)));
-		border.BorderThickness = new Thickness(1.3);
-		border.Child = child;
-		return border;
+		bool isLoading = spokenText.Length == 0 && interview.IsActive && (stage == Stage.Thinking || !interview.HasHeardFirstQuestion);
+		thoughts.Show(spokenText, isLoading);
 	}
 }

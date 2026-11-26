@@ -10,7 +10,7 @@ internal readonly struct HGDIOBJ : IEquatable<HGDIOBJ>
 {
 	internal unsafe readonly void* Value;
 
-	internal static HGDIOBJ Null => default;
+	internal static HGDIOBJ Null => default(HGDIOBJ);
 
 	internal unsafe bool IsNull => Value == null;
 
@@ -65,7 +65,7 @@ internal readonly struct HGDIOBJ : IEquatable<HGDIOBJ>
 
 	public unsafe override string ToString()
 	{
-		return $"0x{(nuint)Value:x}";
+		return $"0x{Value:x}";
 	}
 
 	public unsafe static implicit operator nint(HGDIOBJ value)

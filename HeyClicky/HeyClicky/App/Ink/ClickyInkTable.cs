@@ -57,7 +57,7 @@ public static class ClickyInkTable
 		};
 		for (int i = 0; i < clickyInkTableLayout.Widths.Count; i++)
 		{
-			InkTextView inkTextView = InkTextView.Plain((i < block.Source.Columns.Count) ? block.Source.Columns[i].ToUpperInvariant() : "", ClickyPaperFonts.Typed(Math.Max(8.0, 9.5 * fontScale), FontWeights.SemiBold), style.Quiet).With((InkTextView t) =>
+			InkTextView inkTextView = InkTextView.Plain((i < block.Source.Columns.Count) ? block.Source.Columns[i].ToUpperInvariant() : "", ClickyPaperFonts.Typed(Math.Max(8.0, 9.5 * fontScale), FontWeights.SemiBold), style.Quiet).With(delegate(InkTextView t)
 			{
 				t.Tracking = 0.4;
 				t.LineLimit = 2;
@@ -93,17 +93,17 @@ public static class ClickyInkTable
 	{
 		bool flag = item.Source.Mark == ClickyInkDocument.Mark.Pick;
 		double? goneAt = item.GoneAt;
-		bool flag2;
+		bool num;
 		if (goneAt.HasValue)
 		{
 			double valueOrDefault = goneAt.GetValueOrDefault();
-			flag2 = clock >= valueOrDefault;
+			num = clock >= valueOrDefault;
 		}
 		else
 		{
-			flag2 = item.Source.Mark == ClickyInkDocument.Mark.Gone;
+			num = item.Source.Mark == ClickyInkDocument.Mark.Gone;
 		}
-		bool flag3 = flag2;
+		bool flag2 = num;
 		double fontScale = layout.FontScale;
 		ClickyInkHStack clickyInkHStack = new ClickyInkHStack(0.0, InkVerticalAlignment.FirstBaseline)
 		{
@@ -115,24 +115,14 @@ public static class ClickyInkTable
 			if (i < item.Cells.Count)
 			{
 				ClickyInkLiveNote.Words words = item.Cells[i];
-				bool flag4 = ClickyInkTableRules.IsCrossingOut(words, clock);
+				bool flag3 = ClickyInkTableRules.IsCrossingOut(words, clock);
 				PaperFont font = ((i == 0) ? ClickyPaperFonts.Hand(17.5 * fontScale) : ClickyPaperFonts.Typed(13.0 * fontScale, flag ? FontWeights.SemiBold : FontWeights.Normal));
-				InkTextView inkTextView = ClickyInkWordsView.Make(words, clock, style, font, pencil: false, flag3 ? new Color?(style.Quiet) : ((Color?)null));
-				if (flag3)
+				InkTextView inkTextView = ClickyInkWordsView.Make(words, clock, style, font, pencil: false, flag2 ? new Color?(style.Quiet) : ((Color?)null));
+				if (flag2)
 				{
 					inkTextView.Strikethrough = style.Fresh;
 				}
-				InkTextView inkTextView2 = inkTextView;
-				int value;
-				if (layout.Rigid[i])
-				{
-					value = ((!flag4) ? 1 : 2);
-				}
-				else
-				{
-					value = (flag4 ? 6 : 3);
-				}
-				inkTextView2.LineLimit = value;
+				inkTextView.LineLimit = ((!layout.Rigid[i]) ? (flag3 ? 6 : 3) : ((!flag3) ? 1 : 2));
 				inkTextView.MinimumScale = (layout.Rigid[i] ? 0.7 : 0.85);
 				frameworkElement = inkTextView;
 			}
@@ -146,9 +136,9 @@ public static class ClickyInkTable
 		Grid grid = new Grid();
 		if (flag)
 		{
-			double num = ClickyInkClock.Progress(clock, item.LandsAt + 0.3, item.LandsAt + 0.8);
+			double num2 = ClickyInkClock.Progress(clock, item.LandsAt + 0.3, item.LandsAt + 0.8);
 			ClickyShapeView clickyShapeView = ClickyShapeView.Fill(ClickyShape.RoundedRectangle(3.0), PickHighlight);
-			clickyShapeView.Width = Math.Max(0.0, width * num);
+			clickyShapeView.Width = Math.Max(0.0, width * num2);
 			clickyShapeView.Height = 20.0;
 			clickyShapeView.HorizontalAlignment = HorizontalAlignment.Left;
 			clickyShapeView.VerticalAlignment = VerticalAlignment.Center;

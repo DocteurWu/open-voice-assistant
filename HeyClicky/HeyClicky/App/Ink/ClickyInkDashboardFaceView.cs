@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -30,7 +31,7 @@ public static class ClickyInkDashboardFaceView
 		ClickyInkLiveNote.Words title = clickyInkLiveNote.Title;
 		if ((object)title != null)
 		{
-			clickyInkHStack.Children.Add(ClickyInkWordsView.Make(title, clock, clickyInkStyle, ClickyPaperFonts.Hand(21.0), pencil: false).With((InkTextView t) =>
+			clickyInkHStack.Children.Add(ClickyInkWordsView.Make(title, clock, clickyInkStyle, ClickyPaperFonts.Hand(21.0), pencil: false).With(delegate(InkTextView t)
 			{
 				t.LineLimit = 1;
 				t.MinimumScale = 0.7;
@@ -42,13 +43,13 @@ public static class ClickyInkDashboardFaceView
 		{
 			UIElementCollection children = clickyInkHStack.Children;
 			ClickyInkLiveNote.Block run2 = clickyInkDashboardBoard.Run;
-			children.Add((run2 != null) ? ClickyInkDashboardFormNeeds.RunStampMark(text, run2.Source, clock, run2.LandsAt, 9.0) : new ClickyPaperStamp(ClickyThingStatus.Watching, "RUN " + text, 9.0, -5.0));
+			children.Add((run2 != null) ? ClickyInkDashboardFormNeeds.RunStampMark(text, run2.Source, clock, run2.LandsAt, 9.0) : new ClickyPaperStamp(ClickyThingStatus.Watching, Strings.Notes.Run(text), 9.0, -5.0));
 		}
 		AddRow(clickyInkHStack);
 		ClickyInkGroup quiet = clickyInkDashboardBoard.Quiet;
 		if ((object)quiet != null)
 		{
-			AddRow(new ClickyInkHStack(7.0, InkVerticalAlignment.Center, ClickyInkDashboardFormNeeds.LampView(ClickyInkStatusState.Ok, 11.0, 2), ClickyInkWordsView.Make(quiet.Blocks[0].Words, clock, clickyInkStyle, ClickyPaperFonts.Hand(15.0), pencil: false, ClickyPaperInk.DoneGreen).With((InkTextView t) =>
+			AddRow(new ClickyInkHStack(7.0, InkVerticalAlignment.Center, ClickyInkDashboardFormNeeds.LampView(ClickyInkStatusState.Ok, 11.0, 2), ClickyInkWordsView.Make(quiet.Blocks[0].Words, clock, clickyInkStyle, ClickyPaperFonts.Hand(15.0), pencil: false, ClickyPaperInk.DoneGreen).With(delegate(InkTextView t)
 			{
 				t.LineLimit = 1;
 			})));
@@ -60,7 +61,7 @@ public static class ClickyInkDashboardFaceView
 			{
 				FrameworkElement frameworkElement = ClickyInkDashboardFormNeeds.LampView(clickyInkDashboardBoard.Overall, 11.0, 2);
 				frameworkElement.Margin = new Thickness(0.0, 3.0, 0.0, 0.0);
-				AddRow(new ClickyInkHStack(7.0, InkVerticalAlignment.Top, frameworkElement, ClickyInkWordsView.Make(answer.Blocks[0].Words, clock, clickyInkStyle, ClickyPaperFonts.Hand(15.0), pencil: false).With((InkTextView t) =>
+				AddRow(new ClickyInkHStack(7.0, InkVerticalAlignment.Top, frameworkElement, ClickyInkWordsView.Make(answer.Blocks[0].Words, clock, clickyInkStyle, ClickyPaperFonts.Hand(15.0), pencil: false).With(delegate(InkTextView t)
 				{
 					t.LineLimit = 2;
 				})));
@@ -111,24 +112,24 @@ public static class ClickyInkDashboardFaceView
 		ClickyInkDashboardBoard.ChangeCounts changes = clickyInkDashboardBoard.Changes;
 		if (changes.New > 0)
 		{
-			clickyInkHStack2.Children.Add(ClickyInkFormKit.Chip($"{changes.New} new", ClickyPaperInk.DoneGreen));
+			clickyInkHStack2.Children.Add(ClickyInkFormKit.Chip(Strings.Notes.New(changes.New), ClickyPaperInk.DoneGreen));
 		}
 		if (changes.Updated > 0)
 		{
-			clickyInkHStack2.Children.Add(ClickyInkFormKit.Chip($"{changes.Updated} updated", clickyInkStyle.Fresh));
+			clickyInkHStack2.Children.Add(ClickyInkFormKit.Chip(Strings.Notes.UpdatedUpdated(changes.Updated), clickyInkStyle.Fresh));
 		}
 		if (changes.Gone > 0)
 		{
-			clickyInkHStack2.Children.Add(ClickyInkFormKit.Chip($"{changes.Gone} gone", ClickyInkDashboardFormNeeds.Down));
+			clickyInkHStack2.Children.Add(ClickyInkFormKit.Chip(Strings.Notes.Gone(changes.Gone), ClickyInkDashboardFormNeeds.Down));
 		}
 		clickyInkHStack2.Children.Add(new ClickyInkSpacer());
 		string text2 = clickyInkRunLine?.Next;
 		if (text2 != null)
 		{
-			clickyInkHStack2.Children.Add(ClickyInkFormKit.Text("next " + text2, ClickyPaperFonts.Hand(13.0), clickyInkStyle.Quiet, 0.0, 1.0, 1));
+			clickyInkHStack2.Children.Add(ClickyInkFormKit.Text(Strings.Notes.Next(text2), ClickyPaperFonts.Hand(13.0), clickyInkStyle.Quiet, 0.0, 1.0, 1));
 		}
 		AddRow(clickyInkHStack2);
-		Grid grid2 = new Grid
+		Grid obj = new Grid
 		{
 			Width = Size.Width,
 			Height = Size.Height,
@@ -140,8 +141,8 @@ public static class ClickyInkDashboardFaceView
 				(UIElement)layout
 			}
 		};
-		ClickyInkFormKit.WithoutPenRenderer(grid2);
-		return grid2;
+		ClickyInkFormKit.WithoutPenRenderer(obj);
+		return obj;
 		void AddRow(FrameworkElement e, bool fills = false)
 		{
 			layout.RowDefinitions.Add(new RowDefinition

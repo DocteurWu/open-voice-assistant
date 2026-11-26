@@ -23,7 +23,7 @@ namespace HeyClicky.App.UI;
 
 public static class IntegrationLogos
 {
-	private static readonly (string Key, string Asset)[] Map = new (string, string)[36]
+	private static readonly (string Key, string Asset)[] Map = new(string, string)[36]
 	{
 		("gmail", "gmail-logo"),
 		("googlemeet", "google-meet-logo"),
@@ -77,10 +77,10 @@ public static class IntegrationLogos
 	private static string CacheDirectory => AppPaths.Combine("logo-cache");
 
 	[GeneratedRegex("[^a-z0-9]+")]
-	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.404")]
+	[GeneratedCode("System.Text.RegularExpressions.Generator", "9.0.15.2218")]
 	private static Regex NonAlnum()
 	{
-		return _003CRegexGenerator_g_003EF28A2296322AA8157E781741CAF5411F71FD48521B596B17CD636AF2E2B4F490D__NonAlnum_0.Instance;
+		return _003CRegexGenerator_g_003EF22FC3442AC5E4019D829E46656D354E5A091821F7E43602425AA67C175694FE5__NonAlnum_0.Instance;
 	}
 
 	private static string Normalized(string? value)
@@ -138,13 +138,13 @@ public static class IntegrationLogos
 				Color valueOrDefault = templateTint.GetValueOrDefault();
 				if (TemplateAssets.Contains(asset))
 				{
-					SvgImageSource svgImageSource = new SvgImageSource
+					SvgImageSource obj = new SvgImageSource
 					{
 						RasterizePixelWidth = num,
 						RasterizePixelHeight = num
 					};
-					LoadTintedAsync(svgImageSource, asset, valueOrDefault);
-					source = svgImageSource;
+					LoadTintedAsync(obj, asset, valueOrDefault);
+					source = obj;
 					goto IL_0098;
 				}
 			}
@@ -158,6 +158,7 @@ public static class IntegrationLogos
 		IL_0098:
 		return new Image
 		{
+			FlowDirection = FlowDirection.LeftToRight,
 			Source = source,
 			Width = size,
 			Height = size,
@@ -212,7 +213,8 @@ public static class IntegrationLogos
 			Height = size
 		};
 		host.Children.Add(fallback);
-		bool flag = !Uri.TryCreate(url, UriKind.Absolute, out Uri uri);
+		Uri uri;
+		bool flag = !Uri.TryCreate(url, UriKind.Absolute, out uri);
 		if (!flag)
 		{
 			string scheme = uri.Scheme;
@@ -231,7 +233,7 @@ public static class IntegrationLogos
 		}
 		else
 		{
-			orAdd.ContinueWith((Task<string?> t) => dq?.TryEnqueue(() =>
+			orAdd.ContinueWith((Task<string?> t) => dq?.TryEnqueue(delegate
 			{
 				Show(t.IsCompletedSuccessfully ? t.Result : null);
 			}), TaskScheduler.Default);
@@ -253,6 +255,7 @@ public static class IntegrationLogos
 				}));
 				image = new Image
 				{
+					FlowDirection = FlowDirection.LeftToRight,
 					Source = imageSource,
 					Width = size,
 					Height = size,
@@ -261,22 +264,22 @@ public static class IntegrationLogos
 				};
 				if (imageSource is SvgImageSource svgImageSource)
 				{
-					svgImageSource.Opened += (SvgImageSource _, SvgImageSourceOpenedEventArgs _) =>
+					svgImageSource.Opened += delegate
 					{
 						Opened();
 					};
-					svgImageSource.OpenFailed += (SvgImageSource _, SvgImageSourceFailedEventArgs _) =>
+					svgImageSource.OpenFailed += delegate
 					{
 						host.Children.Remove(image);
 					};
 				}
 				else if (imageSource is BitmapImage bitmapImage)
 				{
-					bitmapImage.ImageOpened += (object _, RoutedEventArgs _) =>
+					bitmapImage.ImageOpened += delegate
 					{
 						Opened();
 					};
-					bitmapImage.ImageFailed += (object _, ExceptionRoutedEventArgs _) =>
+					bitmapImage.ImageFailed += delegate
 					{
 						host.Children.Remove(image);
 					};
@@ -311,7 +314,7 @@ public static class IntegrationLogos
 			using HttpResponseMessage response = await RemoteHttp.GetAsync(uri).ConfigureAwait(continueOnCapturedContext: false);
 			if (!response.IsSuccessStatusCode)
 			{
-				Log.Warn("logos", $"{uri.Host}{uri.AbsolutePath}: HTTP {(int)response.StatusCode}");
+				Log.Warn("logos", $"{uri.Host}{uri.AbsolutePath}: HTTP {response.StatusCode}");
 				return null;
 			}
 			byte[] array2 = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(continueOnCapturedContext: false);
@@ -360,7 +363,7 @@ public static class IntegrationLogos
 		{
 			return ".ico";
 		}
-		string text = Encoding.UTF8.GetString(b, 0, Math.Min(b.Length, 512)).TrimStart(new char[5] { '\ufeff', ' ', '\r', '\n', '\t' });
+		string text = Encoding.UTF8.GetString(b, 0, Math.Min(b.Length, 512)).TrimStart('\ufeff', ' ', '\r', '\n', '\t');
 		if (text.StartsWith("<svg", StringComparison.OrdinalIgnoreCase) || (text.StartsWith("<?xml", StringComparison.OrdinalIgnoreCase) && text.Contains("<svg", StringComparison.OrdinalIgnoreCase)) || mediaType == "image/svg+xml")
 		{
 			return ".svg";

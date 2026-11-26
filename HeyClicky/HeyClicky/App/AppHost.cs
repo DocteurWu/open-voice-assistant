@@ -32,6 +32,7 @@ using HeyClicky.App.Interop;
 using HeyClicky.App.Notch;
 using HeyClicky.App.Notch.Peek;
 using HeyClicky.App.Notch.Surfaces;
+using HeyClicky.App.Notch.Window;
 using HeyClicky.App.Onboarding;
 using HeyClicky.App.OneBrain;
 using HeyClicky.App.Portraits;
@@ -42,8 +43,10 @@ using HeyClicky.App.Settings;
 using HeyClicky.App.Shell;
 using HeyClicky.App.UI;
 using HeyClicky.App.Wiring;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Auth;
 using HeyClicky.Core.Billing;
+using HeyClicky.Core.Brain;
 using HeyClicky.Core.Browser;
 using HeyClicky.Core.Configuration;
 using HeyClicky.Core.Dictation;
@@ -67,6 +70,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.VisualBasic.FileIO;
+using Windows.Graphics;
 using Windows.Media.Core;
 using Windows.Media.Playback;
 using Windows.UI;
@@ -75,6 +79,15 @@ namespace HeyClicky.App;
 
 public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 {
+	private enum ShortcutKind
+	{
+		PushToTalk,
+		Text,
+		Dictation
+	}
+
+	private readonly record struct VoiceOfferSampleReport(int Ready, int Total, int WaitMs);
+
 	private int agentCostLaneReadInFlight;
 
 	private DispatcherQueueTimer? ambientTimer;
@@ -91,9 +104,15 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 
 	private BillingUi? billing;
 
+	private DispatcherQueueTimer? friendJoinedHoldTimer;
+
+	private readonly UploadApprovalCard uploadApproval = new UploadApprovalCard();
+
 	private bool openBrowserSettingsWhenReady;
 
 	private bool paywallIntroVideoPlaying;
+
+	private const double PaywallIntroVideoCountsAsSeenAfterSeconds = 5.0;
 
 	private bool newAgentsUiDemoRun;
 
@@ -110,6 +129,8 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	private bool realServicesStarted;
 
 	private readonly List<string[]> pendingLaunchArgs = new List<string[]>();
+
+	private long lastLayoutCycleRecoveryAt = -4611686018427387904L;
 
 	private bool cursorDockFlightInProgress;
 
@@ -143,9 +164,25 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 
 	private bool introSequenceActive;
 
+	private bool introReelShowsDock;
+
+	private readonly ConcurrentDictionary<string, byte> introReelDemoTaskIds = new ConcurrentDictionary<string, byte>();
+
+	private DateTimeOffset? onboardingStartedAt;
+
+	private bool introReelLookHeldWhileFolding;
+
+	private int introReelDockChange;
+
+	private double introVideoDebugStartSeconds;
+
 	private static readonly string ResearchBuddyPrompt = "I am a CEO of SpaceX, the rocket company. Do a simple competitor reserach for this rocket company, save it as a PDF inside your own projects folder (the cwd you were started in; do NOT save to Downloads, Desktop, Documents, or anywhere else). Do NOT open the file yourself, just list it in your ARTIFACTS block and HeyClicky will open the finished file automatically once you're done. Don't overcomplicate this, max 2 pages. Include a picture of a newest NASA rocket. Don't spend more than 1 minute on this. ";
 
 	private static readonly string ShippyPrompt = "agent, create a very simple but fun looking personalized welcome website on this computer: one plain .html file (CSS baked in, no frameworks, no javascript, no server). It must be a SINGLE non-scrolling screen: everything fits in one 100vh viewport, body overflow hidden, no scrollbars. Top/center: a big friendly hero that says `hello {name}`; learn the name of the user from the context you know (their HeyClicky signup name, maybe name of the user on this PC), and you can add one short personal line under it if you know anything about me. Along the BOTTOM: a small friendly section heading like `you can use HeyClicky with any app`, then one compact horizontal row of 4-5 apps ACTUALLY installed on this PC (check the Start menu shortcuts under %ProgramData%\\Microsoft\\Windows\\Start Menu\\Programs and %AppData%\\Microsoft\\Windows\\Start Menu\\Programs), each as a small card: the app's REAL icon, the app name, and 2-3 punchy bullet points (max ~7 words each) on using HeyClicky with THAT app. Write bullets ONLY from HeyClicky's real capabilities, matched to what the app is for: hold ctrl+alt and talk about anything on screen; circle something while asking and HeyClicky sees exactly what you marked; it points at buttons and walks you through apps step by step; or hand it a one-command background task (agents research the web, write files/PDFs/spreadsheets, build and preview websites, do git and GitHub work, and use connected apps like Gmail, Calendar, Notion, and Linear). Never promise scheduled automation, always-on monitoring, or image/video generation. REAL icons only, never emoji or drawn placeholders: extract each icon from the app's .exe or .lnk target with PowerShell (System.Drawing.Icon ExtractAssociatedIcon, saved as a 128px png), save the pngs NEXT to the .html, and reference them with relative paths. Save the .html inside your own projects folder (the cwd you were started in; do NOT save to Downloads, Desktop, Documents, or anywhere else). Do NOT open the file yourself, just list the plain .html file (file://...) in your ARTIFACTS block and HeyClicky will open it automatically once you're done. Do NOT spin up a local server or open a localhost URL. Ignore github or anything like this, just a plain demo .html file right where you are. (Ignore the rocket topic.)";
+
+	private static readonly (string Title, string[] Steps) ResearchBuddyJob = (Title: "SpaceX Competitor Report", Steps: new string[4] { "Find SpaceX's competitors", "Compare their rockets", "Find a NASA rocket photo", "Make the PDF" });
+
+	private static readonly (string Title, string[] Steps) ShippyJob = (Title: "Your Welcome Website", Steps: new string[4] { "Learn your name", "Find the apps on this PC", "Build your welcome page", "Check it fits on one screen" });
 
 	private const string ResearchBuddyAsk = "I'm the CEO of this rocket company you see on my screen. Can you research my competitors and save it as a PDF?";
 
@@ -168,6 +205,28 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	private bool observingNotchLinkOpens;
 
 	private bool notchWasOpen;
+
+	public static readonly IReadOnlyList<(string Title, string Key)> NotchCardPreviews = new global::_003C_003Ez__ReadOnlyArray<(string, string)>(new(string, string)[18]
+	{
+		("Agent needs you", "agent_needs_you"),
+		("Agent finished", "agent_done"),
+		("Agent failed", "agent_failed"),
+		("HeyClicky drive (ask, then driving)", "clicky_drive"),
+		("Usage at 75%", "usage"),
+		("Suggestions feedback", "suggestions_feedback"),
+		("Voice offer", "voice_offer"),
+		("Meeting starting", "meeting"),
+		("Can't hear the microphone", "mic"),
+		("Dictation copied to clipboard", "dictation_clipboard"),
+		("Reply copied (PC muted)", "muted"),
+		("Can't read this document", "document"),
+		("HeyClicky updated", "updated"),
+		("Your plan is changing", "plan_change"),
+		("Added to your dictionary", "dictionary"),
+		("Connect an app", "integration_suggestion"),
+		("App connected", "integration_connected"),
+		("Spotify voice tip", "spotify")
+	});
 
 	private static readonly bool EarconsMuted = Environment.GetEnvironmentVariable("HEYCLICKY_MUTE_AUDIO") == "1";
 
@@ -198,16 +257,6 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	private AppSettings? appliedSettings;
 
 	private bool accountWasSignedIn;
-
-	private static readonly HashSet<string> CoverageIgnoredProcesses = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-	{
-		"chrome", "msedge", "firefox", "brave", "opera", "opera_gx", "vivaldi", "arc", "zen", "duckduckgo",
-		"iexplore"
-	};
-
-	private nint coverageForeground;
-
-	private CancellationTokenSource? coverageProbe;
 
 	private UpdateService? updates;
 
@@ -240,6 +289,20 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	private DispatcherQueueTimer? notchAboveDrawingTimer;
 
 	private bool trayTooltipWired;
+
+	private bool voiceOfferCheckInFlight;
+
+	private NotchLiveEvent.VoiceOffer? shownVoiceOffer;
+
+	private string voiceOfferVoiceBefore = "";
+
+	private DateTime voiceOfferShownAt;
+
+	private int voiceOfferPicks;
+
+	private string voiceOfferLastPicked = "";
+
+	private (string UserId, VoiceOfferAnswer Answer)? voiceOfferServerAnswer;
 
 	private TrayIcon? tray;
 
@@ -350,11 +413,77 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 
 	internal PanelWindow? TourPanelWindow => tutorial?.Window;
 
+	internal OnboardingStepPrefetchRules.SayHiName? OnboardingSayHiName => OnboardingStepPrefetchRules.SayHiNameFor(Services.Auth.User?.DisplayName, Environment.UserName);
+
+	internal bool IsOnboardingDrawStepStageRunning => tutorial?.IsDrawStepStageRunning ?? false;
+
+	internal bool IsOnboardingDrawStepPrefetchReady
+	{
+		get
+		{
+			TutorialWindow tutorialWindow = tutorial;
+			if (tutorialWindow != null && tutorialWindow.IsRunning && tutorialWindow.CurrentStep == TutorialWindow.Step.DrawDemo && !tutorialWindow.IsDrawStepStageRunning && !tutorialWindow.IsStepCompleted(TutorialWindow.Step.DrawDemo))
+			{
+				RealStack real = Real;
+				if (real != null && real.Core.Auth.IsSignedIn)
+				{
+					OnboardingTutorialViewModel onboardingTutorialViewModel = real.Tutorial;
+					if (onboardingTutorialViewModel != null && onboardingTutorialViewModel.Phase == OnboardingTutorialPhase.Running)
+					{
+						OnboardingTutorialStep? currentStep = onboardingTutorialViewModel.CurrentStep;
+						if (currentStep.HasValue && currentStep == OnboardingTutorialStep.DrawDemo && !onboardingTutorialViewModel.IsCurrentStepCompleted)
+						{
+							InterviewController interview = Interview;
+							if ((interview == null || !interview.IsActive) && !real.Companion.IsListening)
+							{
+								return real.Companion.ActiveTurnCount == 0;
+							}
+						}
+					}
+				}
+			}
+			return false;
+		}
+	}
+
+	internal bool IsOnboardingSayHiPrefetchReady
+	{
+		get
+		{
+			TutorialWindow tutorialWindow = tutorial;
+			if (tutorialWindow != null && tutorialWindow.IsRunning && OnboardingStepPrefetch.SayHi.MayStartOn(tutorialWindow.CurrentStep) && !tutorialWindow.IsStepCompleted(TutorialWindow.Step.VoiceHello))
+			{
+				RealStack real = Real;
+				if (real != null && real.Core.Auth.IsSignedIn && real.Tutorial.Phase == OnboardingTutorialPhase.Running)
+				{
+					InterviewController interview = Interview;
+					if ((interview == null || !interview.IsActive) && !real.Companion.IsListening)
+					{
+						return real.Companion.ActiveTurnCount == 0;
+					}
+				}
+			}
+			return false;
+		}
+	}
+
 	internal ClickyTakeOverController? ClickyDrive { get; private set; }
 
 	internal AgentDriveConsent? ClickyDriveConsent { get; private set; }
 
 	public AgentsInkNoteHost? InkNoteHost { get; private set; }
+
+	private bool OnboardingInProgress
+	{
+		get
+		{
+			if (!introSequenceActive)
+			{
+				return Real?.Tutorial.IsEngaged ?? false;
+			}
+			return true;
+		}
+	}
 
 	public CursorCompanion CursorCompanion => cursorCompanion ?? (cursorCompanion = CreateCursorCompanion());
 
@@ -370,7 +499,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				RealStack real = Real;
 				lessonService = (lessons = ((real != null && real.IsComplete) ? new LessonService(real, DispatcherQueue, ExcludeFromCapture, () => Services.Settings.CursorColorHex)
 				{
-					NotchPoint = () =>
+					NotchPoint = delegate
 					{
 						Displays.Monitor monitor = Displays.ForWindow(NotchUi.Window.Hwnd);
 						return (X: monitor.Bounds.Left + monitor.Bounds.Width / 2, Y: monitor.Bounds.Top);
@@ -398,7 +527,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	{
 		get
 		{
-			if (HasCompletedOnboardingNow && !introSequenceActive)
+			if (HasCompletedOnboardingNow && (!introSequenceActive || introReelShowsDock))
 			{
 				RealStack? real = Real;
 				if (real == null)
@@ -467,6 +596,8 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		}
 	}
 
+	internal bool IsOnboardingExperienceInProgress => OnboardingInProgress;
+
 	public bool HidesHomePromotionalButtons
 	{
 		get
@@ -526,7 +657,9 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		}
 	}
 
-	private bool ExcludeFromCapture => !Options.AllowCapture;
+	private bool IsVoiceOfferShowing => CorePresenter?.HasLiveEvent<NotchLiveEvent.VoiceOffer>() ?? false;
+
+	internal bool ExcludeFromCapture => !Options.AllowCapture;
 
 	private bool AllPermissionsGranted
 	{
@@ -555,7 +688,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		{
 			return;
 		}
-		Task.Run(async () =>
+		Task.Run(async delegate
 		{
 			try
 			{
@@ -575,26 +708,26 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 
 	private void StartAmbient()
 	{
-		Services.Agents.TasksChanged += (object? _, EventArgs _) =>
+		Services.Agents.TasksChanged += delegate
 		{
 			DispatcherQueue.TryEnqueue(SyncAgentActivity);
 		};
 		ambientTimer = DispatcherQueue.CreateTimer();
 		ambientTimer.Interval = TimeSpan.FromMilliseconds(500L, 0L);
 		ambientTimer.IsRepeating = true;
-		ambientTimer.Tick += (DispatcherQueueTimer _, object _) =>
+		ambientTimer.Tick += delegate
 		{
 			AmbientTick();
 		};
 		ambientTimer.Start();
 		FocusWatch.Start();
+		FocusWatch.ForegroundChanged += OnForegroundChanged;
 		SyncAgentActivity();
-		SyncDockedStrip();
 	}
 
 	private void SyncAgentActivity()
 	{
-		List<AgentTaskSnapshot> list = Services.Agents.Tasks.Where((AgentTaskSnapshot t) =>
+		List<AgentTaskSnapshot> list = Services.Agents.Tasks.Where(delegate(AgentTaskSnapshot t)
 		{
 			AgentTaskStatus status = t.Status;
 			return (uint)status <= 1u;
@@ -626,24 +759,19 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		}
 	}
 
-	private void SyncDockedStrip()
-	{
-		if (Services.Settings.CursorDocked && !cursorDockFlightInProgress)
-		{
-			Services.Presenter.ShowLiveEvent(new NotchLiveEvent.DockedIdle());
-		}
-		else
-		{
-			Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.DockedIdle));
-		}
-	}
-
 	private void AmbientTick()
 	{
-		TrackDockedStripCoverage();
 		if (NotchView.IsAmbient(Services.Presenter.Presentation) && !NotchUi.IsHovering)
 		{
 			NotchUi.FollowCursorDisplay();
+		}
+		else
+		{
+			NotchPresenter corePresenter = CorePresenter;
+			if (corePresenter != null && corePresenter.IsNotchOpenOnRequestWithoutHover && !NotchUi.IsHovering)
+			{
+				NotchUi.MoveOpenNotchToHoveredDisplay();
+			}
 		}
 		bool flag = QuietContext.IsFullscreenOn(NotchUi.MonitorHandle);
 		if (flag != lastFullscreenOnNotch)
@@ -659,21 +787,21 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 
 	private void StartArtifactAutoOpen(RealStack real)
 	{
-		real.Agents.TaskEvent += (object? _, AgentTaskEvent e) =>
+		real.Agents.TaskEvent += delegate(object? _, AgentTaskEvent e)
 		{
 			if (e.Kind == AgentTaskEventKind.Finished)
 			{
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					AutoOpenPrimaryArtifact(real, e.TaskId);
 				});
 			}
 		};
-		real.Tutorial.PropertyChanged += (object? _, PropertyChangedEventArgs e) =>
+		real.Tutorial.PropertyChanged += delegate(object? _, PropertyChangedEventArgs e)
 		{
 			if (e.PropertyName == "IsEngaged")
 			{
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					if (!real.Tutorial.IsEngaged)
 					{
@@ -698,7 +826,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			{
 				string clickySlug = taskDetail.ClickySlug;
 				string text2 = ((clickySlug != null) ? (real.Agents.WorkspacePath(clickySlug) ?? taskDetail.WorkspacePath) : taskDetail.WorkspacePath);
-				if (taskDetail.IsDemo || onboardingDemoTaskIds.ContainsKey(taskId))
+				if (taskDetail.IsDemo || onboardingDemoTaskIds.ContainsKey(taskId) || OnboardingInProgress)
 				{
 					Log.Info("agents", "artifact auto_open skipped for demo task " + taskId + ": " + text);
 					return;
@@ -748,7 +876,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		}
 		heldArtifactDrain = DispatcherQueue.CreateTimer();
 		heldArtifactDrain.Interval = TimeSpan.FromSeconds(10L);
-		heldArtifactDrain.Tick += (DispatcherQueueTimer timer, object _) =>
+		heldArtifactDrain.Tick += delegate(DispatcherQueueTimer timer, object _)
 		{
 			if (real.Tutorial.IsEngaged || heldArtifactOpens.Count == 0)
 			{
@@ -786,16 +914,28 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		BillingUi billingUi = new BillingUi(real.Core.Billing, real.Core.Worker, DispatcherQueue, OpenUrl, TuckAwayForPaywall, ExcludeFromCapture)
 		{
 			CanSayLine = () => Services.Settings.HasCompletedOnboarding && !real.Tutorial.IsEngaged && real.Companion.State == VoiceState.Idle,
-			HoldShortcutDescription = () => Services.Settings.PushToTalkDisplay.ToLowerInvariant()
+			HoldShortcutDescription = () => Services.Settings.PushToTalkDisplay.ToLowerInvariant(),
+			CursorColorHex = () => Services.Settings.CursorColorHex
 		};
 		billingUi.CursorLine += SayBillingLine;
+		PaywallV3Parts.PenColorHex = () => Services.Settings.CursorColorHex;
+		billingUi.OpenBillingPage = delegate(BillingPageIntent intent)
+		{
+			BillingPageNavigation.Pending = intent;
+			OpenSettings(NotchSettingsSection.Billing);
+		};
+		billingUi.OpenInvitesPage = delegate
+		{
+			OpenSettings(NotchSettingsSection.Referral);
+		};
 		billing = billingUi;
 		Services.Billing = billingUi;
-		real.Agents.PaywallReached += (object? _, AgentPaywallEventArgs e) =>
+		billingUi.ResumeFriendWatchIfNeeded();
+		real.Agents.PaywallReached += delegate(object? _, AgentPaywallEventArgs e)
 		{
 			BillingPaywallDetector.HandleIfPaywall(e.StatusCode, Encoding.UTF8.GetBytes(e.Body), e.Presents);
 		};
-		real.Agents.TaskEvent += (object? _, AgentTaskEvent e) =>
+		real.Agents.TaskEvent += delegate(object? _, AgentTaskEvent e)
 		{
 			AgentTaskEventKind kind = e.Kind;
 			if ((kind == AgentTaskEventKind.Finished || kind == AgentTaskEventKind.Stopped) ? true : false)
@@ -803,7 +943,299 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				_ = real.Core.Billing.RefreshAsync();
 			}
 		};
+		real.Core.Billing.Changed += delegate
+		{
+			DispatcherQueue.TryEnqueue(delegate
+			{
+				OfferPlanChangingNoticeIfDue(real);
+			});
+		};
+		real.Core.Billing.Changed += delegate
+		{
+			DispatcherQueue.TryEnqueue(delegate
+			{
+				OfferUsageNudgeHeadsUpIfDue(real);
+			});
+		};
 		real.Core.Billing.RefreshAsync();
+	}
+
+	private void OfferPlanChangingNoticeIfDue(RealStack real)
+	{
+		BillingStateService billingStateService = real.Core.Billing;
+		bool flag = Services.Presenter is NotchPresenter notchPresenter && notchPresenter.HasLiveEvent<NotchLiveEvent.PlanChanging>();
+		DateTimeOffset? dateTimeOffset = CreditsUsageText.LegacyNoticeStart(billingStateService.Plan);
+		if (dateTimeOffset.HasValue)
+		{
+			DateTimeOffset valueOrDefault = dateTimeOffset.GetValueOrDefault();
+			string authenticatedUserId = billingStateService.AuthenticatedUserId;
+			if (authenticatedUserId != null && Services.Settings.HasCompletedOnboarding && !real.Tutorial.IsEngaged && !(NotchPreferences.HasSeenPlanChangingNotice(authenticatedUserId) || flag))
+			{
+				Log.Info("Billing", $"showing the plan-changing card (starts {valueOrDefault:yyyy-MM-dd})");
+				Services.Presenter.ShowLiveEvent(new NotchLiveEvent.PlanChanging(CreditsUsageText.LongDate(valueOrDefault), (billingStateService.Credits?.CanSwitchNow == true) ?? false));
+				ClickyAnalytics.TrackCreditsAction("plan_change_notice_shown");
+			}
+		}
+		else if (flag)
+		{
+			Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.PlanChanging));
+		}
+	}
+
+	public void DismissPlanChangingNotice(bool tracksDismissal = true)
+	{
+		if (tracksDismissal)
+		{
+			ClickyAnalytics.TrackCreditsAction("plan_change_notice_dismissed");
+		}
+		string text = billing?.State.AuthenticatedUserId;
+		if (text != null)
+		{
+			NotchPreferences.MarkPlanChangingNoticeSeen(text);
+		}
+		Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.PlanChanging));
+	}
+
+	public async Task<bool> SwitchToCreditsFromPlanChangingNoticeAsync()
+	{
+		if (billing == null)
+		{
+			return false;
+		}
+		string text = await billing.SwitchToCreditsAsync("plan_change_notice");
+		if (text != null)
+		{
+			billing.SayLine(text);
+			return false;
+		}
+		DismissPlanChangingNotice(tracksDismissal: false);
+		return true;
+	}
+
+	private void OfferUsageNudgeHeadsUpIfDue(RealStack real)
+	{
+		BillingStateService billingStateService = real.Core.Billing;
+		NotchPresenter notchPresenter = Services.Presenter as NotchPresenter;
+		if (billingStateService.AuthenticatedUserId == null && notchPresenter != null && notchPresenter.HasLiveEvent<NotchLiveEvent.UsageNudgeHeadsUp>())
+		{
+			Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.UsageNudgeHeadsUp));
+		}
+		string authenticatedUserId = billingStateService.AuthenticatedUserId;
+		if (authenticatedUserId == null || !HeaderPills.MayShowUsageNudge() || real.Tutorial.IsEngaged || !billingStateService.IsPlanFromServer)
+		{
+			return;
+		}
+		ClearUsageCardsNoLongerTrue(billingStateService.Credits?.Nudge, authenticatedUserId);
+		if (billingStateService.IsTeamManagedPlan)
+		{
+			return;
+		}
+		OfferFriendJoinedCardIfDue(real, authenticatedUserId);
+		PlanUsageNudge planUsageNudge = billingStateService.Credits?.Nudge;
+		if ((object)planUsageNudge == null || (notchPresenter != null && notchPresenter.HasLiveEvent<NotchLiveEvent.UsageNudgeHeadsUp>()))
+		{
+			return;
+		}
+		string windowKey = planUsageNudge.WindowKey ?? "no-window";
+		PlanUsageNudgePopOut popOut = planUsageNudge.PopOut;
+		int num;
+		if ((object)popOut != null)
+		{
+			string title = popOut.Title;
+			if (title != null && title.Length > 0)
+			{
+				string body = popOut.Body;
+				if (body != null)
+				{
+					num = ((body.Length > 0) ? 1 : 0);
+					goto IL_0112;
+				}
+			}
+		}
+		num = 0;
+		goto IL_0112;
+		IL_0112:
+		bool flag = (byte)num != 0;
+		if (flag)
+		{
+			string body = planUsageNudge.Level;
+			bool flag2 = ((body == "low" || body == "almost_out") ? true : false);
+			flag = flag2;
+		}
+		if (flag)
+		{
+			string surface = "pop_out_" + planUsageNudge.Level;
+			if (!NotchPreferences.HasSeenUsageNudge(surface, authenticatedUserId, windowKey) && !QuietContext.IsQuiet())
+			{
+				NotchPreferences.MarkUsageNudgeSeen(surface, authenticatedUserId, windowKey);
+				Log.Info("Billing", "showing the usage pop-out (" + planUsageNudge.Level + ")");
+				if ((object)planUsageNudge.Share != null)
+				{
+					billingStateService.RefreshReferralAsync();
+				}
+				bool flag3 = popOut.PrimaryAction == "dismiss";
+				Services.Presenter.ShowLiveEvent(new NotchLiveEvent.UsageNudgeHeadsUp(popOut.Title, popOut.Body, popOut.PrimaryLabel ?? (flag3 ? Strings.Common.GotIt : planUsageNudge.CtaLabel), "pop_out", popOut.PrimaryAction ?? planUsageNudge.CtaAction, flag3 ? null : Strings.Common.NotNow, planUsageNudge.Level, windowKey, popOut.NotNowOffer, null, IsLinkCopied: false, null, null, popOut.Tone, billingStateService.Credits?.UsedPercent, popOut.LeftText, popOut.ResetText));
+				ClickyAnalytics.TrackUsageNudge("shown", planUsageNudge.Level, "pop_out");
+			}
+		}
+		else
+		{
+			if ((object)planUsageNudge == null || !(planUsageNudge.Level == "low"))
+			{
+				return;
+			}
+			PlanUsageNudgeHeadsUp headsUp = planUsageNudge.HeadsUp;
+			if ((object)headsUp == null)
+			{
+				return;
+			}
+			string body = headsUp.Title;
+			if (body != null && body.Length > 0)
+			{
+				string title = headsUp.Body;
+				if (title != null && title.Length > 0 && !NotchPreferences.HasSeenUsageNudge("heads_up", authenticatedUserId, windowKey) && !QuietContext.IsQuiet())
+				{
+					NotchPreferences.MarkUsageNudgeSeen("heads_up", authenticatedUserId, windowKey);
+					Log.Info("Billing", "showing the usage nudge card (75% used)");
+					Services.Presenter.ShowLiveEvent(new NotchLiveEvent.UsageNudgeHeadsUp(headsUp.Title, headsUp.Body, planUsageNudge.CtaLabel, "heads_up", planUsageNudge.CtaAction, null, planUsageNudge.Level, windowKey));
+					UsageNudgeActions.NoteShown(planUsageNudge, "heads_up");
+				}
+			}
+		}
+	}
+
+	private void ClearUsageCardsNoLongerTrue(PlanUsageNudge? nudge, string userId)
+	{
+		if (!(Services.Presenter is NotchPresenter notchPresenter))
+		{
+			return;
+		}
+		NotchLiveEvent.UsageNudgeHeadsUp usageNudgeHeadsUp = notchPresenter.CurrentLiveEvent<NotchLiveEvent.UsageNudgeHeadsUp>();
+		if ((object)usageNudgeHeadsUp == null || !UsageNudgeCards.IsNoLongerTrue(usageNudgeHeadsUp.Kind, usageNudgeHeadsUp.Level, usageNudgeHeadsUp.WindowKey, nudge))
+		{
+			return;
+		}
+		Log.Info("Billing", "usage card cleared: the plan now says " + (nudge?.Level ?? "no nudge"));
+		if (usageNudgeHeadsUp.Kind == "heads_up" && ((object)nudge == null || nudge.Level == "half"))
+		{
+			string windowKey = usageNudgeHeadsUp.WindowKey;
+			if (windowKey != null)
+			{
+				NotchPreferences.UnmarkUsageNudgeSeen("heads_up", userId, windowKey);
+			}
+		}
+		Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.UsageNudgeHeadsUp));
+	}
+
+	private void OfferFriendJoinedCardIfDue(RealStack real, string userId)
+	{
+		PlanReferralReward planReferralReward = real.Core.Billing.Credits?.ReferralReward;
+		if ((object)planReferralReward == null)
+		{
+			return;
+		}
+		string grantedAt = planReferralReward.GrantedAt;
+		if (grantedAt == null || grantedAt.Length <= 0 || !UsageNudgeCards.IsFreshReward(planReferralReward, DateTimeOffset.Now) || UsageOfferHistory.Shared.FriendJoinedSeen(userId, grantedAt))
+		{
+			return;
+		}
+		(string, string)? tuple = UsageNudgeCards.FriendJoined(planReferralReward);
+		if (!tuple.HasValue)
+		{
+			return;
+		}
+		(string, string) valueOrDefault = tuple.GetValueOrDefault();
+		if (QuietContext.IsQuiet())
+		{
+			return;
+		}
+		if (Services.Presenter is NotchPresenter notchPresenter)
+		{
+			NotchLiveEvent.UsageNudgeHeadsUp usageNudgeHeadsUp = notchPresenter.CurrentLiveEvent<NotchLiveEvent.UsageNudgeHeadsUp>();
+			if ((object)usageNudgeHeadsUp != null)
+			{
+				string kind = usageNudgeHeadsUp.Kind;
+				if (!(kind == "pop_out") && !(kind == "share"))
+				{
+					return;
+				}
+			}
+		}
+		if (IsNotchInUseForUsageCards())
+		{
+			HoldFriendJoinedCardUntilNotchCloses(real, userId);
+			return;
+		}
+		UsageOfferHistory.Shared.MarkFriendJoinedSeen(userId, grantedAt);
+		Log.Info("Billing", "showing the friend-joined card (" + planReferralReward.Kind + ")");
+		Services.Presenter.ShowLiveEvent(new NotchLiveEvent.UsageNudgeHeadsUp(valueOrDefault.Item1, valueOrDefault.Item2, null, "friend_joined", null, null, "friend_joined", grantedAt, null, null, IsLinkCopied: false, planReferralReward.FriendName, planReferralReward.FriendAvatarUrl));
+		ClickyAnalytics.TrackUsageNudge("shown", "friend_joined", "friend_joined");
+		try
+		{
+			Sounds.Play("hatching", 0.6);
+		}
+		catch (Exception ex)
+		{
+			Log.Warn("Billing", "hatching chime: " + ex.Message);
+		}
+	}
+
+	private bool IsNotchInUseForUsageCards()
+	{
+		NotchPresentation presentation = Services.Presenter.Presentation;
+		bool flag = ((presentation is NotchPresentation.TextInput || presentation is NotchPresentation.TextResponse) ? true : false);
+		bool flag2 = flag;
+		if (!flag2)
+		{
+			bool flag3 = ((Services.Presenter is NotchPresenter notchPresenter && (notchPresenter.IsHovering || notchPresenter.IsNotchChatSessionOpen)) ? true : false);
+			flag2 = flag3;
+		}
+		return flag2;
+	}
+
+	private void HoldFriendJoinedCardUntilNotchCloses(RealStack real, string userId)
+	{
+		if ((object)friendJoinedHoldTimer != null)
+		{
+			return;
+		}
+		int ticks = 0;
+		DateTimeOffset? closedSince = null;
+		DispatcherQueueTimer dispatcherQueueTimer = DispatcherQueue.CreateTimer().Rooted();
+		dispatcherQueueTimer.Interval = TimeSpan.FromSeconds(1L);
+		dispatcherQueueTimer.IsRepeating = true;
+		dispatcherQueueTimer.Tick += delegate(DispatcherQueueTimer t, object _)
+		{
+			if (++ticks > 3600)
+			{
+				TimerRoots.Release(t);
+				friendJoinedHoldTimer = null;
+			}
+			else if (IsNotchInUseForUsageCards())
+			{
+				closedSince = null;
+			}
+			else
+			{
+				DateTimeOffset valueOrDefault = closedSince.GetValueOrDefault();
+				if (!closedSince.HasValue)
+				{
+					valueOrDefault = DateTimeOffset.Now;
+					closedSince = valueOrDefault;
+				}
+				if (!(DateTimeOffset.Now - closedSince.Value < TimeSpan.FromSeconds(3L)))
+				{
+					TimerRoots.Release(t);
+					friendJoinedHoldTimer = null;
+					if (real.Core.Billing.AuthenticatedUserId == userId)
+					{
+						OfferFriendJoinedCardIfDue(real, userId);
+					}
+				}
+			}
+		};
+		friendJoinedHoldTimer = dispatcherQueueTimer;
+		dispatcherQueueTimer.Start();
 	}
 
 	private void TuckAwayForPaywall()
@@ -828,7 +1260,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		AgentService agents = real.Agents;
 		if (NoteClickyEventForOneBrain == null)
 		{
-			Action<string, string> action = (NoteClickyEventForOneBrain = (string threadId, string eventText) =>
+			Action<string, string> action = (NoteClickyEventForOneBrain = delegate(string threadId, string eventText)
 			{
 				NoteJobEventForOneBrain(real, threadId, eventText);
 			});
@@ -837,13 +1269,31 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		bridge.OpenInBrowserExecutable = ChromeInternalPages.Open;
 		bridge.ScreenDriveIsAvailable = () => flow.Drive?.IsAvailable ?? false;
 		flow.Attach(this);
+		agents.ChromeAnswerMeaningsForBrain = () => flow.AnswerMeaningsForBrain;
 		bridge.ThreadSkipsChrome = flow.SkipsChrome;
-		bridge.AgentTurnLookup = (string thread, string turn) =>
+		AgentHarnessRunnerRuntime.WaitingOnUser = () => MacStepWaiters.Shared.IsAnyStepOpen || uploadApproval.IsAsking;
+		bridge.UploadApprovalHandler = delegate(IReadOnlyList<string> names, string? site, string title)
+		{
+			if (real.Core.Settings.Current.AgentAlwaysApproveFileUploads)
+			{
+				return Task.FromResult(UploadApprovalAnswer.Allowed);
+			}
+			TaskCompletionSource<UploadApprovalAnswer> answer = new TaskCompletionSource<UploadApprovalAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
+			if (!DispatcherQueue.TryEnqueue(delegate
+			{
+				uploadApproval.Ask(names, site, title, DS.CursorColor(Services.Settings.CursorColorHex), SaveAlways, answer);
+			}))
+			{
+				answer.TrySetResult(UploadApprovalAnswer.Unanswered);
+			}
+			return answer.Task;
+		};
+		bridge.AgentTurnLookup = delegate(string thread, string turn)
 		{
 			AgentBrowserTurn agentBrowserTurn = agents.BrowserTurn(thread, turn);
 			return ((object)agentBrowserTurn == null) ? null : new BrowserTurnContext(agentBrowserTurn.Title, ClickyBrowserBridge.GroupTitle(agentBrowserTurn.GroupLabel), ClickyBrowserBridge.ProgressLine(agentBrowserTurn.LatestCommentary, agentBrowserTurn.ThinkingHeading), agentBrowserTurn.IsActive);
 		};
-		agents.BrowserMcpServerProvider = (CancellationToken _) =>
+		agents.BrowserMcpServerProvider = delegate
 		{
 			(string, string)? tuple = bridge.EnsureAgentEndpoint();
 			object result;
@@ -859,65 +1309,67 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			return Task.FromResult((AgentHarnessMcpServer)result);
 		};
 		agents.BrowserTurnEnded += bridge.Finish;
-		agents.BrowserAccessShouldStop += bridge.StopAccess;
-		bridge.AgentNeedsChromeConnection += agents.MarkNeedsChromeConnection;
-		agents.TaskNeedsChromeConnection += (string thread) =>
+		bridge.AgentNeedsChromeConnection += agents.NoteFoundChromeNotConnected;
+		agents.ChromeIsConnected = () => bridge.IsConnected;
+		agents.ThreadSkipsChrome = flow.SkipsChrome;
+		agents.TaskNeedsChromeConnection += delegate(string thread)
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				flow.JobNeedsChrome(thread);
 			});
 		};
-		agents.TaskEvent += (object? _, AgentTaskEvent e) =>
+		agents.TaskNoLongerWaitsOnChrome += delegate(string thread)
 		{
-			AgentTaskEventKind kind = e.Kind;
-			if ((uint)(kind - 8) <= 2u)
+			DispatcherQueue.TryEnqueue(delegate
 			{
-				string thread = agents.GetTaskDetail(e.TaskId)?.Snapshot.ThreadId;
-				DispatcherQueue.TryEnqueue(() =>
-				{
-					flow.TurnEnded(thread);
-				});
-			}
-		};
-		bridge.DevelopmentSetupOpened += (string browserName) =>
-		{
-			DispatcherQueue.TryEnqueue(() =>
-			{
-				if (!flow.IsBusy)
-				{
-					SayAtCursorAsync("in " + browserName.ToLowerInvariant() + ", turn on developer mode (top right), then drag the heyclicky folder from explorer onto the page", streamed: true, 16.0);
-				}
+				flow.TurnEndedWithoutChrome(thread);
 			});
 		};
-		bridge.ExtensionConnected += (bool isFirstConnection) =>
+		bridge.ExtensionConnected += delegate(bool isFirstConnection)
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
-				SayAtCursorAsync(isFirstConnection ? "chrome's connected! i can use the sites you're signed into now ^_^" : "chrome's connected again", streamed: true, 7.0);
+				string browserName = bridge.SetupBrowserName.ToLowerInvariant();
+				SayAtCursorAsync(isFirstConnection ? Strings.Chrome.SConnectedICan(browserName) : Strings.Chrome.SConnectedAgain(browserName), streamed: true, 7.0);
 			});
 		};
-		bridge.Changed += () =>
+		bridge.SetupFailed += delegate(string message)
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
+			{
+				SayAtCursorAsync(message, streamed: true, 12.0);
+			});
+		};
+		bridge.Changed += delegate
+		{
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				NotchSettingsTab.ShownContent?.OnBrowserConnectionChanged();
 			});
 		};
-		flow.Changed += () =>
+		flow.Changed += delegate
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				NotchSettingsTab.ShownContent?.OnBrowserConnectionChanged();
 			});
 		};
+		bridge.RetireUnpackedPreviewCopyIfNeeded();
 		Task.Run((Func<Task?>)bridge.StartIfEnabledAsync);
 		if (openBrowserSettingsWhenReady)
 		{
-			DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+			DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, delegate
 			{
 				openBrowserSettingsWhenReady = false;
 				OpenBrowserSettings();
+			});
+		}
+		void SaveAlways()
+		{
+			real.Core.Settings.Update(delegate(AppSettings s)
+			{
+				s.AgentAlwaysApproveFileUploads = true;
 			});
 		}
 	}
@@ -973,7 +1425,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		string text = Real?.Agents.GetTaskDetail(Real.Agents.TaskIdForThread(threadId) ?? "")?.Snapshot.Title.Trim() ?? "";
 		NoteClickyEventForOneBrain?.Invoke(threadId, "is waiting for them to choose about connecting their Chrome");
 		Services.Audio.PlayEarcon("agentNeedsYou");
-		AnnounceLineAsync(ChromeSetupFlow.NeedsChromeLine((text.Length == 0) ? null : text, ChromeSetupFlow.Shared.CanDoItForThem));
+		AnnounceLineAsync(ChromeSetupFlow.Shared.NeedsChromeLine((text.Length == 0) ? null : text));
 		PresentTaskNeedsYou(threadId);
 	}
 
@@ -1028,29 +1480,29 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 
 	private void StartBundle(RealStack real)
 	{
-		real.Agents.DeveloperModelSelection = (string slug) =>
+		real.Agents.DeveloperModelSelection = delegate(string slug)
 		{
 			string text = Services.Auth.User?.Email;
-			return (text == null || text.Length <= 0) ? (((string, string)?)null) : DeveloperChatModels.Load(real.Core.Settings, text, slug);
+			return ((string Model, string Effort)?)((text == null || text.Length <= 0) ? ((ValueType)((string, string)?)null) : ((ValueType)DeveloperChatModels.Load(real.Core.Settings, text, slug)));
 		};
 		BillingUi billingUi = billing;
 		if (billingUi != null)
 		{
-			billingUi.PaywallShown += (PaywallSource source, PaywallPayload _) =>
+			billingUi.PaywallShown += delegate(PaywallSource source, PaywallPayload _)
 			{
 				if (source == PaywallSource.LimitHit)
 				{
 					DispatcherQueue.TryEnqueue(PresentPaywallIntroVideoIfNeeded);
 				}
 			};
-			billingUi.PaywallClosed += (PaywallSource _, PaywallCloseKind _) =>
+			billingUi.PaywallClosed += delegate
 			{
 				DispatcherQueue.TryEnqueue(DismissPaywallIntroVideo);
 			};
 		}
 		if (!AppPaths.IsOverridden)
 		{
-			Task.Run(() =>
+			Task.Run(delegate
 			{
 				try
 				{
@@ -1072,23 +1524,41 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	public void PresentPaywallIntroVideoIfNeeded()
 	{
 		RealStack real = Real;
-		if (real == null || real.Core.Settings.Read((AppSettings s) => s.HasShownPaywallIntroVideo) || CursorCompanion.IsPlayingVideo)
+		if (real != null && !real.Core.Settings.Read((AppSettings s) => s.HasShownPaywallIntroVideo) && !CursorCompanion.IsPlayingVideo)
 		{
-			return;
-		}
-		string path = AssetPath("Video", "paywall-intro-v2.mp4");
-		if (CursorCompanion.PlayVideo(path, Array.Empty<CursorCompanion.Cue>(), () =>
-		{
-			paywallIntroVideoPlaying = false;
-			Log.Info("video", "paywall intro over");
-		}, 1.0, 15.0, 0.0, onboardingAnalytics: false))
-		{
-			paywallIntroVideoPlaying = true;
-			real.Core.Settings.Update((AppSettings s) =>
+			string path = AssetPath("Video", "paywall-intro-v2.mp4");
+			if (CursorCompanion.PlayVideo(path, Array.Empty<CursorCompanion.Cue>(), delegate
 			{
-				s.HasShownPaywallIntroVideo = true;
-			});
-			Log.Info("video", "paywall intro video presented");
+				paywallIntroVideoPlaying = false;
+				Log.Info("video", "paywall intro over");
+			}, 1.0, 15.0, 0.0, onboardingAnalytics: false))
+			{
+				paywallIntroVideoPlaying = true;
+				Log.Info("video", "paywall intro video presented");
+				MarkPaywallIntroVideoSeenAfterRealPlayback();
+			}
+		}
+	}
+
+	private async void MarkPaywallIntroVideoSeenAfterRealPlayback()
+	{
+		for (int tick = 0; tick < 240; tick++)
+		{
+			if (!paywallIntroVideoPlaying)
+			{
+				break;
+			}
+			(double, double)? videoProgress = CursorCompanion.VideoProgress;
+			if (videoProgress.HasValue && videoProgress.GetValueOrDefault().Item1 >= 5.0)
+			{
+				Real?.Core.Settings.Update(delegate(AppSettings s)
+				{
+					s.HasShownPaywallIntroVideo = true;
+				});
+				Log.Info("video", "paywall intro counted as seen");
+				break;
+			}
+			await Task.Delay(500);
 		}
 	}
 
@@ -1103,29 +1573,26 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 
 	public void ResetPaywallIntroVideo()
 	{
-		Real?.Core.Settings.Update((AppSettings s) =>
+		Real?.Core.Settings.Update(delegate(AppSettings s)
 		{
 			s.HasShownPaywallIntroVideo = false;
 		});
 		Log.Info("video", "paywall intro video reset");
 	}
 
+	public void PreviewInviteOffer()
+	{
+		billing?.PreviewInviteOffer();
+	}
+
 	public void PreviewOnboardingPaywall()
 	{
-		BillingUi billingUi = billing;
-		if (billingUi != null)
-		{
-			PlanSnapshot plan = billingUi.State.Plan;
-			PaywallPayload paywallPayload = PaywallPayloads.ManualUpgrade("free", plan?.ProAgentsCap, plan?.MaxAgentsCap, plan?.ProYearlyAvailable == true, plan?.MaxYearlyAvailable == true);
-			if ((object)paywallPayload == null)
-			{
-				Log.Warn("Billing", "preview paywall: no payload");
-			}
-			else
-			{
-				billingUi.ShowPaywall(paywallPayload, PaywallSource.DeveloperOnboardingPreview);
-			}
-		}
+		PreviewPaywall(PaywallPreview.OnboardingPlans);
+	}
+
+	public void PreviewPaywall(PaywallPreview kind)
+	{
+		billing?.PreviewPaywall(kind);
 	}
 
 	public void PopSuggestionsNotchForDemo()
@@ -1190,7 +1657,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			where !a.StartsWith("--", StringComparison.Ordinal) && !a.Contains("://", StringComparison.Ordinal)
 			select a.Trim('"') into a
 			where a.Length > 2 && Path.IsPathRooted(a) && File.Exists(a)
-			select a).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+			select a).Distinct<string>(StringComparer.OrdinalIgnoreCase).ToList();
 	}
 
 	private bool OpenHandedFiles(IEnumerable<string> args)
@@ -1215,7 +1682,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			}
 			await Task.Delay(100);
 		}
-		DispatcherQueue.TryEnqueue(() =>
+		DispatcherQueue.TryEnqueue(delegate
 		{
 			OpenFilesHandedToHeyClicky(files);
 		});
@@ -1288,7 +1755,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		{
 			return;
 		}
-		real.Core.Settings.Update((AppSettings s) =>
+		real.Core.Settings.Update(delegate(AppSettings s)
 		{
 			s.DictationCustomWords.RemoveAll((string w) => string.Equals(w, word, StringComparison.OrdinalIgnoreCase));
 		});
@@ -1340,7 +1807,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	{
 		string text2 = ((files.Count == 0) ? text : (((text.Length > 0) ? (text + "\n\n") : "") + "Attached files:\n" + string.Join("\n", files.Select((string f) => "- " + f))));
 		Log.Info("agents", $"notch follow-up to {taskId} ({text.Length} chars, {files.Count} file(s))");
-		Services.Agents.SteerAsync(taskId, text2).ContinueWith((Task t) =>
+		Services.Agents.SteerAsync(taskId, text2).ContinueWith(delegate(Task t)
 		{
 			if (t.IsFaulted)
 			{
@@ -1367,6 +1834,11 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		Anim.Instant = Snapshot.Directory != null;
 		ComposerBox.CalibrateLineHeight();
 		NotchUi = new NotchView(Services, this, !Options.AllowCapture);
+		Loc.LanguageChanged += delegate
+		{
+			NotchUi.RebuildAfterLayoutCycle();
+			HeyClickyWindow.Shared.RedrawForLanguage();
+		};
 		ScreenCaptureYield.Register(NotchUi.Window.Hwnd);
 		SingleInstance.NoteMainWindow(NotchUi.Window.Hwnd);
 		ScreenDrawingCanvas screenDrawingCanvas = Real?.Canvas;
@@ -1375,13 +1847,14 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			nint notchWindow = NotchUi.Window.Hwnd;
 			screenDrawingCanvas.NotchWindowProvider = () => notchWindow;
 		}
-		NotchUi.FirstFrameShown += () =>
+		NotchUi.FirstFrameShown += delegate
 		{
 			Log.Info("startup", $"cold start → notch visible: {Program.MillisecondsSinceProcessStart():0} ms (since Main: {Program.SinceStart.Elapsed.TotalMilliseconds:0} ms)");
+			UpdateWindow.SignalAppReady();
 			RealStack real2 = Real;
 			if (real2 != null)
 			{
-				DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Normal, () =>
+				DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Normal, delegate
 				{
 					CompleteRealServices(real2);
 				});
@@ -1389,7 +1862,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		};
 		ShellOpen.UserIsTypingInHeyClicky = () => NotchUi.HasKeyboard;
 		NotchUi.HoverDwellCompleted += OnNotchHoverDwell;
-		NotchUi.HoverChanged += (bool inside) =>
+		NotchUi.HoverChanged += delegate(bool inside)
 		{
 			notchWindowHovered = inside;
 			SyncPointerOnNotch();
@@ -1474,7 +1947,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			StartArtifactAutoOpen(real);
 			cursorShownForOnboarding = HasCompletedOnboardingNow;
 			real.StartBackground(Services.Settings.CursorColorHex, cursorShownForOnboarding);
-			real.Core.Settings.Changed += (object? _, EventArgs _) =>
+			real.Core.Settings.Changed += delegate
 			{
 				DispatcherQueue.TryEnqueue(SyncCursorWithOnboarding);
 			};
@@ -1494,7 +1967,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		string scenario = Options.E2E;
 		if (scenario != null)
 		{
-			DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+			DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, delegate
 			{
 				new EndToEnd(this).RunAsync(scenario);
 			});
@@ -1528,9 +2001,9 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	{
 		if (real.Microphone is WasapiMicrophoneCapture wasapiMicrophoneCapture)
 		{
-			wasapiMicrophoneCapture.Trouble += (string? message) =>
+			wasapiMicrophoneCapture.Trouble += delegate(string? message)
 			{
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					if (message == null)
 					{
@@ -1544,30 +2017,30 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			};
 		}
 		accountWasSignedIn = real.Core.Auth.IsSignedIn;
-		real.Core.Auth.Changed += (object? _, EventArgs _) =>
+		real.Core.Auth.Changed += delegate
 		{
 			DispatcherQueue.TryEnqueue(OnAuthChanged);
 		};
-		real.Companion.UnhandledDrawingAction += (object? _, DrawingAction action) =>
+		real.Companion.UnhandledDrawingAction += delegate(object? _, DrawingAction action)
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				OnDrawingAction(action);
 			});
 		};
-		real.Companion.Failed += (object? _, CompanionError error) =>
+		real.Companion.Failed += delegate(object? _, CompanionError error)
 		{
 			Log.Warn("companion", "failed: " + error.Code + ": " + error.Message);
 		};
-		real.Companion.TurnCompleted += (object? _, CompanionTurnMetrics m) =>
+		real.Companion.TurnCompleted += delegate(object? _, CompanionTurnMetrics m)
 		{
 			NoteTurnKind(m.Typed);
 		};
-		real.Companion.TurnCompleted += (object? _, CompanionTurnMetrics m) =>
+		real.Companion.TurnCompleted += delegate(object? _, CompanionTurnMetrics m)
 		{
 			Log.Info("latency", $"turn {(m.Typed ? "typed" : "voice")}: transcript {m.TranscriptMs} ms, capture {m.CaptureMs} ms, brain first byte {m.BrainFirstByteMs} ms, first say line {m.FirstSayLineMs} ms, first audio {m.FirstAudioMs} ms, first spoken {m.FirstSpokenMs} ms, total {m.TotalMs} ms ({m.Model})");
 		};
-		real.Tutorial.PropertyChanged += (object? _, PropertyChangedEventArgs e) =>
+		real.Tutorial.PropertyChanged += delegate(object? _, PropertyChangedEventArgs e)
 		{
 			bool flag;
 			switch (e.PropertyName)
@@ -1583,7 +2056,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			}
 			if (flag)
 			{
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					CorePresenter?.SetTutorialRestrictingNormalUse(real.Tutorial.IsRestrictingNormalUse);
 				});
@@ -1593,20 +2066,36 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		{
 			hotkeys.AllowsPushToTalk = () => AllowsShortcut(real, text: false);
 			hotkeys.AllowsTextMode = () => AllowsShortcut(real, text: true);
-			hotkeys.InterceptReleaseAfterPress = () =>
+			hotkeys.InterceptReleaseAfterPress = delegate
 			{
 				TutorialWindow t = tutorial;
 				if (t == null || !t.IsOnDriveStep)
 				{
 					return false;
 				}
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					t.InterceptPushToTalkRelease();
 				});
 				return true;
 			};
 		}
+		DictationHooks.TutorialAllowsPress = () => AllowsShortcut(real, ShortcutKind.Dictation);
+		DictationHooks.ConsumeTutorialTranscript = delegate(string transcript)
+		{
+			if (!real.Tutorial.IsOnDictationStep)
+			{
+				return false;
+			}
+			DispatcherQueue.TryEnqueue(delegate
+			{
+				if (!real.Tutorial.ConsumeDictationTranscript(transcript))
+				{
+					Log.Info("tutorial", "a dictation came back after the dictation step was left: dropped");
+				}
+			});
+			return true;
+		};
 		WireRoutinePower(real);
 		StartBilling(real);
 		StartBundle(real);
@@ -1616,41 +2105,42 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 
 	private bool AllowsShortcut(RealStack real, bool text)
 	{
-		if (!text && RoutedPressToMicrophonePermissionCard(real))
+		return AllowsShortcut(real, text ? ShortcutKind.Text : ShortcutKind.PushToTalk);
+	}
+
+	private bool AllowsShortcut(RealStack real, ShortcutKind kind)
+	{
+		if (kind == ShortcutKind.PushToTalk && RoutedPressToMicrophonePermissionCard(real))
 		{
 			return false;
 		}
 		if (real.Tutorial.Phase == OnboardingTutorialPhase.InvitePresented)
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
-				if (real.Tutorial.Phase == OnboardingTutorialPhase.InvitePresented)
-				{
-					ClickyAnalytics.TrackOnboardingTutorialResolved(text ? "invite_bypassed_by_text" : "invite_bypassed_by_ptt", null);
-				}
-				real.Tutorial.BypassInvite();
-				Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.OnboardingTutorialInvite));
+				TourRefusal(Strings.Onboarding.ClickShowMeFirst);
 			});
-			return true;
+			return false;
 		}
 		TutorialWindow tutorialWindow = tutorial;
 		if (tutorialWindow != null && tutorialWindow.IsDriveDemoDriving)
 		{
 			return false;
 		}
-		if (TourHoldsHome || introSequenceActive)
+		if (TourHoldsHome || (introSequenceActive && kind != ShortcutKind.Dictation))
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
-				TourRefusal("sorry, i'll let you use the shortcut right after i'm done!");
+				TourRefusal(Strings.Onboarding.SorryIllLetYou);
 			});
 			return false;
 		}
-		if (!text)
+		return kind switch
 		{
-			return real.Tutorial.AllowsPushToTalk;
-		}
-		return real.Tutorial.AllowsTextMode;
+			ShortcutKind.Text => real.Tutorial.AllowsTextMode, 
+			ShortcutKind.Dictation => real.Tutorial.AllowsDictationPress, 
+			_ => real.Tutorial.AllowsPushToTalk, 
+		};
 	}
 
 	internal bool RoutedPressToMicrophonePermissionCard(RealStack real)
@@ -1665,7 +2155,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			return false;
 		}
 		Log.Info("permissions", $"a press with the microphone {permissionStatus}: the permission card instead of a turn");
-		DispatcherQueue.TryEnqueue(() =>
+		DispatcherQueue.TryEnqueue(delegate
 		{
 			NotchOnboardingCardViewModel notchOnboardingCardViewModel = CardVm;
 			if (notchOnboardingCardViewModel != null)
@@ -1708,6 +2198,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			else
 			{
 				real.Agents.SignOutAsync();
+				CompanionConversationBuffer.Shared.Clear();
 				ForgetSignedOutAccount(real);
 			}
 		}
@@ -1721,7 +2212,8 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			if (kind == "figurePart")
 			{
 				string text = Str(action.Payload, "name") ?? "this part";
-				string text2 = ((action.Payload.ValueKind == JsonValueKind.Object && action.Payload.TryGetProperty("isLabelled", out var value) && value.ValueKind == JsonValueKind.True) ? ("the part labelled \"" + text + "\"") : text);
+				JsonElement value;
+				string text2 = ((action.Payload.ValueKind == JsonValueKind.Object && action.Payload.TryGetProperty("isLabelled", out value) && value.ValueKind == JsonValueKind.True) ? ("the part labelled \"" + text + "\"") : text);
 				Log.Info("drawing", "3D part clicked: " + text2);
 				Services.Companion.AskFromDrawingAsync("What's this? (I just clicked " + text2 + " on the 3D model you drew.)", "figure_part");
 			}
@@ -1750,7 +2242,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				string text6 = AgentTools.HandOffArguments(text5 ?? text4 ?? "");
 				if (text6 != null)
 				{
-					real.Tools.Agents.RunAsync("sessions_spawn", new ToolArgs(text6), CompanionToolContext.None).ContinueWith((Task<string> t) =>
+					real.Tools.Agents.RunAsync("sessions_spawn", new ToolArgs(text6), CompanionToolContext.None).ContinueWith(delegate(Task<string> t)
 					{
 						Log.Info("drawing", "hand-off: " + (t.IsCompletedSuccessfully ? t.Result : t.Exception?.GetBaseException().Message));
 					}, TaskScheduler.Default);
@@ -1807,6 +2299,45 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		}
 	}
 
+	public void RecoverFromLayoutCycle()
+	{
+		long tickCount = Environment.TickCount64;
+		if (tickCount - lastLayoutCycleRecoveryAt < 5000)
+		{
+			Log.Warn("layout", "another layout cycle right after rebuilding: not rebuilding again yet");
+			return;
+		}
+		lastLayoutCycleRecoveryAt = tickCount;
+		DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, delegate
+		{
+			List<string> list = new List<string>();
+			try
+			{
+				NotchUi.RebuildAfterLayoutCycle();
+				list.Add("notch");
+			}
+			catch (Exception ex)
+			{
+				Log.Warn("layout", "rebuilding the notch failed: " + ex.Message);
+			}
+			try
+			{
+				ArcDock dock = Dock;
+				if (dock != null)
+				{
+					dock.RebuildAfterLayoutCycle();
+					list.Add("dock");
+				}
+			}
+			catch (Exception ex2)
+			{
+				Log.Warn("layout", "rebuilding the dock failed: " + ex2.Message);
+			}
+			Log.Warn("layout", "layout cycle: rebuilt " + string.Join(", ", list.DefaultIfEmpty("nothing")));
+			ClickyAnalytics.ReportInternalError("ui", "layout_cycle_recovered", null, "rebuilt: " + string.Join(", ", list.DefaultIfEmpty("nothing")) + "; presentation: " + NotchView.Describe(Services.Presenter.Presentation), CrashReportLevel.Warning);
+		});
+	}
+
 	private void HandleDeepLinkSafely(Uri uri)
 	{
 		try
@@ -1822,7 +2353,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	private void HandleDeepLink(Uri uri)
 	{
 		Log.Info("deeplink", uri.Scheme + "://" + uri.Host + uri.AbsolutePath);
-		if (Real == null || !HandleBrowserDeepLink(uri))
+		if ((Real == null || !HandleBrowserDeepLink(uri)) && !HandleSuggestionsLabDeepLink(uri))
 		{
 			if (uri.Host.Equals("settings", StringComparison.OrdinalIgnoreCase))
 			{
@@ -1848,6 +2379,14 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			{
 				return;
 			}
+			if (AuthDeepLink.IsAuthCallback(uri))
+			{
+				if (!Services.Auth.IsSignedIn)
+				{
+					DispatcherQueue.TryEnqueue(ShowSignInAgain);
+				}
+				return;
+			}
 			CheckoutCompleteLink checkout = WorkerClient.ParseCheckoutCompleteLink(uri);
 			if ((object)checkout != null)
 			{
@@ -1867,7 +2406,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				BillingUi b = billing;
 				if (b != null)
 				{
-					DispatcherQueue.TryEnqueue(() =>
+					DispatcherQueue.TryEnqueue(delegate
 					{
 						b.HandleCheckoutComplete(checkout);
 					});
@@ -1922,7 +2461,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		Log.Info("app", "quit");
 		SingleInstance.Release();
 		Stopwatch quitStarted = Stopwatch.StartNew();
-		Thread thread = new Thread(() =>
+		Thread thread = new Thread((ThreadStart)delegate
 		{
 			Thread.Sleep(TimeSpan.FromSeconds(15L));
 			Log.Warn("shutdown", $"still running {quitStarted.Elapsed.TotalSeconds:0} s after quit: terminating now");
@@ -1931,23 +2470,23 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		thread.IsBackground = true;
 		thread.Name = "QuitWatchdog";
 		thread.Start();
-		Step("letting go of keys a drive left down", () =>
+		Step("letting go of keys a drive left down", delegate
 		{
 			ClickyScreenActuator.ReleaseStrandedKeys("quitting");
 		});
-		Step("stopping hotkeys", () =>
+		Step("stopping hotkeys", delegate
 		{
 			hotkeys?.Dispose();
 		});
-		Step("stopping the notch bridge", () =>
+		Step("stopping the notch bridge", delegate
 		{
 			bridge?.Dispose();
 		});
-		Step("stopping proactive", () =>
+		Step("stopping proactive", delegate
 		{
 			Proactive?.Dispose();
 		});
-		Step("stopping shortcuts", () =>
+		Step("stopping shortcuts", delegate
 		{
 			if (Services.Shortcuts != null)
 			{
@@ -1955,7 +2494,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			}
 		});
 		Step("stopping the tray", DisposeAuxiliary);
-		Step("stopping updates", () =>
+		Step("stopping updates", delegate
 		{
 			updates?.ApplyOnQuitIfReady();
 			updates?.Dispose();
@@ -1991,7 +2530,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		}
 		Log.Info("shutdown", $"services stopped in {quitStarted.ElapsedMilliseconds} ms; exiting");
 		Application.Current.Exit();
-		Task.Delay(1500).ContinueWith((Task _) =>
+		Task.Delay(1500).ContinueWith(delegate
 		{
 			Log.Info("shutdown", "exited");
 			Program.Exit();
@@ -2029,11 +2568,11 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	{
 		ICursorOverlay cursor = Services.Cursor;
 		cursor.ShakeToDetachEnabled = Services.Settings.ShakeToDetachEnabled;
-		Services.Settings.Changed += (object? _, EventArgs _) =>
+		Services.Settings.Changed += delegate
 		{
 			cursor.ShakeToDetachEnabled = Services.Settings.ShakeToDetachEnabled;
 		};
-		cursor.DetachedCursorClicked += () =>
+		cursor.DetachedCursorClicked += delegate
 		{
 			DispatcherQueue.TryEnqueue(OnDetachedCursorClicked);
 		};
@@ -2041,18 +2580,18 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		cursor.DetachedCursorAutoReattached += ClickyAnalytics.TrackCursorDetachedAutoReattach;
 		if (Services.Settings.CursorDocked)
 		{
-			cursor.DockAsync(NotchUi.DockAnchorPx());
+			cursor.DockAsync(default(PointD));
 		}
 		RealStack real = Real;
 		if (real == null)
 		{
 			return;
 		}
-		real.Agents.TaskEvent += (object? _, AgentTaskEvent e) =>
+		real.Agents.TaskEvent += delegate(object? _, AgentTaskEvent e)
 		{
 			if (e.Kind == AgentTaskEventKind.StatusChanged && e.Text == "Starting")
 			{
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					OnAgentEventForCursor(e);
 				});
@@ -2075,7 +2614,15 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				break;
 			}
 			Log.Info("cursor", "detached cursor clicked: listening");
-			Services.Audio.PlayEarcon("textOpen");
+			RealStack real2 = Real;
+			if (real2 != null)
+			{
+				real2.MicrophoneStartCue.Play("textOpen");
+			}
+			else
+			{
+				Services.Audio.PlayEarcon("textOpen");
+			}
 			companion.BeginPushToTalkAsync();
 			break;
 		}
@@ -2102,16 +2649,15 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			if (CursorLinesSuppressed())
 			{
 				Services.Settings.CursorDocked = true;
-				await Services.Cursor.DockAsync(default);
-				SyncDockedStrip();
-				Log.Info("cursor", "docked (no goodbye: visuals suppressed)");
+				await Services.Cursor.DockAsync(default(PointD));
+				Log.Info("cursor", "hidden (no goodbye: visuals suppressed)");
 				return;
 			}
 			cursorDockFlightInProgress = true;
 			Log.Info("cursor", "hiding: saying goodbye");
 			try
 			{
-				await Services.Cursor.SayGoodbyeAndDockAsync("okay see you <3");
+				await Services.Cursor.SayGoodbyeAndDockAsync(Strings.App.OkaySeeYou3);
 			}
 			catch (Exception ex)
 			{
@@ -2119,26 +2665,23 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			}
 			Services.Settings.CursorDocked = true;
 			cursorDockFlightInProgress = false;
-			SyncDockedStrip();
-			Log.Info("cursor", "docked");
+			Log.Info("cursor", "hidden");
 		}
 		else
 		{
 			Services.Settings.CursorDocked = false;
 			cursorDockFlightInProgress = true;
-			SyncDockedStrip();
-			Log.Info("cursor", "undocking from the notch");
+			Log.Info("cursor", "showing again");
 			try
 			{
-				await Services.Cursor.UndockAsync(NotchUi.DockAnchorPx());
+				await Services.Cursor.UndockAsync(default(PointD));
 			}
 			catch (Exception ex2)
 			{
-				Log.Warn("cursor", "dock flight: " + ex2.Message);
+				Log.Warn("cursor", "show again: " + ex2.Message);
 			}
 			cursorDockFlightInProgress = false;
-			SyncDockedStrip();
-			Log.Info("cursor", "undocked");
+			Log.Info("cursor", "shown");
 		}
 	}
 
@@ -2166,7 +2709,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		if (agentService != null)
 		{
 			AgentTaskDetail taskDetail = agentService.GetTaskDetail(e.TaskId);
-			if ((object)taskDetail != null && !taskDetail.IsRoutineRun && e.Kind == AgentTaskEventKind.StatusChanged && e.Text == "Starting" && (Services.Presenter.Presentation is NotchPresentation.TextResponse || (Services.Companion.State == VoiceState.Idle && lastTurnTyped)))
+			if ((object)taskDetail != null && !taskDetail.IsRoutineRun && e.Kind == AgentTaskEventKind.StatusChanged && e.Text == "Starting" && (Services.Presenter.Presentation is NotchPresentation.TextResponse || (Services.Companion.State == VoiceState.Idle && lastTurnTyped)) && !HeyClickyWindow.KeepsAgentLinesOffCursor && !taskDetail.IsSentFromItsChat)
 			{
 				string prompt = taskDetail.UserPrompts.LastOrDefault() ?? taskDetail.Snapshot.Title;
 				bool fresh = taskDetail.UserPrompts.Count <= 1;
@@ -2183,9 +2726,9 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	private async Task ShowStartCueAsync(AgentService agents, string prompt, bool fresh)
 	{
 		string cue = await agents.TextStartCueAsync(prompt, fresh);
-		if (!string.IsNullOrWhiteSpace(cue))
+		if (!string.IsNullOrWhiteSpace(cue) && !HeyClickyWindow.KeepsAgentLinesOffCursor)
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				SayAtCursorAsync(cue, streamed: false, 4.0);
 			});
@@ -2197,7 +2740,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		pendingFinishCue?.Cancel();
 		CancellationTokenSource cts = (pendingFinishCue = new CancellationTokenSource());
 		string text = CursorText(reply);
-		Task.Run(async () =>
+		Task.Run(async delegate
 		{
 			_ = 2;
 			try
@@ -2238,7 +2781,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 					}
 					else
 					{
-						DispatcherQueue.TryEnqueue(() =>
+						DispatcherQueue.TryEnqueue(delegate
 						{
 							SayAtCursorAsync(text, streamed: true, 6.0, cts.Token);
 						});
@@ -2335,6 +2878,65 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		OpenTutorialForDebug(TutorialWindow.Step.Finale);
 	}
 
+	public void ShowSkipPillsForDebug()
+	{
+		DrawnOnboardingNotch.DismissPeek(this);
+		ClickySkipPills.Shared.ShowFreshForDeveloper(this);
+	}
+
+	public void PresentTourPillsForDebugTest()
+	{
+		RealStack real = Real;
+		if (real == null || !real.Core.Auth.IsSignedIn)
+		{
+			Log.Info("tour pills", "not signed in: nothing to write");
+			return;
+		}
+		if (real.Companion.State != VoiceState.Idle || ClickySkipPills.IsWritingPills || DrawnOnboardingTour.IsRunning)
+		{
+			Log.Info("tour pills", "Clicky is busy: try again once it's quiet");
+			return;
+		}
+		DrawnOnboardingNotch.DismissPeek(this);
+		ClickyTourJobCards.Shared.DismissAll();
+		IReadOnlyList<InterviewLine> readOnlyList = Interview?.Transcript ?? Array.Empty<InterviewLine>();
+		bool num = readOnlyList.Any((InterviewLine l) => l.Role == "user");
+		(string, IReadOnlyList<InterviewLine>, int?) tuple = (num ? (AccountFirstNameForTour ?? "there", readOnlyList, null) : DrawnOnboardingTour.TestInterview());
+		List<ProactiveSuggestionCard> list = (num ? (Proactive?.VisibleCards ?? Array.Empty<ProactiveSuggestionCard>()).Where((ProactiveSuggestionCard c) => c.CheckReason == ProactiveCheckReason.Onboarding).Take(3).ToList() : new List<ProactiveSuggestionCard>());
+		DrawnOnboardingTour.Arm(DrawnOnboardingTour.TourBrief(tuple.Item1, tuple.Item2, SpokenTalkKeys(), list));
+		object obj;
+		if (!num)
+		{
+			int? item = tuple.Item3;
+			if (item.HasValue)
+			{
+				int valueOrDefault = item.GetValueOrDefault();
+				obj = $"real interview #{valueOrDefault + 1} ({tuple.Item1})";
+			}
+			else
+			{
+				obj = "the made-up interview (Sam)";
+			}
+		}
+		else
+		{
+			obj = "your interview";
+		}
+		string text = (string)obj;
+		Log.Info("tour pills", $"test: writing the finale's pills for {text}, {list.Count} planned card(s)");
+		SayAtCursorAsync("Writing the tour's pills for " + text + "…", streamed: true, 4.0);
+		string fact = (num ? "[App] Developer test of the welcome tour's last moment, for the user's own interview. Draw nothing and say nothing: write ONLY its last beat's nextQuestions([[text, plan], ...]) for them, exactly as the note says, in one ```js block, and nothing else." : $"[App] Developer test of the welcome tour's last moment for another person's interview, {tuple.Item1}; nothing in this turn is about the real user. Draw nothing and say nothing: write ONLY its last beat's nextQuestions([[text, plan], ...]) for {tuple.Item1}, exactly as the note says, in one ```js block, and nothing else.");
+		WriteTourPillsForDebugTestAsync(fact);
+	}
+
+	private async Task WriteTourPillsForDebugTestAsync(string fact)
+	{
+		List<(string, string)> list = await ClickySkipPills.Shared.WriteSilentlyAsync(this, fact);
+		DrawnOnboardingTour.ConsumePendingBrief();
+		Log.Info("tour pills", $"test: {list.Count} written");
+		ClickyTourJobCards.Shared.ShowDeveloperTourPills(list);
+	}
+
 	public void OpenTutorialForDebug(TutorialWindow.Step step)
 	{
 		Log.Info("tutorial", $"debug: opening the tour at {step}");
@@ -2373,7 +2975,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		}
 		ClickyRoster.Shared.ForgetAll();
 		string root = Path.GetFullPath(real.Agents.ProjectsRoot);
-		Task.Run(() =>
+		Task.Run(delegate
 		{
 			foreach (string item in workspaces)
 			{
@@ -2423,32 +3025,56 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	private void StartDock(RealStack real)
 	{
 		AgentService agents = real.Agents;
+		CompanionConversationBuffer conversation = CompanionConversationBuffer.Shared;
+		real.Companion.TurnFinished += delegate(object? _, CompanionTurnFinish finish)
+		{
+			string userWords = finish.UserWords;
+			if (userWords != null)
+			{
+				InterviewController interview = Interview;
+				if (interview == null || !interview.IsActive)
+				{
+					conversation.Append(userWords, finish.SpokenText);
+				}
+			}
+		};
+		agents.CompanionTurnsSinceLastMessage = conversation.SinceLastMessage;
+		agents.CompanionTurnsForFreshLaunch = conversation.ConsumeForFreshLaunch;
 		ArcDockHost host = new ArcDockHost
 		{
-			NotchSurfacePx = () =>
+			NotchSurfacePx = delegate
 			{
 				(int, int, int, int) value = NotchUi.SurfaceRectPx();
-				return (value.Item3 <= 0) ? (((int, int, int, int)?)null) : new (int, int, int, int)?(value);
+				return (value.Item3 <= 0) ? (((int, int, int, int)?)null) : new(int, int, int, int)?(value);
 			},
 			NotchIsExpanded = () => CorePresenter?.IsShowingNotchAgentPeek ?? false,
-			NotchIsOpenOnHome = () =>
+			NotchIsOpenOnHome = delegate
 			{
 				NotchPresenter corePresenter2 = CorePresenter;
 				return corePresenter2 != null && corePresenter2.IsShowingNotchAgentPeek && corePresenter2.Tabs.Selected == NotchTab.Home;
 			},
+			NotchTabIsHome = delegate
+			{
+				NotchTab? notchTab = CorePresenter?.Tabs.Selected;
+				return (!notchTab.HasValue || notchTab.GetValueOrDefault() == NotchTab.Home) ? true : false;
+			},
 			NotchHoldsOpenWithoutArc = () => CorePresenter?.HoldsNotchOpenWithoutArc ?? false,
-			SetNotchHeldOpenByArc = (bool held) =>
+			SetNotchHeldOpenByArc = delegate(bool held)
 			{
 				CorePresenter?.SetNotchHeldOpenByArc(held);
 			},
 			OpenNotchHome = OpenNotchHome,
-			DismissNotch = () =>
+			DismissNotch = delegate
 			{
 				CorePresenter?.DismissNotchAgentPeek();
 			},
+			OpenAgentInWindow = delegate(string agentKey)
+			{
+				ExpandNotchIntoWindow("arc_card", agentKey);
+			},
 			IsFullscreenOnDockDisplay = () => NotchUi.IsAmbientHidden,
 			HasLatestReply = (string? jobId, string? slug) => NotchChat.HandOffs?.LatestReplyEntryId(jobId, slug) != null,
-			ShowFullReply = (string? jobId, string? slug) =>
+			ShowFullReply = delegate(string? jobId, string? slug)
 			{
 				NotchPresenter corePresenter2 = CorePresenter;
 				if (corePresenter2 != null)
@@ -2457,17 +3083,16 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 					if (text != null)
 					{
 						corePresenter2.Tabs.ShowFullReply(text);
-						corePresenter2.OpenNotchAgentPeekOnRequest();
 					}
 				}
 			},
 			ShowChat = ShowInChat,
-			RequestComposerFocus = () =>
+			RequestComposerFocus = delegate
 			{
 				CorePresenter?.Tabs.RequestComposerFocus();
 			},
 			LatestChatEventAt = (string target) => NotchChat.HandOffs?.Entries.LastOrDefault((ChatHandOff e) => e.TargetKey == target)?.CreatedAt,
-			LatestReplyAnswer = (string? jobId, string? slug) =>
+			LatestReplyAnswer = delegate(string? jobId, string? slug)
 			{
 				ChatHandOffs handOffs = NotchChat.HandOffs;
 				if (handOffs != null)
@@ -2485,8 +3110,8 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				return (ClickyAnswer?)null;
 			},
 			OpensInNotchDocumentViewer = (string path) => !ArtifactPaths.IsWebLink(path) && ArtifactPaths.SupportsInline(path),
-			OpenInNotchViewer = (string path, string? _, string? threadId) => !ArtifactPaths.IsWebLink(path) && OpenDocumentInNotch(path, threadId),
-			PresentNotchUpdate = (string railKey, string kind) =>
+			OpenInNotchViewer = (string path, string? slug, string? threadId) => !ArtifactPaths.IsWebLink(path) && OpenAgentDocumentInViewer(path, threadId, slug),
+			PresentNotchUpdate = delegate(string railKey, string kind)
 			{
 				NotchPresenter corePresenter2 = CorePresenter;
 				if (corePresenter2 != null)
@@ -2496,12 +3121,14 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 					notchUpdates.Present(railKey, kind2);
 				}
 			},
-			DismissNotchUpdate = (string railKey) =>
+			DismissNotchUpdate = delegate(string railKey)
 			{
 				CorePresenter?.Updates.Dismiss(railKey);
 			},
 			HasCompletedOnboarding = () => HasCompletedOnboardingNow,
-			OnboardingHidesDock = () => introSequenceActive || (real.Tutorial.IsEngaged && !DrawnOnboardingNotchShowcase.Shared.ShowsDock),
+			OnboardingHidesDock = () => (introSequenceActive && !introReelShowsDock) || (real.Tutorial.IsEngaged && !DrawnOnboardingNotchShowcase.Shared.ShowsDock),
+			LooksOnly = () => introReelShowsDock,
+			OnlyJobIds = () => (!introReelShowsDock) ? OnboardingOwnJobIds() : IntroReelDemoJobIds(),
 			SuppressesVisualSurfaces = () => Services.Settings.IsPaused,
 			IsTourRunning = () => TourHoldsHome,
 			PlaysSounds = () => real.Core.Settings.Read((AppSettings s) => s.DrawingSoundsEnabled),
@@ -2511,7 +3138,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			MarkClickyRead = ClickyReadMarks.MarkRead,
 			NoteTitle = ClickyArcPlanNotes.NoteTitle,
 			NoteChecklistPlan = (string notePath) => ClickyArcPlanNotes.Read(agents.LiveSteps, notePath),
-			StartWaitingJob = (ClickyJob job) =>
+			StartWaitingJob = delegate(ClickyJob job)
 			{
 				Guid? suggestionCardId = job.SuggestionCardId;
 				if (suggestionCardId.HasValue)
@@ -2529,33 +3156,58 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		};
 		ArcDock arcDock = (Dock = new ArcDock(agents, host, () => real.JobReports, ExcludeFromCapture));
 		ArcDock dock = arcDock;
+		HeyClickyWindow.Shared.Configure(NotchUi, dock);
 		ArcDockView.NotchHwnd = () => NotchUi.Window.Hwnd;
+		NotchUi.IsNonTypingWindow = (nint hwnd) => hwnd == dock.DeckHwnd;
 		NotchUi.RaisedToTop += dock.KeepAboveNotch;
-		dock.PointerOnNotchChanged += (bool on) =>
+		dock.PointerOnNotchChanged += delegate(bool on)
 		{
 			deckPointerOnNotch = on;
 			SyncPointerOnNotch();
 		};
 		dock.SubmitFact = (string fact) => real.Companion.SubmitFactAsync(fact);
+		ShortcutMonitor shortcuts = real.Shortcuts;
+		if (shortcuts != null)
+		{
+			shortcuts.ConsumesArrow = delegate(int step)
+			{
+				if (Services.Settings.IsPaused || !dock.ArrowKeysTurnDeck)
+				{
+					return false;
+				}
+				DispatcherQueue.TryEnqueue(delegate
+				{
+					dock.TurnDeckWithArrowKey(step);
+				});
+				return true;
+			};
+		}
 		IReadOnlyList<string> readOnlyList = agents.TakeLegacyClickyMigration();
 		if (readOnlyList != null)
 		{
 			ClickyReadMarks.MarkAllRead(readOnlyList);
 		}
+		IReadOnlyList<string> readOnlyList2 = agents.TakeLegacyClickysToDock();
+		if (readOnlyList2 != null)
+		{
+			ClickyReadMarks.MarkAllRead(readOnlyList2);
+			dock.DockLegacyClickys(readOnlyList2);
+		}
+		agents.BackfillLegacyClickyWorkIfNeeded();
 		NotchExtensions.HomeDock = new ArcNotchHomeDock(dock, () => CorePresenter?.Tabs.Selected);
 		DrawnOnboardingNotchShowcase shared = DrawnOnboardingNotchShowcase.Shared;
-		DrawnOnboardingNotchShowcase.SetDockTourShowcase = (bool on) =>
+		DrawnOnboardingNotchShowcase.SetDockTourShowcase = delegate(bool on)
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				dock.IsTourShowcase = on;
 			});
 		};
-		shared.Changed += () =>
+		shared.Changed += delegate
 		{
 			DispatcherQueue.TryEnqueue(dock.Refresh);
 		};
-		real.Tutorial.PropertyChanged += (object? _, PropertyChangedEventArgs e) =>
+		real.Tutorial.PropertyChanged += delegate(object? _, PropertyChangedEventArgs e)
 		{
 			string propertyName = e.PropertyName;
 			if ((propertyName == "IsEngaged" || propertyName == "Phase") ? true : false)
@@ -2563,15 +3215,15 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				dock.NoteMembershipInputsChanged();
 			}
 		};
-		real.Core.Settings.Changed += (object? _, EventArgs _) =>
+		real.Core.Settings.Changed += delegate
 		{
 			dock.NoteMembershipInputsChanged();
 		};
-		Services.Auth.Changed += (object? _, EventArgs _) =>
+		Services.Auth.Changed += delegate
 		{
 			dock.NoteMembershipInputsChanged();
 		};
-		ClickyTourJobCards.ArcCardFactory = (TourJobCardContent card, bool showsCover) =>
+		ClickyTourJobCards.ArcCardFactory = delegate(TourJobCardContent card, bool showsCover)
 		{
 			ArcCardView arcCardView = new ArcCardView(dock, new ArcCardContent
 			{
@@ -2584,7 +3236,8 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			arcCardView.SetPresentation(showsCover, isLive: false, animated: false);
 			return arcCardView;
 		};
-		NotchExtensions.RestingMarkState = () =>
+		NotchExtensions.IsIntroReelNotch = () => introReelShowsDock;
+		NotchExtensions.RestingMarkState = delegate
 		{
 			if (!EdgeDockIsRunning)
 			{
@@ -2597,24 +3250,24 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		NotchPresenter corePresenter = CorePresenter;
 		if (corePresenter != null)
 		{
-			corePresenter.PresentationChanged += (object? _, EventArgs _) =>
+			corePresenter.PresentationChanged += delegate
 			{
 				dock.NotchChanged();
 			};
-			corePresenter.PresentationChanged += (object? _, EventArgs _) =>
+			corePresenter.PresentationChanged += delegate
 			{
 				dock.NoteMembershipInputsChanged();
 			};
 			ArcVoicePill arcPill = new ArcVoicePill(corePresenter, dock, NotchUi, ExcludeFromCapture);
-			corePresenter.VoicePillChanged += () =>
+			corePresenter.VoicePillChanged += delegate
 			{
 				DispatcherQueue.TryEnqueue(arcPill.Sync);
 			};
-			corePresenter.PresentationChanged += (object? _, EventArgs _) =>
+			corePresenter.PresentationChanged += delegate
 			{
 				DispatcherQueue.TryEnqueue(arcPill.Sync);
 			};
-			corePresenter.Tabs.SelectionChanged += (NotchTab tab) =>
+			corePresenter.Tabs.SelectionChanged += delegate(NotchTab tab)
 			{
 				if (DispatcherQueue.HasThreadAccess)
 				{
@@ -2622,17 +3275,27 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				}
 				else
 				{
-					DispatcherQueue.TryEnqueue(() =>
+					DispatcherQueue.TryEnqueue(delegate
 					{
 						NoteTab(tab);
 					});
 				}
 			};
 		}
-		AgentDriveJobs jobs = new AgentDriveJobs(agents, (string taskId, string reason) =>
+		ClickyBrowserBridge.Shared.WorkHandler = delegate(string thread, string tool, JsonObject arguments)
+		{
+			if (tool == "read_job")
+			{
+				return agents.ReadJobAsync(Text(arguments["job_id"]) ?? "", Text(arguments["detail"]) ?? "report");
+			}
+			int value;
+			int limit = ((arguments["limit"] is JsonValue jsonValue && jsonValue.TryGetValue<int>(out value)) ? value : 5);
+			return agents.FindJobsAsync(Text(arguments["query"]) ?? "", limit, forHelper: true, thread);
+		};
+		AgentDriveJobs jobs = new AgentDriveJobs(agents, delegate(string taskId, string reason)
 		{
 			PresentEdgeDockWindow(agents, taskId, reason);
-		}, (string threadId, string eventText) =>
+		}, delegate(string threadId, string eventText)
 		{
 			NoteClickyEventForOneBrain?.Invoke(threadId, eventText);
 		}, AnnounceLineAsync);
@@ -2646,18 +3309,24 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			real.JobReports.IsPcStepMomentInProgress = () => consent.IsPcStepMomentInProgress;
 			agents.IsClickyDriveAvailable = () => consent.AgentClickyDriveIsAvailable;
 			agents.TakeUnansweredComputerUseStep = MacStepWaiters.Shared.TakeUnansweredStep;
-			AnnounceComputerUseAsk = (string taskId) =>
+			agents.WasComputerUseStepRecentlyDeclined = MacStepWaiters.Shared.WasRecentlyDeclined;
+			agents.ForgetDeclinedComputerUseSteps = MacStepWaiters.Shared.ForgetDeclined;
+			consent.ShowCursorLine = delegate(string line)
+			{
+				SayAtCursorAsync(line, streamed: true, 5.0);
+			};
+			AnnounceComputerUseAsk = delegate(string taskId)
 			{
 				consent.AnnounceAgentAsksToUsePcIfNeeded(new DriveJob(agents, taskId));
 			};
 		}
-		ChromeSetupFlow.Shared.Jobs = new ChromeSetupJobs(agents, (string railKey) =>
+		ChromeSetupFlow.Shared.Jobs = new ChromeSetupJobs(agents, delegate(string railKey)
 		{
 			host.PresentNotchUpdate?.Invoke(railKey, "needs_you");
 		});
 		ClickyBrowserBridge.Shared.JobFolderForThread = (string thread) => agents.Jobs.JobForThread(thread)?.FolderPath;
 		AgentToolHooks.HoldJobForChrome = (AgentToolLaunch launch) => HoldJobForChrome(agents, launch, real.Companion.CurrentTurnSpokenLines);
-		AgentToolHooks.AnswerChromeSetup = (string? threadId, string choice) => OnUiAsync(() =>
+		AgentToolHooks.AnswerChromeSetup = (string? threadId, string choice) => OnUiAsync(delegate
 		{
 			ChromeSetupFlow shared2 = ChromeSetupFlow.Shared;
 			ChromeSetupFlow.Target target = shared2.TargetFor(threadId);
@@ -2675,11 +3344,40 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			return (string?)null;
 		});
 		AgentToolHooks.StartWaitingJobNamed = (string label, string task) => OnUiAsync(() => StartWaitingJobNamed(dock, agents, label, task));
-		FlowHooks.EdgeDockFocusNote = () => dock.FocusNoteForOneBrainTurn();
+		FlowHooks.EdgeDockFocusNote = (bool typed) => dock.FocusNoteForOneBrainTurn(typed);
+		FlowHooks.TakeSpokenWordsDirectly = delegate(string words)
+		{
+			string key = dock.TakeWindowDirectVoiceKey();
+			if (key == null)
+			{
+				return Task.FromResult(result: false);
+			}
+			TaskCompletionSource<bool> sent = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+			if (!DispatcherQueue.TryEnqueue(delegate
+			{
+				try
+				{
+					bool flag = SendWindowAgentMessageDirectly(words, Array.Empty<string>(), key, spoken: true);
+					if (flag)
+					{
+						dock.DropOneBrainFocusedWindow();
+					}
+					sent.TrySetResult(flag);
+				}
+				catch (Exception exception)
+				{
+					sent.TrySetException(exception);
+				}
+			}))
+			{
+				sent.TrySetResult(result: false);
+			}
+			return sent.Task;
+		};
 		if (hotkeys != null)
 		{
 			Func<bool> allows = hotkeys.AllowsPushToTalk;
-			hotkeys.AllowsPushToTalk = () =>
+			hotkeys.AllowsPushToTalk = delegate
 			{
 				if (!allows())
 				{
@@ -2692,11 +3390,19 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 					{
 						dock.NoteFullReplyVoiceFollowUp(text);
 					}
+					else
+					{
+						string text2 = HeyClickyWindow.Shared.AgentKeyUnderPointer();
+						if (text2 != null)
+						{
+							dock.NoteWindowVoiceFollowUp(text2);
+						}
+					}
 				}
 				return true;
 			};
 		}
-		Services.Companion.StateChanged += (object? _, EventArgs _) =>
+		Services.Companion.StateChanged += delegate
 		{
 			if (Services.Companion.State == VoiceState.Idle)
 			{
@@ -2704,9 +3410,9 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			}
 			dock.NoteVoiceStateChanged();
 		};
-		agents.TasksChanged += (object? _, EventArgs _) =>
+		agents.TasksChanged += delegate
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				SyncLaunchFlights(agents);
 			});
@@ -2723,36 +3429,63 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			}
 			dock.NotchTabChanged(flag, tab.RawValue());
 		}
+		static string? Text(JsonNode? node)
+		{
+			if (!(node is JsonValue jsonValue) || !jsonValue.TryGetValue<string>(out string value))
+			{
+				return null;
+			}
+			return value;
+		}
 	}
 
 	private string? NotchFullReplyFollowUpKey(AgentService agents)
 	{
 		NotchPresenter corePresenter = CorePresenter;
-		if (corePresenter != null && corePresenter.IsShowingNotchAgentPeek)
+		if (corePresenter == null || !corePresenter.IsShowingNotchAgentPeek)
 		{
-			string expandedReplyEntryId = corePresenter.Tabs.ExpandedReplyEntryId;
-			if (expandedReplyEntryId != null)
+			return null;
+		}
+		NotchTabs tabs = corePresenter.Tabs;
+		string expandedReplyEntryId = tabs.ExpandedReplyEntryId;
+		object obj;
+		if (expandedReplyEntryId != null)
+		{
+			obj = NotchChat.HandOffs?.Entry(expandedReplyEntryId);
+		}
+		else
+		{
+			if (tabs.Selected == NotchTab.Document)
 			{
-				ChatHandOff chatHandOff = NotchChat.HandOffs?.Entry(expandedReplyEntryId);
-				if ((object)chatHandOff != null)
+				string documentPath = tabs.DocumentPath;
+				if (documentPath != null)
 				{
-					string jobId = chatHandOff.JobId;
-					if (jobId != null)
-					{
-						ClickyJob clickyJob = agents.Jobs.Job(jobId);
-						if ((object)clickyJob != null)
-						{
-							return clickyJob.RailKey;
-						}
-					}
-					string clickySlug = chatHandOff.ClickySlug;
-					if (clickySlug != null && (object)agents.FindClicky(clickySlug) != null)
-					{
-						return clickySlug;
-					}
-					return null;
+					obj = NotchDocumentViewer.ReplyEntry(documentPath, tabs.DocumentThreadId);
+					goto IL_005e;
 				}
 			}
+			obj = null;
+		}
+		goto IL_005e;
+		IL_005e:
+		ChatHandOff chatHandOff = (ChatHandOff)obj;
+		if ((object)chatHandOff == null)
+		{
+			return null;
+		}
+		string jobId = chatHandOff.JobId;
+		if (jobId != null)
+		{
+			ClickyJob clickyJob = agents.Jobs.Job(jobId);
+			if ((object)clickyJob != null)
+			{
+				return clickyJob.RailKey;
+			}
+		}
+		string clickySlug = chatHandOff.ClickySlug;
+		if (clickySlug != null && (object)agents.FindClicky(clickySlug) != null)
+		{
+			return clickySlug;
 		}
 		return null;
 	}
@@ -2764,9 +3497,9 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			return null;
 		}
 		ClickyJob job = agents.Jobs.CreateJob(launch.NewClickyName ?? launch.Prompt, launch.Prompt, agents.ProjectsRoot);
-		DispatcherQueue.TryEnqueue(() =>
+		DispatcherQueue.TryEnqueue(delegate
 		{
-			ChromeSetupFlow.Shared.Hold(job.Id, (bool withoutChrome) =>
+			ChromeSetupFlow.Shared.Hold(job.Id, delegate(bool withoutChrome)
 			{
 				if (withoutChrome)
 				{
@@ -2780,14 +3513,15 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 					ImagesJpeg = launch.ImagesJpeg,
 					AttachedFilePaths = launch.AttachedFilePaths,
 					IsGeneratedTaskBrief = launch.IsGeneratedTaskBrief,
-					LaunchContext = (withoutChrome ? (launch.LaunchContext + " They chose not to connect Chrome for this job: don't ask about Chrome again. For a step on a website they're signed into, call mac_step and HeyClicky does it on their screen while they watch.") : launch.LaunchContext)
+					LaunchContext = (withoutChrome ? (launch.LaunchContext + " They chose not to connect Chrome for this job: don't ask about Chrome again. For a step on a website they're signed into, call mac_step and HeyClicky does it on their screen while they watch.") : launch.LaunchContext),
+					BuildsOnJobIds = launch.BuildsOnJobIds
 				});
 				ClickyAnalytics.TrackProductEvent("job_action", null, null, new JsonObject { ["action"] = "started" });
-				task.ContinueWith((Task<string> t) =>
+				task.ContinueWith(delegate(Task<string> t)
 				{
 					if (t.IsCompletedSuccessfully)
 					{
-						DispatcherQueue.TryEnqueue(() =>
+						DispatcherQueue.TryEnqueue(delegate
 						{
 							NoteHandOffStarted(agents, t.Result, launch.Prompt, isFollowUp: false);
 						});
@@ -2843,7 +3577,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			return Task.FromResult(work());
 		}
 		TaskCompletionSource<T?> done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-		if (!DispatcherQueue.TryEnqueue(() =>
+		if (!DispatcherQueue.TryEnqueue(delegate
 		{
 			try
 			{
@@ -2876,16 +3610,8 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			}
 			bool flag5 = flag2;
 			dockLastStatus[task.TaskId] = task.Status;
-			int value2;
-			if (flag)
-			{
-				value2 = AssignLaunchPaletteSlot(agents, task.TaskId);
-			}
-			else
-			{
-				value2 = ((flag3 && !flag5) ? PromoteLaunchPaletteSlot(task.TaskId) : (-1));
-			}
-			if ((!flag || dockFirstSync || !flag3) | flag5)
+			int value2 = (flag ? AssignLaunchPaletteSlot(agents, task.TaskId) : ((flag3 && !flag5) ? PromoteLaunchPaletteSlot(task.TaskId) : (-1)));
+			if (!flag || dockFirstSync || !flag3 || flag5)
 			{
 				continue;
 			}
@@ -2895,28 +3621,35 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				continue;
 			}
 			ArcDock? dock = Dock;
-			if ((dock == null || !dock.IsLaunchingFromOpenWindow) && !Services.Settings.IsPaused)
+			if ((dock != null && dock.IsLaunchingFromOpenWindow) || Services.Settings.IsPaused)
 			{
-				PointD? pointD = Real?.Cursor.RenderedPositionPx();
-				PointD endPx = Dock?.LaunchLandingPointPx() ?? FallbackLaunchLandingPx(pointD);
-				uint num = AgentLaunchPalette.SwatchRgb[Math.Clamp(value2, 0, AgentLaunchPalette.SlotCount - 1)];
-				Color color = Color.FromArgb(byte.MaxValue, (byte)(num >> 16), (byte)(num >> 8), (byte)num);
-				if (launchFlight == null)
-				{
-					launchFlight = new DockLaunchFlight(ExcludeFromCapture);
-				}
-				launchFlight.Fly(endPx, color, () =>
-				{
-					PlayAgentEarcon("agentLaunch", 0.55f);
-				}, pointD);
+				continue;
 			}
+			NotchPresenter? corePresenter = CorePresenter;
+			if (corePresenter != null && corePresenter.IsSuggestionsTableUp)
+			{
+				PlayAgentEarcon("agentLaunch", 0.55f);
+				continue;
+			}
+			PointD? pointD = Real?.Cursor.RenderedPositionPx();
+			PointD endPx = Dock?.LaunchLandingPointPx() ?? FallbackLaunchLandingPx(pointD);
+			uint num = AgentLaunchPalette.SwatchRgb[Math.Clamp(value2, 0, AgentLaunchPalette.SlotCount - 1)];
+			Color color = Color.FromArgb(byte.MaxValue, (byte)(num >> 16), (byte)(num >> 8), (byte)num);
+			if (launchFlight == null)
+			{
+				launchFlight = new DockLaunchFlight(ExcludeFromCapture);
+			}
+			launchFlight.Fly(endPx, color, delegate
+			{
+				PlayAgentEarcon("agentLaunch", 0.55f);
+			}, pointD);
 		}
 		dockFirstSync = false;
 	}
 
 	private int AssignLaunchPaletteSlot(AgentService agents, string taskId)
 	{
-		HashSet<int> activeSlots = (from s in agents.Tasks.Where((AgentTaskSnapshot t) =>
+		HashSet<int> activeSlots = (from s in agents.Tasks.Where(delegate(AgentTaskSnapshot t)
 			{
 				bool flag = t.TaskId != taskId;
 				if (flag)
@@ -2926,14 +3659,14 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 					flag = flag2;
 				}
 				return flag;
-			}).Select((AgentTaskSnapshot t) =>
+			}).Select(delegate(AgentTaskSnapshot t)
 			{
-				(string, int) tuple = launchPaletteSlots.FirstOrDefault(((string TaskId, int Slot) s) => s.TaskId == t.TaskId);
+				(string, int) tuple = launchPaletteSlots.FirstOrDefault<(string, int)>(((string TaskId, int Slot) s) => s.TaskId == t.TaskId);
 				return (tuple.Item1 == null) ? (-1) : tuple.Item2;
 			})
 			where s >= 0
 			select s).ToHashSet();
-		int num = AgentLaunchPalette.NextIndex(launchPaletteSlots.Select(((string TaskId, int Slot) s) => s.Slot).ToList(), activeSlots);
+		int num = AgentLaunchPalette.NextIndex(launchPaletteSlots.Select<(string, int), int>(((string TaskId, int Slot) s) => s.Slot).ToList(), activeSlots);
 		launchPaletteSlots.Insert(0, (taskId, num));
 		if (launchPaletteSlots.Count > 64)
 		{
@@ -2974,13 +3707,44 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	private void StartDrawnTour(RealStack real)
 	{
 		ClickyTourJobCards.Shared.Attach(this);
+		ClickyAnswerPills.Shared.Attach(this);
+		ClickyAnswerPills.IsHeldForOnboarding = () => IsOnboardingExperienceInProgress;
+		real.Companion.TurnCompleted += delegate
+		{
+			DispatcherQueue.TryEnqueue(ClickyAnswerPills.Shared.PopIfPending);
+		};
+		real.Companion.TurnStarted += delegate(object? _, (string Trigger, int? WalkthroughStep) started)
+		{
+			var (text, _) = started;
+			if ((text == "voice" || text == "text") ? true : false)
+			{
+				DispatcherQueue.TryEnqueue(ClickyAnswerPills.Shared.UserMovedOn);
+			}
+			bool flag;
+			switch (started.Trigger)
+			{
+			case "voice":
+			case "text":
+			case "button":
+			case "figure_part":
+				flag = true;
+				break;
+			default:
+				flag = false;
+				break;
+			}
+			if (flag)
+			{
+				ClickySkipPills.AnotherTurnStarted();
+			}
+		};
 		morningBrief = new GoodMorningBrief(this, real);
 		WireTour660Hooks(real);
 		FlowHooks.TakeFlowBrief = () => DrawnOnboardingTour.ConsumePendingBrief() ?? GoodMorningBrief.ConsumePendingBrief();
 		FlowHooks.TakePillPlanNote = ClickyTourJobCards.Shared.TakePendingPillPlanNote;
 		FlowHooks.IsDrawnTourRunning = () => DrawnOnboardingTour.IsRunning;
 		FlowHooks.IsInterviewSendOffInProgress = () => InterviewSendOffInProgress;
-		FlowHooks.TourStepNote = () =>
+		FlowHooks.TourStepNote = delegate
 		{
 			OnboardingTutorialStep? currentStep = real.Tutorial.CurrentStep;
 			if (currentStep.HasValue)
@@ -2988,23 +3752,59 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				OnboardingTutorialStep valueOrDefault = currentStep.GetValueOrDefault();
 				if (real.Tutorial.Phase == OnboardingTutorialPhase.Running)
 				{
-					return TourStepNotes.Note(valueOrDefault, Interview?.Transcript ?? Array.Empty<InterviewLine>(), SpokenTalkKeys());
+					return TourStepNoteFor(valueOrDefault);
 				}
 			}
 			return (string?)null;
 		};
-		real.Companion.OneBrainTurnEnded += () =>
+		real.Companion.OneBrainTurnEnded += delegate
 		{
-			DispatcherQueue.TryEnqueue(PrefetchDrawnOnboardingFinaleIfReady);
+			DispatcherQueue.TryEnqueue(delegate
+			{
+				PrefetchDrawnOnboardingFinaleIfReady();
+				PrefetchOnboardingStepsIfReady();
+			});
 		};
+		real.Companion.PushToTalkPressed += delegate
+		{
+			DispatcherQueue.TryEnqueue(delegate
+			{
+				ClickyShortcutReminder.Shared.NoteShortcutPressed(this);
+			});
+		};
+		real.Companion.TurnFinished += delegate
+		{
+			DispatcherQueue.TryEnqueue(delegate
+			{
+				ClickyShortcutReminder.Shared.NoteTurnFinished(this);
+			});
+		};
+		real.Companion.TurnStarted += delegate
+		{
+			DispatcherQueue.TryEnqueue(delegate
+			{
+				ClickyShortcutReminder.Shared.NoteTurnStarted(this);
+			});
+		};
+		real.Companion.MessageSent += delegate(object? _, (int CharacterCount, bool Typed, string Trigger) m)
+		{
+			if (m.Typed)
+			{
+				DispatcherQueue.TryEnqueue(delegate
+				{
+					ClickyShortcutReminder.Shared.NoteTypedMessage(this);
+				});
+			}
+		};
+		FlowHooks.TakePrefetchedTurnForPress = (string words, IReadOnlyList<ScreenCaptureFrame> pressFrames) => OnboardingStepPrefetch.TakeForPressAsync(this, words, pressFrames);
 		BillingUi billingUi = Services.Billing;
 		if (billingUi == null)
 		{
 			return;
 		}
-		billingUi.PaywallClosed += (PaywallSource _, PaywallCloseKind _) =>
+		billingUi.PaywallClosed += delegate
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				DrawnOnboardingTour.ReleaseNotch();
 				ClickyTourJobCards.Shared.PopHeldNextQuestions(0.9);
@@ -3022,11 +3822,13 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		bool flag;
 		switch (action.Kind)
 		{
-		case "tourtuck":
 		case "tourasks":
+		case "tourfade":
+		case "tourtuck":
+		case "asknext":
 		case "tourjob":
 		case "tournotch":
-		case "tourfade":
+		case "pillsetting":
 			flag = true;
 			break;
 		default:
@@ -3037,9 +3839,34 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		{
 			return false;
 		}
-		int num = ((action.Payload.ValueKind == JsonValueKind.Object && action.Payload.TryGetProperty("line", out var value) && value.TryGetInt32(out var value2)) ? value2 : 0);
-		string text = ((action.Payload.ValueKind == JsonValueKind.Object && action.Payload.TryGetProperty("text", out var value3) && value3.ValueKind == JsonValueKind.String) ? (value3.GetString() ?? "") : "");
-		if (!DrawnOnboardingTour.IsRunning && !GoodMorningBrief.IsPlaying)
+		JsonElement value;
+		int value2;
+		int num = ((action.Payload.ValueKind == JsonValueKind.Object && action.Payload.TryGetProperty("line", out value) && value.TryGetInt32(out value2)) ? value2 : 0);
+		JsonElement value3;
+		string text = ((action.Payload.ValueKind == JsonValueKind.Object && action.Payload.TryGetProperty("text", out value3) && value3.ValueKind == JsonValueKind.String) ? (value3.GetString() ?? "") : "");
+		if (action.Kind == "pillsetting")
+		{
+			ClickyAnswerPills.Shared.SetPausedByUser(text == "off");
+			return true;
+		}
+		if (action.Kind == "asknext")
+		{
+			if (DrawnOnboardingTour.IsRunning || GoodMorningBrief.IsPlaying)
+			{
+				Log.Info("drawing", $"askNext in beat {num + 1} not run: the tour or morning is running");
+				return true;
+			}
+			if (ClickySkipPills.IsWritingPills)
+			{
+				Log.Info("drawing", $"askNext in beat {num + 1} taken as the skip pills");
+				ClickySkipPills.Shared.NotePillsFromAskNext(text);
+				return true;
+			}
+			Log.Info("drawing", $"askNext in beat {num + 1}");
+			ClickyAnswerPills.Shared.Note(text);
+			return true;
+		}
+		if (!DrawnOnboardingTour.IsRunning && !GoodMorningBrief.IsPlaying && (!(action.Kind == "tourasks") || !ClickySkipPills.IsWritingPills))
 		{
 			Log.Info("drawing", $"{action.Kind} in beat {num + 1} not run: no tour or morning is running");
 			return true;
@@ -3066,7 +3893,14 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			DrawnOnboardingNotchShowcase.Shared.FadeDrawingAway(this);
 			break;
 		case "tourasks":
-			ClickyTourJobCards.Shared.NoteNextQuestions(text);
+			if (ClickySkipPills.IsWritingPills)
+			{
+				ClickySkipPills.Shared.NotePills(text);
+			}
+			else
+			{
+				ClickyTourJobCards.Shared.NoteNextQuestions(text);
+			}
 			Log.Info("drawing", $"nextQuestions in beat {num + 1}");
 			break;
 		case "tourjob":
@@ -3118,7 +3952,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 					num = list.Count;
 					DrawnOnboardingTour.Arm(DrawnOnboardingTour.TourBrief(AccountFirstNameForTour ?? "there", transcript, SpokenTalkKeys(), list));
 				}
-				DrawnOnboardingTour.TrackFinaleStarted("onboarding", num, Enumerable.Count(transcript, (InterviewLine l) => l.Role == "user"), (object)prefetched != null);
+				DrawnOnboardingTour.TrackFinaleStarted("onboarding", num, transcript.Count((InterviewLine l) => l.Role == "user"), (object)prefetched != null);
 				Log.Info("drawn tour", $"finale: drawing the tour from the interview ({num} planned card(s)" + (((object)prefetched == null) ? ")" : $", prefetched {(int)(DateTimeOffset.Now - prefetched.StartedAt).TotalSeconds}s ago, {prefetched.CodeCharactersReady} characters ready)"));
 				await Task.Delay(((object)prefetched == null) ? 1300 : 300);
 				if ((object)prefetched == null)
@@ -3145,8 +3979,29 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		DrawnOnboardingFinalePrefetch.Shared.StartIfReady(this);
 	}
 
+	internal bool IsOnUncompletedOnboardingStep(TutorialWindow.Step step)
+	{
+		TutorialWindow tutorialWindow = tutorial;
+		if (tutorialWindow != null && tutorialWindow.IsRunning && tutorialWindow.CurrentStep == step)
+		{
+			return !tutorialWindow.IsStepCompleted(step);
+		}
+		return false;
+	}
+
+	internal string? TourStepNoteFor(OnboardingTutorialStep step)
+	{
+		return TourStepNotes.Note(step, Interview?.Transcript ?? Array.Empty<InterviewLine>(), SpokenTalkKeys());
+	}
+
+	internal void PrefetchOnboardingStepsIfReady()
+	{
+		OnboardingStepPrefetch.StartAllIfReady(this);
+	}
+
 	private void OnTourStepChanged(TutorialWindow.Step? step)
 	{
+		OnboardingStepPrefetch.NoteTourStep(this, step);
 		if (step == TutorialWindow.Step.Finale)
 		{
 			PrefetchDrawnOnboardingFinaleIfReady();
@@ -3200,16 +4055,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			await ClickyTourJobCards.Shared.TuckRemainingCardsIntoSuggestionsAsync();
 			Log.Info("drawn tour", "ended");
 			ClickyTourJobCards.Shared.HoldNextQuestions(display);
-			string outcome;
-			if (narrationTimedOut)
-			{
-				outcome = "narration_timeout";
-			}
-			else
-			{
-				outcome = (((object)display == null) ? "no_drawing" : "finished");
-			}
-			DrawnOnboardingTour.TrackFinaleEnded(outcome, cardsShownCount, ClickyTourJobCards.Shared.HeldNextQuestionCount);
+			DrawnOnboardingTour.TrackFinaleEnded(narrationTimedOut ? "narration_timeout" : (((object)display == null) ? "no_drawing" : "finished"), cardsShownCount, ClickyTourJobCards.Shared.HeldNextQuestionCount);
 			DrawnOnboardingTour.IsRunning = false;
 			FadeOutOnboardingMusic(3.0);
 			if (streamsHoldToTalkLine)
@@ -3243,19 +4089,19 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		DrawnOnboardingTour.IsRunning = true;
 		(string, IReadOnlyList<InterviewLine>, int?) tuple = DrawnOnboardingTour.TestInterview();
 		DrawnOnboardingTour.Arm(DrawnOnboardingTour.TourBrief(tuple.Item1, tuple.Item2, SpokenTalkKeys()));
-		DrawnOnboardingTour.TrackFinaleStarted("developer_test", 0, Enumerable.Count(tuple.Item2, (InterviewLine l) => l.Role == "user"));
+		DrawnOnboardingTour.TrackFinaleStarted("developer_test", 0, tuple.Item2.Count((InterviewLine l) => l.Role == "user"));
 		int? item = tuple.Item3;
-		string text;
+		object obj;
 		if (item.HasValue)
 		{
 			int valueOrDefault = item.GetValueOrDefault();
-			text = $"real interview #{valueOrDefault + 1}";
+			obj = $"real interview #{valueOrDefault + 1}";
 		}
 		else
 		{
-			text = "the made-up interview (Sam)";
+			obj = "the made-up interview (Sam)";
 		}
-		Log.Info("drawn tour", "test: drawing the tour for " + text);
+		Log.Info("drawn tour", "test: drawing the tour for " + (string?)obj);
 		RunDrawnTourTestAsync(real, tuple.Item1);
 	}
 
@@ -3275,17 +4121,17 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		(string, IReadOnlyList<InterviewLine>, int?) tuple = DrawnOnboardingTour.TestInterview();
 		Interview?.UseTranscriptForDrawStepTest(tuple.Item2);
 		int? item = tuple.Item3;
-		string text;
+		object obj;
 		if (item.HasValue)
 		{
 			int valueOrDefault = item.GetValueOrDefault();
-			text = $"real interview #{valueOrDefault + 1}";
+			obj = $"real interview #{valueOrDefault + 1}";
 		}
 		else
 		{
-			text = "the made-up interview (Sam)";
+			obj = "the made-up interview (Sam)";
 		}
-		Log.Info("tutorial", "draw step test: drawing step for " + text);
+		Log.Info("tutorial", "draw step test: drawing step for " + (string?)obj);
 	}
 
 	private void StartClickyDrive(RealStack real)
@@ -3293,17 +4139,22 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		ClickyTakeOverController drive = new ClickyTakeOverController(real.Companion, real.Capture, DispatcherQueue)
 		{
 			Accent = () => DS.CursorColor(Services.Settings.CursorColorHex),
-			IsAvailable = () =>
+			IsAvailable = delegate
 			{
 				string text = real.Core.Settings.Read((AppSettings s) => s.OneBrainModel);
 				return text == null || text.Length <= 0 || text.StartsWith("gpt-", StringComparison.Ordinal);
 			},
-			RefundEarlyStop = async (string leaseId) =>
+			RefundEarlyStop = async delegate(string leaseId)
 			{
 				byte[] bytes = (await real.Core.Worker.SendRawAsync(HttpMethod.Post, "/agent/turn-lease/" + leaseId + "/refund-early-stop", new StringContent("{}", Encoding.UTF8, "application/json"), authenticated: true, CancellationToken.None, TimeSpan.FromSeconds(15L), "companion").ConfigureAwait(continueOnCapturedContext: false)) ?? throw new InvalidOperationException("No access token to refund a stopped drive.");
 				Log.Info("drive", "early-stop refund for the drive's lease " + leaseId.Substring(0, Math.Min(8, leaseId.Length)) + ": " + Encoding.UTF8.GetString(bytes));
 			},
-			RefreshBilling = () => real.Core.Billing.RefreshAsync()
+			RefreshBilling = () => real.Core.Billing.RefreshAsync(),
+			UsageIsCredits = delegate
+			{
+				PlanCredits credits = real.Core.Billing.Credits;
+				return (object)credits != null && (credits.IsCredits || credits.IsFree);
+			}
 		};
 		real.Companion.AttachDrive(drive);
 		ClickyDrive = drive;
@@ -3314,6 +4165,10 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			hotkeys.DriveClaimsEscape = () => drive.ClaimsEscape;
 			hotkeys.DriveEscape = drive.HandleEscape;
 		}
+		DriveNotchOwnership.OwnsNotchChanged = delegate(bool owns)
+		{
+			CorePresenter?.SetClickyDriveShowing(owns);
+		};
 		Log.Info("drive", "Clicky drive ready");
 	}
 
@@ -3337,7 +4192,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		ClickyInkLinkPreviewPlate.WorkerBaseUrl = (ClickyInkImages.WorkerBaseUrl = real.Core.Endpoints.WorkerBaseUrl.AbsoluteUri);
 		ClickyInkImages.PhotoSearch = (string query, CancellationToken ct) => real.Canvas.PhotoAsync(query, ct, null);
 		AgentService agents = real.Agents;
-		ClickyInkNoteStore.ClearLiveSteps = (string key) =>
+		ClickyInkNoteStore.ClearLiveSteps = delegate(string key)
 		{
 			agents.LiveSteps.Clear(key);
 		};
@@ -3345,26 +4200,26 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		agents.LiveNotes = new ClickyInkLiveNoteTurns(agents, DispatcherQueue);
 		InkNoteHost = new AgentsInkNoteHost(agents)
 		{
-			FindJob = (string jobId) =>
+			FindJob = delegate(string jobId)
 			{
 				ClickyJob clickyJob = agents.Jobs.Job(jobId);
 				return ((object)clickyJob == null) ? null : ClickyInkLiveNoteTurns.InkJob(agents, clickyJob);
 			},
 			LiveStatus = (string slug) => AgentsInkNoteHost.InkLive(agents.LiveStatusForClicky(slug)),
 			IsUnread = (string slug) => ClickyReadMarks.Unread(agents).Contains(slug),
-			SetInterval = (string routineId, int minutes, string source) =>
+			SetInterval = delegate(string routineId, int minutes, string source)
 			{
 				agents.Routines.SetInterval(routineId, minutes, source);
 			},
-			OpenInViewer = (string target, string? _, string? threadId) => OpenDocumentInNotch(target, threadId),
-			OpenJobArtifactHandler = (string target, string jobId) =>
+			OpenInViewer = (string target, string? slug, string? threadId) => OpenAgentDocumentInViewer(target, threadId, slug),
+			OpenJobArtifactHandler = delegate(string target, string jobId)
 			{
-				if (!OpenDocumentInNotch(target, agents.Jobs.Job(jobId)?.ThreadId))
+				if (!OpenAgentDocumentInViewer(target, agents.Jobs.Job(jobId)?.ThreadId, null))
 				{
 					ClickyInkNoteBridge.OpenInItsApp(target);
 				}
 			},
-			SendOnThread = (string threadId, string message, string launchContext) =>
+			SendOnThread = delegate(string threadId, string message, string launchContext)
 			{
 				ClickyJob clickyJob = agents.Jobs.JobForThread(threadId);
 				if ((object)clickyJob == null)
@@ -3391,15 +4246,16 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		}
 		ClickyInkNoteConnect connect = (inkConnect = new ClickyInkNoteConnect(real.Agents, DispatcherQueue, OpenUrl)
 		{
-			BringAppToFront = () =>
+			BringAppToFront = delegate
 			{
 				Native.ForceForeground(NotchUi.Window.Hwnd);
-			}
+			},
+			CurrentBilling = () => Services.Billing
 		});
 		connect.Sync(ConnectedApps.Catalog?.Integrations);
-		ConnectedApps.Changed += () =>
+		ConnectedApps.Changed += delegate
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				connect.Sync(ConnectedApps.Catalog?.Integrations);
 			});
@@ -3411,10 +4267,49 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		return inkConnect?.OnAuthCallback(toolkit, failed) ?? false;
 	}
 
+	private IReadOnlyCollection<string>? OnboardingOwnJobIds()
+	{
+		AgentService agentService;
+		DateTimeOffset since;
+		if (OnboardingInProgress)
+		{
+			agentService = Real?.Agents;
+			if (agentService != null)
+			{
+				DateTimeOffset? dateTimeOffset = onboardingStartedAt;
+				if (dateTimeOffset.HasValue)
+				{
+					since = dateTimeOffset.GetValueOrDefault();
+					if (!(DateTimeOffset.Now - since > TimeSpan.FromMinutes(30L)))
+					{
+						goto IL_007b;
+					}
+				}
+				onboardingStartedAt = (since = DateTimeOffset.Now);
+				goto IL_007b;
+			}
+		}
+		return null;
+		IL_007b:
+		return (from job in agentService.Jobs.RailJobs
+			where job.CreatedAt >= since
+			select job.Id).ToHashSet();
+	}
+
+	private IReadOnlyCollection<string> IntroReelDemoJobIds()
+	{
+		AgentService agents = Real?.Agents;
+		if (agents == null)
+		{
+			return new HashSet<string>();
+		}
+		return introReelDemoTaskIds.Keys.Select((string taskId) => agents.GetTaskDetail(taskId)?.JobId).OfType<string>().ToHashSet();
+	}
+
 	private CursorCompanion CreateCursorCompanion()
 	{
-		CursorCompanion cursorCompanion = new CursorCompanion(ExcludeFromCapture, () => Services.Settings.CursorColorHex);
-		cursorCompanion.DoubleEscape += () =>
+		CursorCompanion obj = new CursorCompanion(ExcludeFromCapture, () => Services.Settings.CursorColorHex);
+		obj.DoubleEscape += delegate
 		{
 			HomeTour homeTour = tour;
 			if (homeTour != null && homeTour.IsRunning)
@@ -3422,7 +4317,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				homeTour.AbortForEscape();
 			}
 		};
-		return cursorCompanion;
+		return obj;
 	}
 
 	private void SetIntroSequenceActive(bool active)
@@ -3430,6 +4325,67 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		introSequenceActive = active;
 		CorePresenter?.SetOnboardingIntroOwnsStage(active);
 		SyncNotchRouting();
+	}
+
+	private void ShowIntroReelDock(bool shows)
+	{
+		if ((introReelShowsDock && !introReelLookHeldWhileFolding) == shows)
+		{
+			return;
+		}
+		int change = ++introReelDockChange;
+		if (shows)
+		{
+			CorePresenter?.Tabs.ForgetPlaceAndShowHome();
+		}
+		CorePresenter?.SetIntroReelShowsDock(shows);
+		if (!shows)
+		{
+			NotchPresenter? corePresenter = CorePresenter;
+			if (corePresenter != null && corePresenter.IsShowingNotchAgentPeek)
+			{
+				introReelLookHeldWhileFolding = true;
+				DispatcherQueueTimer timer = DispatcherQueue.CreateTimer();
+				timer.Interval = TimeSpan.FromSeconds(1L);
+				timer.IsRepeating = false;
+				timer.Tick += delegate
+				{
+					timer.Stop();
+					if (change == introReelDockChange)
+					{
+						ApplyIntroReelDockLook(shows: false);
+					}
+				};
+				timer.Start();
+				return;
+			}
+		}
+		ApplyIntroReelDockLook(shows);
+	}
+
+	private void ApplyIntroReelDockLook(bool shows)
+	{
+		introReelLookHeldWhileFolding = false;
+		introReelShowsDock = shows;
+		NotchUi.SetLooksOnly(shows);
+		NotchExtensions.RaiseShowcaseChanged();
+		Dock?.NoteMembershipInputsChanged();
+		Dock?.Refresh();
+		SyncRestingMark();
+	}
+
+	private void PopNotchOpenForIntroReelAgent()
+	{
+		if (introReelShowsDock && !introReelLookHeldWhileFolding)
+		{
+			NotchPresenter corePresenter = CorePresenter;
+			if (corePresenter != null)
+			{
+				Sounds.Play("clicky-text-open", 0.22);
+				corePresenter.Tabs.Show(NotchTab.Home);
+				corePresenter.OpenNotchAgentPeekOnRequest();
+			}
+		}
 	}
 
 	private static string AssetPath(params string[] parts)
@@ -3470,7 +4426,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 					RealStack real2 = Real;
 					if (real2 != null)
 					{
-						real2.Core.Settings.Update((AppSettings s) =>
+						real2.Core.Settings.Update(delegate(AppSettings s)
 						{
 							s.Onboarding.TutorialCompletedAtEpochSeconds = null;
 						});
@@ -3487,10 +4443,32 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		Log.Info("video", "replay refused: not signed in, or the intro or the tour is already running");
 	}
 
+	private static void SeekIntroReel(MediaPlayer mp, double seconds)
+	{
+		Seek();
+		mp.MediaOpened += delegate
+		{
+			Seek();
+		};
+		void Seek()
+		{
+			try
+			{
+				mp.PlaybackSession.Position = TimeSpan.FromSeconds(seconds);
+			}
+			catch (Exception ex)
+			{
+				Log.Warn("video", "seek: " + ex.Message);
+			}
+		}
+	}
+
 	private void BeginOnboardingIntroSequence(bool isReplay = false)
 	{
 		if (!introSequenceActive)
 		{
+			introReelDemoTaskIds.Clear();
+			onboardingStartedAt = DateTimeOffset.Now;
 			SetIntroSequenceActive(active: true);
 			Log.Info("video", $"intro sequence started (replay: {isReplay})");
 			ScreenDrawingCanvas.WarmUpFigures();
@@ -3517,7 +4495,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		{
 			Log.Warn("video", "welcome: " + ex.Message);
 		}
-		AfterSeconds(0.5, () =>
+		AfterSeconds(0.5, delegate
 		{
 			SetupOnboardingVideo(isReplay);
 		});
@@ -3535,17 +4513,31 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			IReadOnlyList<CursorCompanion.Cue> readOnlyList2 = Array.Empty<CursorCompanion.Cue>();
 			readOnlyList = readOnlyList2;
 		}
-		IReadOnlyList<CursorCompanion.Cue> cues = readOnlyList;
+		IReadOnlyList<CursorCompanion.Cue> readOnlyList3 = readOnlyList;
+		double startSeconds = introVideoDebugStartSeconds;
+		if (startSeconds > 0.0)
+		{
+			readOnlyList3 = readOnlyList3.Where((CursorCompanion.Cue cue) => cue.AtSeconds >= startSeconds).ToList();
+		}
 		(MediaPlayer, IntroVideoSourceKind)? tuple = TakeIntroPlayer();
 		if (tuple.HasValue)
 		{
 			(MediaPlayer, IntroVideoSourceKind) valueOrDefault = tuple.GetValueOrDefault();
-			if (PlayIntroReel(valueOrDefault, cues, isFallback: false))
+			if (PlayIntroReel(valueOrDefault, readOnlyList3, isFallback: false))
 			{
 				if ((object)music != null)
 				{
 					music.Volume = 0.2;
 				}
+				if (startSeconds > 0.0)
+				{
+					SeekIntroReel(valueOrDefault.Item1, startSeconds);
+				}
+				if (readOnlyList3.Count > 0 && IntroReelDock.ShowsDock(startSeconds))
+				{
+					ShowIntroReelDock(shows: true);
+				}
+				ClickySkipPills.Shared.PrefetchDuringIntroVideoAsync(this);
 				return;
 			}
 		}
@@ -3554,11 +4546,13 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 
 	private void FinishOnboardingVideoAndShowPrompt()
 	{
+		ShowIntroReelDock(shows: false);
 		FadeOutOnboardingMusic(3.0);
-		AfterSeconds(2.0, () =>
+		AfterSeconds(2.0, delegate
 		{
 			SetIntroSequenceActive(active: false);
 			HeaderPills.RaiseChanged();
+			introVideoDebugStartSeconds = 0.0;
 			RealStack real = Real;
 			if (real?.Tutorial.ShouldOfferAfterVideo(isUpgradingUser: false, real.Core.Auth.IsSignedIn) ?? (!Services.Settings.HasCompletedTutorial))
 			{
@@ -3572,42 +4566,50 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 					return;
 				}
 			}
-			SayAtCursorAsync("press " + Services.Settings.PushToTalkDisplay.ToLowerInvariant() + " to introduce yourself in your language");
+			SayAtCursorAsync(Strings.Onboarding.PressToIntroduceYourself(Services.Settings.PushToTalkDisplay.ToLowerInvariant()));
 		});
 	}
 
 	private IReadOnlyList<CursorCompanion.Cue> OnboardingVideoCues(bool isReplay)
 	{
-		return new _003C_003Ez__ReadOnlyArray<CursorCompanion.Cue>(new CursorCompanion.Cue[5]
+		return new global::_003C_003Ez__ReadOnlyArray<CursorCompanion.Cue>(new CursorCompanion.Cue[7]
 		{
-			new CursorCompanion.Cue(36.0, () =>
+			new CursorCompanion.Cue(36.0, delegate
 			{
 				ClickyAnalytics.TrackOnboardingDemoTriggered();
 				PointAtSomethingInterestingAsync();
 			}),
-			new CursorCompanion.Cue(60.0, () =>
+			new CursorCompanion.Cue(60.0, delegate
 			{
 				OpenUrl("https://www.spacex.com/vehicles/starship");
 			}),
-			new CursorCompanion.Cue(67.0, () =>
+			new CursorCompanion.Cue(67.0, delegate
 			{
-				if (!isReplay)
-				{
-					LaunchOnboardingDemoAgent(StarterCast.ResearchBuddy, "I'm the CEO of this rocket company you see on my screen. Can you research my competitors and save it as a PDF?", ResearchBuddyPrompt);
-				}
+				StartIntroReelDemoJob(showsDock: true, isReplay, StarterCast.ResearchBuddy, "I'm the CEO of this rocket company you see on my screen. Can you research my competitors and save it as a PDF?", ResearchBuddyPrompt);
 			}),
-			new CursorCompanion.Cue(85.0, () =>
+			new CursorCompanion.Cue(72.0, PopNotchOpenForIntroReelAgent),
+			new CursorCompanion.Cue(85.0, delegate
 			{
-				if (!isReplay)
-				{
-					LaunchOnboardingDemoAgent(StarterCast.Shippy, "Can you make me a website for the beautiful person watching this video right now, and open it in the browser when you're done?", ShippyPrompt);
-				}
+				StartIntroReelDemoJob(IntroReelDock.ShowsDock(85.0), isReplay, StarterCast.Shippy, "Can you make me a website for the beautiful person watching this video right now, and open it in the browser when you're done?", ShippyPrompt);
 			}),
-			new CursorCompanion.Cue(110.0, () =>
+			new CursorCompanion.Cue(104.0, delegate
+			{
+				ShowIntroReelDock(shows: false);
+			}),
+			new CursorCompanion.Cue(110.0, delegate
 			{
 				OpenUrl("https://mail.google.com/mail/?view=cm&fs=1&to=hi@heyclicky.com&su=hi%20clicky%20team&body=%3Cjk%20my%20twitter%20dm%27s%20got%20way%20too%20crazy%2C%20so%20email%20me%20here%3E");
 			})
 		});
+	}
+
+	private void StartIntroReelDemoJob(bool showsDock, bool isReplay, StarterCast.Member member, string spokenAsk, string prompt)
+	{
+		if (!isReplay)
+		{
+			LaunchOnboardingDemoAgent(member, spokenAsk, prompt);
+		}
+		ShowIntroReelDock(showsDock);
 	}
 
 	private async Task PointAtSomethingInterestingAsync()
@@ -3627,9 +4629,20 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			Log.Warn("video", "demo agent skipped: not signed in");
 			return;
 		}
-		string context = "HeyClicky launched this job programmatically as part of the onboarding demo reel. Treat it as a canned demo, not a live user request. The user is brand new and is watching your progress, so your FIRST commentary message must be a short friendly line (two sentences, no list) that says what you're about to make for them. Every later progress message is one short plain line, like a text to a friend.";
+		string context = "HeyClicky launched this job programmatically as part of the onboarding demo reel. Treat it as a canned demo, not a live user request. The user is brand new and is watching your progress, so your FIRST commentary message must be a short friendly line (two sentences, no list) that says what you're about to make for them. Every later progress message is one short plain line, like a text to a friend. ";
+		string jobTitle;
+		string[] planSteps;
+		if (member == StarterCast.ResearchBuddy)
+		{
+			(jobTitle, planSteps) = ResearchBuddyJob;
+		}
+		else
+		{
+			(jobTitle, planSteps) = ShippyJob;
+		}
+		context = context + "Before anything else, set your plan with the plan tool using exactly these steps, in this order and these words: " + string.Join(" ", planSteps.Select((string step, int index) => $"{index + 1}. {step}")) + " Mark each one done the moment you finish it.";
 		string slug = null;
-		Task.Run(async () =>
+		Task.Run(async delegate
 		{
 			try
 			{
@@ -3638,7 +4651,9 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 					Prompt = prompt,
 					DisplayPrompt = spokenAsk,
 					ClickySlug = slug,
-					NewClickyName = ((slug == null) ? member.Name : null),
+					NewClickyName = ((slug == null) ? jobTitle : null),
+					NewJobNickname = jobTitle,
+					InitialPlanSteps = planSteps,
 					NewClickyRole = member.Role,
 					NewClickyOneLiner = member.OneLiner,
 					LaunchContext = context,
@@ -3649,6 +4664,13 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				});
 				Log.Info("video", "demo agent " + member.Name + " → " + text);
 				onboardingDemoTaskIds[text] = 0;
+				introReelDemoTaskIds[text] = 0;
+				DispatcherQueue.TryEnqueue(delegate
+				{
+					Dock?.NoteMembershipInputsChanged();
+					Dock?.Refresh();
+					SyncRestingMark();
+				});
 			}
 			catch (Exception ex)
 			{
@@ -3698,7 +4720,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		DispatcherQueueTimer t = DispatcherQueue.CreateTimer().Rooted();
 		t.Interval = TimeSpan.FromSeconds(seconds / 30.0);
 		hostTimers.Add(t);
-		t.Tick += (DispatcherQueueTimer _, object _) =>
+		t.Tick += delegate
 		{
 			step++;
 			mp.Volume = Math.Max(0.0, from * (1.0 - (double)step / 30.0));
@@ -3727,7 +4749,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		t.Interval = TimeSpan.FromSeconds(Math.Max(0.001, seconds));
 		t.IsRepeating = false;
 		hostTimers.Add(t);
-		t.Tick += (DispatcherQueueTimer _, object _) =>
+		t.Tick += delegate
 		{
 			hostTimers.Remove(t);
 			a();
@@ -3802,13 +4824,13 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		preloadedIntroPlayer = mp;
 		preloadedIntroSource = source;
 		Log.Info("video", "intro reel preloading (" + IntroVideoSources.AnalyticsName(source) + ")");
-		mp.MediaOpened += (MediaPlayer _, object _) =>
+		mp.MediaOpened += delegate
 		{
 			Log.Info("video", "intro reel preloaded (" + IntroVideoSources.AnalyticsName(source) + ")");
 		};
-		mp.MediaFailed += (MediaPlayer _, MediaPlayerFailedEventArgs e) =>
+		mp.MediaFailed += delegate(MediaPlayer _, MediaPlayerFailedEventArgs e)
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				if (!(preloadedIntroPlayer != mp))
 				{
@@ -3853,10 +4875,11 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		{
 			introVideoFailures.Reset();
 		}
-		bool flag = CursorCompanion.PlayVideo(mp, IntroVideoSources.Redacted(IntroVideoUri(source)?.ToString()), IntroVideoSources.AnalyticsName(source), cues, FinishOnboardingVideoAndShowPrompt, Failed);
-		if (flag && !isFallback && source == IntroVideoSourceKind.Hosted && IntroVideoSources.ForcesHostedFailure)
+		ShowIntroReelDock(shows: false);
+		bool num = CursorCompanion.PlayVideo(mp, IntroVideoSources.Redacted(IntroVideoUri(source)?.ToString()), IntroVideoSources.AnalyticsName(source), cues, FinishOnboardingVideoAndShowPrompt, Failed);
+		if (num && !isFallback && source == IntroVideoSourceKind.Hosted && IntroVideoSources.ForcesHostedFailure)
 		{
-			AfterSeconds(0.1, () =>
+			AfterSeconds(0.1, delegate
 			{
 				if (!(CursorCompanion.CurrentPlayer != mp))
 				{
@@ -3868,7 +4891,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				}
 			});
 		}
-		return flag;
+		return num;
 		bool Failed(MediaPlayerFailedEventArgs e)
 		{
 			return FallBackAfterIntroFailure(mp, source, Failure("playback", "item_status_failed", source, e), cues, isFallback);
@@ -3907,7 +4930,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			DispatcherQueueTimer t = DispatcherQueue.CreateTimer().Rooted();
 			t.Interval = TimeSpan.FromSeconds(cue.AtSeconds);
 			t.IsRepeating = false;
-			t.Tick += (DispatcherQueueTimer _, object _) =>
+			t.Tick += delegate
 			{
 				dryRunTimers.Remove(t);
 				Log.Info("video", $"dry run: cue @{cue.AtSeconds:0}s");
@@ -3939,25 +4962,30 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		NotchPresenter corePresenter = CorePresenter;
 		if (corePresenter != null)
 		{
-			corePresenter.HoverOpenedNotch += () =>
+			corePresenter.HoverOpenedNotch += delegate
 			{
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					Sounds.Play("clicky-text-open", 0.22);
 				});
 			};
 			corePresenter.DragOpenedChatAbandoned += ClickyAnalytics.TrackNotchFileDragAbandoned;
-			corePresenter.Tabs.SelectionChanged += (NotchTab _) =>
+			corePresenter.Tabs.SelectionChanged += delegate
 			{
 				DispatcherQueue.TryEnqueue(EndChatSessionIfLeftBehind);
 			};
-			corePresenter.NotchSessionChanged += () =>
+			corePresenter.NotchSessionChanged += delegate
 			{
 				DispatcherQueue.TryEnqueue(SyncNotchSizeContext);
 			};
 			corePresenter.Tabs.EntryLookup = (string id) => NotchChat.HandOffs?.Entry(id);
+			corePresenter.Tabs.OpensFullReplyInWindow = delegate(string id)
+			{
+				ChatHandOff chatHandOff = NotchChat.HandOffs?.Entry(id);
+				return (object)chatHandOff != null && ShowInHeyClickyWindowIfOpen(WindowAgentKey(chatHandOff.JobId, chatHandOff.ClickySlug, chatHandOff.ThreadId), null, null, "full_reply");
+			};
 			corePresenter.Updates.JobThreadId = (string id) => Real?.Agents.Jobs.Job(id)?.ThreadId;
-			corePresenter.PresentationChanged += (object? _, EventArgs _) =>
+			corePresenter.PresentationChanged += delegate
 			{
 				DispatcherQueue.TryEnqueue(OnNotchPresentationForDock);
 			};
@@ -3984,9 +5012,9 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			return;
 		}
 		real3.Agents.Routines.ProductEvent += TrackRoutineEvent;
-		real3.Agents.ClickyFounded += (string slug) =>
+		real3.Agents.ClickyFounded += delegate(string slug)
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				ClickyRoster.Shared.TrackCreated(slug, "agent");
 			});
@@ -3995,14 +5023,14 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		NotchChat.HandOffs = new ChatHandOffs(() => real3.Core.Auth.UserId)
 		{
 			Directory = new WorkHandOffDirectory(real3.Agents),
-			RefreshHistorySoon = () =>
+			RefreshHistorySoon = delegate
 			{
 				NotchChat.History?.Refresh();
 			},
 			TakeRestartInterruptions = () => (from t in real3.Agents.RestartInterruptions.TakeInterruptionsForChat()
 				select (Slug: t.Slug, ThreadId: t.ThreadId, InterruptedAt: t.InterruptedAt)).ToList()
 		};
-		NotchChat.History.Changed += () =>
+		NotchChat.History.Changed += delegate
 		{
 			DispatcherQueue.TryEnqueue(EndChatSessionIfLeftBehind);
 		};
@@ -4012,12 +5040,12 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		if (!observingNotchLinkOpens)
 		{
 			observingNotchLinkOpens = true;
-			Markdown.LinkOpened += (XamlRoot? _, Uri _) =>
+			Markdown.LinkOpened += delegate
 			{
 				DispatcherQueue.TryEnqueue(FoldNotchForOpenedLink);
 			};
 		}
-		FlowHooks.StepNotchChatAsideForDrawing = () =>
+		FlowHooks.StepNotchChatAsideForDrawing = delegate
 		{
 			NotchPresenter corePresenter2 = CorePresenter;
 			if (corePresenter2 == null || !corePresenter2.IsNotchChatSessionOpen)
@@ -4028,102 +5056,113 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			return true;
 		};
 		FlowHooks.NotchNote = NotchFullReplyFocusNote;
-		real3.OpenHome = (string? _) =>
+		real3.OpenHome = delegate
 		{
 			DispatcherQueue.TryEnqueue(OpenNotchHome);
 			return true;
 		};
-		real3.CloseHome = () =>
+		real3.CloseHome = delegate
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				CorePresenter?.DismissNotchAgentPeek();
 			});
 			return true;
 		};
-		AgentToolHost.Launched = (AgentToolLaunch launch, string taskId) =>
+		AgentToolHost.Launched = delegate(AgentToolLaunch launch, string taskId)
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				NoteHandOffStarted(real3.Agents, taskId, launch.Prompt, isFollowUp: false);
 			});
 		};
-		AgentToolHost.Steered = (string taskId, string text) =>
+		AgentToolHost.Steered = delegate(string taskId, string text)
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				NoteHandOffStarted(real3.Agents, taskId, text, isFollowUp: true);
 			});
 		};
-		real3.Agents.TaskEvent += (object? _, AgentTaskEvent e) =>
+		real3.Agents.TaskEvent += delegate(object? _, AgentTaskEvent e)
 		{
 			AgentTaskEventKind kind = e.Kind;
 			if ((kind == AgentTaskEventKind.StatusChanged || (uint)(kind - 8) <= 3u) ? true : false)
 			{
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					OnAgentTaskStatus(real3.Agents, e.TaskId);
 				});
 			}
 		};
-		real3.Agents.TasksChanged += (object? _, EventArgs _) =>
+		real3.Agents.TasksChanged += delegate
 		{
 			DispatcherQueue.TryEnqueue(SyncRestingMark);
 		};
-		real3.Agents.Jobs.Changed += (object? _, EventArgs _) =>
+		real3.Agents.Jobs.Changed += delegate
 		{
 			DispatcherQueue.TryEnqueue(SyncRestingMark);
 		};
 		OneBrainJobReports jobReports = real3.JobReports;
 		if (jobReports != null)
 		{
-			jobReports.PresentingChanged += () =>
+			jobReports.PresentingChanged += delegate
 			{
 				DispatcherQueue.TryEnqueue(SyncRestingMark);
 			};
 		}
 		WireFinishedWork(real3);
-		real3.Companion.StateChanged += (object? _, EventArgs _) =>
+		real3.Companion.StateChanged += delegate
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				FinishChatAnswerIfDone(real3);
 			});
 		};
-		real3.Companion.TextDelivered += (string text, string? app, bool copied) =>
+		real3.Companion.TextDelivered += delegate(string text, string? app, bool copied)
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				NotchChat.HandOffs?.NoteTextDelivered(text, app, copied);
 			});
 		};
-		real3.Companion.TurnFinished += (object? _, CompanionTurnFinish finish) =>
+		real3.Companion.TurnFinished += delegate(object? _, CompanionTurnFinish finish)
 		{
 			if (finish.WordedTurn)
 			{
+				Services.Billing?.State.MarkUsageChanged();
 				double[] array = new double[2] { 1.5, 4.0 };
-				for (int i = 0; i < array.Length; i++)
+				foreach (double delay in array)
 				{
-					_ = Task.Delay(TimeSpan.FromSeconds(array[i])).ContinueWith((Task task) =>
+					_ = Task.Delay(TimeSpan.FromSeconds(delay)).ContinueWith(delegate(Task task)
 					{
 						NotchChat.History?.Refresh();
+						Services.Billing?.State.MarkUsageChanged();
+						if (delay == 4.0)
+						{
+							BillingStateService billingStateService = Services.Billing?.State;
+							if (billingStateService != null)
+							{
+								task = billingStateService.RefreshPlanIfUsageNudgeMayHaveChanged();
+							}
+						}
 					}, TaskScheduler.Default);
 				}
 			}
 		};
-		real3.Core.Auth.Changed += (object? _, EventArgs _) =>
+		WireVoiceOffer(real3);
+		real3.Core.Auth.Changed += delegate
 		{
 			DispatcherQueue.TryEnqueue(SyncNotchRouting);
 		};
-		real3.Core.Settings.Changed += (object? _, EventArgs _) =>
+		real3.Core.Settings.Changed += delegate
 		{
 			DispatcherQueue.TryEnqueue(SyncNotchRouting);
 		};
-		real3.Tutorial.PropertyChanged += (object? _, PropertyChangedEventArgs _) =>
+		real3.Tutorial.PropertyChanged += delegate
 		{
 			DispatcherQueue.TryEnqueue(SyncNotchRouting);
 		};
-		Services.Permissions.Changed += (object? _, EventArgs _) =>
+		Services.Permissions.Changed += delegate
 		{
 			DispatcherQueue.TryEnqueue(SyncNotchRouting);
 		};
@@ -4150,7 +5189,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				source = homeSource;
 			}
 			shared.Attach(source);
-			ClickyRoster.IsOnboardingEngaged = () =>
+			ClickyRoster.IsOnboardingEngaged = delegate
 			{
 				RealStack? real = Real;
 				return real != null && real.Tutorial?.IsEngaged == true;
@@ -4173,31 +5212,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			object obj = value;
 			JsonObject jsonObject2 = jsonObject;
 			key = text;
-			JsonValue value2;
-			if (obj == null)
-			{
-				value2 = null;
-			}
-			else if (obj is bool value3)
-			{
-				value2 = JsonValue.Create(value3);
-			}
-			else if (obj is int value4)
-			{
-				value2 = JsonValue.Create(value4);
-			}
-			else if (obj is long value5)
-			{
-				value2 = JsonValue.Create(value5);
-			}
-			else if (obj is double value6)
-			{
-				value2 = JsonValue.Create(value6);
-			}
-			else
-			{
-				value2 = ((!(obj is string value7)) ? JsonValue.Create(obj.ToString()) : JsonValue.Create(value7));
-			}
+			JsonValue value2 = ((obj == null) ? null : ((obj is bool value3) ? JsonValue.Create(value3) : ((obj is int value4) ? JsonValue.Create(value4) : ((obj is long value5) ? JsonValue.Create(value5) : ((obj is double value6) ? JsonValue.Create(value6) : ((!(obj is string value7)) ? JsonValue.Create(obj.ToString()) : JsonValue.Create(value7)))))));
 			jsonObject2[key] = value2;
 		}
 		if (productEvent == "clicky_routine_created")
@@ -4216,8 +5231,8 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			bool isSignedIn = Services.Auth.IsSignedIn;
 			bool hasCompletedOnboardingNow = HasCompletedOnboardingNow;
 			bool flag = Real?.Tutorial.IsEngaged ?? false;
-			corePresenter.SetHoverRoutesToNotch((isSignedIn & hasCompletedOnboardingNow) && AllPermissionsGranted && !DrawnOnboardingTour.SuppressesNotchHover);
-			corePresenter.SetRoutesTextModeToNotchChat((isSignedIn & hasCompletedOnboardingNow) && !flag && !introSequenceActive);
+			corePresenter.SetHoverRoutesToNotch(isSignedIn && hasCompletedOnboardingNow && AllPermissionsGranted && !DrawnOnboardingTour.SuppressesNotchHover);
+			corePresenter.SetRoutesTextModeToNotchChat(isSignedIn && hasCompletedOnboardingNow && !flag && !introSequenceActive);
 			SyncRestingMark();
 		}
 	}
@@ -4288,13 +5303,88 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 
 	public bool OpenDocumentInNotch(string path, string? threadId)
 	{
+		if (!ArtifactPaths.SupportsInline(path))
+		{
+			return false;
+		}
+		HeyClickyWindow shared = HeyClickyWindow.Shared;
+		if (shared != null && shared.IsOpen && shared.IsInFront)
+		{
+			shared.ShowDocument(Path.GetFullPath(path), threadId);
+			return true;
+		}
 		NotchPresenter corePresenter = CorePresenter;
-		if (corePresenter == null || !ArtifactPaths.SupportsInline(path))
+		if (corePresenter == null)
 		{
 			return false;
 		}
 		corePresenter.Tabs.ShowDocument(Path.GetFullPath(path), threadId);
 		return true;
+	}
+
+	public bool OpenAgentDocumentInViewer(string path, string? threadId, string? clickySlug)
+	{
+		if (!ArtifactPaths.SupportsInline(path))
+		{
+			return false;
+		}
+		if (ShowInHeyClickyWindowIfOpen(WindowAgentKey(null, clickySlug, threadId), Path.GetFullPath(path), threadId, "document"))
+		{
+			return true;
+		}
+		return OpenDocumentInNotch(path, threadId);
+	}
+
+	private bool ShowInHeyClickyWindowIfOpen(string? agentKey, string? documentPath = null, string? documentThreadId = null, string from = "notch")
+	{
+		HeyClickyWindow shared = HeyClickyWindow.Shared;
+		if (!shared.IsOpenOnScreen || agentKey == null)
+		{
+			return false;
+		}
+		NotchPresenter corePresenter = CorePresenter;
+		if (corePresenter != null && corePresenter.IsShowingNotchAgentPeek)
+		{
+			corePresenter.DismissNotchAgentPeek();
+		}
+		shared.Open(agentKey, settingsPage: false, documentPath, documentThreadId, from);
+		return true;
+	}
+
+	private string? WindowAgentKey(string? jobId, string? clickySlug, string? threadId)
+	{
+		AgentService agentService = Real?.Agents;
+		if (agentService == null)
+		{
+			return null;
+		}
+		if (jobId != null)
+		{
+			ClickyJob clickyJob = agentService.Jobs.Job(jobId);
+			if ((object)clickyJob != null)
+			{
+				return clickyJob.RailKey;
+			}
+		}
+		if (clickySlug != null && (object)agentService.FindClicky(clickySlug) != null)
+		{
+			return clickySlug;
+		}
+		if (threadId == null)
+		{
+			return null;
+		}
+		ClickyJob clickyJob2 = agentService.Jobs.JobForThread(threadId);
+		if ((object)clickyJob2 != null)
+		{
+			return clickyJob2.RailKey;
+		}
+		string text = NotchChat.HandOffs?.Directory?.ClickySlugForThread(threadId);
+		if (text == null || (object)agentService.FindClicky(text) == null)
+		{
+			return null;
+		}
+		return text;
 	}
 
 	public void FoldNotchForOpenedLink()
@@ -4499,7 +5589,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			return true;
 		}
 		Log.Info("tour", "chat send refused during the reveal");
-		TourRefusal("sorry, let me finish the tour first. you can send this right after!");
+		TourRefusal(Strings.Onboarding.SorryLetMeFinish);
 		return false;
 	}
 
@@ -4542,12 +5632,11 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 					{
 						text = text.Substring(0, 80);
 					}
-					string threadId = chatHandOff.ThreadId;
-					if (threadId == null)
+					if (chatHandOff.ThreadId == null)
 					{
 						return "[Notch] The user held the voice keys while the job \"" + text + "\"'s reply was open in full in the notch. Their words are most likely about it.";
 					}
-					return $"[Notch] The user held the voice keys while the job \"{text}\" (codexThreadId: {threadId})'s reply was open in full in the notch. " + "Their words are most likely for or about this job. Use judgment: an instruction, a change, or an answer to what it asked goes to it with sessions_send (that codexThreadId), and you say in a few words that you passed it on; a question about its progress or result you answer yourself (session_status); if they clearly mean something else, do that instead.";
+					return $"[Notch] The user held the voice keys while the job \"{text}\" (job_id: {chatHandOff.JobId})'s reply was open in full in the notch. " + "Their words are most likely for or about this job. Use judgment: an instruction, a change, or an answer to what it asked goes to it with sessions_send (that job_id), and you say in a few words that you passed it on; a question about its progress or result you answer yourself (clicky_memory); if they clearly mean something else, do that instead.";
 				}
 				return null;
 			}
@@ -4557,22 +5646,14 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 
 	public void OpenChatArtifact(string entry, string? threadId, string? clickySlug)
 	{
-		string workspace;
-		if (clickySlug == null)
-		{
-			workspace = ((threadId == null) ? null : Real?.Agents.Jobs.JobForThread(threadId)?.FolderPath);
-		}
-		else
-		{
-			workspace = Real?.Agents.WorkspacePath(clickySlug);
-		}
+		string workspace = ((clickySlug == null) ? ((threadId == null) ? null : Real?.Agents.Jobs.JobForThread(threadId)?.FolderPath) : Real?.Agents.WorkspacePath(clickySlug));
 		string path = ArtifactPaths.Resolve(entry, workspace);
-		if (!ArtifactPaths.IsWebLink(path) && OpenDocumentInNotch(path, threadId))
+		if (!ArtifactPaths.IsWebLink(path) && OpenAgentDocumentInViewer(path, threadId, clickySlug))
 		{
 			return;
 		}
 		CorePresenter?.DismissNotchAgentPeek();
-		DispatcherQueue.TryEnqueue(() =>
+		DispatcherQueue.TryEnqueue(delegate
 		{
 			if (ArtifactPaths.IsWebLink(path) || File.Exists(path) || Directory.Exists(path))
 			{
@@ -4585,63 +5666,342 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		});
 	}
 
+	internal bool SendAgentMessageThroughBrain(string text, IReadOnlyList<string> files, string agentKey, AgentFocusPlace place)
+	{
+		string text2 = text.Trim();
+		if (text2.Length != 0)
+		{
+			ArcDock dock = Dock;
+			if (dock != null && !TourHoldsHome)
+			{
+				if (place == AgentFocusPlace.Window)
+				{
+					dock.NoteTypedAgentMessageInWindow(agentKey);
+				}
+				else
+				{
+					dock.NoteTypedAgentMessage(agentKey, place == AgentFocusPlace.NotchFullReply);
+				}
+				if (place != AgentFocusPlace.Window)
+				{
+					NotchPresenter corePresenter = CorePresenter;
+					if (corePresenter != null && !corePresenter.IsNotchChatSessionOpen && corePresenter.IsShowingNotchAgentPeek)
+					{
+						corePresenter.OpenNotchChatSession(NotchChatSessionOpenVia.Send);
+					}
+				}
+				NotchChat.History?.NoteUserSentText(text2, files);
+				CorePresenter?.NoteTypedChatMessageSent(files.Count);
+				Services.Companion.SubmitTextAsync(text2, files);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public bool SendWindowAgentMessageDirectly(string text, IReadOnlyList<string> files, string agentKey, bool spoken)
+	{
+		RealStack real = Real;
+		if (real == null || !AllowsChatSubmission())
+		{
+			return false;
+		}
+		string text2 = text.Trim();
+		if (text2.Length == 0 && files.Count == 0)
+		{
+			return false;
+		}
+		string text3 = (spoken ? "said" : "typed");
+		string launchContext = "The user " + text3 + " this to you in the HeyClicky window, in your conversation.";
+		string taskTitle = ((text2.Length > 0) ? text2 : Path.GetFileName(files[0]));
+		IReadOnlyList<string> readOnlyList = ((files.Count > 0) ? files : null);
+		string agentName;
+		string value;
+		string value2;
+		try
+		{
+			string text4 = ClickyJob.JobIdFromRailKey(agentKey);
+			if (text4 == null)
+			{
+				goto IL_0198;
+			}
+			ClickyJob clickyJob = real.Agents.Jobs.Job(text4);
+			if ((object)clickyJob == null)
+			{
+				goto IL_0198;
+			}
+			string threadId = clickyJob.ThreadId;
+			if (threadId == null)
+			{
+				return false;
+			}
+			ObserveLaunch(real.Agents.LaunchAsync(new AgentLaunchRequest
+			{
+				Prompt = text2,
+				JobId = clickyJob.Id,
+				TargetThreadId = threadId,
+				LaunchContext = launchContext,
+				LaunchSource = (spoken ? "voice" : "text"),
+				AttachedFilePaths = readOnlyList,
+				IsHudFollowUp = true
+			}), agentKey);
+			NotchChat.HandOffs?.NoteStarted(null, threadId, isFollowUp: true, taskTitle, isSentFromWindow: true, text2, readOnlyList);
+			real.Agents.Jobs.MarkSeen(clickyJob.Id);
+			agentName = clickyJob.DisplayName;
+			value = "the job \"" + clickyJob.DisplayName.Replace("\"", "'") + "\"";
+			value2 = "job_id: " + clickyJob.Id;
+			goto end_IL_0078;
+			IL_0198:
+			ClickyInfo clickyInfo = real.Agents.FindClicky(agentKey);
+			if ((object)clickyInfo == null)
+			{
+				return false;
+			}
+			ObserveLaunch(real.Agents.LaunchAsync(new AgentLaunchRequest
+			{
+				Prompt = text2,
+				ClickySlug = clickyInfo.Slug,
+				LaunchContext = launchContext,
+				LaunchSource = (spoken ? "voice" : "text"),
+				AttachedFilePaths = readOnlyList,
+				IsHudFollowUp = true
+			}), agentKey);
+			NotchChat.HandOffs?.NoteStarted(clickyInfo.Slug, null, isFollowUp: true, taskTitle, isSentFromWindow: true, text2, readOnlyList);
+			ClickyReadMarks.MarkRead(clickyInfo.Slug);
+			agentName = clickyInfo.Name;
+			value = "\"" + clickyInfo.Name.Replace("\"", "'") + "\"";
+			string threadId2 = clickyInfo.ThreadId;
+			value2 = ((threadId2 != null) ? ("job_id: " + real.Agents.OneBrainJobId(threadId2)) : ("clicky_slug: " + clickyInfo.Slug));
+			end_IL_0078:;
+		}
+		catch (Exception ex)
+		{
+			Log.Warn("window", "a message straight to " + agentKey + " didn't go: " + ex.Message);
+			return false;
+		}
+		NotchChat.History?.NoteUserSentStraightToAgent(text2, files, agentName, spoken);
+		string value3 = ((text2.Length > 1500) ? text2.Substring(0, 1500) : text2).Replace("\"", "'");
+		string value4 = ((files.Count == 0) ? "" : $" (with {files.Count} file{((files.Count == 1) ? "" : "s")})");
+		real.Core.BrainSession.NoteForNextTurn($"[App] In the HeyClicky window the user {text3} a message straight to {value} ({value2}){value4}, and HeyClicky passed it on as is: \"{value3}\". You didn't answer it; it is that agent's to handle.");
+		if (!spoken)
+		{
+			Sounds.Play("clicky-text-send", 0.2);
+		}
+		ClickyAnalytics.TrackProductEvent("notch_peek_action", null, null, new JsonObject
+		{
+			["action"] = "window_message_sent",
+			["has_files"] = files.Count > 0,
+			["via"] = (spoken ? "voice_direct" : "typed_direct")
+		});
+		return true;
+	}
+
+	private static void ObserveLaunch(Task<string> launch, string agentKey)
+	{
+		launch.ContinueWith(delegate(Task<string> t)
+		{
+			Log.Warn("window", "a message straight to " + agentKey + " failed: " + t.Exception?.GetBaseException().Message);
+		}, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+	}
+
 	public void SendChatFollowUp(ChatHandOff entry, string followUp)
+	{
+		SendFollowUpToAgent(entry, followUp, Array.Empty<string>(), tapped: true, fromWindow: false);
+	}
+
+	public void SendTypedChatFollowUp(ChatHandOff entry, string text, IReadOnlyList<string> files, bool fromWindow = false)
+	{
+		SendFollowUpToAgent(entry, text, files, tapped: false, fromWindow);
+	}
+
+	private void SendFollowUpToAgent(ChatHandOff entry, string text, IReadOnlyList<string> files, bool tapped, bool fromWindow)
 	{
 		RealStack real = Real;
 		if (real == null)
 		{
 			return;
 		}
-		bool flag = false;
-		string clickySlug = entry.ClickySlug;
-		if (clickySlug != null && (object)real.Agents.FindClicky(clickySlug) != null)
+		text = text.Trim();
+		if (text.Length == 0 && files.Count == 0)
 		{
-			real.Agents.LaunchAsync(new AgentLaunchRequest
-			{
-				Prompt = followUp,
-				ClickySlug = clickySlug,
-				LaunchContext = "The user tapped one of the follow-ups you suggested under your last reply.",
-				LaunchSource = "text"
-			});
-			NotchChat.HandOffs?.NoteStarted(clickySlug, null, isFollowUp: true, followUp);
+			return;
+		}
+		string launchContext = (tapped ? "The user tapped one of the follow-ups you suggested under your last reply." : "The user typed this follow-up under your last reply.");
+		string taskTitle = ((text.Length > 0) ? text : Path.GetFileName(files[0]));
+		bool flag = false;
+		string jobId = entry.JobId;
+		object obj = ((jobId == null) ? null : real.Agents.Jobs.Job(jobId)?.RailKey);
+		if (obj == null)
+		{
+			string clickySlug = entry.ClickySlug;
+			obj = ((clickySlug != null && (object)real.Agents.FindClicky(clickySlug) != null) ? clickySlug : null);
+		}
+		string text2 = (string)obj;
+		if (fromWindow && text2 != null && (SendWindowAgentMessageDirectly(text, files, text2, spoken: false) || TourHoldsHome))
+		{
+			return;
+		}
+		bool flag2 = CorePresenter?.Tabs.ExpandedReplyEntryId == entry.Id;
+		AgentFocusPlace place = (fromWindow ? AgentFocusPlace.Window : ((!flag2) ? AgentFocusPlace.Notch : AgentFocusPlace.NotchFullReply));
+		if (text2 != null && SendAgentMessageThroughBrain(text, files, text2, place))
+		{
 			flag = true;
 		}
 		else
 		{
-			object obj = entry.JobId;
-			if (obj == null)
+			string clickySlug2 = entry.ClickySlug;
+			if (clickySlug2 != null && (object)real.Agents.FindClicky(clickySlug2) != null)
 			{
-				string threadId = entry.ThreadId;
-				obj = ((threadId == null) ? null : real.Agents.Jobs.JobForThread(threadId)?.Id);
-			}
-			string text = (string)obj;
-			if (text != null)
-			{
-				ClickyJob clickyJob = real.Agents.Jobs.Job(text);
-				if ((object)clickyJob != null)
+				real.Agents.LaunchAsync(new AgentLaunchRequest
 				{
-					real.Agents.LaunchAsync(new AgentLaunchRequest
+					Prompt = text,
+					ClickySlug = clickySlug2,
+					LaunchContext = launchContext,
+					LaunchSource = "text",
+					AttachedFilePaths = ((files.Count > 0) ? files : null),
+					IsHudFollowUp = true
+				});
+				NotchChat.HandOffs?.NoteStarted(clickySlug2, null, isFollowUp: true, taskTitle);
+				flag = true;
+			}
+			else
+			{
+				object obj2 = entry.JobId;
+				if (obj2 == null)
+				{
+					string threadId = entry.ThreadId;
+					obj2 = ((threadId == null) ? null : real.Agents.Jobs.JobForThread(threadId)?.Id);
+				}
+				string text3 = (string)obj2;
+				if (text3 != null)
+				{
+					ClickyJob clickyJob = real.Agents.Jobs.Job(text3);
+					if ((object)clickyJob != null)
 					{
-						Prompt = followUp,
-						JobId = clickyJob.Id,
-						TargetThreadId = clickyJob.ThreadId,
-						LaunchContext = "The user tapped one of the follow-ups you suggested under your last reply.",
-						LaunchSource = "text"
-					});
-					NotchChat.HandOffs?.NoteStarted(null, clickyJob.ThreadId, isFollowUp: true, followUp);
-					flag = true;
+						real.Agents.LaunchAsync(new AgentLaunchRequest
+						{
+							Prompt = text,
+							JobId = clickyJob.Id,
+							TargetThreadId = clickyJob.ThreadId,
+							LaunchContext = launchContext,
+							LaunchSource = "text",
+							AttachedFilePaths = ((files.Count > 0) ? files : null),
+							IsHudFollowUp = true
+						});
+						NotchChat.HandOffs?.NoteStarted(null, clickyJob.ThreadId, isFollowUp: true, taskTitle);
+						flag = true;
+					}
 				}
 			}
 		}
-		if (flag)
+		if (!flag)
 		{
-			Sounds.Play("clicky-text-send", 0.2);
-			bool flag2 = CorePresenter?.Tabs.ExpandedReplyEntryId == entry.Id;
-			ClickyAnalytics.TrackProductEvent("notch_peek_action", entry.ClickySlug, entry.ThreadId, NotchChatAnalytics.ChatFollowUpSuggestion(entry, followUp, flag2));
+			return;
+		}
+		Sounds.Play("clicky-text-send", 0.2);
+		if (tapped)
+		{
+			ClickyAnalytics.TrackProductEvent("notch_peek_action", entry.ClickySlug, entry.ThreadId, NotchChatAnalytics.ChatFollowUpSuggestion(entry, text, flag2));
+		}
+		else
+		{
+			JsonObject obj3 = new JsonObject { ["from_full_reply"] = flag2 };
+			NotchPresenter? corePresenter = CorePresenter;
+			obj3["from_document"] = corePresenter != null && corePresenter.Tabs.Selected == NotchTab.Document;
+			obj3["from_window"] = fromWindow;
+			obj3["is_job"] = entry.JobId != null;
+			obj3["file_count"] = files.Count;
+			obj3["has_text"] = text.Length > 0;
+			NotchPeekSurface.PeekAction("chat_follow_up_typed", obj3);
+		}
+		if (!fromWindow)
+		{
 			if (flag2)
 			{
 				CorePresenter?.Tabs.CloseFullReply(NotchChatFullReplyCloseVia.FollowUpSent);
 			}
+			NotchPresenter? corePresenter2 = CorePresenter;
+			if (corePresenter2 != null && corePresenter2.Tabs.Selected == NotchTab.Document)
+			{
+				CorePresenter.Tabs.CloseDocument();
+			}
+		}
+	}
+
+	public void ExpandNotchIntoWindow(string from)
+	{
+		ExpandNotchIntoWindow(from, null);
+	}
+
+	public void ExpandNotchIntoWindow(string from, string? agentKeyToOpen)
+	{
+		NotchPresenter corePresenter = CorePresenter;
+		if (corePresenter == null)
+		{
+			return;
+		}
+		NotchTabs tabs = corePresenter.Tabs;
+		HeyClickyWindow window = HeyClickyWindow.Shared;
+		string agentKey = agentKeyToOpen;
+		string document = null;
+		string documentThread = null;
+		bool settings = false;
+		if (agentKeyToOpen == null && tabs.Selected == NotchTab.Chat)
+		{
+			string expandedReplyEntryId = tabs.ExpandedReplyEntryId;
+			if (expandedReplyEntryId != null)
+			{
+				ChatHandOff chatHandOff = NotchChat.HandOffs?.Entry(expandedReplyEntryId);
+				if ((object)chatHandOff != null)
+				{
+					agentKey = HeyClickyWindow.AgentKeyForEntry(chatHandOff);
+					goto IL_00e0;
+				}
+			}
+		}
+		if (agentKeyToOpen == null && tabs.Selected == NotchTab.Settings)
+		{
+			settings = true;
+		}
+		else if (agentKeyToOpen == null && tabs.Selected == NotchTab.Document)
+		{
+			string documentPath = tabs.DocumentPath;
+			if (documentPath != null)
+			{
+				document = documentPath;
+				documentThread = tabs.DocumentThreadId;
+				if (documentThread != null)
+				{
+					agentKey = WindowAgentKey(null, null, documentThread);
+				}
+			}
+		}
+		goto IL_00e0;
+		IL_00e0:
+		HeyClickyWindowOpeningFlight flight = null;
+		if (!window.IsOpen && !HeyClickyWindowOpeningFlight.IsFlying)
+		{
+			RectInt32? openFrame = NotchVisibleSurfaces.OpenFrame;
+			if (openFrame.HasValue)
+			{
+				RectInt32 valueOrDefault = openFrame.GetValueOrDefault();
+				double num = NotchUi.Monitor.Scale * NotchUi.ContentScale;
+				flight = HeyClickyWindowOpeningFlight.Begin((X: valueOrDefault.X, Y: valueOrDefault.Y, W: valueOrDefault.Width, H: valueOrDefault.Height), 4.0 * num, NotchGeometry.CardCornerRadius(NotchUi.Current) * num, NotchUi.Monitor, NotchUi.Window.Hwnd, HeyClickyWindowPalette.Current().Ground, ExcludeFromCapture);
+			}
+		}
+		SettingsWindow.Page settingsPage = NotchSettingsTab.ToPage(tabs.SettingsSection);
+		corePresenter.FoldIntoWindow();
+		if (flight != null)
+		{
+			flight.AfterCover(OpenWindow);
+		}
+		else
+		{
+			DispatcherQueue.TryEnqueue(OpenWindow);
+		}
+		void OpenWindow()
+		{
+			window.Open(agentKey ?? "heyclicky", settings, document, documentThread, from, flight, settingsPage);
 		}
 	}
 
@@ -4671,7 +6031,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			return;
 		}
 		CorePresenter?.DismissNotchAgentPeek();
-		DispatcherQueue.TryEnqueue(() =>
+		DispatcherQueue.TryEnqueue(delegate
 		{
 			if (onWhiteBoard)
 			{
@@ -4682,6 +6042,70 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				service.PlayInWindow(lesson);
 			}
 		});
+	}
+
+	public void PreviewNotchCardForDebug(string key)
+	{
+		INotchPresenter presenter = Services.Presenter;
+		CorePresenter?.DismissNotchAgentPeek();
+		switch (key)
+		{
+		case "agent_needs_you":
+			PreviewAgentUpdateCard(NotchUpdateKind.NeedsYou);
+			return;
+		case "agent_done":
+			PreviewAgentUpdateCard(NotchUpdateKind.Done);
+			return;
+		case "agent_failed":
+			PreviewAgentUpdateCard(NotchUpdateKind.Failed);
+			return;
+		case "clicky_drive":
+			PreviewClickyDrive();
+			return;
+		case "voice_offer":
+			PreviewVoiceOfferForDebug();
+			return;
+		case "suggestions_feedback":
+			ProactiveCoordinator.Current?.PreviewSuggestionsFeedback();
+			return;
+		}
+		AppEntry appEntry = ConnectedApps.All().FirstOrDefault((AppEntry a) => !a.IsLocal && !string.IsNullOrEmpty(a.ToolkitSlug));
+		string toolkit = appEntry?.ToolkitSlug ?? "notion";
+		string text = appEntry?.DisplayName ?? "Notion";
+		NotchLiveEvent notchLiveEvent = key switch
+		{
+			"usage" => new NotchLiveEvent.UsageNudgeHeadsUp("You've used 75% of this month's usage", "Pro gives you much more, every month.", "Upgrade to Pro", "pop_out", "upgrade", Strings.Common.NotNow, "low", "developer-preview", null, null, IsLinkCopied: false, null, null, "warning", 75.0, "25% left this month", "Resets Dec 1"), 
+			"meeting" => new NotchLiveEvent.MeetingCountdown("Design review with Farza", DateTimeOffset.Now.AddSeconds(55.0), new Uri("https://meet.google.com/abc-defg-hij")), 
+			"mic" => new NotchLiveEvent.MicrophoneTrouble("USB Microphone isn't sending audio"), 
+			"dictation_clipboard" => new NotchLiveEvent.DictationCopiedToClipboard(), 
+			"muted" => new NotchLiveEvent.VoiceReplyMutedCopiedToClipboard(), 
+			"document" => new NotchLiveEvent.DocumentFolderAccessDenied("Allow access to your Documents folder", ShowsDontShowAgain: true), 
+			"updated" => new NotchLiveEvent.AppUpdated(typeof(AppHost).Assembly.GetName().Version?.ToString(3) ?? "1.0"), 
+			"plan_change" => new NotchLiveEvent.PlanChanging(DateTimeOffset.Now.AddDays(20.0).ToString("MMMM d"), CanSwitchNow: true), 
+			"dictionary" => new NotchLiveEvent.DictionaryWordLearned("Kubernetes"), 
+			"integration_suggestion" => new NotchLiveEvent.IntegrationSuggestion(toolkit, text), 
+			"integration_connected" => new NotchLiveEvent.IntegrationConnected(toolkit, text, appEntry?.LogoUrl), 
+			"spotify" => new NotchLiveEvent.SpotifyVoiceTip(), 
+			_ => null, 
+		};
+		if ((object)notchLiveEvent != null)
+		{
+			presenter.ShowLiveEvent(notchLiveEvent);
+		}
+	}
+
+	private void PreviewAgentUpdateCard(NotchUpdateKind kind)
+	{
+		string text = Real?.Agents.Jobs.Jobs.MaxBy((ClickyJob j) => j.CreatedAt)?.RailKey ?? ClickyRoster.Shared.Clickys.FirstOrDefault()?.Slug;
+		NotchPresenter corePresenter = CorePresenter;
+		if (corePresenter == null || text == null)
+		{
+			Log.Info("NotchPreview", "no job or Clicky to show an update card for");
+		}
+		else
+		{
+			corePresenter.Updates.Present(text, kind);
+		}
 	}
 
 	private void PlayAgentEarcon(string name, float volume)
@@ -4695,12 +6119,12 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	private void WireFinishedWork(RealStack real)
 	{
 		AgentService agents = real.Agents;
-		agents.TaskEvent += (object? _, AgentTaskEvent e) =>
+		agents.TaskEvent += delegate(object? _, AgentTaskEvent e)
 		{
 			AgentTaskEventKind kind = e.Kind;
 			if ((kind == AgentTaskEventKind.Failed || kind == AgentTaskEventKind.NeedsExtraUsageApproval) ? true : false)
 			{
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					PlayAttentionCue(agents, e.TaskId, e.Kind);
 				});
@@ -4709,25 +6133,25 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		OneBrainJobReports jobReports = real.JobReports;
 		if (jobReports != null)
 		{
-			jobReports.ReportPresented += (IReadOnlyList<string> _, IReadOnlyList<string> lines) =>
+			jobReports.ReportPresented += delegate(IReadOnlyList<string> _, IReadOnlyList<string> lines)
 			{
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					NotchChat.History?.NoteAssistantReport(string.Join("\n\n", lines));
 					NotchChat.History?.RefreshSoon();
 				});
 			};
-			jobReports.HeadsUpReady += (string taskId) =>
+			jobReports.HeadsUpReady += delegate(string taskId)
 			{
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					PresentEdgeDockWindow(agents, taskId, "finished");
 				});
 			};
 		}
-		agents.ResultCardShown += (string threadId) =>
+		agents.ResultCardShown += delegate(string threadId)
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				ClickyAnswer clickyAnswer = agents.ResultCard(threadId);
 				if ((object)clickyAnswer != null)
@@ -4742,9 +6166,9 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		};
 		if (PresentTaskNeedsYouHook == null)
 		{
-			Action<string> action = (PresentTaskNeedsYouHook = (string threadId) =>
+			Action<string> action = (PresentTaskNeedsYouHook = delegate(string threadId)
 			{
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					string text = agents.TaskIdForThread(threadId);
 					if (text != null)
@@ -4764,17 +6188,18 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		}
 		if (DismissNotchUpdateHook == null)
 		{
-			Action action3 = (DismissNotchUpdateHook = () =>
+			Action action3 = (DismissNotchUpdateHook = delegate
 			{
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					CorePresenter?.Updates.DismissCurrent();
 				});
 			});
 		}
 		real.AgentVoice.FinishShowsOnNotchCard = FinishShowsOnNotchCard;
+		real.AgentVoice.KeepsOtherAgentsQuiet = () => OnboardingInProgress;
 		NotchExtensions.AnnounceFinishedWorkOnRequest = AnnounceFinishedWorkOnRequest;
-		NotchExtensions.MarkFinishedWorkSeen = (NotchUpdateContent content) =>
+		NotchExtensions.MarkFinishedWorkSeen = delegate(NotchUpdateContent content)
 		{
 			string jobId = content.JobId;
 			if (jobId != null)
@@ -4879,7 +6304,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			DispatcherQueueTimer dispatcherQueueTimer = DispatcherQueue.CreateTimer().Rooted();
 			dispatcherQueueTimer.Interval = TimeSpan.FromMilliseconds(200L, 0L);
 			dispatcherQueueTimer.IsRepeating = false;
-			dispatcherQueueTimer.Tick += (DispatcherQueueTimer _, object _) =>
+			dispatcherQueueTimer.Tick += delegate
 			{
 				NoteHandOffStarted(agents, taskId, words, isFollowUp, attempt + 1);
 			};
@@ -4906,7 +6331,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		lastAgentStatus[taskId] = status;
 		ChatHandOffOutcome? chatHandOffOutcome = status switch
 		{
-			AgentTaskStatus.Finished => (ChatHandOffOutcome?)ChatHandOffOutcome.Finished, 
+			AgentTaskStatus.Finished => ChatHandOffOutcome.Finished, 
 			AgentTaskStatus.Failed => ChatHandOffOutcome.Failed, 
 			AgentTaskStatus.Stopped => ChatHandOffOutcome.Stopped, 
 			AgentTaskStatus.WaitingForUser => ChatHandOffOutcome.NeedsYou, 
@@ -4919,51 +6344,82 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		}
 		ChatHandOffOutcome valueOrDefault = chatHandOffOutcome.GetValueOrDefault();
 		string threadId = taskDetail.Snapshot.ThreadId;
-		ChatHandOffs? handOffs = NotchChat.HandOffs;
+		ChatHandOffs handOffs = NotchChat.HandOffs;
+		ChatTaskEnd chatTaskEnd;
+		ChatTaskEnd chatTaskEnd2;
+		string finalSummary;
 		if (handOffs != null)
 		{
-			ChatTaskEnd chatTaskEnd = new ChatTaskEnd
+			chatTaskEnd = new ChatTaskEnd();
+			chatTaskEnd.JobId = taskDetail.JobId;
+			chatTaskEnd.ClickySlug = taskDetail.ClickySlug;
+			chatTaskEnd.ThreadId = threadId;
+			chatTaskEnd.IsDemo = taskDetail.IsDemo;
+			chatTaskEnd.PendingUserStep = taskDetail.PendingUserStep?.Step ?? ((status == AgentTaskStatus.WaitingForUser && !taskDetail.RequiresExtraUsageApproval) ? (taskDetail.Summary ?? taskDetail.ProgressSummary) : null);
+			chatTaskEnd.NeedsChromeConnection = threadId != null && agents.NeedsChromeConnection(threadId);
+			chatTaskEnd2 = chatTaskEnd;
+			ChatHandOffOutcome chatHandOffOutcome2 = valueOrDefault;
+			if (chatHandOffOutcome2 != ChatHandOffOutcome.Failed)
 			{
-				JobId = taskDetail.JobId,
-				ClickySlug = taskDetail.ClickySlug,
-				ThreadId = threadId,
-				IsDemo = taskDetail.IsDemo,
-				PendingUserStep = (taskDetail.PendingUserStep?.Step ?? ((status == AgentTaskStatus.WaitingForUser && !taskDetail.RequiresExtraUsageApproval) ? (taskDetail.Summary ?? taskDetail.ProgressSummary) : null)),
-				NeedsChromeConnection = (threadId != null && agents.NeedsChromeConnection(threadId)),
-				FinalSummary = ((valueOrDefault == ChatHandOffOutcome.Failed) ? (taskDetail.FailureMessage ?? taskDetail.Summary) : taskDetail.Summary),
-				FinalResponseMarkdown = taskDetail.Snapshot.FinalResponseMarkdown
-			};
-			string text = agents.FullReplyText(taskId);
-			IReadOnlyList<string> completedAssistantMessages;
-			if (text == null || text.Length <= 0)
-			{
-				string finalResponseMarkdown = taskDetail.Snapshot.FinalResponseMarkdown;
-				if (finalResponseMarkdown == null || finalResponseMarkdown.Length <= 0)
+				if (chatHandOffOutcome2 == ChatHandOffOutcome.Stopped)
 				{
-					IReadOnlyList<string> readOnlyList = Array.Empty<string>();
-					completedAssistantMessages = readOnlyList;
+					string text = taskDetail.ProgressSummary.Trim();
+					if (text != null && text.Length > 0 && text != "Stopped.")
+					{
+						finalSummary = text;
+						goto IL_01a9;
+					}
 				}
-				else
-				{
-					IReadOnlyList<string> readOnlyList = new _003C_003Ez__ReadOnlySingleElementList<string>(finalResponseMarkdown);
-					completedAssistantMessages = readOnlyList;
-				}
+				finalSummary = taskDetail.Summary;
 			}
 			else
 			{
-				IReadOnlyList<string> readOnlyList = new _003C_003Ez__ReadOnlySingleElementList<string>(text);
+				finalSummary = taskDetail.FailureMessage ?? taskDetail.Summary;
+			}
+			goto IL_01a9;
+		}
+		goto IL_029e;
+		IL_01a9:
+		chatTaskEnd2.FinalSummary = finalSummary;
+		chatTaskEnd.FinalResponseMarkdown = taskDetail.Snapshot.FinalResponseMarkdown;
+		string text2 = agents.FullReplyText(taskId);
+		IReadOnlyList<string> completedAssistantMessages;
+		if (text2 == null || text2.Length <= 0)
+		{
+			string finalResponseMarkdown = taskDetail.Snapshot.FinalResponseMarkdown;
+			if (finalResponseMarkdown == null || finalResponseMarkdown.Length <= 0)
+			{
+				IReadOnlyList<string> readOnlyList = Array.Empty<string>();
 				completedAssistantMessages = readOnlyList;
 			}
-			chatTaskEnd.CompletedAssistantMessages = completedAssistantMessages;
-			chatTaskEnd.UserFacingArtifactPaths = taskDetail.Artifacts;
-			chatTaskEnd.SuggestedNextActions = taskDetail.NextActions;
-			chatTaskEnd.FinalAnswer = AnswerJson(taskDetail.Answer);
-			chatTaskEnd.IsScheduledRoutineRun = taskDetail.IsRoutineRun;
-			chatTaskEnd.CompletedThreadName = taskDetail.DoneTitle ?? taskDetail.Snapshot.Title;
-			handOffs.NoteTaskEnded(chatTaskEnd, (valueOrDefault != ChatHandOffOutcome.NeedsYou) ? valueOrDefault : ChatHandOffOutcome.Finished);
+			else
+			{
+				IReadOnlyList<string> readOnlyList = new global::_003C_003Ez__ReadOnlySingleElementList<string>(finalResponseMarkdown);
+				completedAssistantMessages = readOnlyList;
+			}
 		}
+		else
+		{
+			IReadOnlyList<string> readOnlyList = new global::_003C_003Ez__ReadOnlySingleElementList<string>(text2);
+			completedAssistantMessages = readOnlyList;
+		}
+		chatTaskEnd.CompletedAssistantMessages = completedAssistantMessages;
+		chatTaskEnd.UserFacingArtifactPaths = taskDetail.Artifacts;
+		chatTaskEnd.SuggestedNextActions = taskDetail.NextActions;
+		chatTaskEnd.FinalAnswer = AnswerJson(taskDetail.Answer);
+		chatTaskEnd.IsScheduledRoutineRun = taskDetail.IsRoutineRun;
+		chatTaskEnd.CompletedThreadName = taskDetail.DoneTitle ?? taskDetail.Snapshot.Title;
+		chatTaskEnd.SitesRead = taskDetail.SitesRead ?? Array.Empty<string>();
+		handOffs.NoteTaskEnded(chatTaskEnd, (valueOrDefault != ChatHandOffOutcome.NeedsYou) ? valueOrDefault : ChatHandOffOutcome.Finished);
+		goto IL_029e;
+		IL_029e:
 		if (taskDetail.IsDemo)
 		{
+			return;
+		}
+		if (OnboardingInProgress)
+		{
+			Log.Info("notch", taskId + " not announced: onboarding is going");
 			return;
 		}
 		switch (status)
@@ -5004,6 +6460,10 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		if (QuietSilencesAgentFinish(detail.IsRoutineRun))
 		{
 			Log.Info("notch", "finish of " + taskId + " not announced: quiet (a call, a screen share, or Do Not Disturb for a routine run)");
+			if ((object)detail.PendingUserStep != null)
+			{
+				PresentEdgeDockWindow(agents, taskId, "needs_you");
+			}
 			return;
 		}
 		RealStack? real = Real;
@@ -5022,7 +6482,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		bool flag3 = detail.JobId != null && ClickyJobsPreferences.IsEnabled;
 		bool flag4 = !flag3 && !detail.IsDemo && !detail.IsRoutineRun && detail.ClickySlug != null;
 		bool flag5 = FinishOpensInNotchViewer(detail);
-		bool flag6 = flag5 || ((flag3 | flag4) && DockShowsFinishes);
+		bool flag6 = flag5 || ((flag3 || flag4) && DockShowsFinishes);
 		int num2;
 		if (flag6 && !flag5)
 		{
@@ -5132,18 +6592,10 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			{
 				string threadId = taskDetail.Snapshot.ThreadId;
 				string jobId = taskDetail.JobId;
-				ClickyJob clickyJob;
-				if (jobId != null)
-				{
-					clickyJob = agents.Jobs.Job(jobId);
-				}
-				else
-				{
-					clickyJob = ((threadId == null) ? null : agents.Jobs.JobForThread(threadId));
-				}
+				ClickyJob clickyJob = ((jobId != null) ? agents.Jobs.Job(jobId) : ((threadId == null) ? null : agents.Jobs.JobForThread(threadId)));
 				string text = taskDetail.ClickySlug ?? ((threadId == null) ? null : agents.Clickys.FirstOrDefault((ClickyInfo c) => c.ThreadId == threadId)?.Slug);
 				bool flag = agents.PendingComputerUseRequest(taskId) != null || taskDetail.RequiresExtraUsageApproval || (object)taskDetail.PendingUserStep != null || (threadId != null && agents.NeedsChromeConnection(threadId)) || ((text == null) ? ((object)clickyJob != null && agents.RailPhase(clickyJob) == ClickyJobRailPhase.NeedsYou) : (agents.LiveStatusForClicky(text).Phase == ClickyAppLiveStatus.Phases.NeedsYou && reason != "failed"));
-				NotchUpdateKind kind = ((!((reason == "needs_you") | flag)) ? ((reason == "failed") ? NotchUpdateKind.Failed : NotchUpdateKind.Done) : NotchUpdateKind.NeedsYou);
+				NotchUpdateKind kind = ((!(reason == "needs_you" || flag)) ? ((reason == "failed") ? NotchUpdateKind.Failed : NotchUpdateKind.Done) : NotchUpdateKind.NeedsYou);
 				Log.Info("notch", $"presentEdgeDockWindow reason={reason} task={threadId ?? "nil"} job={clickyJob?.Id ?? "nil"} slug={text ?? "nil"} kind={kind.RawValue()}");
 				if (text != null)
 				{
@@ -5244,17 +6696,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				break;
 			}
 		}
-		int workingCount = num;
-		string alertPhase;
-		if (flag)
-		{
-			alertPhase = "needsYou";
-		}
-		else
-		{
-			alertPhase = (flag2 ? "failed" : "idle");
-		}
-		return new NotchRestingMarkState(workingCount, alertPhase);
+		return new NotchRestingMarkState(num, flag ? "needsYou" : (flag2 ? "failed" : "idle"));
 	}
 
 	private void SyncRestingMark()
@@ -5273,7 +6715,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		PreSignInIntroViewModel preSignInIntroViewModel = new PreSignInIntroViewModel(real.Core.Settings, (string channel, string? other) => real.Core.Worker.SetDiscoveryChannelAsync(channel, other));
 		preSignInIntroViewModel.IsSignedIn = real.Core.Auth.IsSignedIn;
 		preSignInIntroViewModel.UserFirstName = FirstName(real.Core.Auth.User);
-		preSignInIntroViewModel.SignInRequested += (object? _, EventArgs _) =>
+		preSignInIntroViewModel.SignInRequested += delegate
 		{
 			SignIn();
 		};
@@ -5284,20 +6726,20 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	{
 		NotchOnboardingCardViewModel notchOnboardingCardViewModel = new NotchOnboardingCardViewModel(real.Core.Settings, real.Permissions);
 		notchOnboardingCardViewModel.IsSignedIn = real.Core.Auth.IsSignedIn;
-		notchOnboardingCardViewModel.SignInRequested += (object? _, EventArgs _) =>
+		notchOnboardingCardViewModel.SignInRequested += delegate
 		{
 			DispatcherQueue.TryEnqueue(SignIn);
 		};
-		notchOnboardingCardViewModel.OnboardingTriggered += (object? _, EventArgs _) =>
+		notchOnboardingCardViewModel.OnboardingTriggered += delegate
 		{
-			DispatcherQueue.TryEnqueue(async () =>
+			DispatcherQueue.TryEnqueue(async delegate
 			{
 				BeginOnboardingIntroSequence();
 			});
 		};
-		notchOnboardingCardViewModel.IntroWelcomeFinished += (object? _, EventArgs _) =>
+		notchOnboardingCardViewModel.IntroWelcomeFinished += delegate
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				intro?.Hide();
 			});
@@ -5331,7 +6773,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	{
 		return vm.Kind switch
 		{
-			NotchOnboardingCardKind.SignedOut => (int?)(-1), 
+			NotchOnboardingCardKind.SignedOut => -1, 
 			NotchOnboardingCardKind.PermissionIntro => 0, 
 			NotchOnboardingCardKind.Permission => (vm.ActivePermission != PermissionKind.ScreenCapture) ? 1 : 2, 
 			NotchOnboardingCardKind.MeetClicky => 3, 
@@ -5397,7 +6839,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		{
 			return null;
 		}
-		string text = ((!string.IsNullOrWhiteSpace(user.DisplayName)) ? user.DisplayName.Trim().Split(' ')[0] : user.Email.Split('@')[0].Split('.', '_', '+')[0]);
+		string text = ((!string.IsNullOrWhiteSpace(user.DisplayName)) ? user.DisplayName.Trim().Split(' ')[0] : user.Email.Split('@')[0].Split((ReadOnlySpan<char>)new char[3] { '.', '_', '+' })[0]);
 		if (text.Length != 0)
 		{
 			ReadOnlySpan<char> readOnlySpan = new ReadOnlySpan<char>(char.ToUpperInvariant(text[0]));
@@ -5478,9 +6920,9 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 
 	private void StartNotchPolish(RealStack real)
 	{
-		real.Shortcuts.MouseDown += (PointD p) =>
+		real.Shortcuts.MouseDown += delegate(PointD p)
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				OnMouseDownAnywhere(p);
 			});
@@ -5493,12 +6935,12 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			hotkeyRouter.NotchEscapeWouldClaim = NotchEscapeWouldClaim;
 			hotkeyRouter.NotchViewerEscapeWouldClaim = NotchViewerEscapeWouldClaim;
 			hotkeyRouter.LessonReplaying = () => lessons?.IsReplaying ?? false;
-			hotkeyRouter.StopLessonReplay = () =>
+			hotkeyRouter.StopLessonReplay = delegate
 			{
 				lessons?.StopReplayForEscape();
 			};
 		}
-		NotchUi.HoverChanged += (bool inside) =>
+		NotchUi.HoverChanged += delegate(bool inside)
 		{
 			if (inside && HoverDwellWillOpenSomething())
 			{
@@ -5509,24 +6951,25 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				Services.Cursor.SetHoverDwell(null);
 			}
 		};
-		NotchUi.HoverDwellCompleted += () =>
+		NotchUi.HoverDwellCompleted += delegate
 		{
 			Services.Cursor.SetHoverDwell(null);
 		};
 		HeaderPills.HidesPromotionalButtons = () => HidesHomePromotionalButtons;
-		Services.Updates.Changed += (object? _, EventArgs _) =>
+		HeaderPills.MayShowUsageNudge = () => Services.Settings.HasCompletedOnboarding && !HidesHomePromotionalButtons;
+		Services.Updates.Changed += delegate
 		{
 			DispatcherQueue.TryEnqueue(HeaderPills.RaiseChanged);
 		};
 		BillingUi billingUi = Services.Billing;
 		if (billingUi != null)
 		{
-			billingUi.Changed += () =>
+			billingUi.Changed += delegate
 			{
 				DispatcherQueue.TryEnqueue(HeaderPills.RaiseChanged);
 			};
 		}
-		real.Tutorial.PropertyChanged += (object? _, PropertyChangedEventArgs e) =>
+		real.Tutorial.PropertyChanged += delegate(object? _, PropertyChangedEventArgs e)
 		{
 			bool flag;
 			switch (e.PropertyName)
@@ -5564,7 +7007,16 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		{
 			return false;
 		}
-		if (!Services.Auth.IsSignedIn || introSequenceActive || DrawnOnboardingTour.SuppressesNotchHover)
+		if (IsPreSignInIntroShowing)
+		{
+			NotchOnboardingCardViewModel? notchOnboardingCardViewModel = CardVm;
+			if ((notchOnboardingCardViewModel == null || !notchOnboardingCardViewModel.IsIntroHomeWelcomeActive) && !fakeIntroWelcomeActive)
+			{
+				return false;
+			}
+		}
+		bool flag = introReelShowsDock && !introReelLookHeldWhileFolding;
+		if ((introSequenceActive && !flag) || DrawnOnboardingTour.SuppressesNotchHover)
 		{
 			return false;
 		}
@@ -5579,8 +7031,8 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			if (corePresenter3 == null || !corePresenter3.IsTextResponseInProgress)
 			{
 				NotchPresentation presentation = Services.Presenter.Presentation;
-				bool flag = ((presentation is NotchPresentation.TextInput || presentation is NotchPresentation.TextResponse) ? true : false);
-				return !flag;
+				bool flag2 = ((presentation is NotchPresentation.TextInput || presentation is NotchPresentation.TextResponse) ? true : false);
+				return !flag2;
 			}
 		}
 		return false;
@@ -5599,7 +7051,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			Log.Info("updates", "check from " + surface + ": not an installed copy");
 			if (!NotchShowsSettings)
 			{
-				SayAtCursorAsync("this copy of heyclicky can't update itself. the installed app checks every hour.", streamed: true, 5.0);
+				SayAtCursorAsync(Strings.Notch.ThisCopyOfHeyclicky, streamed: true, 5.0);
 			}
 			else
 			{
@@ -5612,7 +7064,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			updates.Changed -= manualUpdateProbe;
 		}
 		DateTimeOffset started = DateTimeOffset.Now;
-		manualUpdateProbe = (object? _, EventArgs _) =>
+		manualUpdateProbe = delegate
 		{
 			UpdateState state = updates.State;
 			bool flag = (uint)(state - 1) <= 1u;
@@ -5641,8 +7093,8 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		{
 			string text = state switch
 			{
-				UpdateState.UpToDate => "you're up to date, version " + Services.Updates.CurrentVersion + " is the newest.", 
-				UpdateState.Failed => "i couldn't check for updates just now. try again in a bit.", 
+				UpdateState.UpToDate => Strings.App.YoureUpToDateVersionIs(Services.Updates.CurrentVersion), 
+				UpdateState.Failed => Strings.App.ICouldntCheckFor, 
 				_ => null, 
 			};
 			if (text != null)
@@ -5659,23 +7111,64 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			return;
 		}
 		NotchPresentation presentation = Services.Presenter.Presentation;
+		if ((presentation is NotchPresentation.TextInput || presentation is NotchPresentation.TextResponse) ? true : false)
+		{
+			return;
+		}
+		NotchPresenter corePresenter = CorePresenter;
+		if (corePresenter != null && corePresenter.IsNotchChatSessionOpen && corePresenter.IsNotchChatAwaitingAnswer)
+		{
+			MoveNotchChatAnswerToCaptions();
+			return;
+		}
+		bool flag = false;
+		if (presentation is NotchPresentation.LiveEvent liveEvent && liveEvent.Event is NotchLiveEvent.OnboardingTutorialResume)
+		{
+			NotchUi.HoverChanged -= DismissResumeOnHoverOut;
+			Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.OnboardingTutorialResume));
+			flag = true;
+		}
+		NotchPresenter? corePresenter2 = CorePresenter;
+		if (corePresenter2 != null && corePresenter2.CollapseHoverAfterOutsideClick())
+		{
+			flag = true;
+		}
+		if (flag)
+		{
+			Log.Info("notch", "click outside: the hover-opened card closed");
+		}
+	}
+
+	private void MoveNotchChatAnswerToCaptions()
+	{
+		NotchPresenter corePresenter = CorePresenter;
+		if (corePresenter != null)
+		{
+			Real?.Companion.MoveTypedAnswerToCaptions();
+			corePresenter.SuppressHoverUntilPointerReentry();
+			if (corePresenter.RendersTextResponsesInNotchChat)
+			{
+				NotchChat.History?.NoteAnswerStopped();
+			}
+			corePresenter.Present(new NotchPresentation.Idle());
+			corePresenter.CloseNotchChatSession(NotchChatSessionCloseReason.ClickElsewhereDuringAnswer);
+			Log.Info("notch", "click outside mid-answer: the chat closed, the rest of the answer comes as captions");
+		}
+	}
+
+	private void OnForegroundChanged(bool previousIsOurs, bool nextIsOurs)
+	{
+		if (previousIsOurs || nextIsOurs || NotchUi == null || NotchUi.IsHovering)
+		{
+			return;
+		}
+		NotchPresentation presentation = Services.Presenter.Presentation;
 		if ((!(presentation is NotchPresentation.TextInput) && !(presentation is NotchPresentation.TextResponse)) || 1 == 0)
 		{
-			bool flag = false;
-			if (presentation is NotchPresentation.LiveEvent liveEvent && liveEvent.Event is NotchLiveEvent.OnboardingTutorialResume)
-			{
-				NotchUi.HoverChanged -= DismissResumeOnHoverOut;
-				Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.OnboardingTutorialResume));
-				flag = true;
-			}
 			NotchPresenter? corePresenter = CorePresenter;
 			if (corePresenter != null && corePresenter.CollapseHoverAfterOutsideClick())
 			{
-				flag = true;
-			}
-			if (flag)
-			{
-				Log.Info("notch", "click outside: the hover-opened card closed");
+				Log.Info("notch", "another app came to the front: the open notch folded");
 			}
 		}
 	}
@@ -5683,7 +7176,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	private void StartProactive(RealStack real)
 	{
 		Proactive = new ProactiveCoordinator(this, real);
-		Proactive.Changed += () =>
+		Proactive.Changed += delegate
 		{
 			Dock?.NoteMembershipInputsChanged();
 		};
@@ -5704,7 +7197,15 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	{
 		Log.Info("Notifications", "modify \"" + title + "\" by text: composer open");
 		Services.Audio.PlayEarcon("textOpen");
-		Services.Presenter.Present(new NotchPresentation.TextInput("", new NotchAgentFollowUp(null, "this agent")));
+		NotchPresenter corePresenter = CorePresenter;
+		if (corePresenter != null && corePresenter.RoutesTextModeToNotchChat)
+		{
+			corePresenter.OpenNotchChatSession();
+		}
+		else
+		{
+			Services.Presenter.Present(new NotchPresentation.TextInput("", new NotchAgentFollowUp(null, Strings.Notch.ThisAgent)));
+		}
 	}
 
 	private void RequestIntroAttention(string source)
@@ -5742,6 +7243,12 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		}
 		if (HasCompletedOnboardingNow)
 		{
+			HeyClickyWindow shared = HeyClickyWindow.Shared;
+			if (shared.IsOpen && !shared.WasInFrontJustNow && shared.BringOpenWindowToFront())
+			{
+				Log.Info("reopen", "second launch: the open HeyClicky window comes to the front");
+				return;
+			}
 			OpenNotchHome();
 			Log.Info("reopen", "second launch: the notch's Home");
 			return;
@@ -5764,6 +7271,35 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		HandleReopen();
 	}
 
+	private void ShowSignInAgain()
+	{
+		if (Services.Auth.IsSignedIn)
+		{
+			return;
+		}
+		if (IntroOwnsFlow)
+		{
+			RequestIntroAttention("refused sign-in callback");
+			return;
+		}
+		if (HasCompletedOnboardingNow)
+		{
+			Log.Info("reopen", "refused sign-in callback: onboarded, the sign-in card stays on hover");
+			return;
+		}
+		NotchOnboardingCardViewModel notchOnboardingCardViewModel = CardVm;
+		if (notchOnboardingCardViewModel != null)
+		{
+			int? num = CardStep(notchOnboardingCardViewModel);
+			if (num.HasValue)
+			{
+				int valueOrDefault = num.GetValueOrDefault();
+				Services.Presenter.Present(new NotchPresentation.OnboardingPinned(valueOrDefault));
+			}
+		}
+		Log.Info("reopen", "refused sign-in callback: the notch's sign-in card");
+	}
+
 	private void HandleTrayClick()
 	{
 		if (IntroOwnsFlow)
@@ -5783,16 +7319,44 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		}
 	}
 
-	public void Relaunch()
+	public bool Relaunch()
 	{
 		Log.Info("app", "relaunch requested");
 		if (!AppRelaunch.ScheduleRelaunch())
 		{
 			Log.Warn("app", "relaunch helper didn't start: staying open");
+			return false;
 		}
-		else
+		Quit();
+		return true;
+	}
+
+	public void ResetSignInAndOnboardingKeepingData()
+	{
+		if (resetting)
 		{
-			Quit();
+			return;
+		}
+		RealStack real = Real;
+		if (real != null)
+		{
+			resetting = true;
+			Log.Info("app", "reset sign-in and onboarding, keeping data");
+			real.Core.Settings.Update(delegate(AppSettings s)
+			{
+				s.Onboarding.PreSignInIntroDismissed = false;
+				s.Onboarding.HasAcknowledgedPermissionIntro = false;
+				s.Onboarding.HasCompletedOnboarding = false;
+				s.Onboarding.TutorialCompletedAtEpochSeconds = null;
+				s.Onboarding.DiscoveryChannel = null;
+				s.Onboarding.DiscoveryChannelOther = null;
+				s.Onboarding.DiscoveryChannelSynced = false;
+				s.HasShownPaywallIntroVideo = false;
+			});
+			real.Core.Settings.Flush();
+			Proactive?.ForgetOnboardingFirstCompletedForReset();
+			real.Core.Auth.ForgetStoredSessionForRelaunch();
+			Relaunch();
 		}
 	}
 
@@ -5839,7 +7403,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		catch
 		{
 		}
-		await Task.Run(() =>
+		await Task.Run(delegate
 		{
 			List<string> list = new List<string>();
 			if (customFolder == null)
@@ -5879,7 +7443,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	private void WireRoutinePower(RealStack real)
 	{
 		real.Agents.Routines.Wake.DisplayOffMeansStandby = IsModernStandbyPc();
-		NotchUi.Window.RawMessage += (uint msg, nint w, nint l) =>
+		NotchUi.Window.RawMessage += delegate(uint msg, nint w, nint l)
 		{
 			if (msg == 536)
 			{
@@ -5955,7 +7519,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 
 	internal static void PrepareStoredSettings(SettingsStore store, AgentRuntimeOptions agentOptions)
 	{
-		store.Update((AppSettings s) =>
+		store.Update(delegate(AppSettings s)
 		{
 			if (s.AgentFolderPath == null && Directory.Exists(Path.Combine(AgentFolders.LegacyDocuments, "agents")) && !Directory.Exists(Path.Combine(AgentFolders.Default, "agents")))
 			{
@@ -5964,6 +7528,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			}
 		});
 		AppSettings current = store.Current;
+		Loc.SpokenLanguageSource = () => AppLanguageCatalog.CodeForVoice(VoiceCatalog.PickedLanguages(store.Read((AppSettings s) => s.VoiceLanguageCode)).FirstOrDefault());
 		agentOptions.ProjectsRoot = current.AgentFolderPath ?? AgentFolders.Default;
 		agentOptions.AutoApproveExtraUsage = current.AgentAutoApproveExtraUsage;
 		string obsidianVaultPath = current.ObsidianVaultPath;
@@ -5972,8 +7537,27 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		AudioDevices.PreferredRenderId = current.OutputDeviceId;
 		ScreenDrawingCanvas.JavaScriptJitEnabled = current.DrawingJavaScriptJit;
 		OverlayWindow.ShowInScreenRecordings = current.ShowInScreenRecordings;
+		ScreenDrawingCanvas.ShowInScreenRecordings = current.ShowInScreenRecordings;
+		CaptureExclusion.ShowInScreenRecordings = current.ShowInScreenRecordings;
+		DispatcherQueue ui = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+		CaptureExclusion.SetHiddenFromOwnCapture = (bool hidden) => HideFromOwnCaptureAsync(hidden, ui);
 		ScreenDrawingCanvas.FiguresFloat = current.StreamMode;
 		ThreeStage.StreamMode = current.StreamMode;
+	}
+
+	private static async Task<bool> HideFromOwnCaptureAsync(bool hidden, DispatcherQueue? ui)
+	{
+		bool drawingChanged = await ScreenDrawingCanvas.HideFromOwnCaptureAsync(hidden).ConfigureAwait(continueOnCapturedContext: false);
+		TaskCompletionSource<bool> drive = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+		if ((object)ui == null || !ui.TryEnqueue(DispatcherQueuePriority.High, delegate
+		{
+			drive.TrySetResult(OverlayWindow.SetHiddenFromOwnCapture(hidden));
+		}))
+		{
+			drive.TrySetResult(result: false);
+		}
+		bool flag = await Task.WhenAny(drive.Task, Task.Delay(250)).ConfigureAwait(continueOnCapturedContext: false) == drive.Task && drive.Task.Result;
+		return drawingChanged || flag;
 	}
 
 	private void StartApplyingSettings()
@@ -5985,28 +7569,28 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		}
 		SettingsStore store = real.Core.Settings;
 		ApplySettings(store.Current, initial: true);
-		store.Changed += (object? _, EventArgs _) =>
+		store.Changed += delegate
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				ApplySettings(store.Current, initial: false);
 			});
 		};
-		real.Agents.AutoApproveExtraUsageChanged += (bool on) =>
+		real.Agents.AutoApproveExtraUsageChanged += delegate(bool on)
 		{
-			store.Update((AppSettings s) =>
+			store.Update(delegate(AppSettings s)
 			{
 				s.AgentAutoApproveExtraUsage = on;
 			});
 		};
-		CustomConnectorStore.Changed += () =>
+		CustomConnectorStore.Changed += delegate
 		{
 			DispatcherQueue.TryEnqueue(ApplyCustomConnectors);
 		};
 		ObsidianVault.Initialize(store);
-		ConnectorAuth.Initialize(real.Agents, OpenConnectorAuthorization, () =>
+		ConnectorAuth.Initialize(real.Agents, OpenConnectorAuthorization, delegate
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				OpenSettings(NotchSettingsSection.Integrations);
 			});
@@ -6017,13 +7601,13 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			ConnectorAuth.OnLaunchAsync();
 			ConnectedApps.RefreshAsync();
 		}
-		real.AgentVoice.ShowAtCursor = (string line) =>
+		real.AgentVoice.ShowAtCursor = delegate(string line)
 		{
 			real.Cursor.ShowMessage(line);
 		};
-		IntegrationAuthCallback = (string? toolkit, bool failed) =>
+		IntegrationAuthCallback = delegate(string? toolkit, bool failed)
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				if (!InkNoteSignInReturned(toolkit, failed))
 				{
@@ -6073,7 +7657,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				return;
 			}
 		}
-		DispatcherQueue.TryEnqueue(() =>
+		DispatcherQueue.TryEnqueue(delegate
 		{
 			FoldNotchForOpenedLink();
 			OpenUrl(url);
@@ -6142,6 +7726,8 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		if (Changed<bool>((AppSettings s) => s.ShowInScreenRecordings) && !initial)
 		{
 			OverlayWindow.ShowInScreenRecordings = now.ShowInScreenRecordings;
+			ScreenDrawingCanvas.ShowInScreenRecordings = now.ShowInScreenRecordings;
+			CaptureExclusion.ShowInScreenRecordings = now.ShowInScreenRecordings;
 		}
 		if (Changed<string>((AppSettings s) => s.AgentFolderPath) && !initial)
 		{
@@ -6201,33 +7787,51 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		Log.Info("auth", "signed out: folding the notch and clearing this account's local state");
 		CorePresenter?.CloseNotchChatSession();
 		CorePresenter?.DismissNotchAgentPeek();
+		CorePresenter?.Tabs.ResetToHome();
+		NotchChatComposer.ClearEveryDraft();
 		CorePresenter?.Updates.Reset();
+		try
+		{
+			HeyClickyWindow.Shared.Close();
+		}
+		catch (Exception ex)
+		{
+			Log.Warn("auth", "window: " + ex.Message);
+		}
 		try
 		{
 			ClickyBrowserBridge.Shared.Shutdown();
 		}
-		catch (Exception ex)
+		catch (Exception ex2)
 		{
-			Log.Warn("auth", "browser: " + ex.Message);
+			Log.Warn("auth", "browser: " + ex2.Message);
 		}
 		SettingsContent.ClearParkedConnectorDraft();
 		try
 		{
 			ClickyLiveNoteStore.Shared.RemoveAllForSignOut();
 		}
-		catch (Exception ex2)
+		catch (Exception ex3)
 		{
-			Log.Warn("auth", "ink notes: " + ex2.Message);
+			Log.Warn("auth", "ink notes: " + ex3.Message);
 		}
 		try
 		{
 			Dock?.RemoveAllForSignOut();
 		}
-		catch (Exception ex3)
+		catch (Exception ex4)
 		{
-			Log.Warn("auth", "dock: " + ex3.Message);
+			Log.Warn("auth", "dock: " + ex4.Message);
 		}
-		real.Core.Settings.Update((AppSettings s) =>
+		try
+		{
+			Proactive?.ForgetSuggestionsFeedbackForSignOut();
+		}
+		catch (Exception ex5)
+		{
+			Log.Warn("auth", "suggestions feedback: " + ex5.Message);
+		}
+		real.Core.Settings.Update(delegate(AppSettings s)
 		{
 			s.Onboarding.DiscoveryChannel = null;
 			s.Onboarding.DiscoveryChannelOther = null;
@@ -6238,9 +7842,9 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		{
 			real.Dictation.CancelActiveSession();
 		}
-		catch (Exception ex4)
+		catch (Exception ex6)
 		{
-			Log.Warn("auth", "dictation: " + ex4.Message);
+			Log.Warn("auth", "dictation: " + ex6.Message);
 		}
 		try
 		{
@@ -6249,9 +7853,9 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				Services.Companion.Cancel();
 			}
 		}
-		catch (Exception ex5)
+		catch (Exception ex7)
 		{
-			Log.Warn("auth", "companion: " + ex5.Message);
+			Log.Warn("auth", "companion: " + ex7.Message);
 		}
 		UpdateTrayTooltip();
 	}
@@ -6261,114 +7865,28 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		accountWasSignedIn = true;
 	}
 
-	private void TrackDockedStripCoverage()
+	internal DateTimeOffset? OnboardingCardsSince()
 	{
-		NotchPresenter corePresenter = CorePresenter;
-		if (corePresenter == null)
+		if (!OnboardingInProgress)
 		{
-			return;
+			return null;
 		}
-		if (!Services.Settings.CursorDocked)
-		{
-			if (corePresenter.DockedStripCoversForegroundApp)
-			{
-				corePresenter.SetDockedStripCoversForegroundApp(covers: false);
-			}
-			coverageForeground = 0;
-			return;
-		}
-		nint foregroundWindow = Native.GetForegroundWindow();
-		if (foregroundWindow != coverageForeground)
-		{
-			Native.GetWindowThreadProcessId(foregroundWindow, out var pid);
-			if (pid != Environment.ProcessId)
-			{
-				coverageForeground = foregroundWindow;
-				coverageProbe?.Cancel();
-				SweepDockedStripCoverageAsync(foregroundWindow, (coverageProbe = new CancellationTokenSource()).Token);
-			}
-		}
+		return onboardingStartedAt;
 	}
 
-	private async Task SweepDockedStripCoverageAsync(nint window, CancellationToken ct)
+	internal bool IsOnboardingWithoutStart()
 	{
-		_ = 1;
-		try
+		if (OnboardingInProgress)
 		{
-			double previous = 0.0;
-			double[] array = new double[5] { 0.0, 1.5, 4.0, 9.0, 15.0 };
-			foreach (double at in array)
-			{
-				if (at > previous)
-				{
-					await Task.Delay(TimeSpan.FromSeconds(at - previous), ct);
-				}
-				previous = at;
-				bool? flag = await DockedStripCoversAsync(window, ct);
-				if (ct.IsCancellationRequested)
-				{
-					break;
-				}
-				if (flag.HasValue)
-				{
-					bool c = flag == true;
-					NotchPresenter presenter = CorePresenter;
-					if (presenter != null && c != presenter.DockedStripCoversForegroundApp)
-					{
-						DispatcherQueue.TryEnqueue(() =>
-						{
-							presenter.SetDockedStripCoversForegroundApp(c);
-						});
-						Log.Info("notch", $"docked strip coverage → {c}");
-					}
-				}
-				if (flag == true)
-				{
-					break;
-				}
-			}
+			DateTimeOffset? dateTimeOffset = onboardingStartedAt;
+			return !dateTimeOffset.HasValue;
 		}
-		catch (OperationCanceledException)
-		{
-		}
-		catch (Exception ex2)
-		{
-			Log.Warn("notch", "strip coverage probe: " + ex2.Message);
-		}
+		return false;
 	}
 
-	private async Task<bool?> DockedStripCoversAsync(nint window, CancellationToken ct)
+	private bool HandleSuggestionsLabDeepLink(Uri uri)
 	{
-		if (window == 0 || Native.IsIconic(window) || !Native.IsWindowVisible(window))
-		{
-			return false;
-		}
-		Native.GetWindowThreadProcessId(window, out var pid);
-		try
-		{
-			using Process process = Process.GetProcessById((int)pid);
-			if (CoverageIgnoredProcesses.Contains(process.ProcessName))
-			{
-				return false;
-			}
-		}
-		catch
-		{
-		}
-		if (Native.MonitorFromWindow(window, 2) != NotchUi.MonitorHandle)
-		{
-			return false;
-		}
-		RectD bandPx = NotchUi.DockedStripRectPx();
-		if (!Native.GetWindowRectPublic(window, out var rc))
-		{
-			return false;
-		}
-		if (!((double)rc.Left < bandPx.Right) || !((double)rc.Right > bandPx.X) || !((double)rc.Top <= bandPx.Bottom) || !((double)rc.Bottom > bandPx.Bottom))
-		{
-			return false;
-		}
-		return await UIAutomationHelpers.HasControlsUnderBandAsync(window, bandPx, ct);
+		return false;
 	}
 
 	private void StartSystemServices(RealStack real)
@@ -6379,12 +7897,14 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		MemoryMonitor.Start();
 		updates = new UpdateService(DispatcherQueue);
 		updates.QuitApp = Quit;
+		updates.ReadIdleContext = (bool readQuiet) => ReadIdleInstallContext(real, readQuiet);
+		WireIdleInstallBusySignals(updates, real);
 		Services.Updates = updates;
 		updates.Start();
 		string newVersion = updates.ConsumePendingInstallCompletion();
 		if (newVersion != null)
 		{
-			Task.Delay(TimeSpan.FromSeconds(3L)).ContinueWith((Task _) => DispatcherQueue.TryEnqueue(() =>
+			Task.Delay(TimeSpan.FromSeconds(3L)).ContinueWith((Task _) => DispatcherQueue.TryEnqueue(delegate
 			{
 				PresentAppUpdatedNotice(newVersion);
 			}), TaskScheduler.Default);
@@ -6393,9 +7913,9 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		RefreshAppConfigAsync();
 		WireTelemetry(real);
 		WirePower();
-		real.Core.Auth.ReferralCodeReceived += (object? _, string code) =>
+		real.Core.Auth.ReferralCodeReceived += delegate(object? _, string code)
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				ReceiveFriendReferralCode(code, fromAuthCallback: true);
 			});
@@ -6423,6 +7943,58 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			jsonObject["focused_app_name"] = foregroundApp.AppName;
 		}
 		return jsonObject;
+	}
+
+	private IdleInstallContext ReadIdleInstallContext(RealStack real, bool readQuiet)
+	{
+		bool flag = readQuiet && !QuietContext.IgnoredForTests;
+		bool agentWorking = AgentWorking();
+		bool voiceActive = Services.Companion.State != VoiceState.Idle || real.Dictation.IsSessionActive;
+		int driving;
+		if (!ClickyDriveState.IsDrivingNow)
+		{
+			ClickyTakeOverController clickyDrive = ClickyDrive;
+			if (clickyDrive == null || clickyDrive.CurrentPhase.Kind == ClickyTakeOverController.PhaseKind.Idle)
+			{
+				driving = (ChromeSetupFlow.Shared.IsShowingHow ? 1 : 0);
+				goto IL_0063;
+			}
+		}
+		driving = 1;
+		goto IL_0063;
+		IL_0063:
+		return new IdleInstallContext(agentWorking, voiceActive, (byte)driving != 0, CorePresenter?.IsShowingNotchAgentPeek ?? false, ClickyDrawingWindowViewer.Shared.IsRecording, !Services.Settings.HasCompletedOnboarding || introSequenceActive || TourHoldsHome || real.Tutorial.IsEngaged, flag && QuietContext.IsFullscreenOn(0), flag && QuietContext.QueryNotificationState() == QuietContext.NotificationState.PresentationMode, flag && QuietContext.IsAnotherAppUsingMicrophone(), CorePresenter?.IsTextResponseInProgress ?? false, real.Canvas.IsShowingDrawing || (billing?.IsPaywallVisible ?? false));
+	}
+
+	private bool AgentWorking()
+	{
+		return Services.Agents.Tasks.Any(delegate(AgentTaskSnapshot t)
+		{
+			AgentTaskStatus status = t.Status;
+			return (uint)status <= 2u;
+		});
+	}
+
+	private void WireIdleInstallBusySignals(UpdateService updates, RealStack real)
+	{
+		Services.Companion.StateChanged += delegate
+		{
+			if (Services.Companion.State != VoiceState.Idle)
+			{
+				updates.NoteHeyClickyBusy();
+			}
+		};
+		Services.Agents.TasksChanged += delegate
+		{
+			if (AgentWorking())
+			{
+				updates.NoteHeyClickyBusy();
+			}
+		};
+		real.Dictation.Completed += delegate
+		{
+			updates.NoteHeyClickyBusy();
+		};
 	}
 
 	public void PresentAppUpdatedNotice(string version)
@@ -6454,7 +8026,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 
 	private void WireTelemetry(RealStack real)
 	{
-		Services.Shortcuts.ShortcutTriggered += (object? _, ShortcutAction action) =>
+		Services.Shortcuts.ShortcutTriggered += delegate(object? _, ShortcutAction action)
 		{
 			if (!Services.Settings.IsPaused)
 			{
@@ -6469,13 +8041,13 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				}
 			}
 		};
-		real.Companion.MessageSent += (object? _, (int CharacterCount, bool Typed, string Trigger) m) =>
+		real.Companion.MessageSent += delegate(object? _, (int CharacterCount, bool Typed, string Trigger) m)
 		{
 			NotchPresentation presentation = Services.Presenter.Presentation;
 			bool flag = ((presentation is NotchPresentation.OnboardingPinned || presentation is NotchPresentation.TextInput || presentation is NotchPresentation.TextResponse) ? true : false);
 			bool notchWasExpanded = flag || (CorePresenter?.IsShowingNotchAgentPeek ?? false);
 			string inputMethod = (m.Typed ? "text" : "voice");
-			string inputSurface;
+			object inputSurface;
 			if (!m.Typed)
 			{
 				inputSurface = "global_voice_input";
@@ -6485,7 +8057,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				NotchPresenter? corePresenter = CorePresenter;
 				inputSurface = ((corePresenter != null && corePresenter.IsNotchChatSessionOpen) ? "notch_chat" : "notch_text_box");
 			}
-			JsonObject jsonObject = ClickyAnalytics.InteractionContext(inputMethod, inputSurface, "closed", homeWasOpen: false, homeWasVisible: false, notchWasExpanded);
+			JsonObject jsonObject = ClickyAnalytics.InteractionContext(inputMethod, (string)inputSurface, "closed", homeWasOpen: false, homeWasVisible: false, notchWasExpanded);
 			jsonObject["trigger"] = m.Trigger;
 			int item = m.CharacterCount;
 			string source = (m.Typed ? "text" : "voice");
@@ -6502,11 +8074,11 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			}
 			ClickyAnalytics.TrackUserMessageSent(item, source, "assistant", !flag, "one_brain", Services.Settings.LibraryModeEnabled, jsonObject);
 		};
-		real.Companion.Failed += (object? _, CompanionError error) =>
+		real.Companion.Failed += delegate(object? _, CompanionError error)
 		{
 			TrackCompanionFailure(real, error);
 		};
-		real.Dictation.Completed += (DictationResult result) =>
+		real.Dictation.Completed += delegate(DictationResult result)
 		{
 			if (result.Outcome != DictationDeliveryOutcome.Nothing)
 			{
@@ -6517,15 +8089,15 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 					DictationDeliveryOutcome.Inserted => "inserted", 
 					DictationDeliveryOutcome.PastedBlind => "pasted_blind", 
 					_ => "clipboard", 
-				}, result.ClipboardReason, result.HandsFree, result.UsedBatch, result.UsedBatch ? "batch" : "deepgram", result.UsedWarmConnection, usedLateFocusRecapture: false, result.ReleaseToInsertMs, null, null);
+				}, result.ClipboardReason, result.HandsFree, result.UsedBatch, result.UsedBatch ? "batch" : "gemini", result.UsedWarmConnection, usedLateFocusRecapture: false, result.ReleaseToInsertMs, null, null);
 			}
 		};
-		real.Agents.TaskEvent += (object? _, AgentTaskEvent e) =>
+		real.Agents.TaskEvent += delegate(object? _, AgentTaskEvent e)
 		{
 			TrackAgentEvent(real.Agents, e);
 		};
 		WireAgentCostLedger(real);
-		real.Core.Billing.Changed += (object? _, EventArgs _) =>
+		real.Core.Billing.Changed += delegate
 		{
 			if (real.Core.Auth.IsSignedIn)
 			{
@@ -6568,7 +8140,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	{
 		if (error.Code == "turn_failed")
 		{
-			return error.Message.StartsWith("HTTP 429", StringComparison.Ordinal) ? "You're asking me a lot right now. Give me a minute, then try again." : "Sorry, I couldn't get an answer just now. Try asking me again.";
+			return error.Message.StartsWith("HTTP 429", StringComparison.Ordinal) ? Strings.Voice.YoureAskingMeA : (BrainSession.IsSafetyRefusal(error.Message) ? BrainSession.SafetyRefusalLine : Strings.Voice.SorryICouldntGet);
 		}
 		return error.Message;
 	}
@@ -6597,23 +8169,23 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			case AgentTaskEventKind.StatusChanged:
 				if (e.Text == "Starting")
 				{
-					bool flag2;
+					bool flag;
 					lock (agentsSeen)
 					{
-						flag2 = agentsSeen.Add(e.TaskId);
+						flag = agentsSeen.Add(e.TaskId);
 					}
 					if (taskDetail?.LaunchSource == "extra_effort")
 					{
 						return;
 					}
-					bool flag3 = taskDetail?.IsNewJobRun ?? false;
-					if ((!flag2 || text2 != null) | flag3)
+					bool flag2 = taskDetail?.IsNewJobRun ?? false;
+					if (!flag || text2 != null || flag2)
 					{
 						ClickyAnalytics.TrackAgentFollowedUp(text ?? "", AgentAnalyticsSource(taskDetail?.LaunchSource), text2, new JsonObject
 						{
 							["is_job"] = taskDetail?.JobId != null,
 							["is_follow_up"] = true,
-							["is_new_job_run"] = flag3,
+							["is_new_job_run"] = flag2,
 							["is_steer"] = false
 						});
 					}
@@ -6659,12 +8231,12 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			}
 			case AgentTaskEventKind.Failed:
 			{
-				bool flag = taskDetail?.Snapshot.ThreadId != null || taskDetail?.TurnId != null;
-				ClickyAnalytics.TrackAgentFailed(e.Text ?? taskDetail?.FailureMessage ?? "unknown", flag ? "run" : "launch", text2, text);
+				bool flag3 = taskDetail?.Snapshot.ThreadId != null || taskDetail?.TurnId != null;
+				ClickyAnalytics.TrackAgentFailed(e.Text ?? taskDetail?.FailureMessage ?? "unknown", flag3 ? "run" : "launch", text2, text, usedComputerUse: false, null, null, isExpectedApprovalPause: false, taskDetail?.FailureDiagnostic);
 				break;
 			}
 			case AgentTaskEventKind.Stopped:
-				ClickyAnalytics.TrackAgentInterrupted(e.Text ?? "Stopped.", text2, text);
+				ClickyAnalytics.TrackAgentInterrupted(e.Text ?? "Stopped.", text2, text, usedComputerUse: false, null, null, taskDetail?.InterruptedUnexpectedly ?? false);
 				break;
 			case AgentTaskEventKind.NeedsExtraUsageApproval:
 				ClickyAnalytics.TrackAgentExtraEffortApprovalShown(text2);
@@ -6676,15 +8248,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			{
 				ClickyAITracing.EmitTraceStartIfNeeded(ClickyAITracing.Mode.Agent, text2, new JsonObject { ["clicky_agent_thread_title"] = taskDetail.Snapshot.Title });
 				bool flag5 = e.Kind == AgentTaskEventKind.Finished;
-				string text4;
-				if (flag5)
-				{
-					text4 = "completed";
-				}
-				else
-				{
-					text4 = ((e.Kind == AgentTaskEventKind.Stopped) ? "interrupted" : "failed");
-				}
+				string text4 = (flag5 ? "completed" : ((e.Kind == AgentTaskEventKind.Stopped) ? "interrupted" : "failed"));
 				ClickyAITracing.EmitAgentGeneration(text2, "codex_agent_turn", null, text ?? "", taskDetail.Snapshot.FinalResponseMarkdown ?? taskDetail.Summary ?? "", (taskDetail.InputTokens > 0) ? new long?(taskDetail.InputTokens) : ((long?)null), (taskDetail.OutputTokens > 0) ? new long?(taskDetail.OutputTokens) : ((long?)null), (DateTimeOffset.Now - taskDetail.Snapshot.StartedAt).TotalSeconds, !flag5, flag5 ? null : (e.Text ?? taskDetail.FailureMessage ?? text4), new JsonObject
 				{
 					["clicky_turn_status"] = text4,
@@ -6705,23 +8269,19 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 
 	private static void TrackPlan(PlanSnapshot plan)
 	{
-		string effectiveTier = plan.EffectiveTier;
-		string text;
-		if (effectiveTier == "max")
+		string planDisplayName = plan.EffectiveTier switch
 		{
-			text = "HeyClicky Max";
-		}
-		else
-		{
-			text = ((!(effectiveTier == "pro")) ? "Free" : "HeyClicky Pro");
-		}
-		string planDisplayName = text;
-		ClickyAnalytics.UpdateUserPlanProperties(plan.Plan, planDisplayName, plan.Plan == "unlimited");
+			"max" => "HeyClicky Max", 
+			"pro" => "HeyClicky Pro", 
+			"mini" => "HeyClicky Mini", 
+			_ => "Free", 
+		};
+		ClickyAnalytics.UpdateUserPlanProperties(plan.Plan, planDisplayName, plan.Plan == "unlimited", plan.EffectiveTier, plan.Credits?.Mode, plan.Pricing?.Currency);
 	}
 
 	private void WirePower()
 	{
-		NotchUi.Window.RawMessage += (uint msg, nint w, nint _) =>
+		NotchUi.Window.RawMessage += delegate(uint msg, nint w, nint _)
 		{
 			switch (msg)
 			{
@@ -6784,6 +8344,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			return;
 		}
 		lastResume = DateTimeOffset.UtcNow;
+		updates?.InstallIfIdle();
 		Log.Info("power", "woke up: re-placing windows, warming the voice, refreshing the plan");
 		ReplaceSurfacesAfterDisplayChange();
 		RealStack real = Real;
@@ -6858,7 +8419,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 						break;
 					}
 				}
-				bool flag = parameters.Keys.Any((string k) =>
+				bool flag = parameters.Keys.Any(delegate(string k)
 				{
 					bool flag5;
 					switch (k.ToLowerInvariant())
@@ -6876,7 +8437,8 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				});
 				if (!flag)
 				{
-					bool flag2 = parameters.TryGetValue("status", out string value2);
+					string value2;
+					bool flag2 = parameters.TryGetValue("status", out value2);
 					if (flag2)
 					{
 						bool flag3;
@@ -6919,7 +8481,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				return false;
 			}
 		}
-		SayBrowserHandoffLine("(・ω・)ノ hi, i'm here!");
+		SayBrowserHandoffLine(Strings.Billing.HiImHere);
 		return true;
 	}
 
@@ -7030,20 +8592,20 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			return;
 		}
 		taskbarButton = new TaskbarButton("HeyClicky", Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
-		taskbarButton.Clicked += () =>
+		taskbarButton.Clicked += delegate
 		{
 			Log.Info("taskbar", "button clicked");
 			HandleReopen();
 		};
-		taskbarButton.CloseRequested += () =>
+		taskbarButton.CloseRequested += delegate
 		{
 			Log.Info("taskbar", "quit from the taskbar button");
 			Quit();
 		};
 		SyncTaskbarButton(real);
-		real.Core.Settings.Changed += (object? _, EventArgs _) =>
+		real.Core.Settings.Changed += delegate
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				SyncTaskbarButton(real);
 			});
@@ -7165,7 +8727,11 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			}
 			return;
 		}
-		PaywallThenAsync(() =>
+		PaywallThenAsync(delegate
+		{
+			DrawnOnboardingTour.ReleaseNotch();
+			StreamHoldToTalkLineAfterOnboarding();
+		}, delegate
 		{
 			DrawnOnboardingTour.ReleaseNotch();
 			if (sendOffLineDue)
@@ -7175,19 +8741,19 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		});
 	}
 
-	private async Task PaywallThenAsync(Action then)
+	private async Task PaywallThenAsync(Action then, Action? whenNotShown = null)
 	{
 		BillingUi billingUi = Services.Billing;
 		if (billingUi != null && !paywallLineWired)
 		{
 			paywallLineWired = true;
-			billingUi.PaywallClosed += (PaywallSource source, PaywallCloseKind kind) =>
+			billingUi.PaywallClosed += delegate(PaywallSource source, PaywallCloseKind kind)
 			{
 				if (source == PaywallSource.OnboardingCompleted && kind != PaywallCloseKind.HandedOff)
 				{
 					Action next = afterOnboardingPaywall;
 					afterOnboardingPaywall = null;
-					DispatcherQueue.TryEnqueue(() =>
+					DispatcherQueue.TryEnqueue(delegate
 					{
 						next?.Invoke();
 					});
@@ -7208,14 +8774,15 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		if (!shown)
 		{
 			afterOnboardingPaywall = null;
-			then();
+			(whenNotShown ?? then)();
 		}
 	}
 
 	private void StreamHoldToTalkLineAfterOnboarding()
 	{
 		ClickyTourJobCards.Shared.PopHeldNextQuestions();
-		SayAtCursorAsync("(^_^) hold " + Services.Settings.PushToTalkDisplay.ToLowerInvariant() + " and ask me something.", streamed: true, 25.0);
+		ClickyShortcutReminder.Shared.NoteLineShown();
+		SayAtCursorAsync(Strings.Onboarding.HoldAndAskMe(Services.Settings.PushToTalkDisplay.ToLowerInvariant()), streamed: true, ClickyShortcutReminder.Shared.HoldSeconds(25.0));
 	}
 
 	public void SetTourMusic(bool playing)
@@ -7239,7 +8806,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		WireTourDrive(real);
 		WireTourJobs(real);
 		FlowHooks.BrowserStateNote = (bool canDrive) => ClickyBrowserBridge.Shared.BrowserStateNote(canDrive);
-		real.Companion.TextAnswerHandedToCaptions += (object? _, EventArgs _) =>
+		real.Companion.TextAnswerHandedToCaptions += delegate
 		{
 			NotchPresenter corePresenter = CorePresenter;
 			if (corePresenter != null)
@@ -7256,7 +8823,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 
 	private void WireDrawnTourNotch()
 	{
-		DrawnOnboardingNotchShowcase.OpenNotchOnHome = () =>
+		DrawnOnboardingNotchShowcase.OpenNotchOnHome = delegate
 		{
 			NotchPresenter corePresenter = CorePresenter;
 			if (corePresenter != null)
@@ -7269,7 +8836,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				KeepNotchAboveTheDrawing();
 			}
 		};
-		DrawnOnboardingNotchShowcase.FoldNotch = () =>
+		DrawnOnboardingNotchShowcase.FoldNotch = delegate
 		{
 			NotchPresenter corePresenter = CorePresenter;
 			if (corePresenter != null)
@@ -7280,15 +8847,15 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				NotchExtensions.RaiseShowcaseChanged();
 			}
 		};
-		DrawnOnboardingNotchShowcase.Shared.Changed += () =>
+		DrawnOnboardingNotchShowcase.Shared.Changed += delegate
 		{
-			DispatcherQueue.TryEnqueue(() =>
+			DispatcherQueue.TryEnqueue(delegate
 			{
 				NotchExtensions.ShowcaseSampleIntegrationIds = DrawnOnboardingNotchShowcase.Shared.SampleIntegrationIds.ToList();
 				NotchExtensions.RaiseShowcaseChanged();
 			});
 		};
-		DrawnOnboardingTour.NotchHoverSuppressionChanged += () =>
+		DrawnOnboardingTour.NotchHoverSuppressionChanged += delegate
 		{
 			DispatcherQueue.TryEnqueue(SyncNotchRouting);
 		};
@@ -7301,7 +8868,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		{
 			DispatcherQueueTimer timer = (notchAboveDrawingTimer = DispatcherQueue.CreateTimer());
 			timer.Interval = TimeSpan.FromMilliseconds(200L, 0L);
-			timer.Tick += (DispatcherQueueTimer _, object _) =>
+			timer.Tick += delegate
 			{
 				NotchPresenter? corePresenter = CorePresenter;
 				if (corePresenter == null || !corePresenter.IsTourShowcaseShowing)
@@ -7325,7 +8892,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	private void WireTourDrive(RealStack real)
 	{
 		OnboardingDriveDemo demo = OnboardingDriveDemo.Shared;
-		TourDrive.StepContent = (Color accent, FrameworkElement askRow, Func<bool> stepCompleted) =>
+		TourDrive.StepContent = delegate(Color accent, FrameworkElement askRow, Func<bool> stepCompleted)
 		{
 			if (demo.State != OnboardingDriveDemo.DemoState.Driving && !stepCompleted())
 			{
@@ -7342,13 +8909,13 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			stackPanel.Children.Add(frameworkElement);
 			stackPanel.Children.Add(askRow);
 			stackPanel.Children.Add(status);
-			stackPanel.Loaded += (object _, RoutedEventArgs _) =>
+			stackPanel.Loaded += delegate
 			{
 				demo.Changed += OnChanged;
 				real.Companion.StateChanged += OnState;
 				Refresh();
 			};
-			stackPanel.Unloaded += (object _, RoutedEventArgs _) =>
+			stackPanel.Unloaded += delegate
 			{
 				demo.Changed -= OnChanged;
 				real.Companion.StateChanged -= OnState;
@@ -7374,7 +8941,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				}
 			}
 		};
-		TourDrive.Run = () =>
+		TourDrive.Run = delegate
 		{
 			nint num = tutorial?.Window.Hwnd ?? 0;
 			demo.Run(new OnboardingDriveContext
@@ -7385,7 +8952,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				AudioPlaybackBeganCount = () => real.Companion.AudioPlaybackBeganCount,
 				IsResponding = () => real.Companion.State == VoiceState.Responding,
 				FirstName = AccountFirstNameForTour,
-				StepCompleted = () =>
+				StepCompleted = delegate
 				{
 					TourDrive.Completed?.Invoke();
 				},
@@ -7400,7 +8967,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 	private void WireTourJobs(RealStack real)
 	{
 		AgentService agents = real.Agents;
-		ClickyTourJobCards.CreateWaitingJob = (string title, string pitch, Guid cardId) =>
+		ClickyTourJobCards.CreateWaitingJob = delegate(string title, string pitch, Guid cardId)
 		{
 			try
 			{
@@ -7411,18 +8978,42 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				Log.Warn("drawn tour", "waiting job for \"" + title + "\": " + ex.Message);
 			}
 		};
-		ProactiveHooks.LaunchApprovedCardAsJob = (ProactiveJobLaunch launch) =>
+		ProactiveHooks.LaunchApprovedCardAsJob = delegate(ProactiveJobLaunch launch)
 		{
 			ProactiveSuggestionCard card = launch.Card;
 			ClickyJob clickyJob = agents.Jobs.WaitingJob(card.Id);
 			ClickyJob clickyJob2 = (((object)clickyJob != null) ? agents.Jobs.BeginWaitingJob(clickyJob.Id) : null);
+			if (card.NeedsBrowser == true && ChromeSetupFlow.Shared.HoldsNewWebsiteJobs)
+			{
+				ClickyJob held = clickyJob2 ?? agents.Jobs.CreateJob(card.Title, card.Description, agents.ProjectsRoot);
+				ChromeSetupFlow.Shared.Hold(held.Id, delegate(bool withoutChrome)
+				{
+					if (withoutChrome)
+					{
+						agents.Jobs.SetSkipsChrome(held.Id);
+					}
+					StartCardJob(launch with
+					{
+						LaunchContext = (withoutChrome ? (launch.LaunchContext + " They chose not to connect Chrome for this job: don't ask about Chrome again. For a step on a website they're signed into, call mac_step and HeyClicky does it on their screen while they watch.") : launch.LaunchContext)
+					}, held);
+				});
+				Services.Audio.PlayEarcon("agentNeedsYou");
+				AnnounceLineAsync(ChromeSetupFlow.Shared.NeedsChromeLine(card.Title));
+				real.Core.BrainSession.NoteForNextTurn("[App] \"" + card.Title + "\", the job its card offered, waits on the dock for their Chrome choice (see [Your jobs]): it starts by itself once Chrome is connected. Never start it again.");
+				return true;
+			}
+			return StartCardJob(launch, clickyJob2);
+		};
+		bool StartCardJob(ProactiveJobLaunch launch, ClickyJob? waiting)
+		{
+			ProactiveSuggestionCard card = launch.Card;
 			string result;
 			try
 			{
 				result = agents.LaunchAsync(new AgentLaunchRequest
 				{
 					Prompt = launch.Transcript,
-					JobId = clickyJob2?.Id,
+					JobId = waiting?.Id,
 					NewClickyName = card.Title,
 					LaunchContext = launch.LaunchContext,
 					LaunchSource = "suggestion",
@@ -7434,9 +9025,9 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			catch (Exception ex)
 			{
 				Log.Warn("proactive", "\"" + card.Title + "\" as a job: " + ex.Message);
-				if ((object)clickyJob2 != null)
+				if ((object)waiting != null)
 				{
-					agents.Jobs.Dismiss(clickyJob2.Id);
+					agents.Jobs.Dismiss(waiting.Id);
 				}
 				return false;
 			}
@@ -7452,14 +9043,14 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			ProactiveRoutine routine = card.Routine;
 			if ((object)routine != null)
 			{
-				string text = clickyJob2?.Id ?? agents.GetTaskDetail(result)?.JobId;
+				string text = waiting?.Id ?? agents.GetTaskDetail(result)?.JobId;
 				if (text != null)
 				{
 					agents.Routines.RegisterApprovedSuggestion("", string.IsNullOrWhiteSpace(routine.Title) ? card.Title : routine.Title, card.AgentPrompt, routine.ClampedIntervalMinutes, result, text);
 				}
 			}
 			return true;
-		};
+		}
 	}
 
 	private void WireTrayTooltip()
@@ -7467,15 +9058,15 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		if (!trayTooltipWired)
 		{
 			trayTooltipWired = true;
-			Services.Auth.Changed += (object? _, EventArgs _) =>
+			Services.Auth.Changed += delegate
 			{
 				DispatcherQueue.TryEnqueue(UpdateTrayTooltip);
 			};
-			Services.Settings.Changed += (object? _, EventArgs _) =>
+			Services.Settings.Changed += delegate
 			{
 				DispatcherQueue.TryEnqueue(UpdateTrayTooltip);
 			};
-			Services.Agents.TasksChanged += (object? _, EventArgs _) =>
+			Services.Agents.TasksChanged += delegate
 			{
 				DispatcherQueue.TryEnqueue(UpdateTrayTooltip);
 			};
@@ -7491,7 +9082,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		}
 		try
 		{
-			List<string> workingClickyNames = (from t in Services.Agents.Tasks.Where((AgentTaskSnapshot t) =>
+			List<string> workingClickyNames = (from t in Services.Agents.Tasks.Where(delegate(AgentTaskSnapshot t)
 				{
 					AgentTaskStatus status = t.Status;
 					return (uint)status <= 1u;
@@ -7505,56 +9096,283 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		}
 	}
 
+	private void WireVoiceOffer(RealStack real)
+	{
+		real.Companion.TurnFinished += delegate(object? _, CompanionTurnFinish finish)
+		{
+			if (finish.WordedTurn)
+			{
+				DispatcherQueue.TryEnqueue(delegate
+				{
+					ConsiderVoiceOfferAfterTurn(real);
+				});
+			}
+		};
+	}
+
+	private async void ConsiderVoiceOfferAfterTurn(RealStack real)
+	{
+		if (voiceOfferCheckInFlight || IsVoiceOfferShowing)
+		{
+			return;
+		}
+		string userId = real.Core.Auth.UserId;
+		if (userId == null || NotchPreferences.HasShownVoiceOffer(userId) || VoiceCatalog.IsGemini(real.Core.Settings.Current.VoiceIdentifier))
+		{
+			return;
+		}
+		voiceOfferCheckInFlight = true;
+		try
+		{
+			VoiceOfferAnswer voiceOfferAnswer = await VoiceOfferAnswerAsync(real, userId);
+			if (!VoiceOffer.ShouldOffer(voiceOfferAnswer.IsListed, real.Core.Settings.Current.VoiceIdentifier, NotchPreferences.HasShownVoiceOffer(userId)))
+			{
+				return;
+			}
+			string language = VoiceOffer.SampleLanguage(voiceOfferAnswer.Language, VoiceCatalog.PickedLanguages(real.Core.Settings.Current.VoiceLanguageCode));
+			VoiceOfferSampleReport samples = await PreloadVoiceOfferSamplesAsync(language);
+			for (int i = 0; i < 60; i++)
+			{
+				if (real.Companion.State == VoiceState.Idle)
+				{
+					break;
+				}
+				await Task.Delay(500);
+			}
+			await Task.Delay(1200);
+			if (real.Companion.State == VoiceState.Idle && Services.Settings.HasCompletedOnboarding && !real.Tutorial.IsEngaged && !QuietContext.IsQuiet() && !IsVoiceOfferShowing && (object)ProactiveCoordinator.Current?.FeedbackNotice == null && !(real.Core.Auth.UserId != userId))
+			{
+				NotchPreferences.MarkVoiceOfferShown(userId);
+				PresentVoiceOffer(new NotchLiveEvent.VoiceOffer(language, IsPreview: false), samples);
+			}
+		}
+		catch (Exception ex)
+		{
+			Log.Warn("VoiceOffer", "check failed: " + ex.Message);
+		}
+		finally
+		{
+			voiceOfferCheckInFlight = false;
+		}
+	}
+
+	private async Task<VoiceOfferAnswer> VoiceOfferAnswerAsync(RealStack real, string userId)
+	{
+		(string, VoiceOfferAnswer)? tuple = voiceOfferServerAnswer;
+		if (tuple.HasValue)
+		{
+			(string, VoiceOfferAnswer) valueOrDefault = tuple.GetValueOrDefault();
+			if (valueOrDefault.Item1 == userId)
+			{
+				return valueOrDefault.Item2;
+			}
+		}
+		try
+		{
+			VoiceOfferAnswer voiceOfferAnswer = await real.Core.Worker.GetVoiceOfferAsync();
+			if ((object)voiceOfferAnswer == null)
+			{
+				return VoiceOfferAnswer.NotListed;
+			}
+			voiceOfferServerAnswer = (userId, voiceOfferAnswer);
+			return voiceOfferAnswer;
+		}
+		catch (Exception ex)
+		{
+			Log.Info("VoiceOffer", "no answer: " + ex.Message);
+			return VoiceOfferAnswer.NotListed;
+		}
+	}
+
+	public async void PreviewVoiceOfferForDebug()
+	{
+		RealStack real = Real;
+		if (real != null)
+		{
+			IReadOnlyList<string> pickedLanguages = VoiceCatalog.PickedLanguages(real.Core.Settings.Current.VoiceLanguageCode);
+			string language = VoiceOffer.PreviewLanguage(pickedLanguages, voiceOfferServerAnswer?.Answer.Language);
+			VoiceOfferSampleReport samples = await PreloadVoiceOfferSamplesAsync(language);
+			PresentVoiceOffer(new NotchLiveEvent.VoiceOffer(language, IsPreview: true), samples);
+		}
+	}
+
+	private static async Task<VoiceOfferSampleReport> PreloadVoiceOfferSamplesAsync(string? language)
+	{
+		int total = VoiceOffer.VoiceIds.Count;
+		VoicePreviewStore store;
+		if (language != null && !VoiceCatalog.IsEnglish(language))
+		{
+			store = VoicePreviewStore.Shared;
+			if (store != null)
+			{
+				List<string> list = VoiceOffer.VoiceIds.Where((string id) => store.Cached(id, language) == null).ToList();
+				if (list.Count == 0)
+				{
+					return new VoiceOfferSampleReport(total, total, 0);
+				}
+				DateTime started = DateTime.UtcNow;
+				await Task.WhenAny(Task.WhenAll(list.Select((string id) => store.PreviewAsync(id, language))), Task.Delay(TimeSpan.FromSeconds(25L)));
+				VoiceOfferSampleReport result = new VoiceOfferSampleReport(ReadyCount(), total, (int)(DateTime.UtcNow - started).TotalMilliseconds);
+				Log.Info("VoiceOffer", $"{result.Ready} of {result.Total} samples in {language} ready in {result.WaitMs} ms");
+				return result;
+			}
+		}
+		return new VoiceOfferSampleReport(0, 0, 0);
+		int ReadyCount()
+		{
+			return VoiceOffer.VoiceIds.Count((string id) => store.Cached(id, language) != null);
+		}
+	}
+
+	private void PresentVoiceOffer(NotchLiveEvent.VoiceOffer offer, VoiceOfferSampleReport samples)
+	{
+		Log.Info("VoiceOffer", $"showing the card (language {offer.Language ?? "none"}, preview {offer.IsPreview})");
+		shownVoiceOffer = offer;
+		voiceOfferVoiceBefore = Real?.Core.Settings.Current.VoiceIdentifier ?? "";
+		voiceOfferShownAt = DateTime.UtcNow;
+		voiceOfferPicks = 0;
+		voiceOfferLastPicked = "";
+		Services.Presenter.ShowLiveEvent(offer);
+		PlayVoiceOfferChime();
+		ClickyAnalytics.TrackVoiceOffer("shown", offer.Language, offer.IsPreview, voiceOfferVoiceBefore, new JsonObject
+		{
+			["samples_ready"] = samples.Ready,
+			["samples_total"] = samples.Total,
+			["samples_wait_ms"] = samples.WaitMs
+		});
+	}
+
+	private void PlayVoiceOfferChime()
+	{
+		if (Environment.GetEnvironmentVariable("HEYCLICKY_MUTE_AUDIO") == "1")
+		{
+			return;
+		}
+		WasapiAudioOutput wasapiAudioOutput = Real?.Audio;
+		if (wasapiAudioOutput == null)
+		{
+			return;
+		}
+		try
+		{
+			wasapiAudioOutput.PlayEarcon("clickyQuestion", 0.22f);
+		}
+		catch (Exception ex)
+		{
+			Log.Info("VoiceOffer", "chime: " + ex.Message);
+		}
+	}
+
+	public void PickVoiceFromOffer(NotchLiveEvent.VoiceOffer offer, string voiceId)
+	{
+		RealStack real = Real;
+		if (real != null)
+		{
+			Log.Info("settings", "voice = " + voiceId);
+			real.Core.Settings.Update(delegate(AppSettings x)
+			{
+				x.VoiceIdentifier = voiceId;
+				x.VoicePickedByUser = true;
+			});
+			SettingsHost.TrackSettingChanged("voice", voiceId);
+			voiceOfferPicks++;
+			voiceOfferLastPicked = voiceId;
+			string language = offer.Language;
+			bool flag = language != null && !VoiceCatalog.IsEnglish(language) && VoicePreviewStore.Shared?.Cached(voiceId, language) != null;
+			ClickyAnalytics.TrackVoiceOffer("picked", offer.Language, offer.IsPreview, voiceOfferVoiceBefore, new JsonObject
+			{
+				["voice"] = voiceId,
+				["position"] = VoiceOffer.VoiceIds.ToList().IndexOf(voiceId) + 1,
+				["sample"] = (flag ? "native" : "english"),
+				["picks"] = voiceOfferPicks
+			});
+		}
+	}
+
+	public void OpenAllVoicesFromOffer()
+	{
+		TrackVoiceOfferEnd("see_all");
+		Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.VoiceOffer));
+		OpenSettings(NotchSettingsSection.Voice);
+	}
+
+	public void DismissVoiceOffer()
+	{
+		if (IsVoiceOfferShowing)
+		{
+			TrackVoiceOfferEnd("dismissed");
+			Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.VoiceOffer));
+		}
+	}
+
+	private void TrackVoiceOfferEnd(string action)
+	{
+		NotchLiveEvent.VoiceOffer voiceOffer = shownVoiceOffer;
+		if ((object)voiceOffer != null)
+		{
+			string text = Real?.Core.Settings.Current.VoiceIdentifier ?? "";
+			ClickyAnalytics.TrackVoiceOffer(action, voiceOffer.Language, voiceOffer.IsPreview, voiceOfferVoiceBefore, new JsonObject
+			{
+				["picked_voice"] = voiceOfferLastPicked,
+				["picks"] = voiceOfferPicks,
+				["kept_voice"] = text,
+				["switched"] = text != voiceOfferVoiceBefore,
+				["seconds_open"] = (int)(DateTime.UtcNow - voiceOfferShownAt).TotalSeconds
+			});
+			shownVoiceOffer = null;
+		}
+	}
+
 	private void StartAuxiliary()
 	{
-		DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+		DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, delegate
 		{
 			tray = new TrayIcon("HeyClicky", TrayColor(Services.Settings.CursorColorHex));
-			tray.OpenSettings += () =>
+			tray.OpenSettings += delegate
 			{
 				DispatcherQueue.TryEnqueue(OpenSettings);
 			};
-			tray.Clicked += () =>
+			tray.Clicked += delegate
 			{
 				DispatcherQueue.TryEnqueue(HandleTrayClick);
 			};
-			tray.ReportBug += () =>
+			tray.ReportBug += delegate
 			{
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					BugReport.Run(new SettingsHost(Services, this));
 				});
 			};
-			tray.RequestFeature += () =>
+			tray.RequestFeature += delegate
 			{
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					ClickyAnalytics.TrackFeatureRequestOpened();
 					OpenUrl(SettingsHost.Links.FeatureRequest ?? "");
 				});
 			};
-			tray.WhatsNew += () =>
+			tray.WhatsNew += delegate
 			{
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					ClickyAnalytics.TrackChangelogOpened("tray_menu");
 					OpenUrl(SettingsHost.Links.Changelog ?? "");
 				});
 			};
-			tray.CheckForUpdates += () =>
+			tray.CheckForUpdates += delegate
 			{
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					CheckForUpdatesFromMenu("tray_menu");
 				});
 			};
-			tray.Quit += () =>
+			tray.Quit += delegate
 			{
 				DispatcherQueue.TryEnqueue(Quit);
 			};
-			tray.PauseToggled += (bool p) =>
+			tray.PauseToggled += delegate(bool p)
 			{
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					SetPaused(p);
 				});
@@ -7562,7 +9380,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			tray.IsPaused = () => Services.Settings.IsPaused;
 			WireTrayTooltip();
 		});
-		Services.Permissions.Changed += (object? _, EventArgs _) =>
+		Services.Permissions.Changed += delegate
 		{
 			DispatcherQueue.TryEnqueue(AutoAdvancePermissions);
 		};
@@ -7649,16 +9467,16 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		{
 			InterviewController interviewController = (Interview = new InterviewController(Services, Real));
 		}
-		Interview.PlanLanded += (bool _) =>
+		Interview.PlanLanded += delegate
 		{
 			DispatcherQueue.TryEnqueue(PrefetchDrawnOnboardingFinaleIfReady);
 		};
-		TutorialWindow tutorialWindow = new TutorialWindow(Services, this, ExcludeFromCapture)
+		TutorialWindow obj = new TutorialWindow(Services, this, ExcludeFromCapture)
 		{
 			Vm = Real?.Tutorial,
 			Interview = Interview,
 			StepChanged = OnTourStepChanged,
-			StopVoiceAndMarks = () =>
+			StopVoiceAndMarks = delegate
 			{
 				Services.Companion.Cancel();
 				Real?.Highlight.Clear();
@@ -7672,12 +9490,12 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			RunDrawnFinale = RunDrawnFinaleAsync,
 			Canvas = Real?.Canvas,
 			MicrophoneName = () => Real?.Core.Settings.Read((AppSettings x) => x.MicrophoneDeviceName),
-			MicrophonePicked = (string? id, string label) =>
+			MicrophonePicked = delegate(string? id, string label)
 			{
 				RealStack real2 = Real;
 				if (real2 != null)
 				{
-					real2.Core.Settings.Update((AppSettings x) =>
+					real2.Core.Settings.Update(delegate(AppSettings x)
 					{
 						x.MicrophoneDeviceId = id;
 						x.MicrophoneDeviceName = ((id == null) ? null : label);
@@ -7686,7 +9504,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 				}
 			}
 		};
-		tutorialWindow.Ended += () =>
+		obj.Ended += delegate
 		{
 			Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.OnboardingTutorialResume));
 			Services.Presenter.Present(new NotchPresentation.Idle());
@@ -7699,30 +9517,30 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		if (real != null && !tutorialVmWired)
 		{
 			tutorialVmWired = true;
-			real.Companion.TurnFinished += (object? _, CompanionTurnFinish finish) =>
+			real.Companion.TurnFinished += delegate(object? _, CompanionTurnFinish finish)
 			{
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					tutorial?.NoteCompanionTurnFinished(finish);
 				});
 			};
-			real.Tutorial.StepCompletedChime += (object? _, EventArgs _) =>
+			real.Tutorial.StepCompletedChime += delegate
 			{
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					Sounds.Play("clicky-text-receive", 0.3);
 				});
 			};
-			real.Tutorial.SuccessLine += (object? _, string line) =>
+			real.Tutorial.SuccessLine += delegate(object? _, string line)
 			{
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					_ = SayAtCursorAsync(line, streamed: true, 2.5);
 				});
 			};
-			real.Tutorial.Ended += (object? _, (string Reason, string CursorLine) e) =>
+			real.Tutorial.Ended += delegate(object? _, (string Reason, string CursorLine) e)
 			{
-				DispatcherQueue.TryEnqueue(() =>
+				DispatcherQueue.TryEnqueue(delegate
 				{
 					if (finaleSuppressesEndLine)
 					{
@@ -7735,24 +9553,35 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 							Sounds.Play("agent-done", 0.4);
 						}
 						string line = e.CursorLine.Replace("ctrl + alt", Services.Settings.PushToTalkDisplay.ToLowerInvariant());
-						bool flag = newAgentsUiDemoRun;
+						bool num = newAgentsUiDemoRun;
 						EndNewAgentsUiDemoRun();
-						if (flag)
+						if (num)
 						{
 							_ = SayAtCursorAsync(line, streamed: true, 5.0);
 						}
 						else
 						{
-							_ = PaywallThenAsync(() =>
+							if (e.Reason == "skipped")
 							{
-								_ = SayAtCursorAsync(line, streamed: true, 5.0);
+								ClickySkipPills.Shared.TourWasSkipped(this);
+								ClickyShortcutReminder.Shared.Arm();
+							}
+							_ = PaywallThenAsync(delegate
+							{
+								_ = ClickySkipPills.Shared.ShowIfArmedAsync(this, 0.6);
+								StreamHoldToTalkLineAfterOnboarding();
+							}, delegate
+							{
+								_ = ClickySkipPills.Shared.ShowIfArmedAsync(this, 0.6);
+								ClickyShortcutReminder.Shared.NoteLineShown();
+								_ = SayAtCursorAsync(line, streamed: true, ClickyShortcutReminder.Shared.HoldSeconds(5.0));
 							});
 						}
 					}
 				});
 			};
 		}
-		return tutorialWindow;
+		return obj;
 	}
 
 	private void NarrateVerbatim(IReadOnlyList<string> lines)
@@ -7762,7 +9591,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		{
 			return;
 		}
-		Task.Run(async () =>
+		Task.Run(async delegate
 		{
 			try
 			{
@@ -7787,6 +9616,18 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		{
 			intro = CreateIntro();
 		}
+		intro.Show(intro.FirstStep);
+	}
+
+	public void PreviewOnboardingLanguageStep()
+	{
+		IntroWindow? introWindow = intro;
+		if (introWindow != null && introWindow.IsShowing)
+		{
+			intro.Hide();
+		}
+		intro = CreateIntro();
+		intro.IsLanguageStepPreview = true;
 		intro.Show();
 	}
 
@@ -7796,15 +9637,20 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		{
 			Vm = IntroVm
 		};
-		i.FlightRequested += (IntroWindow.Point2 p) =>
+		i.StartOnFirstStep();
+		i.FlightRequested += delegate(IntroWindow.Point2 p)
 		{
 			Fly(p.X, p.Y);
 		};
-		i.ReducedMotionHandOff += () =>
+		i.ReducedMotionHandOff += delegate
 		{
 			Sounds.Play("clicky-surprised", 0.95);
+			bool isLanguageStepPreview = i.IsLanguageStepPreview;
 			i.HandOffComplete();
-			ActivateIntroHomeWelcome();
+			if (!isLanguageStepPreview)
+			{
+				ActivateIntroHomeWelcome();
+			}
 		};
 		return i;
 	}
@@ -7815,6 +9661,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		{
 			flight = new HatchFlightOverlay(ExcludeFromCapture);
 		}
+		bool preview = intro?.IsLanguageStepPreview ?? false;
 		Color color = DS.CursorColor(Services.Settings.CursorColorHex);
 		flight.NotchShouldExpand += OnExpand;
 		flight.Landed += OnLanded;
@@ -7832,7 +9679,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			DispatcherQueueTimer dispatcherQueueTimer = DispatcherQueue.CreateTimer().Rooted();
 			dispatcherQueueTimer.Interval = TimeSpan.FromSeconds(0.75);
 			dispatcherQueueTimer.IsRepeating = false;
-			dispatcherQueueTimer.Tick += (DispatcherQueueTimer _, object _) =>
+			dispatcherQueueTimer.Tick += delegate
 			{
 				intro?.HandOffComplete();
 			};
@@ -7842,7 +9689,10 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		{
 			flight.PeekFinishing -= OnPeekFinishing;
 			Services.Presenter.DismissLiveEvent(typeof(NotchLiveEvent.IntroHatchPeek));
-			ActivateIntroHomeWelcome();
+			if (!preview)
+			{
+				ActivateIntroHomeWelcome();
+			}
 		}
 	}
 
@@ -7931,15 +9781,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 			return;
 		}
 		int st = onboardingPinned.Step;
-		PermissionKind? permissionKind;
-		if (st == 1)
-		{
-			permissionKind = PermissionKind.Microphone;
-		}
-		else
-		{
-			permissionKind = ((st == 2) ? new PermissionKind?(PermissionKind.ScreenCapture) : ((PermissionKind?)null));
-		}
+		PermissionKind? permissionKind = ((st == 1) ? new PermissionKind?(PermissionKind.Microphone) : ((st == 2) ? new PermissionKind?(PermissionKind.ScreenCapture) : ((PermissionKind?)null)));
 		if (!permissionKind.HasValue || Services.Permissions.GetStatus(permissionKind.Value) != PermissionStatus.Granted)
 		{
 			return;
@@ -7947,7 +9789,7 @@ public sealed class AppHost : INotchCardActions, IAppActions, INotchActions
 		DispatcherQueueTimer dispatcherQueueTimer = DispatcherQueue.CreateTimer().Rooted();
 		dispatcherQueueTimer.Interval = TimeSpan.FromSeconds(1.2);
 		dispatcherQueueTimer.IsRepeating = false;
-		dispatcherQueueTimer.Tick += (DispatcherQueueTimer _, object _) =>
+		dispatcherQueueTimer.Tick += delegate
 		{
 			if (Services.Presenter.Presentation is NotchPresentation.OnboardingPinned { Step: var step } && step == st)
 			{

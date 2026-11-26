@@ -7,6 +7,7 @@ using System.Threading;
 using HeyClicky.App.HeyClicky_App_XamlTypeInfo;
 using HeyClicky.App.Services;
 using HeyClicky.App.Wiring;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Telemetry;
 using HeyClicky.Drawing;
 using HeyClicky.Platform.Win32;
@@ -47,11 +48,28 @@ public class App : Application, IXamlMetadataProvider
 	public App()
 	{
 		InitializeComponent();
-		UnhandledException += (object _, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e) =>
+		base.UnhandledException += delegate(object _, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
 		{
 			CrashReporting.ReportUiException(e.Exception);
 			e.Handled = true;
+			if (IsLayoutCycle(e.Exception))
+			{
+				host?.RecoverFromLayoutCycle();
+			}
 		};
+	}
+
+	private static bool IsLayoutCycle(Exception? exception)
+	{
+		if (exception != null)
+		{
+			if (exception.HResult != -2144665580 && !(exception.GetType().Name == "LayoutCycleException"))
+			{
+				return exception.Message.Contains("Layout cycle detected", StringComparison.OrdinalIgnoreCase);
+			}
+			return true;
+		}
+		return false;
 	}
 
 	protected override void OnLaunched(LaunchActivatedEventArgs args)
@@ -69,9 +87,9 @@ public class App : Application, IXamlMetadataProvider
 		AppServices item = tuple.Services;
 		RealStack item2 = tuple.Real;
 		AppHost started = (host = new AppHost(item, appOptions, item2));
-		Program.ArgumentsForwarded += (string[] forwarded) =>
+		Program.ArgumentsForwarded += delegate(string[] forwarded)
 		{
-			started.DispatcherQueue.TryEnqueue(() =>
+			started.DispatcherQueue.TryEnqueue(delegate
 			{
 				started.HandleForwardedArgs(forwarded);
 			});
@@ -91,7 +109,7 @@ public class App : Application, IXamlMetadataProvider
 			catch
 			{
 			}
-			MessageBoxW(0, $"HeyClicky couldn't start.\n\n{ex.GetType().Name}: {ex.Message}\n\nWe've been sent the details. If it keeps happening, email hi@heyclicky.com with a screenshot of this message.", "HeyClicky", 65552u);
+			MessageBoxW(0, Strings.Notch.HeyclickyCouldntStartWeve(ex.GetType().Name, ex.Message, "hi@heyclicky.com"), "HeyClicky", 65552u);
 			Exit();
 		}
 	}

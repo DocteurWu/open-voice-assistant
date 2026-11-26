@@ -20,7 +20,7 @@ public static class ClickyInkAsks
 			if (!(clock < block.LandsAt))
 			{
 				string say = block.Source["say"] ?? block.Source["ask"] ?? block.Words.Current;
-				clickyNotebookFlow.Children.Add(new ClickyPaperGelButton(block.Words.Current, () =>
+				clickyNotebookFlow.Children.Add(new ClickyPaperGelButton(block.Words.Current, delegate
 				{
 					actions.Send(say);
 				}, (i != 0) ? ClickyPaperGel.White : ClickyPaperGel.Blue, 30.0, 14.0, 12.5));

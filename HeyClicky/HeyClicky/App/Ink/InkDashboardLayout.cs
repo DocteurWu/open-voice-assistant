@@ -61,7 +61,7 @@ internal static class InkDashboardLayout
 		double sin = Math.Sin(num);
 		double num2 = Math.Max(0.0, Math.Min(radius, Math.Min(rect.Width, rect.Height) / 2.0));
 		List<Point> list = new List<Point>();
-		(double, double, double)[] array = new (double, double, double)[4]
+		(double, double, double)[] array = new(double, double, double)[4]
 		{
 			(rect.X + num2, rect.Y + num2, Math.PI),
 			(rect.X + rect.Width - num2, rect.Y + num2, 4.71238898038469),

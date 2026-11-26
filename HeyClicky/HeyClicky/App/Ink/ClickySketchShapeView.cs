@@ -35,9 +35,9 @@ public sealed class ClickySketchShapeView : Grid
 		this.lineWidth = lineWidth;
 		this.isDoubled = flag;
 		this.hasShelf = flag2;
-		IsHitTestVisible = false;
-		Children.Add(drawing);
-		SizeChanged += (object _, SizeChangedEventArgs e) =>
+		base.IsHitTestVisible = false;
+		base.Children.Add(drawing);
+		base.SizeChanged += delegate(object _, SizeChangedEventArgs e)
 		{
 			Draw(e.NewSize);
 		};

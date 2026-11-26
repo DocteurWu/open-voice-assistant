@@ -1,5 +1,6 @@
 using System.Linq;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -13,7 +14,7 @@ public static class ClickyInkFormKit
 {
 	public static InkTextView Text(string text, PaperFont font, Color color, double tracking = 0.0, double minimumScale = 1.0, int? lineLimit = 1)
 	{
-		return InkTextView.Plain(text, font, color).With((InkTextView t) =>
+		return InkTextView.Plain(text, font, color).With(delegate(InkTextView t)
 		{
 			t.Tracking = tracking;
 			t.MinimumScale = minimumScale;
@@ -62,15 +63,15 @@ public static class ClickyInkFormKit
 		};
 		if (changes.New > 0)
 		{
-			stackPanel.Children.Add(Piece($"{changes.New} new", ClickyPaperInk.DoneGreen));
+			stackPanel.Children.Add(Piece(Strings.Notes.New(changes.New), ClickyPaperInk.DoneGreen));
 		}
 		if (changes.Updated > 0)
 		{
-			stackPanel.Children.Add(Piece($"{changes.Updated} updated", style.Fresh));
+			stackPanel.Children.Add(Piece(Strings.Notes.UpdatedUpdated(changes.Updated), style.Fresh));
 		}
 		if (changes.Gone > 0)
 		{
-			stackPanel.Children.Add(Piece($"{changes.Gone} gone", ClickyInkDashboardFormNeeds.Down));
+			stackPanel.Children.Add(Piece(Strings.Notes.Gone(changes.Gone), ClickyInkDashboardFormNeeds.Down));
 		}
 		return stackPanel;
 		FrameworkElement Piece(string words, Color color)
@@ -93,7 +94,7 @@ public static class ClickyInkFormKit
 		ClickyInkHStack item = new ClickyInkHStack(4.0, InkVerticalAlignment.FirstBaseline, Text("↗", ClickyPaperFonts.Typed(arrowSize, FontWeights.Bold), style.Fresh, 0.0, 1.0, 1), inkTextView);
 		Pressable pressable = new Pressable();
 		pressable.Children.Add(item);
-		pressable.Click += () =>
+		pressable.Click += delegate
 		{
 			string text = block.Source["url"];
 			if (text != null)
@@ -111,7 +112,7 @@ public static class ClickyInkFormKit
 
 	public static PaperWash Dots(double spacing, double radius)
 	{
-		return new PaperWash(PaperFill.Of(PaperColor.Hex("#3C5AA0").Opacity(0.16)), null, Clipped: true, (Size size) =>
+		return new PaperWash(PaperFill.Of(PaperColor.Hex("#3C5AA0").Opacity(0.16)), null, Clipped: true, delegate(Size size)
 		{
 			PaperPath paperPath = new PaperPath();
 			for (double num = spacing; num < size.Height; num += spacing)

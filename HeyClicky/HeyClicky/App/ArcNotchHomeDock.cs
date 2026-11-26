@@ -32,18 +32,18 @@ internal sealed class ArcNotchHomeDock : INotchHomeDock
 	{
 		this.dock = dock;
 		this.selectedTab = selectedTab;
-		dock.FrontCardSizeChanged += () =>
+		dock.FrontCardSizeChanged += delegate
 		{
-			FrontCardSizeChanged?.Invoke();
+			this.FrontCardSizeChanged?.Invoke();
 		};
 		string lastLine = null;
-		dock.ContentChanged += () =>
+		dock.ContentChanged += delegate
 		{
 			string statusLine = StatusLine;
 			if (!(statusLine == lastLine))
 			{
 				lastLine = statusLine;
-				FrontCardSizeChanged?.Invoke();
+				this.FrontCardSizeChanged?.Invoke();
 			}
 		};
 	}

@@ -4,8 +4,10 @@ using HeyClicky.App.Notch.Peek;
 using HeyClicky.App.Notch.Surfaces;
 using HeyClicky.Core.Notch;
 using Microsoft.UI.Text;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Foundation;
+using Windows.UI.Text;
 
 namespace HeyClicky.App.Notch;
 
@@ -48,7 +50,7 @@ public static class NotchGeometry
 
 	public const double CollapsedHeight = 8.0;
 
-	public const double FloatingSliverTopGap = 4.0;
+	public const double IslandTopGap = 4.0;
 
 	public const double MaxExpandedHeight = 280.0;
 
@@ -61,8 +63,6 @@ public static class NotchGeometry
 	public const double EnvelopeWidth = 820.0;
 
 	public const double EnvelopeHeightCap = 900.0;
-
-	public const double TopCornerRadius = 10.0;
 
 	public const double LibraryModeControlBandHeight = 30.0;
 
@@ -82,11 +82,23 @@ public static class NotchGeometry
 
 	public const double AgentFaceBadgeSize = 26.0;
 
+	public const double StripMinWidth = 220.0;
+
+	public const double CompactStripMinWidth = 200.0;
+
 	public static double InputLineHeight = 16.0;
 
 	public const double HardwareNotchTopInset = 30.0;
 
 	private static TextBlock? measurer;
+
+	private static TextBlock? wrappedMeasurer;
+
+	private const double VoiceStripInset = 14.0;
+
+	private const double VoiceStripMiddleGap = 60.0;
+
+	private const double VoiceStripIndicatorWidth = 30.0;
 
 	public static bool HasHardwareNotchEar => true;
 
@@ -122,7 +134,7 @@ public static class NotchGeometry
 		return true;
 	}
 
-	public static double BottomCornerRadius(NotchPresentation p)
+	public static double CardCornerRadius(NotchPresentation p)
 	{
 		int num;
 		if (IsWorkingBar(p))
@@ -132,22 +144,19 @@ public static class NotchGeometry
 		else
 		{
 			NotchPresentation notchPresentation = Shown(p);
-			int num2;
-			if (notchPresentation is NotchPresentation.Idle)
-			{
-				num2 = 14;
-			}
-			else if (notchPresentation is NotchPresentation.LiveEvent)
-			{
-				num2 = 18;
-			}
-			else
-			{
-				num2 = ((!(notchPresentation is NotchPresentation.OnboardingPinned)) ? 22 : 16);
-			}
+			int num2 = ((notchPresentation is NotchPresentation.Idle) ? 14 : ((notchPresentation is NotchPresentation.LiveEvent) ? 18 : ((!(notchPresentation is NotchPresentation.OnboardingPinned)) ? 22 : 16)));
 			num = num2;
 		}
 		return num;
+	}
+
+	public static double IslandCornerRadius(NotchPresentation p, (double W, double H) size)
+	{
+		if (!(size.H <= 33.0))
+		{
+			return Math.Min(CardCornerRadius(p), size.H / 2.0);
+		}
+		return size.H / 2.0;
 	}
 
 	public static bool IsFloatingSliver(NotchPresentation p)
@@ -163,9 +172,9 @@ public static class NotchGeometry
 	{
 		if (NotchPresenter.RestingMarkIsGlowingBar)
 		{
-			if (p is NotchPresentation.LiveEvent { Event: NotchLiveEvent.RestingMark restingMark })
+			if (p is NotchPresentation.LiveEvent liveEvent)
 			{
-				return !restingMark.IsCursorDocked;
+				return liveEvent.Event is NotchLiveEvent.RestingMark;
 			}
 			return false;
 		}
@@ -189,7 +198,7 @@ public static class NotchGeometry
 	{
 		if (!(Shown(p) is NotchPresentation.LiveEvent))
 		{
-			return BottomCornerRadius(p) / 2.0 + 4.0;
+			return CardCornerRadius(p) / 2.0 + 4.0;
 		}
 		if (!NeedsHardwareNotchClearance(p))
 		{
@@ -228,7 +237,7 @@ public static class NotchGeometry
 	{
 		if (IsWorkingBar(p))
 		{
-			return NotchSprings.Close;
+			return NotchSprings.IslandClose;
 		}
 		NotchPresentation notchPresentation = Shown(p);
 		SwiftSpring? result;
@@ -253,13 +262,13 @@ public static class NotchGeometry
 		}
 		else
 		{
-			result = NotchSprings.Close;
+			result = NotchSprings.IslandClose;
 		}
 		goto IL_007a;
 		IL_007a:
 		return result;
 		IL_006f:
-		result = NotchSprings.Open;
+		result = NotchSprings.IslandOpen;
 		goto IL_007a;
 	}
 
@@ -280,7 +289,7 @@ public static class NotchGeometry
 				{
 					if (state is NotchPresentation.OnboardingPinned)
 					{
-						return (W: 440.0, H: Math.Min(202.0, ctx.ScreenHeightDip - 80.0));
+						return (W: 440.0, H: Math.Min(170.0, ctx.ScreenHeightDip - 80.0));
 					}
 					return (W: num, H: 8.0);
 				}
@@ -326,127 +335,158 @@ public static class NotchGeometry
 		double num2 = 30.0;
 		if (!(e is NotchLiveEvent.AgentTask))
 		{
-			if (!(e is NotchLiveEvent.ActivityListening) && !(e is NotchLiveEvent.ActivityThinking) && !(e is NotchLiveEvent.ActivitySpeaking))
+			if (!(e is NotchLiveEvent.ActivityListening))
 			{
-				if (!(e is NotchLiveEvent.AgentMultiActivity agentMultiActivity))
+				if (!(e is NotchLiveEvent.ActivityThinking))
 				{
-					if (!(e is NotchLiveEvent.ActivityCustomStatus activityCustomStatus))
+					if (!(e is NotchLiveEvent.ActivitySpeaking))
 					{
-						if (!(e is NotchLiveEvent.Dictation dictation))
+						if (!(e is NotchLiveEvent.AgentMultiActivity agentMultiActivity))
 						{
-							if (!(e is NotchLiveEvent.IntroHatchPeek) && !(e is NotchLiveEvent.DockedIdle))
+							if (!(e is NotchLiveEvent.ActivityCustomStatus activityCustomStatus))
 							{
-								if (e is NotchLiveEvent.RestingMark restingMark)
+								if (!(e is NotchLiveEvent.Dictation dictation))
 								{
-									if (!restingMark.IsCursorDocked && NotchPresenter.RestingMarkIsGlowingBar)
+									if (!(e is NotchLiveEvent.IntroHatchPeek))
 									{
-										return (num, 8.0);
-									}
-									return (Math.Max(360.0, num + 160.0), item);
-								}
-								if (!(e is NotchLiveEvent.ClickyUpdate clickyUpdate))
-								{
-									if (!(e is NotchLiveEvent.IntegrationConnected))
-									{
-										if (!(e is NotchLiveEvent.IntegrationSuggestion))
+										if (!(e is NotchLiveEvent.RestingMark))
 										{
-											if (!(e is NotchLiveEvent.MeetingCountdown))
+											if (!(e is NotchLiveEvent.ClickyUpdate clickyUpdate))
 											{
-												if (!(e is NotchLiveEvent.AgentPeek))
+												if (!(e is NotchLiveEvent.IntegrationConnected))
 												{
-													if (!(e is NotchLiveEvent.OnboardingTutorialResume))
+													if (!(e is NotchLiveEvent.IntegrationSuggestion))
 													{
-														if (!(e is NotchLiveEvent.MorningSuggestions))
+														if (!(e is NotchLiveEvent.MeetingCountdown))
 														{
-															if (!(e is NotchLiveEvent.OnboardingTutorialInvite))
+															if (!(e is NotchLiveEvent.AgentPeek))
 															{
-																if (!(e is NotchLiveEvent.AppUpdated))
+																if (!(e is NotchLiveEvent.OnboardingTutorialResume))
 																{
-																	if (!(e is NotchLiveEvent.MicrophoneTrouble))
+																	if (!(e is NotchLiveEvent.MorningSuggestions))
 																	{
-																		if (!(e is NotchLiveEvent.DictationCopiedToClipboard))
+																		if (!(e is NotchLiveEvent.OnboardingTutorialInvite))
 																		{
-																			if (!(e is NotchLiveEvent.VoiceReplyMutedCopiedToClipboard))
+																			if (!(e is NotchLiveEvent.AppUpdated))
 																			{
-																				if (!(e is NotchLiveEvent.HandoffQueued) && !(e is NotchLiveEvent.HandoffSent))
+																				if (!(e is NotchLiveEvent.PlanChanging planChanging))
 																				{
-																					if (!(e is NotchLiveEvent.SidecarLearningSuggestion))
+																					if (!(e is NotchLiveEvent.VoiceOffer))
 																					{
-																						if (!(e is NotchLiveEvent.SpotifyVoiceTip))
+																						if (!(e is NotchLiveEvent.SuggestionsFeedback suggestionsFeedback))
 																						{
-																							if (!(e is NotchLiveEvent.DictionaryWordLearned))
+																							if (!(e is NotchLiveEvent.UsageNudgeHeadsUp e2))
 																							{
-																								if (!(e is NotchLiveEvent.DocumentFolderAccessDenied documentFolderAccessDenied))
+																								if (!(e is NotchLiveEvent.MicrophoneTrouble))
 																								{
-																									if (!(e is NotchLiveEvent.IntroSkillPing introSkillPing))
+																									if (!(e is NotchLiveEvent.DictationCopiedToClipboard))
 																									{
-																										if (e is NotchLiveEvent.SkillPinned skillPinned)
+																										if (!(e is NotchLiveEvent.VoiceReplyMutedCopiedToClipboard))
 																										{
-																											return (Math.Max(240.0, num + 70.0 + (double)((Math.Clamp(skillPinned.Count, 1, 3) - 1) * 26)), item);
+																											if (!(e is NotchLiveEvent.HandoffQueued) && !(e is NotchLiveEvent.HandoffSent))
+																											{
+																												if (!(e is NotchLiveEvent.SidecarLearningSuggestion))
+																												{
+																													if (!(e is NotchLiveEvent.SpotifyVoiceTip))
+																													{
+																														if (!(e is NotchLiveEvent.DictionaryWordLearned))
+																														{
+																															if (!(e is NotchLiveEvent.DocumentFolderAccessDenied documentFolderAccessDenied))
+																															{
+																																if (!(e is NotchLiveEvent.IntroSkillPing introSkillPing))
+																																{
+																																	if (e is NotchLiveEvent.SkillPinned skillPinned)
+																																	{
+																																		return (Math.Max(200.0, num + 70.0 + (double)((Math.Clamp(skillPinned.Count, 1, 3) - 1) * 26)), item);
+																																	}
+																																	return (Math.Max(220.0, num + 160.0), item);
+																																}
+																																return (num, 104.0 + Math.Min(18.0, Math.Max(0.0, introSkillPing.ScaleBias) * 44.0));
+																															}
+																															return (documentFolderAccessDenied.ShowsDontShowAgain ? Math.Max(630.0, num + 390.0) : Math.Max(500.0, num + 260.0), gapRow(34.0));
+																														}
+																														return (Math.Max(460.0, num + 230.0), gapRow(34.0));
+																													}
+																													return (Math.Max(680.0, num + 460.0), 92.0);
+																												}
+																												return (Math.Max(620.0, num + 420.0), 92.0);
+																											}
+																											return (Math.Max(420.0, num + 220.0), 86.0);
 																										}
-																										return (Math.Max(360.0, num + 160.0), item);
+																										return (Math.Max(380.0, num + 160.0), gapRow(90.0));
 																									}
-																									return (num, 104.0 + Math.Min(18.0, Math.Max(0.0, introSkillPing.ScaleBias) * 44.0));
+																									return (Math.Max(360.0, num + 140.0), gapRow(42.0));
 																								}
-																								return (documentFolderAccessDenied.ShowsDontShowAgain ? Math.Max(630.0, num + 390.0) : Math.Max(500.0, num + 260.0), gapRow(34.0));
+																								return (ctx.MicrophoneShowsSettings ? Math.Max(540.0, num + 300.0) : Math.Max(500.0, num + 260.0), gapRow(34.0));
 																							}
-																							return (Math.Max(460.0, num + 230.0), gapRow(34.0));
+																							return (Math.Max(UsageNudgeLayout.DesignWidth(e2), num + 220.0), UsageNudgeLayout.PanelHeight(e2));
 																						}
-																						return (Math.Max(680.0, num + 460.0), 92.0);
+																						return (SuggestionsFeedbackLayout.PanelWidth(num), SuggestionsFeedbackLayout.PanelHeight(suggestionsFeedback.Step, SuggestionsFeedbackSurface.CurrentRating));
 																					}
-																					return (Math.Max(620.0, num + 420.0), 92.0);
+																					return (Math.Max(560.0, num + 300.0), VoiceOfferLayout.PanelHeight());
 																				}
-																				return (Math.Max(420.0, num + 220.0), 86.0);
+																				return (planChanging.CanSwitchNow ? Math.Max(700.0, num + 460.0) : Math.Max(620.0, num + 380.0), gapRow(34.0));
 																			}
-																			return (Math.Max(380.0, num + 160.0), gapRow(90.0));
+																			return (Math.Max(460.0, num + 230.0), gapRow(34.0));
 																		}
-																		return (Math.Max(360.0, num + 140.0), gapRow(42.0));
+																		return (Math.Max(480.0, num + 240.0), gapRow(108.0));
 																	}
-																	return (ctx.MicrophoneShowsSettings ? Math.Max(540.0, num + 300.0) : Math.Max(500.0, num + 260.0), gapRow(34.0));
+																	if (MorningSuggestionsSurface.ShowsDeck)
+																	{
+																		return MorningDeckHeader.PanelSize(num);
+																	}
+																	if (!MorningSuggestionsSurface.ShowsPaper)
+																	{
+																		return (Math.Max(440.0, num + 220.0), num2 + 6.0 + 74.0 + 12.0);
+																	}
+																	return (Math.Max(540.0, num + 220.0), num2 + 6.0 + 112.0 + 12.0);
 																}
-																return (Math.Max(460.0, num + 230.0), gapRow(34.0));
+																return (Math.Max(480.0, num + 240.0), gapRow(ctx.TutorialResumeShowsContinue ? 108 : 44));
 															}
-															return (Math.Max(480.0, num + 240.0), gapRow(108.0));
+															return ctx.PeekSize?.Invoke() ?? (536.0, NotchPeekLayout.ChatPanelHeight);
 														}
-														if (!MorningSuggestionsSurface.ShowsPaper)
-														{
-															return (Math.Max(440.0, num + 220.0), num2 + 6.0 + 74.0 + 12.0);
-														}
-														return (Math.Max(540.0, num + 220.0), num2 + 6.0 + 112.0 + 12.0);
+														return (Math.Max(440.0, num + 210.0), gapRow(34.0));
 													}
-													return (Math.Max(480.0, num + 240.0), gapRow(ctx.TutorialResumeShowsContinue ? 108 : 44));
+													return (Math.Max(620.0, num + 420.0), ctx.IntegrationHasUseCases ? Math.Max(104.0, num2 + 84.0) : Math.Max(92.0, num2 + 58.0));
 												}
-												return ctx.PeekSize?.Invoke() ?? (536.0, NotchPeekLayout.ChatPanelHeight);
+												return (Math.Max(600.0, num + 380.0), ctx.IntegrationHasUseCases ? Math.Max(92.0, num2 + 84.0) : Math.Max(76.0, num2 + 58.0));
 											}
-											return (Math.Max(440.0, num + 210.0), gapRow(34.0));
+											return (Math.Max(560.0, num + 220.0), ctx.ClickyUpdateHeight?.Invoke(clickyUpdate) ?? ClickyUpdateLayout.PanelHeight(NotchUpdateKindNames.Parse(clickyUpdate.Kind), null, hasPreview: false));
 										}
-										return (Math.Max(620.0, num + 420.0), ctx.IntegrationHasUseCases ? Math.Max(104.0, num2 + 84.0) : Math.Max(92.0, num2 + 58.0));
+										if (NotchPresenter.RestingMarkIsGlowingBar)
+										{
+											return (num, 8.0);
+										}
+										return (Math.Max(220.0, num + 160.0), item);
 									}
-									return (Math.Max(600.0, num + 380.0), ctx.IntegrationHasUseCases ? Math.Max(92.0, num2 + 84.0) : Math.Max(76.0, num2 + 58.0));
+									return (Math.Max(200.0, num + 70.0), item);
 								}
-								return (Math.Max(560.0, num + 220.0), ctx.ClickyUpdateHeight?.Invoke(clickyUpdate) ?? ClickyUpdateLayout.PanelHeight(NotchUpdateKindNames.Parse(clickyUpdate.Kind), null, hasPreview: false));
+								return (Math.Min(VoiceStripWidth(dictation.Label), 700.0), item);
 							}
-							return (Math.Max(240.0, num + 70.0), item);
+							bool agentDriving = ctx.AgentDriving;
+							if (!agentDriving)
+							{
+								return (Math.Min(VoiceStripWidth(ActivitySurface.ClampForStrip(activityCustomStatus.Label)), 820.0), item);
+							}
+							bool flag = agentDriving && ctx.AgentLabelsHidden;
+							double num3 = (flag ? 0.0 : MeasureLabel(activityCustomStatus.Label));
+							double num4 = ((agentDriving && !flag) ? Math.Min(num3, 200.0) : num3);
+							double num5 = (agentDriving ? 36.0 : 0.0);
+							double num6 = Math.Max(num4 + num5, 18.0) + (double)(agentDriving ? 32 : 10);
+							return (Math.Min(Math.Max(flag ? 200.0 : 220.0, num + num6 * 2.0), agentDriving ? 700 : 820), item);
 						}
-						double num3 = Math.Max(MeasureLabel(dictation.Label), 30.0) + 10.0;
-						return (Math.Min(Math.Max(360.0, num + num3 * 2.0), 700.0), item);
+						bool agentLabelsHidden = ctx.AgentLabelsHidden;
+						double num7 = (agentLabelsHidden ? 0.0 : Math.Min(MeasureLabel(agentMultiActivity.LongestLabel), 200.0));
+						double num8 = 36.0;
+						return (Math.Min(Math.Max(val2: num + (Math.Max(num7 + num8, 18.0) + 32.0) * 2.0, val1: agentLabelsHidden ? 200.0 : 220.0), 700.0), item);
 					}
-					bool agentDriving = ctx.AgentDriving;
-					bool flag = agentDriving && ctx.AgentLabelsHidden;
-					double num4 = (flag ? 0.0 : MeasureLabel(activityCustomStatus.Label));
-					double num5 = ((agentDriving && !flag) ? Math.Min(num4, 200.0) : num4);
-					double num6 = (agentDriving ? 36.0 : 0.0);
-					double num7 = Math.Max(num5 + num6, 18.0) + (double)(agentDriving ? 32 : 10);
-					return (Math.Min(Math.Max(flag ? 240 : 360, num + num7 * 2.0), agentDriving ? 700 : 820), item);
+					return (VoiceStripWidth(ActivitySurface.DisplayLabel(ActivityPhase.Speaking, "")), item);
 				}
-				bool agentLabelsHidden = ctx.AgentLabelsHidden;
-				double num8 = (agentLabelsHidden ? 0.0 : Math.Min(MeasureLabel(agentMultiActivity.LongestLabel), 200.0));
-				double num9 = 36.0;
-				return (Math.Min(Math.Max(val2: num + (Math.Max(num8 + num9, 18.0) + 32.0) * 2.0, val1: agentLabelsHidden ? 240 : 360), 700.0), item);
+				return (VoiceStripWidth(ActivitySurface.DisplayLabel(ActivityPhase.Thinking, "")), item);
 			}
-			return (Math.Max(360.0, num + 160.0), item);
+			return (VoiceStripWidth(ActivitySurface.DisplayLabel(ActivityPhase.Listening, "")), item);
 		}
-		return (Math.Max(360.0, num + 160.0), item);
+		return (Math.Max(220.0, num + 160.0), item);
 		static double gapRow(double row)
 		{
 			return 40.0 + row + 16.0;
@@ -455,11 +495,42 @@ public static class NotchGeometry
 
 	public static double MeasureLabel(string label)
 	{
+		if (!string.IsNullOrEmpty(label))
+		{
+			return MeasureBareLabel(label + "...");
+		}
+		return 0.0;
+	}
+
+	public static double MeasureWrapped(string text, double size, FontWeight weight, double width)
+	{
+		if (string.IsNullOrEmpty(text))
+		{
+			return 0.0;
+		}
+		if ((object)wrappedMeasurer == null)
+		{
+			wrappedMeasurer = new TextBlock
+			{
+				TextWrapping = TextWrapping.WrapWholeWords,
+				IsTextScaleFactorEnabled = false,
+				TextAlignment = TextAlignment.Center
+			};
+		}
+		wrappedMeasurer.FontSize = size;
+		wrappedMeasurer.FontWeight = weight;
+		wrappedMeasurer.FontFamily = DS.Fonts.For(size);
+		wrappedMeasurer.Text = text;
+		wrappedMeasurer.Measure(new Size(width, double.PositiveInfinity));
+		return Math.Ceiling(wrappedMeasurer.DesiredSize.Height) + 1.0;
+	}
+
+	public static double MeasureBareLabel(string label)
+	{
 		if (string.IsNullOrEmpty(label))
 		{
 			return 0.0;
 		}
-		label += "...";
 		if ((object)measurer == null)
 		{
 			measurer = new TextBlock
@@ -473,5 +544,23 @@ public static class NotchGeometry
 		measurer.Text = label;
 		measurer.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
 		return Math.Ceiling(measurer.DesiredSize.Width);
+	}
+
+	public static double VoiceStripWidth(string label)
+	{
+		return Math.Ceiling(64.0 + MeasureBareLabel(label) + 60.0 + 30.0);
+	}
+
+	public static bool IsVoiceStrip(NotchPresentation p)
+	{
+		if (Shown(p) is NotchPresentation.LiveEvent liveEvent)
+		{
+			NotchLiveEvent notchLiveEvent = liveEvent.Event;
+			if (notchLiveEvent is NotchLiveEvent.ActivityListening || notchLiveEvent is NotchLiveEvent.ActivityThinking || notchLiveEvent is NotchLiveEvent.ActivitySpeaking || notchLiveEvent is NotchLiveEvent.ActivityCustomStatus || notchLiveEvent is NotchLiveEvent.Dictation)
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 }

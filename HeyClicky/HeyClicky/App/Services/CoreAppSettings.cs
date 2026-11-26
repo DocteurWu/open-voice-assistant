@@ -21,7 +21,7 @@ public sealed class CoreAppSettings : IAppSettings
 		}
 		set
 		{
-			store.Update((AppSettings s) =>
+			store.Update(delegate(AppSettings s)
 			{
 				s.CursorColorHex = value;
 			});
@@ -36,7 +36,7 @@ public sealed class CoreAppSettings : IAppSettings
 		}
 		set
 		{
-			store.Update((AppSettings s) =>
+			store.Update(delegate(AppSettings s)
 			{
 				s.ScreenHighlightEnabled = value;
 			});
@@ -51,7 +51,7 @@ public sealed class CoreAppSettings : IAppSettings
 		}
 		set
 		{
-			store.Update((AppSettings s) =>
+			store.Update(delegate(AppSettings s)
 			{
 				s.TypedTurnsRespondWithVoice = value;
 			});
@@ -66,7 +66,7 @@ public sealed class CoreAppSettings : IAppSettings
 		}
 		set
 		{
-			store.Update((AppSettings s) =>
+			store.Update(delegate(AppSettings s)
 			{
 				s.Onboarding.PreSignInIntroDismissed = value;
 			});
@@ -81,7 +81,7 @@ public sealed class CoreAppSettings : IAppSettings
 		}
 		set
 		{
-			store.Update((AppSettings s) =>
+			store.Update(delegate(AppSettings s)
 			{
 				s.Onboarding.HasCompletedOnboarding = value;
 			});
@@ -96,7 +96,7 @@ public sealed class CoreAppSettings : IAppSettings
 		}
 		set
 		{
-			store.Update((AppSettings s) =>
+			store.Update(delegate(AppSettings s)
 			{
 				s.Onboarding.TutorialCompletedAtEpochSeconds = (value ? new double?(DateTimeOffset.UtcNow.ToUnixTimeSeconds()) : ((double?)null));
 			});
@@ -111,7 +111,7 @@ public sealed class CoreAppSettings : IAppSettings
 		}
 		set
 		{
-			store.Update((AppSettings s) =>
+			store.Update(delegate(AppSettings s)
 			{
 				s.Onboarding.SquadPackId = value;
 			});
@@ -126,7 +126,7 @@ public sealed class CoreAppSettings : IAppSettings
 		}
 		set
 		{
-			store.Update((AppSettings s) =>
+			store.Update(delegate(AppSettings s)
 			{
 				s.Onboarding.DiscoveryChannel = value;
 			});
@@ -142,7 +142,7 @@ public sealed class CoreAppSettings : IAppSettings
 		set
 		{
 			paused = value;
-			Changed?.Invoke(this, EventArgs.Empty);
+			this.Changed?.Invoke(this, EventArgs.Empty);
 		}
 	}
 
@@ -154,7 +154,7 @@ public sealed class CoreAppSettings : IAppSettings
 		}
 		set
 		{
-			store.Update((AppSettings s) =>
+			store.Update(delegate(AppSettings s)
 			{
 				s.CursorDocked = value;
 			});
@@ -169,7 +169,7 @@ public sealed class CoreAppSettings : IAppSettings
 		}
 		set
 		{
-			store.Update((AppSettings s) =>
+			store.Update(delegate(AppSettings s)
 			{
 				s.ShakeToDetachEnabled = value;
 			});
@@ -180,6 +180,8 @@ public sealed class CoreAppSettings : IAppSettings
 
 	public HotkeyBinding PushToTalkBinding => store.Read((AppSettings s) => s.EffectiveHotkeys.PushToTalk);
 
+	public HotkeyBinding DictationBinding => store.Read((AppSettings s) => s.EffectiveHotkeys.Dictation);
+
 	public bool DictationAutoDetect
 	{
 		get
@@ -188,7 +190,7 @@ public sealed class CoreAppSettings : IAppSettings
 		}
 		set
 		{
-			store.Update((AppSettings s) =>
+			store.Update(delegate(AppSettings s)
 			{
 				s.DictationLanguageCode = (value ? "multi" : s.DictationSpecificLanguageCode);
 			});
@@ -203,7 +205,7 @@ public sealed class CoreAppSettings : IAppSettings
 		}
 		set
 		{
-			store.Update((AppSettings s) =>
+			store.Update(delegate(AppSettings s)
 			{
 				s.DictationSpecificLanguageCode = value;
 				if (s.DictationLanguageCode != "multi")
@@ -222,7 +224,7 @@ public sealed class CoreAppSettings : IAppSettings
 		}
 		set
 		{
-			store.Update((AppSettings s) =>
+			store.Update(delegate(AppSettings s)
 			{
 				s.DictationCustomWords = (from line in value.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n')
 					select line.Trim() into line
@@ -242,7 +244,7 @@ public sealed class CoreAppSettings : IAppSettings
 		}
 		set
 		{
-			store.Update((AppSettings s) =>
+			store.Update(delegate(AppSettings s)
 			{
 				s.LaunchAtLogin = value;
 			});
@@ -262,9 +264,9 @@ public sealed class CoreAppSettings : IAppSettings
 	public CoreAppSettings(SettingsStore store)
 	{
 		this.store = store;
-		store.Changed += (object? _, EventArgs _) =>
+		store.Changed += delegate
 		{
-			Changed?.Invoke(this, EventArgs.Empty);
+			this.Changed?.Invoke(this, EventArgs.Empty);
 		};
 	}
 }

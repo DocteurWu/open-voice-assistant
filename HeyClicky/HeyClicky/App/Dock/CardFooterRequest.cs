@@ -1,8 +1,12 @@
+using System;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using HeyClicky.Contracts;
+using HeyClicky.Core.Browser;
 
 namespace HeyClicky.App.Dock;
 
-public sealed record CardFooterRequest(CardFooterRequest.Kinds Kind, string Text = "", CardReadyOutput? Ready = null)
+public sealed record CardFooterRequest(Kinds Kind, string Text = "", CardReadyOutput? Ready = null, string? Page = null)
 {
 	public enum Kinds
 	{
@@ -15,14 +19,18 @@ public sealed record CardFooterRequest(CardFooterRequest.Kinds Kind, string Text
 		Ready
 	}
 
+	public static string OpenPageTitle => Strings.Agents.OpenPage;
+
+	public static Func<(string BrowserName, bool AddsAgain)> ChromeSetup { get; set; } = () => (BrowserName: "Chrome", AddsAgain: false);
+
 	public string Title => Kind switch
 	{
-		Kinds.ComputerUse => "One step on your PC", 
-		Kinds.ExtraUsage => "Needs more agent messages", 
-		Kinds.ConnectChrome => "Needs the Chrome extension", 
-		Kinds.UserStep => "Your turn", 
-		Kinds.Failed => "Didn't finish", 
-		Kinds.Stopped => "Interrupted", 
+		Kinds.ComputerUse => Strings.Agents.OneStepOnYour, 
+		Kinds.ExtraUsage => Strings.Agents.NeedsMoreAgentMessages, 
+		Kinds.ConnectChrome => ConnectChromeTitle(ChromeSetup().Item1, ChromeSetup().Item2), 
+		Kinds.UserStep => Strings.Common.YourTurn, 
+		Kinds.Failed => Strings.Common.DidntFinish, 
+		Kinds.Stopped => Strings.Common.Interrupted, 
 		_ => Ready?.Title ?? "", 
 	};
 
@@ -35,18 +43,18 @@ public sealed record CardFooterRequest(CardFooterRequest.Kinds Kind, string Text
 			case Kinds.ComputerUse:
 			{
 				string text = Text.Trim();
-				return (text != null && text.Length > 0) ? text : "HeyClicky can do this step on your screen while you watch.";
+				return (text != null && text.Length > 0) ? text : Strings.Agents.HeyclickyCanDoThis;
 			}
 			case Kinds.ExtraUsage:
-				return "This one's big. Let it keep going?";
+				return Strings.Agents.ThisOnesBigLet;
 			case Kinds.ConnectChrome:
-				return "This runs in your Chrome. HeyClicky's extension goes in once, about 30 seconds.";
+				return ConnectChromeDetail(ChromeSetup().Item1, ChromeSetup().Item2);
 			case Kinds.UserStep:
 				return Text;
 			case Kinds.Failed:
-				return FirstLine(Text) ?? "Something went wrong partway through.";
+				return FirstLine(Text) ?? Strings.Agents.SomethingWentWrongPartway;
 			case Kinds.Stopped:
-				return (Text.Trim() == "Stopped by you.") ? "You stopped it before it finished." : (FirstLine(Text) ?? "It was cut off before it finished.");
+				return (Text.Trim() == "Stopped by you.") ? Strings.Agents.YouStoppedItBefore : (FirstLine(Text) ?? Strings.Agents.ItWasCutOff);
 			default:
 				return Ready?.Detail ?? "";
 			}
@@ -55,7 +63,7 @@ public sealed record CardFooterRequest(CardFooterRequest.Kinds Kind, string Text
 
 	public HandoffGlyph? Glyph => Kind switch
 	{
-		Kinds.ComputerUse => (HandoffGlyph?)HandoffGlyph.MacStep, 
+		Kinds.ComputerUse => HandoffGlyph.MacStep, 
 		Kinds.ConnectChrome => HandoffGlyph.ConnectChrome, 
 		Kinds.UserStep => HandoffGlyph.YourTurn, 
 		_ => null, 
@@ -81,7 +89,30 @@ public sealed record CardFooterRequest(CardFooterRequest.Kinds Kind, string Text
 		_ => (Rgb: 14242877u, Opacity: 1.0), 
 	};
 
-	public static CardFooterRequest? FromTask(bool hasTask, string? pendingComputerUse, string? pendingComputerUseSummary, string speakableRequest, bool requiresExtraUsage, bool needsChrome, bool isCompleted, string? userStep, bool canRetryAfterFailure, bool canRetryAfterInterruption, string? failureSummary)
+	public static bool UserStepOffersOpenPage(string? page, bool threadUsedBrowser)
+	{
+		return ClickyBrowserBridge.WebPageUrl(page) != null || threadUsedBrowser;
+	}
+
+	public static string ConnectChromeTitle(string browserName, bool addsAgain)
+	{
+		if (!addsAgain)
+		{
+			return Strings.Agents.NeedsTheExtension(browserName);
+		}
+		return Strings.Agents.UpgradeTheExtension(browserName);
+	}
+
+	public static string ConnectChromeDetail(string browserName, bool addsAgain)
+	{
+		if (!addsAgain)
+		{
+			return Strings.Agents.ThisRunsInYour(browserName);
+		}
+		return Strings.Agents.TheNewVersionUpdates;
+	}
+
+	public static CardFooterRequest? FromTask(bool hasTask, string? pendingComputerUse, string? pendingComputerUseSummary, string speakableRequest, bool requiresExtraUsage, bool needsChrome, bool isCompleted, string? userStep, bool canRetryAfterFailure, bool canRetryAfterInterruption, string? failureSummary, string? userStepPage = null)
 	{
 		if (!hasTask)
 		{
@@ -102,7 +133,7 @@ public sealed record CardFooterRequest(CardFooterRequest.Kinds Kind, string Text
 		}
 		if (isCompleted && userStep != null)
 		{
-			return new CardFooterRequest(Kinds.UserStep, userStep);
+			return new CardFooterRequest(Kinds.UserStep, userStep, null, userStepPage);
 		}
 		if (canRetryAfterFailure)
 		{
@@ -117,11 +148,20 @@ public sealed record CardFooterRequest(CardFooterRequest.Kinds Kind, string Text
 
 	private static string? FirstLine(string text)
 	{
-		string text2 = text.Split('\n', '\r').FirstOrDefault((string l) => l.Length > 0)?.Trim() ?? "";
+		string text2 = text.Split((ReadOnlySpan<char>)new char[2] { '\n', '\r' }).FirstOrDefault((string l) => l.Length > 0)?.Trim() ?? "";
 		if (text2.Length != 0)
 		{
 			return text2;
 		}
 		return null;
+	}
+
+	[CompilerGenerated]
+	private CardFooterRequest(CardFooterRequest original)
+	{
+		Kind = original.Kind;
+		Text = original.Text;
+		Ready = original.Ready;
+		Page = original.Page;
 	}
 }

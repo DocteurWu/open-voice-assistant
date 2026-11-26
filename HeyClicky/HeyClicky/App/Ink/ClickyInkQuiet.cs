@@ -1,5 +1,6 @@
 using System;
 using HeyClicky.App.UI;
+using HeyClicky.Contracts;
 using HeyClicky.Core.Ink;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -16,14 +17,14 @@ public static class ClickyInkQuiet
 		double num = ClickyInkClock.Progress(clock, block.LandsAt + 0.05, block.LandsAt + 0.35);
 		Grid grid = new Grid
 		{
-			Children = { (UIElement)new ClickyPaperStamp(ClickyThingStatus.Ready, "ALL QUIET", isHeadline ? 13.0 : 10.5) }
+			Children = { (UIElement)new ClickyPaperStamp(ClickyThingStatus.Ready, Strings.Notes.AllQuiet, isHeadline ? 13.0 : 10.5) }
 		};
 		grid.Transformed(0.0, 0.0, 0.0, 1.0 + 0.35 * (1.0 - num));
 		grid.Opacity = ((num > 0.0) ? (0.3 + 0.7 * num) : 0.0);
 		StackPanel stackPanel = new StackPanel
 		{
 			Spacing = 2.0,
-			Children = { (UIElement)ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(isHeadline ? 26 : 19)).With((InkTextView t) =>
+			Children = { (UIElement)ClickyInkWordsView.Make(block.Words, clock, style, ClickyPaperFonts.Hand(isHeadline ? 26 : 19)).With(delegate(InkTextView t)
 			{
 				t.LineLimit = 2;
 			}) }
@@ -31,7 +32,7 @@ public static class ClickyInkQuiet
 		string checkedLine = clickyInkQuietReading.CheckedLine;
 		if (checkedLine != null)
 		{
-			InkTextView inkTextView = InkTextView.Plain(checkedLine, ClickyPaperFonts.Typed(isHeadline ? 12.5 : 11.5, FontWeights.Medium), style.Quiet).With((InkTextView t) =>
+			InkTextView inkTextView = InkTextView.Plain(checkedLine, ClickyPaperFonts.Typed(isHeadline ? 12.5 : 11.5, FontWeights.Medium), style.Quiet).With(delegate(InkTextView t)
 			{
 				t.LineLimit = 1;
 			});
@@ -51,7 +52,7 @@ public static class ClickyInkQuiet
 					Fill = Ui.Brush(ClickyPaperInk.DoneGreen.Opacity((num3 == num2 - 1) ? 0.95 : 0.45))
 				});
 			}
-			clickyInkHStack.Children.Add(InkTextView.Plain($"{clickyInkQuietReading.Runs} quiet runs in a row", ClickyPaperFonts.Hand(14.0), style.Quiet));
+			clickyInkHStack.Children.Add(InkTextView.Plain(Strings.Notes.QuietRunsInA(clickyInkQuietReading.Runs), ClickyPaperFonts.Hand(14.0), style.Quiet));
 			clickyInkHStack.HorizontalAlignment = HorizontalAlignment.Left;
 			clickyInkHStack.Opacity = ClickyInkClock.Progress(clock, block.Words.FinishedAt + 0.1, block.Words.FinishedAt + 0.4);
 			stackPanel.Children.Add(clickyInkHStack);

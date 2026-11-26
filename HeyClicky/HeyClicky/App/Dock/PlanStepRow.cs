@@ -31,12 +31,12 @@ public sealed class PlanStepRow : Grid
 	{
 		this.ink = ink;
 		this.chat = chat;
-		ColumnSpacing = (chat ? 9 : 11);
-		ColumnDefinitions.Add(new ColumnDefinition
+		base.ColumnSpacing = (chat ? 9 : 11);
+		base.ColumnDefinitions.Add(new ColumnDefinition
 		{
 			Width = GridLength.Auto
 		});
-		ColumnDefinitions.Add(new ColumnDefinition
+		base.ColumnDefinitions.Add(new ColumnDefinition
 		{
 			Width = new GridLength(1.0, GridUnitType.Star)
 		});
@@ -72,43 +72,28 @@ public sealed class PlanStepRow : Grid
 				(UIElement)strike
 			}
 		};
-		grid.SizeChanged += (object _, SizeChangedEventArgs e) =>
+		grid.SizeChanged += delegate(object _, SizeChangedEventArgs e)
 		{
 			strike.Width = e.NewSize.Width;
 			strike.Margin = new Thickness(0.0, e.NewSize.Height * 0.54 - 0.6, 0.0, 0.0);
 		};
 		Grid.SetColumn(grid, 1);
-		Children.Add(box);
-		Children.Add(grid);
+		base.Children.Add(box);
+		base.Children.Add(grid);
 		this.isDone = !isDone;
 		Set(isDone, isCurrent, animated: false);
 	}
 
 	public void Set(bool done, bool current, bool animated = true)
 	{
-		bool flag = done != isDone;
+		bool num = done != isDone;
 		isDone = done;
 		isCurrent = current;
 		box.Set(done, current, animated);
 		text.FontWeight = (current ? FontWeights.SemiBold : FontWeights.Medium);
-		TextBlock textBlock = text;
-		Color c = ink;
-		double alpha;
-		if (done)
-		{
-			alpha = 0.5;
-		}
-		else if (current)
-		{
-			alpha = (chat ? 0.9 : 0.95);
-		}
-		else
-		{
-			alpha = (chat ? 0.65 : 0.7);
-		}
-		textBlock.Foreground = Ui.Brush(c.WithAlpha(alpha));
+		text.Foreground = Ui.Brush(ink.WithAlpha(done ? 0.5 : ((!current) ? (chat ? 0.65 : 0.7) : (chat ? 0.9 : 0.95))));
 		strike.CenterPoint = new Vector3(0f, 0f, 0f);
-		if (flag)
+		if (num)
 		{
 			if (!animated || Anim.ReduceMotion)
 			{
