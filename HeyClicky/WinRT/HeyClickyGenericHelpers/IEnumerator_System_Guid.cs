@@ -13,7 +13,7 @@ internal static class IEnumerator_System_Guid
 
 	private unsafe static bool Init()
 	{
-		return IEnumeratorMethods<Guid, Guid>.InitCcw((delegate* unmanaged[Stdcall]<nint, Guid*, int>)(delegate*<nint, Guid*, int>)(&Do_Abi_get_Current_0), (delegate* unmanaged[Stdcall]<nint, byte*, int>)(delegate*<nint, byte*, int>)(&Do_Abi_get_HasCurrent_1), (delegate* unmanaged[Stdcall]<nint, byte*, int>)(delegate*<nint, byte*, int>)(&Do_Abi_MoveNext_2), (delegate* unmanaged[Stdcall]<nint, int, nint, uint*, int>)(delegate*<nint, int, nint, uint*, int>)(&Do_Abi_GetMany_3));
+		return IEnumeratorMethods<Guid, Guid>.InitCcw((delegate* unmanaged[Stdcall]<nint, Guid*, int>)(&Do_Abi_get_Current_0), (delegate* unmanaged[Stdcall]<nint, byte*, int>)(&Do_Abi_get_HasCurrent_1), (delegate* unmanaged[Stdcall]<nint, byte*, int>)(&Do_Abi_MoveNext_2), (delegate* unmanaged[Stdcall]<nint, int, nint, uint*, int>)(&Do_Abi_GetMany_3));
 	}
 
 	[UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvStdcall) })]
@@ -57,8 +57,8 @@ internal static class IEnumerator_System_Guid
 	[UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvStdcall) })]
 	private unsafe static int Do_Abi_get_Current_0(nint thisPtr, Guid* __return_value__)
 	{
-		Guid guid = default(Guid);
-		*__return_value__ = default(Guid);
+		Guid guid = default;
+		*__return_value__ = default;
 		try
 		{
 			guid = IEnumeratorMethods<Guid>.Abi_get_Current_0(thisPtr);

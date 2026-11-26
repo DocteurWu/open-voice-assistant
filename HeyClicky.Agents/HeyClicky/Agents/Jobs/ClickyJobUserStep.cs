@@ -8,13 +8,13 @@ namespace HeyClicky.Agents.Jobs;
 
 public sealed record ClickyJobUserStep
 {
-	public required string Step { get; init; }
+	public required string Step { get; set; }
 
-	public string? Page { get; init; }
+	public string? Page { get; set; }
 
-	public string? DoneWhenUrlContains { get; init; }
+	public string? DoneWhenUrlContains { get; set; }
 
-	public DateTimeOffset AskedAt { get; init; }
+	public DateTimeOffset AskedAt { get; set; }
 
 	public static readonly TimeSpan WaitsOnUserFor = TimeSpan.FromHours(1);
 

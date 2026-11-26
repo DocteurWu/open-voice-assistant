@@ -14,11 +14,11 @@ public sealed record ClickyInkEdgeCardEnvironment
 		}
 	}
 
-	public double? NoteWindowTitleBarHeight { get; init; }
+	public double? NoteWindowTitleBarHeight { get; set; }
 
-	public double FooterHeight { get; init; } = 46.0;
+	public double FooterHeight { get; set; } = 46.0;
 
-	public Size? SheetSize { get; init; }
+	public Size? SheetSize { get; set; }
 
 	public static ClickyInkEdgeCardEnvironment Current => current ?? Default;
 

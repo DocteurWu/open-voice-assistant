@@ -10,7 +10,7 @@ internal readonly struct HGLOBAL : IEquatable<HGLOBAL>
 {
 	internal unsafe readonly void* Value;
 
-	internal static HGLOBAL Null => default(HGLOBAL);
+	internal static HGLOBAL Null => default;
 
 	internal unsafe bool IsNull => Value == null;
 
@@ -65,7 +65,7 @@ internal readonly struct HGLOBAL : IEquatable<HGLOBAL>
 
 	public unsafe override string ToString()
 	{
-		return $"0x{Value:x}";
+		return $"0x{(nuint)Value:x}";
 	}
 
 	public unsafe static implicit operator nint(HGLOBAL value)

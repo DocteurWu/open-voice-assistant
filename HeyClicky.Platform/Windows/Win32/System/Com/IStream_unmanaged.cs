@@ -54,7 +54,7 @@ internal struct IStream_unmanaged : IComIID
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		get
 		{
-			return ref Unsafe.As<byte, Guid>(ref MemoryMarshal.GetReference((ReadOnlySpan<byte>)new byte[16]
+			return ref Unsafe.As<byte, Guid>(ref MemoryMarshal.GetReference(new byte[16]
 			{
 				12, 0, 0, 0, 0, 0, 0, 0, 192, 0,
 				0, 0, 0, 0, 0, 70

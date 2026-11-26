@@ -15,7 +15,7 @@ internal static class IEnumerable_System_Numerics_Vector2
 
 	private unsafe static bool Init()
 	{
-		return IEnumerableMethods<Vector2, Vector2>.InitCcw((delegate* unmanaged[Stdcall]<nint, nint*, int>)(delegate*<nint, nint*, int>)(&Do_Abi_First_0));
+		return IEnumerableMethods<Vector2, Vector2>.InitCcw((delegate* unmanaged[Stdcall]<nint, nint*, int>)(&Do_Abi_First_0));
 	}
 
 	[UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvStdcall) })]

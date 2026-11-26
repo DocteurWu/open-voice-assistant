@@ -79,6 +79,6 @@ internal readonly struct PSTR : IEquatable<PSTR>
 		{
 			return new Span<byte>(Value, Length);
 		}
-		return default(Span<byte>);
+		return default;
 	}
 }

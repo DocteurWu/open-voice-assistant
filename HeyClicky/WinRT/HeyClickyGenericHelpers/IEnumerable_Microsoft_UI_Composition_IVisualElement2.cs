@@ -15,7 +15,7 @@ internal static class IEnumerable_Microsoft_UI_Composition_IVisualElement2
 
 	private unsafe static bool Init()
 	{
-		return IEnumerableMethods<IVisualElement2, nint>.InitCcw((delegate* unmanaged[Stdcall]<nint, nint*, int>)(delegate*<nint, nint*, int>)(&Do_Abi_First_0));
+		return IEnumerableMethods<IVisualElement2, nint>.InitCcw((delegate* unmanaged[Stdcall]<nint, nint*, int>)(&Do_Abi_First_0));
 	}
 
 	[UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvStdcall) })]

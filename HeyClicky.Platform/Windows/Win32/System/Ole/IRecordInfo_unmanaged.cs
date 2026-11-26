@@ -63,7 +63,7 @@ internal struct IRecordInfo_unmanaged : IComIID
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		get
 		{
-			return ref Unsafe.As<byte, Guid>(ref MemoryMarshal.GetReference((ReadOnlySpan<byte>)new byte[16]
+			return ref Unsafe.As<byte, Guid>(ref MemoryMarshal.GetReference(new byte[16]
 			{
 				47, 0, 0, 0, 0, 0, 0, 0, 192, 0,
 				0, 0, 0, 0, 0, 70
@@ -138,7 +138,7 @@ internal struct IRecordInfo_unmanaged : IComIID
 	internal unsafe void GetName(out SysFreeStringSafeHandle pbstrName)
 	{
 		pbstrName = new SysFreeStringSafeHandle(0);
-		BSTR bSTR = default(BSTR);
+		BSTR bSTR = default;
 		GetName(&bSTR);
 		Marshal.InitHandle(pbstrName, (nint)bSTR);
 	}

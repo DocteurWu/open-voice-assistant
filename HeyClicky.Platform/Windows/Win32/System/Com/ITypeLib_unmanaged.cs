@@ -49,7 +49,7 @@ internal struct ITypeLib_unmanaged : IComIID
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		get
 		{
-			return ref Unsafe.As<byte, Guid>(ref MemoryMarshal.GetReference((ReadOnlySpan<byte>)new byte[16]
+			return ref Unsafe.As<byte, Guid>(ref MemoryMarshal.GetReference(new byte[16]
 			{
 				2, 4, 2, 0, 0, 0, 0, 0, 192, 0,
 				0, 0, 0, 0, 0, 70
@@ -154,9 +154,9 @@ internal struct ITypeLib_unmanaged : IComIID
 		pBstrName = new SysFreeStringSafeHandle(0);
 		pBstrDocString = new SysFreeStringSafeHandle(0);
 		pBstrHelpFile = new SysFreeStringSafeHandle(0);
-		BSTR bSTR = default(BSTR);
-		BSTR bSTR2 = default(BSTR);
-		BSTR bSTR3 = default(BSTR);
+		BSTR bSTR = default;
+		BSTR bSTR2 = default;
+		BSTR bSTR3 = default;
 		GetDocumentation(index, &bSTR, &bSTR2, out pdwHelpContext, &bSTR3);
 		Marshal.InitHandle(pBstrName, (nint)bSTR);
 		Marshal.InitHandle(pBstrDocString, (nint)bSTR2);

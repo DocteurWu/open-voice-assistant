@@ -15,7 +15,7 @@ internal static class IEnumerable_Microsoft_UI_Xaml_DependencyObject
 
 	private unsafe static bool Init()
 	{
-		return IEnumerableMethods<DependencyObject, nint>.InitCcw((delegate* unmanaged[Stdcall]<nint, nint*, int>)(delegate*<nint, nint*, int>)(&Do_Abi_First_0));
+		return IEnumerableMethods<DependencyObject, nint>.InitCcw((delegate* unmanaged[Stdcall]<nint, nint*, int>)(&Do_Abi_First_0));
 	}
 
 	[UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvStdcall) })]

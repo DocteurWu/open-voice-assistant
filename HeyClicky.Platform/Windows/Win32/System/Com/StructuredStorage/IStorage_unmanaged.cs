@@ -62,7 +62,7 @@ internal struct IStorage_unmanaged : IComIID
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		get
 		{
-			return ref Unsafe.As<byte, Guid>(ref MemoryMarshal.GetReference((ReadOnlySpan<byte>)new byte[16]
+			return ref Unsafe.As<byte, Guid>(ref MemoryMarshal.GetReference(new byte[16]
 			{
 				11, 0, 0, 0, 0, 0, 0, 0, 192, 0,
 				0, 0, 0, 0, 0, 70
@@ -184,18 +184,18 @@ internal struct IStorage_unmanaged : IComIID
 		//The blocks IL_0021 are reachable both inside and outside the pinned region starting at IL_001e. ILSpy has duplicated these blocks in order to place them both within and outside the `fixed` statement.
 		fixed (char* ptr = pwcsNewName)
 		{
-			char* intPtr;
+			char* uIntPtr;
 			if (pwcsName == null)
 			{
 				char* ptr2;
-				intPtr = (ptr2 = null);
+				uIntPtr = (ptr2 = null);
 				MoveElementTo(ptr2, pstgDest, ptr, grfFlags);
 				return;
 			}
 			fixed (char* ptr3 = &pwcsName.GetPinnableReference())
 			{
 				char* ptr2;
-				intPtr = (ptr2 = ptr3);
+				uIntPtr = (ptr2 = ptr3);
 				MoveElementTo(ptr2, pstgDest, ptr, grfFlags);
 			}
 		}
@@ -246,18 +246,18 @@ internal struct IStorage_unmanaged : IComIID
 		//The blocks IL_0021 are reachable both inside and outside the pinned region starting at IL_001e. ILSpy has duplicated these blocks in order to place them both within and outside the `fixed` statement.
 		fixed (char* ptr = pwcsNewName)
 		{
-			char* intPtr;
+			char* uIntPtr;
 			if (pwcsOldName == null)
 			{
 				char* ptr2;
-				intPtr = (ptr2 = null);
+				uIntPtr = (ptr2 = null);
 				RenameElement(ptr2, ptr);
 				return;
 			}
 			fixed (char* ptr3 = &pwcsOldName.GetPinnableReference())
 			{
 				char* ptr2;
-				intPtr = (ptr2 = ptr3);
+				uIntPtr = (ptr2 = ptr3);
 				RenameElement(ptr2, ptr);
 			}
 		}

@@ -17,19 +17,19 @@ public sealed record StarterTaskCard(string Title, string Description, string Ag
 		}
 	}
 
-	public List<string>? Plan { get; init; }
+	public List<string>? Plan { get; set; }
 
-	public string? Result { get; init; }
+	public string? Result { get; set; }
 
-	public string? ResultWhere { get; init; }
+	public string? ResultWhere { get; set; }
 
-	public string? ResultKind { get; init; }
+	public string? ResultKind { get; set; }
 
-	public int? Minutes { get; init; }
+	public int? Minutes { get; set; }
 
-	public string? Sketch { get; init; }
+	public string? Sketch { get; set; }
 
-	public string? Drawing { get; init; }
+	public string? Drawing { get; set; }
 
-	public bool? NeedsBrowser { get; init; }
+	public bool? NeedsBrowser { get; set; }
 }

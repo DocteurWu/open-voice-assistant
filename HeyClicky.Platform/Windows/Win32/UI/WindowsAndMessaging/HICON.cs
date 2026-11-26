@@ -10,7 +10,7 @@ internal readonly struct HICON : IEquatable<HICON>
 {
 	internal unsafe readonly void* Value;
 
-	internal static HICON Null => default(HICON);
+	internal static HICON Null => default;
 
 	internal unsafe bool IsNull => Value == null;
 
@@ -65,7 +65,7 @@ internal readonly struct HICON : IEquatable<HICON>
 
 	public unsafe override string ToString()
 	{
-		return $"0x{Value:x}";
+		return $"0x{(nuint)Value:x}";
 	}
 
 	public unsafe static implicit operator nint(HICON value)

@@ -25,25 +25,25 @@ public sealed class GoodMorningBrief
 	public sealed record SavedResearch
 	{
 		[JsonPropertyName("userID")]
-		public required string UserId { get; init; }
+		public required string UserId { get; set; }
 
 		[JsonPropertyName("savedAt")]
-		public required DateTimeOffset SavedAt { get; init; }
+		public required DateTimeOffset SavedAt { get; set; }
 
 		[JsonPropertyName("jobID")]
-		public required string JobId { get; init; }
+		public required string JobId { get; set; }
 
 		[JsonPropertyName("curatedEvidence")]
-		public required string CuratedEvidence { get; init; }
+		public required string CuratedEvidence { get; set; }
 
 		[JsonPropertyName("headline")]
-		public string? Headline { get; init; }
+		public string? Headline { get; set; }
 
 		[JsonPropertyName("headlineLine")]
-		public string? HeadlineLine { get; init; }
+		public string? HeadlineLine { get; set; }
 
 		[JsonPropertyName("plateCards")]
-		public List<SavedCard>? PlateCards { get; init; }
+		public List<SavedCard>? PlateCards { get; set; }
 
 		[CompilerGenerated]
 		[SetsRequiredMembers]

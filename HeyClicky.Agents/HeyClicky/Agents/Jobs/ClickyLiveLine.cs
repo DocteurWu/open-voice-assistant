@@ -13,13 +13,13 @@ public sealed record ClickyLiveLine(LineKind Kind, ClickyInkWorkStep.StepKind? S
 		Step
 	}
 
-	public DateTimeOffset ShownAt { get; init; } = DateTimeOffset.MinValue;
+	public DateTimeOffset ShownAt { get; set; } = DateTimeOffset.MinValue;
 
-	public IReadOnlyList<ClickyLiveLineIcon> Icons { get; init; } = Array.Empty<ClickyLiveLineIcon>();
+	public IReadOnlyList<ClickyLiveLineIcon> Icons { get; set; } = Array.Empty<ClickyLiveLineIcon>();
 
-	public int MoreIcons { get; init; }
+	public int MoreIcons { get; set; }
 
-	public string? BatchId { get; init; }
+	public string? BatchId { get; set; }
 
 	public static ClickyLiveLine FromStep(ClickyInkWorkStep step)
 	{

@@ -31,9 +31,9 @@ public sealed class LessonService
 	{
 		public StoredLesson? Saved { get; set; }
 
-		public string Handle { get; init; } = "";
+		public string Handle { get; set; } = "";
 
-		public IReadOnlyDictionary<string, byte[]> Photos { get; init; } = new Dictionary<string, byte[]>();
+		public IReadOnlyDictionary<string, byte[]> Photos { get; set; } = new Dictionary<string, byte[]>();
 	}
 
 	private readonly RealStack real;

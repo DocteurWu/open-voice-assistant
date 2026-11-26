@@ -16,8 +16,7 @@ internal static class ComOutPtr
 		nint identity = GetIdentity(value);
 		try
 		{
-			nint requestedInterface;
-			int num = QueryInterface(identity, in iid, out requestedInterface);
+			int num = QueryInterface(identity, in iid, out var requestedInterface);
 			if (num < 0)
 			{
 				if (requestedInterface != 0)

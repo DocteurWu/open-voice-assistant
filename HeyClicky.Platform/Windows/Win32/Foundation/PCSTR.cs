@@ -78,6 +78,6 @@ internal readonly struct PCSTR : IEquatable<PCSTR>
 		{
 			return new ReadOnlySpan<byte>(Value, Length);
 		}
-		return default(ReadOnlySpan<byte>);
+		return default;
 	}
 }

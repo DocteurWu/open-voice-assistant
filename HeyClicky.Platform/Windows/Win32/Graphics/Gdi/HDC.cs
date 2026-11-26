@@ -10,7 +10,7 @@ internal readonly struct HDC : IEquatable<HDC>
 {
 	internal unsafe readonly void* Value;
 
-	internal static HDC Null => default(HDC);
+	internal static HDC Null => default;
 
 	internal unsafe bool IsNull => Value == null;
 
@@ -65,7 +65,7 @@ internal readonly struct HDC : IEquatable<HDC>
 
 	public unsafe override string ToString()
 	{
-		return $"0x{Value:x}";
+		return $"0x{(nuint)Value:x}";
 	}
 
 	public unsafe static implicit operator nint(HDC value)

@@ -21,27 +21,27 @@ public static class Markdown
 {
 	public sealed record Options(double FontSize, Color Text, Color Link, Color Secondary)
 	{
-		public double BlockSpacing { get; init; } = 10.0;
+		public double BlockSpacing { get; set; } = 10.0;
 
-		public double[] HeadingSizes { get; init; } = new double[4] { 20.0, 17.0, 15.0, 14.0 };
+		public double[] HeadingSizes { get; set; } = new double[4] { 20.0, 17.0, 15.0, 14.0 };
 
-		public double LineSpacing { get; init; }
+		public double LineSpacing { get; set; }
 
-		public double ListRowSpacing { get; init; } = 4.0;
+		public double ListRowSpacing { get; set; } = 4.0;
 
-		public double BulletIndent { get; init; }
+		public double BulletIndent { get; set; }
 
-		public double NumberIndent { get; init; }
+		public double NumberIndent { get; set; }
 
-		public Color CodeFill { get; init; } = DS.White(0.06);
+		public Color CodeFill { get; set; } = DS.White(0.06);
 
-		public Color CodeStroke { get; init; } = DS.White(0.08);
+		public Color CodeStroke { get; set; } = DS.White(0.08);
 
-		public Thickness CodePadding { get; init; } = new Thickness(10.0);
+		public Thickness CodePadding { get; set; } = new Thickness(10.0);
 
-		public bool CodeCopyButton { get; init; }
+		public bool CodeCopyButton { get; set; }
 
-		public FontWeight StrongWeight { get; init; } = FontWeights.SemiBold;
+		public FontWeight StrongWeight { get; set; } = FontWeights.SemiBold;
 	}
 
 	public static readonly Options NotchResponse = new Options(13.0, DS.Colors.TextPrimary, DS.Colors.Blue300, DS.White(0.55))

@@ -10,17 +10,17 @@ internal static class TurnPromptBuilder
 {
 	public sealed record Input(string AgentLaunchContext, string Transcript, IReadOnlyList<string> ScreenshotFilePaths, IReadOnlyList<string> UserAttachedFilePaths, string? WorkspacePath, string? UserMemoryMarkdown, IReadOnlyList<string> RoutineLines, bool IsGeneratedTaskBrief, string LaunchSource, string? AgentInstructionsForThreadStartedWithoutThem, IReadOnlyList<(string User, string Assistant)>? PriorCompanionTurns = null)
 	{
-		public bool IsJob { get; init; }
+		public bool IsJob { get; set; }
 
-		public string? UserProfileFilePath { get; init; }
+		public string? UserProfileFilePath { get; set; }
 
-		public string LearnedHowTosSection { get; init; } = "";
+		public string LearnedHowTosSection { get; set; } = "";
 
-		public bool CarriesRoutines { get; init; } = true;
+		public bool CarriesRoutines { get; set; } = true;
 
-		public string LiveNoteSection { get; init; } = "";
+		public string LiveNoteSection { get; set; } = "";
 
-		public bool IsClickyDriveAvailable { get; init; }
+		public bool IsClickyDriveAvailable { get; set; }
 	}
 
 	public const string OpeningSentence = "You are a HeyClicky helper.";

@@ -54,7 +54,7 @@ public sealed class KeyCap : Grid
 		}
 	}
 
-	public int? VirtualKey { get; init; }
+	public int? VirtualKey { get; set; }
 
 	public unsafe KeyCap(string symbolText, string name, Size size, Color accent)
 	{

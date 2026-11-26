@@ -51,8 +51,7 @@ internal static class ComOrWinRTObjectMarshaller
 			return null;
 		}
 		Guid iid = IID_IInspectable;
-		nint ppv;
-		int num = Marshal.QueryInterface(value, in iid, out ppv);
+		int num = Marshal.QueryInterface(value, in iid, out var ppv);
 		if (num >= 0)
 		{
 			try
@@ -81,8 +80,7 @@ internal static class ComOrWinRTObjectMarshaller
 		try
 		{
 			Guid iid = IID_IInspectable;
-			nint ppv;
-			int num = Marshal.QueryInterface(iUnknownForObject, in iid, out ppv);
+			int num = Marshal.QueryInterface(iUnknownForObject, in iid, out var ppv);
 			if (num >= 0)
 			{
 				try

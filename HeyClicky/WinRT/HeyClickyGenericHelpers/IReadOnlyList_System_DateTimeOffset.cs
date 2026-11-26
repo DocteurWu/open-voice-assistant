@@ -14,14 +14,14 @@ internal static class IReadOnlyList_System_DateTimeOffset
 
 	private unsafe static bool Init()
 	{
-		return IReadOnlyListMethods<System.DateTimeOffset, ABI.System.DateTimeOffset>.InitCcw((delegate* unmanaged[Stdcall]<nint, uint, ABI.System.DateTimeOffset*, int>)(delegate*<nint, uint, ABI.System.DateTimeOffset*, int>)(&Do_Abi_GetAt_0), (delegate* unmanaged[Stdcall]<nint, uint*, int>)(delegate*<nint, uint*, int>)(&Do_Abi_get_Size_1), (delegate* unmanaged[Stdcall]<nint, ABI.System.DateTimeOffset, uint*, byte*, int>)(delegate*<nint, ABI.System.DateTimeOffset, uint*, byte*, int>)(&Do_Abi_IndexOf_2), (delegate* unmanaged[Stdcall]<nint, uint, int, nint, uint*, int>)(delegate*<nint, uint, int, nint, uint*, int>)(&Do_Abi_GetMany_3));
+		return IReadOnlyListMethods<System.DateTimeOffset, ABI.System.DateTimeOffset>.InitCcw((delegate* unmanaged[Stdcall]<nint, uint, ABI.System.DateTimeOffset*, int>)(&Do_Abi_GetAt_0), (delegate* unmanaged[Stdcall]<nint, uint*, int>)(&Do_Abi_get_Size_1), (delegate* unmanaged[Stdcall]<nint, ABI.System.DateTimeOffset, uint*, byte*, int>)(&Do_Abi_IndexOf_2), (delegate* unmanaged[Stdcall]<nint, uint, int, nint, uint*, int>)(&Do_Abi_GetMany_3));
 	}
 
 	[UnmanagedCallersOnly(CallConvs = new System.Type[] { typeof(CallConvStdcall) })]
 	private unsafe static int Do_Abi_GetAt_0(nint thisPtr, uint index, ABI.System.DateTimeOffset* __return_value__)
 	{
-		System.DateTimeOffset dateTimeOffset = default(System.DateTimeOffset);
-		*__return_value__ = default(ABI.System.DateTimeOffset);
+		System.DateTimeOffset dateTimeOffset = default;
+		*__return_value__ = default;
 		try
 		{
 			dateTimeOffset = IReadOnlyListMethods<System.DateTimeOffset>.Abi_GetAt_0(thisPtr, index);

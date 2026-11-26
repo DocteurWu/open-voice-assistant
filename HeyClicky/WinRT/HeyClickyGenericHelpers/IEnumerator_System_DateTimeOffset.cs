@@ -14,7 +14,7 @@ internal static class IEnumerator_System_DateTimeOffset
 
 	private unsafe static bool Init()
 	{
-		return IEnumeratorMethods<System.DateTimeOffset, ABI.System.DateTimeOffset>.InitCcw((delegate* unmanaged[Stdcall]<nint, ABI.System.DateTimeOffset*, int>)(delegate*<nint, ABI.System.DateTimeOffset*, int>)(&Do_Abi_get_Current_0), (delegate* unmanaged[Stdcall]<nint, byte*, int>)(delegate*<nint, byte*, int>)(&Do_Abi_get_HasCurrent_1), (delegate* unmanaged[Stdcall]<nint, byte*, int>)(delegate*<nint, byte*, int>)(&Do_Abi_MoveNext_2), (delegate* unmanaged[Stdcall]<nint, int, nint, uint*, int>)(delegate*<nint, int, nint, uint*, int>)(&Do_Abi_GetMany_3));
+		return IEnumeratorMethods<System.DateTimeOffset, ABI.System.DateTimeOffset>.InitCcw((delegate* unmanaged[Stdcall]<nint, ABI.System.DateTimeOffset*, int>)(&Do_Abi_get_Current_0), (delegate* unmanaged[Stdcall]<nint, byte*, int>)(&Do_Abi_get_HasCurrent_1), (delegate* unmanaged[Stdcall]<nint, byte*, int>)(&Do_Abi_MoveNext_2), (delegate* unmanaged[Stdcall]<nint, int, nint, uint*, int>)(&Do_Abi_GetMany_3));
 	}
 
 	[UnmanagedCallersOnly(CallConvs = new System.Type[] { typeof(CallConvStdcall) })]
@@ -58,8 +58,8 @@ internal static class IEnumerator_System_DateTimeOffset
 	[UnmanagedCallersOnly(CallConvs = new System.Type[] { typeof(CallConvStdcall) })]
 	private unsafe static int Do_Abi_get_Current_0(nint thisPtr, ABI.System.DateTimeOffset* __return_value__)
 	{
-		System.DateTimeOffset dateTimeOffset = default(System.DateTimeOffset);
-		*__return_value__ = default(ABI.System.DateTimeOffset);
+		System.DateTimeOffset dateTimeOffset = default;
+		*__return_value__ = default;
 		try
 		{
 			dateTimeOffset = IEnumeratorMethods<System.DateTimeOffset>.Abi_get_Current_0(thisPtr);

@@ -13,7 +13,7 @@ internal static class KeyValuePair_string_string
 
 	private unsafe static bool Init()
 	{
-		return KeyValuePairMethods<string, nint, string, nint>.InitCcw((delegate* unmanaged[Stdcall]<nint, nint*, int>)(delegate*<nint, nint*, int>)(&Do_Abi_get_Key_0), (delegate* unmanaged[Stdcall]<nint, nint*, int>)(delegate*<nint, nint*, int>)(&Do_Abi_get_Value_1));
+		return KeyValuePairMethods<string, nint, string, nint>.InitCcw((delegate* unmanaged[Stdcall]<nint, nint*, int>)(&Do_Abi_get_Key_0), (delegate* unmanaged[Stdcall]<nint, nint*, int>)(&Do_Abi_get_Value_1));
 	}
 
 	[UnmanagedCallersOnly(CallConvs = new Type[] { typeof(CallConvStdcall) })]

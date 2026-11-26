@@ -19,7 +19,7 @@ internal readonly struct PCWSTR : IEquatable<PCWSTR>
 			{
 				return 0;
 			}
-			for (; *ptr != 0; ptr++)
+			for (; *ptr != '\0'; ptr++)
 			{
 			}
 			return checked((int)(ptr - Value));
@@ -77,6 +77,6 @@ internal readonly struct PCWSTR : IEquatable<PCWSTR>
 		{
 			return new ReadOnlySpan<char>(Value, Length);
 		}
-		return default(ReadOnlySpan<char>);
+		return default;
 	}
 }

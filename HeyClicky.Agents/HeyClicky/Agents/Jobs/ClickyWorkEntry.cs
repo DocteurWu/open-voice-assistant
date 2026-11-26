@@ -7,23 +7,23 @@ namespace HeyClicky.Agents.Jobs;
 
 public sealed record ClickyWorkEntry
 {
-	public required string Id { get; init; }
+	public required string Id { get; set; }
 
-	public required string Title { get; init; }
+	public required string Title { get; set; }
 
-	public DateTimeOffset LastActive { get; init; }
+	public DateTimeOffset LastActive { get; set; }
 
-	public IReadOnlyList<string> Asks { get; init; } = Array.Empty<string>();
+	public IReadOnlyList<string> Asks { get; set; } = Array.Empty<string>();
 
-	public string? Result { get; init; }
+	public string? Result { get; set; }
 
-	public required string State { get; init; }
+	public required string State { get; set; }
 
-	public string? FolderPath { get; init; }
+	public string? FolderPath { get; set; }
 
-	public bool IsEarlierClicky { get; init; }
+	public bool IsEarlierClicky { get; set; }
 
-	public string? ReportText { get; init; }
+	public string? ReportText { get; set; }
 
 	[CompilerGenerated]
 	[SetsRequiredMembers]

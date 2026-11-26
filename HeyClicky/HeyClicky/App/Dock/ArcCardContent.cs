@@ -10,45 +10,45 @@ namespace HeyClicky.App.Dock;
 
 public sealed record ArcCardContent
 {
-	public required string RailKey { get; init; }
+	public required string RailKey { get; set; }
 
-	public required string Title { get; init; }
+	public required string Title { get; set; }
 
-	public required ArcCardState State { get; init; }
+	public required ArcCardState State { get; set; }
 
-	public required ArcPaper Paper { get; init; }
+	public required ArcPaper Paper { get; set; }
 
-	public ClickyArcPlan? Plan { get; init; }
+	public ClickyArcPlan? Plan { get; set; }
 
-	public string? CurrentStepLine { get; init; }
+	public string? CurrentStepLine { get; set; }
 
-	public string? Summary { get; init; }
+	public string? Summary { get; set; }
 
-	public IReadOnlyList<string> Files { get; init; } = Array.Empty<string>();
+	public IReadOnlyList<string> Files { get; set; } = Array.Empty<string>();
 
-	public string? ThreadId { get; init; }
+	public string? ThreadId { get; set; }
 
-	public string? ClickySlug { get; init; }
+	public string? ClickySlug { get; set; }
 
-	public string? JobId { get; init; }
+	public string? JobId { get; set; }
 
-	public string? TaskId { get; init; }
+	public string? TaskId { get; set; }
 
-	public string? WorkspacePath { get; init; }
+	public string? WorkspacePath { get; set; }
 
-	public bool TaskIsRunning { get; init; }
+	public bool TaskIsRunning { get; set; }
 
-	public CardFooterRequest? Request { get; init; }
+	public CardFooterRequest? Request { get; set; }
 
-	public CardReadyOutput? ReadyOutput { get; init; }
+	public CardReadyOutput? ReadyOutput { get; set; }
 
-	public ClickyLiveLine? LiveLine { get; init; }
+	public ClickyLiveLine? LiveLine { get; set; }
 
-	public ClickyAnswer? Answer { get; init; }
+	public ClickyAnswer? Answer { get; set; }
 
-	public bool IsFinalizing { get; init; }
+	public bool IsFinalizing { get; set; }
 
-	public string? NotePath { get; init; }
+	public string? NotePath { get; set; }
 
 	public bool IsWorking => ArcCardStates.IsWorking(State);
 

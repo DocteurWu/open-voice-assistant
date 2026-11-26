@@ -10,7 +10,7 @@ internal readonly struct HMENU : IEquatable<HMENU>
 {
 	internal unsafe readonly void* Value;
 
-	internal static HMENU Null => default(HMENU);
+	internal static HMENU Null => default;
 
 	internal unsafe bool IsNull => Value == null;
 
@@ -65,7 +65,7 @@ internal readonly struct HMENU : IEquatable<HMENU>
 
 	public unsafe override string ToString()
 	{
-		return $"0x{Value:x}";
+		return $"0x{(nuint)Value:x}";
 	}
 
 	public unsafe static implicit operator nint(HMENU value)

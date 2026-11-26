@@ -8,17 +8,17 @@ namespace HeyClicky.App.Settings;
 
 public sealed record CustomConnector(string Id, string Name, string Kind, string? Url, string? Command, IReadOnlyList<string> Arguments, IReadOnlyList<string> EnvironmentNames, bool HasApiKey)
 {
-	public string? OAuthClientId { get; init; }
+	public string? OAuthClientId { get; set; }
 
-	public IReadOnlyList<string> HeaderNames { get; init; } = Array.Empty<string>();
+	public IReadOnlyList<string> HeaderNames { get; set; } = Array.Empty<string>();
 
-	public bool TokenFromSignIn { get; init; }
+	public bool TokenFromSignIn { get; set; }
 
-	public string? DerivedCapabilityDescription { get; init; }
+	public string? DerivedCapabilityDescription { get; set; }
 
-	public string? BrowserSignInSupport { get; init; }
+	public string? BrowserSignInSupport { get; set; }
 
-	public DateTimeOffset CreatedAt { get; init; }
+	public DateTimeOffset CreatedAt { get; set; }
 
 	[JsonIgnore]
 	public bool IsRemote => Kind == "remote";
