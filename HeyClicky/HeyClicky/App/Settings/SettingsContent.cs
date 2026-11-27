@@ -971,7 +971,7 @@ public sealed class SettingsContent : Grid
 	private static readonly (string Name, string Asset, string Plan, string Detail, string? Earned)[] SampleFriends = new(string, string, string, string, string)[3]
 	{
 		("Farza", "referral-sample-farza", "max", Strings.Referral.SubscribedFor2Months, "+$50"),
-		("Nilesh", "referral-sample-nilesh", "pro", Strings.Referral.SubscribedFor3Months, "+$15"),
+		("demo-user", "referral-sample-demo-user", "pro", Strings.Referral.SubscribedFor3Months, "+$15"),
 		("Kelli", "referral-sample-kelli", "free", Strings.Referral.JoinedThroughYourLink, null)
 	};
 
@@ -8551,7 +8551,7 @@ public sealed class SettingsContent : Grid
 				(string, string, InviteRewardKind?)[] array = new(string, string, InviteRewardKind?)[3]
 				{
 					("Farza", "referral-sample-farza", item),
-					("Nilesh", "referral-sample-nilesh", item),
+					("demo-user", "referral-sample-demo-user", item),
 					("Kelli", "referral-sample-kelli", InviteRewardKind.Waiting)
 				};
 				for (int i = 0; i < array.Length; i++)

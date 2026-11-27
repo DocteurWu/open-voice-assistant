@@ -73,7 +73,7 @@ public static class AgentHarnessRunnerProcess
 			{
 				return environmentVariable;
 			}
-			return Path.Combine(RepoRoot("C:\\Users\\niles\\code\\clicky-pr932\\windows\\src\\HeyClicky.Agents\\Harness\\AgentHarnessRunnerRuntime.cs"), "agent-harness", "runner.mjs");
+			return Path.Combine(RepoRoot("C:\\Users\\USER\\code\\heyclicky\\windows\\src\\HeyClicky.Agents\\Harness\\AgentHarnessRunnerRuntime.cs"), "agent-harness", "runner.mjs");
 		}
 	}
 

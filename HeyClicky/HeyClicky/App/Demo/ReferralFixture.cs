@@ -9,9 +9,9 @@ public static class ReferralFixture
 		JsonObject obj = new JsonObject
 		{
 			["enabled"] = true,
-			["code"] = "nilesh",
-			["share_url"] = "https://heyclicky.com/@nilesh",
-			["share_display_text"] = "heyclicky.com/@nilesh",
+			["code"] = "demo-user",
+			["share_url"] = "https://heyclicky.com/@demo-user",
+			["share_display_text"] = "heyclicky.com/@demo-user",
 			["share_display_prefix"] = "heyclicky.com/@",
 			["is_code_disabled"] = false,
 			["terms"] = new JsonObject

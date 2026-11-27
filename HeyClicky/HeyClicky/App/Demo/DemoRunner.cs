@@ -848,7 +848,7 @@ public sealed class DemoRunner
 		{
 			host.HideAuxWindows();
 			PaywallPalette palette = PaywallPalette.Current();
-			InviteOfferCardModel offer = new InviteOfferCardModel("https://heyclicky.com/@nilesh", "heyclicky.com/@nilesh", "25% off", InviteRewards.FriendDiscountDetail(1, appliesToYearly: false), 10, 2);
+			InviteOfferCardModel offer = new InviteOfferCardModel("https://heyclicky.com/@demo-user", "heyclicky.com/@demo-user", "25% off", InviteRewards.FriendDiscountDetail(1, appliesToYearly: false), 10, 2);
 			if ((object)demoPaywall == null)
 			{
 				demoPaywall = new PaywallWindow(!host.Options.AllowCapture);
