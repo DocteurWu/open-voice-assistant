@@ -67,10 +67,30 @@ base_url = "http://127.0.0.1:11434/v1" # Ollama par exemple
 
 ---
 
+## Configuration des clés API
+
+Copiez `.env.example` en `.env` à la racine du projet et renseignez vos propres clés :
+
+```bash
+cp .env.example .env
+```
+
+| Variable | Usage |
+|---|---|
+| `DEEPSEEK_API_KEY` / `GROQ_API_KEY` | Clé du fournisseur LLM (DeepSeek, Groq, ou tout serveur compatible OpenAI) |
+| `ELEVENLABS_API_KEY` | Clé API du service de synthèse vocale (ElevenLabs) |
+| `ELEVENLABS_VOICE_ID` | ID de la voix ElevenLabs à utiliser |
+
+Autres clés configurables sans recompiler :
+- **PostHog / Sentry** : remplacez les placeholders `YOUR_POSTHOG_API_KEY` / `YOUR_SENTRY_DSN` dans `HeyClicky/Properties/AssemblyInfo.cs` (ou laissez vide pour désactiver la télémétrie).
+- **Supabase** : `supabaseUrl` / `supabaseAnonKey` dans `endpoints.json` (voir section 2).
+
+---
+
 ## Compilation
 
 Prérequis :
-- .NET 9 SDK
+- .NET 10 SDK
 - Windows 10/11 x64 (Build 19041+)
 
 ```bash
